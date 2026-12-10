@@ -6,6 +6,7 @@ import {
   AppFeedbackEntry,
   AppStateSnapshot,
   BanditUserPreferences,
+  CompanionRule,
   DayBlockId,
   DomainType,
   EventSalesLog,
@@ -89,6 +90,8 @@ interface BackofficeWorkspaceProps {
   onExportNeutralStarterJson?: () => void;
   appFeedbackLog?: AppFeedbackEntry[];
   onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
+  companionRules?: CompanionRule[];
+  onUpdateCompanionRules?: (rules: CompanionRule[]) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -147,6 +150,8 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onExportNeutralStarterJson,
   appFeedbackLog,
   onUpdateAppFeedbackLog,
+  companionRules,
+  onUpdateCompanionRules,
   onNotify
 }) => {
   const [openSection, setOpenSection] = useState<ZentraleSectionId | null>(
@@ -261,6 +266,8 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onUpdateAiVoiceSettings={onUpdateAiVoiceSettings}
         prefs={prefs}
         onUpdatePrefs={updatePrefs}
+        companionRules={companionRules}
+        onUpdateCompanionRules={onUpdateCompanionRules}
         onNotify={onNotify}
       />
 

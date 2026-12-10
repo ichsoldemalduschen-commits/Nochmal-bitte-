@@ -3024,4 +3024,216 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(sheet).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 28 – Abschluss');
   });
+
+  test('Station 29 – Paket 3: Einkaufsliste-Löschen & Erledigte entfernen, Bestandsverwaltung & Excel-CSV-Roundtrip, Betriebs-Modi, Ruhezeit & Begleiter-Regeln (390px-Schutz)', async ({ page }) => {
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    // ── 1. Einkaufsliste-Löschen & Sammel-Aktion "Erledigte entfernen" ──────────
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-cart"]').click();
+
+    const cartSection = page.locator('section:has(h3:has-text("Einkaufswagen"))');
+    await expect(cartSection).toBeVisible();
+
+    const addCartItem = async (title: string, qty = '2x') => {
+      await cartSection.locator('button[aria-label="Artikel hinzufügen"]').click();
+      await cartSection.locator('input[placeholder="Material / Artikel beschreiben..."]').fill(title);
+      await cartSection.locator('input[placeholder*="Menge"]').fill(qty);
+      await cartSection.locator('button[type="submit"]:has-text("Speichern")').click();
+      await expect(cartSection.locator(`div[id^="item-card-"]:has-text("${title}")`)).toBeVisible();
+    };
+
+    // Einzel-Löschen prüfen
+    await addCartItem('Test-Fehleintrag Sprache', '1x');
+    const singleDeleteCard = cartSection.locator('div[id^="item-card-"]:has-text("Test-Fehleintrag Sprache")');
+    const singleDeleteBtn = singleDeleteCard.locator('[data-testid="cart-delete-item-btn"]');
+    await expect(singleDeleteBtn).toBeVisible();
+    const delBox = await singleDeleteBtn.boundingBox();
+    expect(delBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(delBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    await singleDeleteBtn.click();
+    await expect(cartSection.locator('div[id^="item-card-"]:has-text("Test-Fehleintrag Sprache")')).toHaveCount(0);
+    await expect(page.locator('[data-testid="undo-toast-bar"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 29 – Einkauf Einzel-Löschen');
+
+    // 2 Artikel anlegen, 1 abhaken -> Erledigte entfernen + 2-Schritt-Bestätigung prüfen
+    await addCartItem('P3 Abgehakt Testartikel', '3 Stk.');
+    await addCartItem('P3 Offener Testartikel', '1x');
+
+    const boughtCard = cartSection.locator('div[id^="item-card-"]:has-text("P3 Abgehakt Testartikel")');
+    await boughtCard.locator('button[aria-label="Als besorgt markieren"]').click();
+
+    const clearBoughtBtn = cartSection.locator('[data-testid="cart-clear-bought-btn"]');
+    await expect(clearBoughtBtn).toBeVisible({ timeout: 5000 });
+    expect((await clearBoughtBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await clearBoughtBtn.click();
+
+    const confirmBox = cartSection.locator('[data-testid="cart-clear-bought-confirm"]');
+    await expect(confirmBox).toBeVisible();
+    const confirmBtn = cartSection.locator('[data-testid="cart-clear-bought-confirm-btn"]');
+    expect((await confirmBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await confirmBtn.click();
+
+    await expect(cartSection.locator('div[id^="item-card-"]:has-text("P3 Abgehakt Testartikel")')).toHaveCount(0);
+    await expect(cartSection.locator('div[id^="item-card-"]:has-text("P3 Offener Testartikel")')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 29 – Einkauf Erledigte entfernt');
+
+    // Test-Artikel wieder sauber entfernen
+    await cartSection
+      .locator('div[id^="item-card-"]:has-text("P3 Offener Testartikel") [data-testid="cart-delete-item-btn"]')
+      .click();
+    await expect(cartSection.locator('div[id^="item-card-"]:has-text("P3 Offener Testartikel")')).toHaveCount(0);
+
+    // ── 2. Bestandsverwaltung & Excel-CSV-Roundtrip ───────────────────────────
+    await page.locator('[data-testid="app-deck-back-btn"]').click();
+    const invTile = page.locator('[data-testid="appdeck-tile-inventory"]');
+    await expect(invTile).toBeVisible();
+    await invTile.click();
+
+    const invView = page.locator('[data-testid="inventory-view"]');
+    await expect(invView).toBeVisible();
+
+    await page.locator('[data-testid="inventory-add-btn"]').click();
+    await page.locator('[data-testid="inventory-form-name"]').fill('Mehl Tipo 00');
+    await page.locator('[data-testid="inventory-form-qty"]').fill('10');
+    await page.locator('[data-testid="inventory-form-unit"]').fill('kg');
+    await page.locator('[data-testid="inventory-form-min"]').fill('4');
+    await page.locator('[data-testid="inventory-form-save"]').click();
+
+    const mehlCard = invView.locator('[data-testid="inventory-item-card"]:has-text("Mehl Tipo 00")');
+    await expect(mehlCard).toBeVisible();
+    await expect(mehlCard.locator('[data-testid="inventory-item-qty"]')).toContainText('10 kg');
+
+    // +-Stepper testen
+    const incBtn = mehlCard.locator('[data-testid="inventory-inc-btn"]');
+    expect((await incBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await incBtn.click();
+    await expect(mehlCard.locator('[data-testid="inventory-item-qty"]')).toContainText('11 kg');
+    await assertNoHorizontalOverflow(page, 'Station 29 – Bestandsverwaltung Artikel & Stepper');
+
+    // Excel-CSV-Export prüfen
+    const exportBtn = page.locator('[data-testid="inventory-csv-export-btn"]');
+    expect((await exportBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      exportBtn.click()
+    ]);
+    expect(download.suggestedFilename()).toBe('banditos-bestand.csv');
+
+    // Excel-CSV-Import (deutsche Semikolon-CSV) testen
+    const csvPayload =
+      '\uFEFFArtikel;Menge;Einheit;Mindestbestand;Projekt;Kategorie;Notiz;ID\r\n' +
+      'Mehl Tipo 00;15,5;kg;4;Pizza Bandit (Foodtruck);Rohstoffe;Sackware;\r\n' +
+      'San Marzano Tomaten;2;Dose;5;Pizza Bandit (Foodtruck);Soße;Kühlung;\r\n';
+    await page.locator('[data-testid="inventory-csv-import-input"]').setInputFiles({
+      name: 'banditos-bestand-update.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csvPayload, 'utf8')
+    });
+
+    await expect(page.locator('[data-testid="inventory-csv-import-receipt"]')).toContainText(
+      '1 aktualisiert, 1 neu angelegt'
+    );
+    await expect(
+      invView.locator('[data-testid="inventory-item-card"]:has-text("Mehl Tipo 00") [data-testid="inventory-item-qty"]')
+    ).toContainText('15,5 kg');
+    const tomatenCard = invView.locator('[data-testid="inventory-item-card"]:has-text("San Marzano Tomaten")');
+    await expect(tomatenCard).toBeVisible();
+    await expect(tomatenCard.locator('[data-testid="inventory-low-stock-badge"]')).toContainText('Nachbestellen');
+    const toCartBtn = tomatenCard.locator('[data-testid="inventory-to-cart-btn"]');
+    await expect(toCartBtn).toBeVisible();
+    expect((await toCartBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await toCartBtn.click();
+    await assertNoHorizontalOverflow(page, 'Station 29 – Nach CSV-Import & Auf Einkauf');
+
+    // ── 3. Betriebs-Modus, Ruhezeit-Timer, Quick-Chip & Begleiter-Regeln ──────
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    const modeSwitcher = page.locator('[data-testid="drawer-mode-switcher"]');
+    await expect(modeSwitcher).toBeVisible();
+    const feierabendDrawerBtn = page.locator('[data-testid="drawer-mode-feierabend"]');
+    expect((await feierabendDrawerBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await feierabendDrawerBtn.click();
+
+    const quiet10hBtn = page.locator('[data-testid="quiet-10h-btn"]');
+    await expect(quiet10hBtn).toBeVisible();
+    expect((await quiet10hBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await quiet10hBtn.click();
+    await expect(page.locator('[data-testid="quiet-status-label"]')).toContainText('Ruhe bis');
+    await assertNoHorizontalOverflow(page, 'Station 29 – Drawer Feierabend & Ruhezeit');
+
+    // Reload -> Modus & Ruhezeit persistent
+    await page.waitForTimeout(250);
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid="quiet-status-label"]')).toContainText('Ruhe bis');
+    await page.locator('button[aria-label="Navigation schließen"]').click();
+
+    // Feierabend-Quick-Chip im Begleiter prüfen
+    const hexThumbBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
+    await expect(hexThumbBtn).toBeVisible();
+    await hexThumbBtn.click();
+    const feierabendChip = page.locator('[data-testid="feierabend-quick-chip"]');
+    await expect(feierabendChip).toBeVisible();
+    await expect.poll(async () => (await feierabendChip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await assertNoHorizontalOverflow(page, 'Station 29 – Feierabend Quick-Chip im Begleiter');
+    await page.locator('button[aria-label="Begleiter schließen"]').click();
+
+    // Zentrale Bereich 3: Betriebs-Modus & zugeklapptes Akkordeon "Giselas gemerkte Regeln"
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("KI & Stimme")').click();
+
+    await expect(page.locator('[data-testid="zentrale-operating-mode-section"]')).toBeVisible();
+    await expect(page.locator('[data-testid="zentrale-mode-feierabend"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid="zentrale-quiet-status"]')).toContainText('Ruhe bis');
+
+    const rulesAccordion = page.locator('[data-testid="companion-rules-accordion"]');
+    await expect(rulesAccordion).toBeVisible();
+    await expect(rulesAccordion).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('[data-testid="companion-rules-panel"]')).toHaveCount(0);
+
+    await rulesAccordion.click();
+    await expect(rulesAccordion).toHaveAttribute('aria-expanded', 'true');
+    const rulesPanel = page.locator('[data-testid="companion-rules-panel"]');
+    await expect(rulesPanel).toBeVisible();
+
+    await page.locator('[data-testid="input-companion-rule-text"]').fill('Ab 19 Uhr immer locker bleiben');
+    const addRuleBtn = page.locator('[data-testid="btn-add-companion-rule"]');
+    expect((await addRuleBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await addRuleBtn.click();
+    await expect(rulesPanel).toContainText('Ab 19 Uhr immer locker bleiben');
+    await assertNoHorizontalOverflow(page, 'Station 29 – Zentrale Bereich 3 Regeln offen');
+
+    // Reload -> Regel bleibt persistent
+    await page.waitForTimeout(250);
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.locator('[data-testid="companion-rules-accordion"]').click();
+    await expect(page.locator('[data-testid="companion-rules-panel"]')).toContainText(
+      'Ab 19 Uhr immer locker bleiben'
+    );
+
+    // Sauber aufräumen: Regel löschen, Ruhezeit beenden, Modus zurück auf Werkstatt
+    await page.locator('[data-testid="companion-rule-delete-btn"]').first().click();
+    await expect(page.locator('[data-testid="companion-rules-panel"]')).not.toContainText(
+      'Ab 19 Uhr immer locker bleiben'
+    );
+    await page.locator('[data-testid="zentrale-quiet-reset-btn"]').click();
+    await page.locator('[data-testid="zentrale-mode-workshop"]').click();
+    await page.waitForTimeout(200);
+    await page.locator('button:has-text("Zurück")').click();
+    await assertNoHorizontalOverflow(page, 'Station 29 – Abschluss');
+  });
 });

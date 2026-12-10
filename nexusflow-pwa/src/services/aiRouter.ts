@@ -4,17 +4,26 @@ import {
   AppFeedbackCategory,
   Attachment,
   BanditUserPreferences,
+  CompanionOperatingMode,
+  CompanionRule,
+  InventoryItem,
   KnowledgeKind,
   PriorityType,
   Project,
   ThinkingDepth,
   VoiceInteractionMode
 } from '../types';
-import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
+import {
+  BRAND_CONFIG,
+  COMPANION_MODE_PROMPTS,
+  getActiveBrandMeta
+} from '../config/brandConfig';
 import {
   STORAGE_KEYS,
   getActiveAiMode,
   getIdbItemSync,
+  loadCompanionRules,
+  loadInventoryItems,
   loadUserPrefs,
   saveIdbItem,
   triggerHapticFeedback
@@ -195,6 +204,19 @@ export interface StructuredAiActionPlan {
   changeFooterNote: string;
   estimatedMinutes?: number;
   priority?: PriorityType;
+  inventoryName?: string;
+  inventoryQuantity?: number;
+  inventoryUnit?: string;
+  inventoryMode?: 'set' | 'delta';
+  inventoryMinQuantity?: number;
+  inventoryCategory?: string;
+  inventoryNotes?: string;
+  companionMode?: CompanionOperatingMode;
+  quietHours?: number;
+  quietUntilHour?: number;
+  ruleText?: string;
+  ruleScope?: 'always' | CompanionOperatingMode;
+  ruleQuery?: string;
 }
 
 export interface StructuredAiResponse {
@@ -647,7 +669,12 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
               'DELETE_TASK',
               'MOVE_TASK',
               'UPDATE_TASK',
-              'LOG_APP_FEEDBACK'
+              'LOG_APP_FEEDBACK',
+              'UPSERT_INVENTORY_ITEM',
+              'DELETE_INVENTORY_ITEM',
+              'SET_COMPANION_MODE',
+              'SAVE_COMPANION_RULE',
+              'DELETE_COMPANION_RULE'
             ]
           },
           targetProjectId: {
@@ -701,6 +728,59 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           priority: {
             type: 'STRING',
             enum: ['Niedrig', 'Mittel', 'Hoch']
+          },
+          inventoryName: {
+            type: 'STRING',
+            description: 'Artikelname für UPSERT_INVENTORY_ITEM oder DELETE_INVENTORY_ITEM.'
+          },
+          inventoryQuantity: {
+            type: 'NUMBER',
+            description: 'Menge (absolut bei mode=set, oder positive/negative Änderung bei mode=delta).'
+          },
+          inventoryUnit: {
+            type: 'STRING',
+            description: 'Einheit, z. B. kg, Stk., Karton, L, Sack.'
+          },
+          inventoryMode: {
+            type: 'STRING',
+            enum: ['set', 'delta'],
+            description: 'set für absoluten Bestand, delta für Zu- oder Abbuchen.'
+          },
+          inventoryMinQuantity: {
+            type: 'NUMBER',
+            description: 'Optionaler Mindestbestand.'
+          },
+          inventoryCategory: {
+            type: 'STRING'
+          },
+          inventoryNotes: {
+            type: 'STRING'
+          },
+          companionMode: {
+            type: 'STRING',
+            enum: ['workshop', 'drive', 'feierabend'],
+            description: 'Ziel-Betriebsmodus bei SET_COMPANION_MODE.'
+          },
+          quietHours: {
+            type: 'NUMBER',
+            description: 'Optionale Ruhezeit-Stunden ab jetzt (z. B. 10).'
+          },
+          quietUntilHour: {
+            type: 'NUMBER',
+            description: 'Optionale Ziel-Uhrzeit für Ruhezeit bis morgen früh (z. B. 7 für 07:00).'
+          },
+          ruleText: {
+            type: 'STRING',
+            description: 'Regeltext bei SAVE_COMPANION_RULE.'
+          },
+          ruleScope: {
+            type: 'STRING',
+            enum: ['always', 'workshop', 'drive', 'feierabend'],
+            description: 'Geltungsbereich der Regel bei SAVE_COMPANION_RULE.'
+          },
+          ruleQuery: {
+            type: 'STRING',
+            description: 'Suchbegriff bei DELETE_COMPANION_RULE.'
           }
         },
         required: [
@@ -720,7 +800,9 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
 function buildWorkspaceContextSummary(
   projects: Project[],
   activeProjectId?: string,
-  thinkingDepth: ThinkingDepth = 'standard'
+  thinkingDepth: ThinkingDepth = 'standard',
+  inventoryItems: InventoryItem[] = [],
+  companionMode: CompanionOperatingMode = 'workshop'
 ): string {
   if (!Array.isArray(projects) || projects.length === 0) return 'Keine Projekte geladen.';
   const activeProjects = projects.filter((p) => !p.archived);
@@ -731,8 +813,21 @@ function buildWorkspaceContextSummary(
       ? activeProjectId
       : activeProjects[0].id;
 
+  const inventorySummaryLine =
+    inventoryItems.length > 0
+      ? `\n\nBESTAND (${inventoryItems.length} Artikel):\n${inventoryItems
+          .slice(0, thinkingDepth === 'blitz' ? 8 : 16)
+          .map(
+            (inv) =>
+              `- [Bestand id="${inv.id}" proj="${inv.projectId}"] ${inv.name}: ${inv.quantity} ${inv.unit}${
+                typeof inv.minQuantity === 'number' ? ` (Min: ${inv.minQuantity})` : ''
+              }`
+          )
+          .join('\n')}`
+      : '';
+
   if (thinkingDepth === 'blitz') {
-    return activeProjects
+    const base = activeProjects
       .map((p) => {
         if (p.id === resolvedActiveId) {
           const openTaskIds = p.tasks
@@ -756,6 +851,7 @@ function buildWorkspaceContextSummary(
         return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}"`;
       })
       .join('\n');
+    return `${base}${inventorySummaryLine}`;
   }
 
   const maxActiveTasks = thinkingDepth === 'deep' ? 15 : 8;
@@ -764,7 +860,7 @@ function buildWorkspaceContextSummary(
   const maxActiveKnowledge = thinkingDepth === 'deep' ? 8 : 4;
   const maxOtherItems = thinkingDepth === 'deep' ? 5 : 3;
 
-  return activeProjects
+  const projectLines = activeProjects
     .map((p) => {
       if (p.id === resolvedActiveId) {
         const openTasks = p.tasks
@@ -775,6 +871,14 @@ function buildWorkspaceContextSummary(
               `- [Task id="${t.id}"] ${t.title}${t.assemblyGroup ? ` (Gruppe: ${t.assemblyGroup})` : ''}`
           )
           .join('\n');
+        const completedTasks =
+          companionMode === 'feierabend' || thinkingDepth === 'deep'
+            ? p.tasks
+                .filter((t) => t.completed)
+                .slice(0, 6)
+                .map((t) => `- [Task erledigt id="${t.id}"] ${t.title}`)
+                .join('\n')
+            : '';
         const openCart = p.cart
           .filter((c) => !c.completed)
           .slice(0, maxActiveCartOpen)
@@ -791,9 +895,9 @@ function buildWorkspaceContextSummary(
           .join('\n');
         return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}" (AKTIV):\n${
           openTasks || '(Keine offenen Tasks)'
-        }${openCart ? `\n${openCart}` : ''}${boughtCart ? `\n${boughtCart}` : ''}${
-          knowledgeTitles ? `\n${knowledgeTitles}` : ''
-        }`;
+        }${completedTasks ? `\n${completedTasks}` : ''}${openCart ? `\n${openCart}` : ''}${
+          boughtCart ? `\n${boughtCart}` : ''
+        }${knowledgeTitles ? `\n${knowledgeTitles}` : ''}`;
       }
 
       const anchorTitles = [
@@ -807,18 +911,74 @@ function buildWorkspaceContextSummary(
         .slice(0, maxOtherItems)
         .join('\n');
 
+      const completedOther =
+        companionMode === 'feierabend'
+          ? p.tasks
+              .filter((t) => t.completed)
+              .slice(0, 3)
+              .map((t) => `- [Task erledigt id="${t.id}"] ${String(t.title || '').trim().slice(0, 80)}`)
+              .join('\n')
+          : '';
+
       return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}"${
         anchorTitles ? `:\n${anchorTitles}` : ''
-      }`;
+      }${completedOther ? `\n${completedOther}` : ''}`;
     })
     .join('\n\n');
+
+  return `${projectLines}${inventorySummaryLine}`;
 }
 
 const APP_FEEDBACK_OFFLINE_REGEX =
   /\b(?:app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|für\s+die\s+app[- ]?werkstatt|app[- ]?werkstatt|app[- ]?idee)\b/i;
 
+const FEIERABEND_TRIGGER_REGEX =
+  /\b(?:feierabend|tagesabschluss)\b/i;
+
+const DRIVE_TRIGGER_REGEX =
+  /\b(?:antriebs?[-\s]?modus|schweinehund|gib\s+mir\s+antrieb|motivier(?:e)?\s+mich)\b/i;
+
+const WORKSHOP_TRIGGER_REGEX =
+  /\b(?:werkstatt[-\s]?modus|zurück\s+in\s+(?:die\s+)?werkstatt|ruhe\s+beenden)\b/i;
+
+const COMPANION_RULE_SAVE_REGEX =
+  /(?:merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|neue\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|merken))/i;
+
+const COMPANION_RULE_DELETE_REGEX =
+  /(?:regel\s+(?:löschen|entfernen|streichen)|(?:lösche|entferne)\s+(?:die\s+)?regel)/i;
+
+const INVENTORY_TRIGGER_REGEX =
+  /(?:^\s*bestand\s*[:\-]|verbraucht\b|aufgebraucht\b|im\s+bestand\b|bestand\s+aktualisieren|bestand\s+löschen)/i;
+
+const GERMAN_NUMBER_WORDS: Record<string, number> = {
+  ein: 1,
+  eine: 1,
+  einen: 1,
+  eins: 1,
+  zwei: 2,
+  drei: 3,
+  vier: 4,
+  fünf: 5,
+  fuenf: 5,
+  sechs: 6,
+  sieben: 7,
+  acht: 8,
+  neun: 9,
+  zehn: 10,
+  elf: 11,
+  zwölf: 12,
+  zwoelf: 12
+};
+
+function parseOfflineNumberToken(token: string): number | null {
+  const clean = token.trim().toLowerCase();
+  if (clean in GERMAN_NUMBER_WORDS) return GERMAN_NUMBER_WORDS[clean];
+  const parsed = Number(clean.replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 const EXPLICIT_OFFLINE_COMMAND_REGEX =
-  /^(?:notiere|erstelle|füge|lege|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|app[- ]?bug|app[- ]?feedback)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
+  /^(?:notiere|erstelle|füge|lege|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|bestand|feierabend|tagesabschluss|mach\s+\d+\s+stunden\s+feierabend|app[- ]?bug|app[- ]?feedback)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|verbraucht|aufgebraucht|feierabend|tagesabschluss|antriebs?[-\s]?modus|werkstatt[-\s]?modus|merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|löschen|entfernen)|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
 
 const PROJECT_STOP_WORDS = new Set([
   'und',
@@ -941,6 +1101,275 @@ export function buildLocalFallbackPlan(
         }
       ]
     };
+  }
+
+  const resolvedBaseProjId =
+    (activeProjects.some((p) => p.id === defaultProjectId) ? defaultProjectId : undefined) ||
+    activeProjects[0]?.id ||
+    defaultProjectId ||
+    brandMeta.defaultProjectId;
+
+  // Begleiter-Regel speichern oder löschen
+  if (COMPANION_RULE_SAVE_REGEX.test(trimmed)) {
+    const cleanedRule = trimmed
+      .replace(
+        /^.*?(?:merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|neue\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|merken))[:\s–-]*/i,
+        ''
+      )
+      .trim();
+    const scope: 'always' | CompanionOperatingMode = /\bfeierabend\b/i.test(trimmed)
+      ? 'feierabend'
+      : /\bantrieb\b/i.test(trimmed)
+        ? 'drive'
+        : /\bwerkstatt\b/i.test(trimmed)
+          ? 'workshop'
+          : 'always';
+    const finalRuleText = cleanedRule || trimmed;
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: 'quick',
+      expectFollowUp: false,
+      spokenFeedback: 'Regel gemerkt.',
+      directAnswer: `Gemerkte Regel gespeichert (${scope}): „${finalRuleText}“`,
+      summary: 'Begleiter-Regel gespeichert.',
+      actions: [
+        {
+          actionType: 'SAVE_COMPANION_RULE',
+          targetProjectId: resolvedBaseProjId,
+          ruleText: finalRuleText,
+          ruleScope: scope,
+          shortCheckableTitle: enforceMaxSixWords(finalRuleText, 'Regel gemerkt'),
+          detailedExplanation: finalRuleText,
+          changeFooterNote: 'Begleiter-Regel',
+          priority: 'Mittel'
+        }
+      ]
+    };
+  }
+
+  if (COMPANION_RULE_DELETE_REGEX.test(trimmed)) {
+    const query = trimmed
+      .replace(/^.*?(?:regel\s+(?:löschen|entfernen|streichen)|(?:lösche|entferne)\s+(?:die\s+)?regel)[:\s–-]*/i, '')
+      .trim();
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: 'quick',
+      expectFollowUp: false,
+      spokenFeedback: 'Regel entfernt.',
+      directAnswer: `Regel wird entfernt: ${query || 'Passende Regel'}`,
+      summary: 'Begleiter-Regel entfernt.',
+      actions: [
+        {
+          actionType: 'DELETE_COMPANION_RULE',
+          targetProjectId: resolvedBaseProjId,
+          ruleQuery: query || trimmed,
+          shortCheckableTitle: enforceMaxSixWords(query || 'Regel gelöscht', 'Regel gelöscht'),
+          detailedExplanation: trimmed,
+          changeFooterNote: 'Begleiter-Regel',
+          priority: 'Mittel'
+        }
+      ]
+    };
+  }
+
+  // Betriebs-Modi: Feierabend / Antrieb / Werkstatt
+  if (FEIERABEND_TRIGGER_REGEX.test(trimmed)) {
+    const hoursMatch = trimmed.match(/(\d+(?:[.,]\d+)?)\s*(?:std\.?|stunden?)/i);
+    const quietHours = hoursMatch ? Math.max(1, Number(hoursMatch[1].replace(',', '.'))) : undefined;
+    const isTomorrowMorning = /\bbis\s+morgen\s*(?:früh|0?7(?::00)?)\b/i.test(trimmed);
+    const quietUntilHour = isTomorrowMorning ? 7 : undefined;
+
+    const doneTasks = activeProjects
+      .flatMap((p) => p.tasks.filter((t) => t.completed).map((t) => `${t.title} (${p.name})`))
+      .slice(0, 4);
+    const openTasks = activeProjects
+      .flatMap((p) => p.tasks.filter((t) => !t.completed).map((t) => `${t.title} (${p.name})`))
+      .slice(0, 4);
+
+    const partA =
+      doneTasks.length > 0
+        ? `(A) Würdigen: Stark gemacht heute – erledigt sind u. a. ${doneTasks.join(', ')}.`
+        : '(A) Würdigen: Du hast heute wieder angepackt – jetzt darfst du die Kelle auch mal aus der Hand legen.';
+    const partB =
+      openTasks.length > 0
+        ? `(B) Bündeln & Abhaken: Offen liegen noch ${openTasks.slice(0, 3).join(', ')}. Was darf davon entspannt auf morgen wandern?`
+        : '(B) Bündeln & Abhaken: Keine offenen Brocken mehr im Weg.';
+    const partC =
+      openTasks.length > 0
+        ? `(C) Anker für morgen: Dein erster Anker für morgen früh: „${openTasks[0]}“. Soll ich den Tagesabschluss als Wissen sichern?`
+        : '(C) Anker für morgen: Morgen früh ganz in Ruhe starten. Soll ich den Abschluss als Wissen sichern?';
+
+    const quietHint = quietHours
+      ? ` Ruhezeit läuft für ${quietHours} Stunden.`
+      : isTomorrowMorning
+        ? ' Ruhezeit läuft bis morgen 07:00 Uhr.'
+        : '';
+
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: 'dialog',
+      expectFollowUp: true,
+      spokenFeedback: `Schönen Feierabend!${quietHint} ${partA}`,
+      directAnswer: `Feierabend-Modus aktiv – erst einmal tief durchatmen.${quietHint}\n\n${partA}\n${partB}\n${partC}`,
+      summary: 'Feierabend-Modus & A/B/C-Tagesabschluss.',
+      actions: [
+        {
+          actionType: 'SET_COMPANION_MODE',
+          targetProjectId: resolvedBaseProjId,
+          companionMode: 'feierabend',
+          ...(quietHours ? { quietHours } : {}),
+          ...(quietUntilHour !== undefined ? { quietUntilHour } : {}),
+          shortCheckableTitle: 'Feierabend-Modus aktiv',
+          detailedExplanation: trimmed,
+          changeFooterNote: 'Betriebs-Modus',
+          priority: 'Mittel'
+        }
+      ]
+    };
+  }
+
+  if (DRIVE_TRIGGER_REGEX.test(trimmed)) {
+    const nextOpen = activeProjects.flatMap((p) =>
+      p.tasks.filter((t) => !t.completed).map((t) => ({ proj: p.name, title: t.title }))
+    )[0];
+    const nudge = nextOpen
+      ? `Wie wär's mit genau einem kleinen Schritt: „${nextOpen.title}“ (${nextOpen.proj}) – nur 5 Minuten reinstarten?`
+      : 'Such dir eine kleine Aufgabe aus und starte einfach 5 Minuten lang.';
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: 'dialog',
+      expectFollowUp: true,
+      spokenFeedback: `Antrieb aktiv. ${nudge}`,
+      directAnswer: `Antriebs-Modus aktiv: ${nudge}`,
+      summary: 'Antriebs-Modus aktiviert.',
+      actions: [
+        {
+          actionType: 'SET_COMPANION_MODE',
+          targetProjectId: resolvedBaseProjId,
+          companionMode: 'drive',
+          shortCheckableTitle: 'Antriebs-Modus aktiv',
+          detailedExplanation: trimmed,
+          changeFooterNote: 'Betriebs-Modus',
+          priority: 'Mittel'
+        }
+      ]
+    };
+  }
+
+  if (WORKSHOP_TRIGGER_REGEX.test(trimmed)) {
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: 'quick',
+      expectFollowUp: false,
+      spokenFeedback: 'Werkstatt-Modus aktiv.',
+      directAnswer: 'Betriebs-Modus wieder auf Werkstatt gesetzt (sachlich & ruhig).',
+      summary: 'Werkstatt-Modus aktiviert.',
+      actions: [
+        {
+          actionType: 'SET_COMPANION_MODE',
+          targetProjectId: resolvedBaseProjId,
+          companionMode: 'workshop',
+          shortCheckableTitle: 'Werkstatt-Modus aktiv',
+          detailedExplanation: trimmed,
+          changeFooterNote: 'Betriebs-Modus',
+          priority: 'Mittel'
+        }
+      ]
+    };
+  }
+
+  // Bestandsverwaltung offline parsen ("Bestand: 15 kg Mehl...", "Zwei Sack Mehl verbraucht")
+  if (INVENTORY_TRIGGER_REGEX.test(trimmed)) {
+    if (/(?:lösche|entferne).*\bbestand\b|\bbestand\b.*(?:löschen|entfernen)/i.test(trimmed)) {
+      const delName = trimmed
+        .replace(/^(?:bitte\s+)?(?:lösche|entferne)\s+(?:den\s+)?(?:bestand|artikel)\s*/i, '')
+        .replace(/\s+(?:aus\s+dem\s+bestand|löschen|entfernen)$/i, '')
+        .trim();
+      return {
+        isQuestion: false,
+        needsClarification: false,
+        detectedMode: 'quick',
+        expectFollowUp: false,
+        spokenFeedback: 'Aus Bestand entfernt.',
+        directAnswer: `Bestandsartikel gelöscht: ${delName || trimmed}`,
+        summary: 'Bestandsartikel gelöscht.',
+        actions: [
+          {
+            actionType: 'DELETE_INVENTORY_ITEM',
+            targetProjectId: resolvedBaseProjId,
+            inventoryName: delName || trimmed,
+            shortCheckableTitle: enforceMaxSixWords(delName || 'Bestand gelöscht', 'Bestand gelöscht'),
+            detailedExplanation: trimmed,
+            changeFooterNote: 'Bestand gelöscht',
+            priority: 'Mittel'
+          }
+        ]
+      };
+    }
+
+    const bodyText = trimmed.replace(/^bestand\s*[:\-]\s*/i, '').trim();
+    const invSegments = bodyText
+      .split(/\s*(?:;|,|\bund\b)\s+/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const invActions: StructuredAiActionPlan[] = [];
+    for (const seg of invSegments) {
+      const isConsume = /\b(?:verbraucht|aufgebraucht|abgezogen|weniger|weg)\b/i.test(seg);
+      const cleanSeg = seg
+        .replace(/\b(?:verbraucht|aufgebraucht|abgezogen|im\s+bestand|noch|sind|haben)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const match = cleanSeg.match(
+        /^(\d+(?:[.,]\d+)?|ein|eine|einen|eins|zwei|drei|vier|fünf|fuenf|sechs|sieben|acht|neun|zehn|elf|zwölf|zwoelf)\s+([a-zA-ZäöüÄÖÜß.]+)?\s*(.+)$/i
+      );
+      if (match) {
+        const num = parseOfflineNumberToken(match[1]) ?? 1;
+        const unitCandidate = (match[2] || '').trim();
+        const knownUnits = /^(kg|g|l|liter|ml|stk\.?|stück|stueck|karton|kartons|box|boxen|sack|säcke|saecke|pack|paket|pakete|dose|dosen|flasche|flaschen)$/i;
+        const hasUnit = knownUnits.test(unitCandidate);
+        const unit = hasUnit ? unitCandidate.replace(/\.$/, '') : 'Stk.';
+        const itemName = hasUnit
+          ? match[3].trim()
+          : `${unitCandidate} ${match[3]}`.trim();
+
+        invActions.push({
+          actionType: 'UPSERT_INVENTORY_ITEM',
+          targetProjectId: resolvedBaseProjId,
+          inventoryName: itemName || cleanSeg,
+          inventoryQuantity: isConsume ? -Math.abs(num) : Math.abs(num),
+          inventoryUnit: unit,
+          inventoryMode: isConsume ? 'delta' : 'set',
+          shortCheckableTitle: enforceMaxSixWords(itemName || cleanSeg, 'Bestand'),
+          detailedExplanation: seg,
+          quantityOrMeasure: `${isConsume ? '-' : ''}${num} ${unit}`,
+          changeFooterNote: isConsume ? 'Bestand abgebucht' : 'Bestand gesetzt',
+          priority: 'Mittel'
+        });
+      }
+    }
+
+    if (invActions.length > 0) {
+      return {
+        isQuestion: false,
+        needsClarification: false,
+        detectedMode: invActions.length > 1 ? 'collect' : 'quick',
+        expectFollowUp: invActions.length > 1,
+        spokenFeedback:
+          invActions.length > 1
+            ? `${invActions.length} Bestände aktualisiert.`
+            : 'Bestand aktualisiert.',
+        directAnswer: `${invActions.length} Bestandsartikel aktualisiert.`,
+        summary: `${invActions.length} Bestandsaktion(en).`,
+        actions: invActions
+      };
+    }
   }
 
   // Rückfrage-Schutz bei neutralen / mehrdeutigen Begriffen ohne Projektkontext
@@ -1110,6 +1539,9 @@ export async function routeVoiceCommand(
     hintMode?: VoiceInteractionMode;
     previousMode?: VoiceInteractionMode | null;
     thinkingDepth?: ThinkingDepth;
+    inventoryItems?: InventoryItem[];
+    companionRules?: CompanionRule[];
+    companionMode?: CompanionOperatingMode;
   }
 ): Promise<{
   plan: StructuredAiResponse;
@@ -1163,6 +1595,27 @@ export async function routeVoiceCommand(
         ? 'Antworte strukturiert, motivierend und halte den Fokus des Nutzers auf den nächsten greifbaren Schritt.'
         : 'Antworte als sachlicher, erfahrener technischer Projekt-Partner.';
 
+  const activeOperatingMode: CompanionOperatingMode = FEIERABEND_TRIGGER_REGEX.test(rawText)
+    ? 'feierabend'
+    : DRIVE_TRIGGER_REGEX.test(rawText)
+      ? 'drive'
+      : WORKSHOP_TRIGGER_REGEX.test(rawText)
+        ? 'workshop'
+        : options?.companionMode || prefs.companionMode || 'workshop';
+
+  const modePromptBlock = COMPANION_MODE_PROMPTS[activeOperatingMode];
+
+  const allRules = options?.companionRules ?? loadCompanionRules();
+  const activeCompanionRules = allRules.filter(
+    (r) => r.enabled && (r.scope === 'always' || r.scope === activeOperatingMode)
+  );
+  const rulesSection =
+    activeCompanionRules.length > 0
+      ? `\nPERSÖNLICHE BEGLEITER-REGELN DES NUTZERS (strikt beachten):\n${activeCompanionRules
+          .map((r) => `- [${r.scope}] ${r.text}`)
+          .join('\n')}`
+      : '';
+
   const adhdInstruction =
     prefs.adhdMasterEnabled && prefs.adhdTwoMinuteStarter
       ? 'ADHS-STARTHILFE AKTIV: Wenn du einen neuen Task (ADD_TASK) anlegst oder Aufgaben besprichst, füge in "detailedExplanation" immer eine Zeile "Erster 2-Minuten-Handgriff: [konkreter sofort machbarer erster Handgriff]" hinzu.'
@@ -1184,14 +1637,15 @@ Setze stattdessen STRIKT:
 und stelle in "spokenFeedback" und "directAnswer" eine kurze, präzise Rückfrage nach dem gewünschten Projekt.`
       : BRAND_CONFIG.systemPromptProjectContext;
 
-  const dynamicSystemPrompt = `Du bist der autonome System-Agent von ${brandMeta.appName}.
-Verwende KEINE Emojis. ${toneInstruction}
-${adhdInstruction}
+  const dynamicSystemPrompt = `Du bist Gisela, der autonome System-Begleiter von ${brandMeta.appName}.
+Verwende KEINE Emojis. ${activeOperatingMode === 'feierabend' ? '' : toneInstruction}
+${modePromptBlock}
+${adhdInstruction}${rulesSection}
 
 ${projectContextPrompt}
 
 REGELN:
-- Du hast vollen Lese- UND Verwaltungszugriff auf alle Projekte, Tasks, Einkäufe und Wissenseinträge (Abläufe & Infos) im Kontext.
+- Du hast vollen Lese- UND Verwaltungszugriff auf alle Projekte, Tasks, Einkäufe, Bestände (Lager) und Wissenseinträge (Abläufe & Infos) im Kontext.
 - VERWALTUNG & LÖSCHEN PER SPRACHE:
   • "DELETE_CART_ITEM": Löscht gezielt einen Einkaufsartikel (nutze "targetItemId" aus DATENBESTAND oder den Artikelnamen in "shortCheckableTitle", auch zur Beseitigung von Sprach-Fehleinträgen).
   • "CLEAR_BOUGHT_CART_ITEMS": Entfernt erledigte/abgehakte Einkaufsartikel. WICHTIG: Bei Sammel-Löschung IMMER zuerst kurz rückfragen ("needsClarification": true, "requiresConfirmation": true, "expectFollowUp": true, z. B. "Soll ich alle abgehakten Artikel wirklich leeren?"), AUSSER der Nutzer hat im aktuellen Satz gerade ausdrücklich bestätigt (dann "confirmed": true).
@@ -1199,6 +1653,13 @@ REGELN:
   • "CHECK_OFF_TASK": Hakt eine bestehende Aufgabe ab (nutze "targetItemId" falls sichtbar).
   • "MOVE_TASK": Verschiebt eine Aufgabe in ein anderes Projekt (setze "targetItemId", Quellprojekt in "targetProjectId", Zielprojekt in "destinationProjectId").
   • "UPDATE_TASK": Ändert Titel, Priorität, Dauer oder Status ("completed") einer bestehenden Aufgabe (nutze "targetItemId").
+- BESTANDSVERWALTUNG ("UPSERT_INVENTORY_ITEM" / "DELETE_INVENTORY_ITEM"):
+  • "UPSERT_INVENTORY_ITEM": Erfasst oder ändert Lagerbestände (setze "inventoryName", "inventoryQuantity", "inventoryUnit", "inventoryMode": "set" oder "delta", optional "inventoryMinQuantity", "inventoryCategory", "inventoryNotes", "targetProjectId"). Bei Verbrauch ("Zwei Sack Mehl verbraucht") nutze "inventoryMode": "delta" mit negativer Zahl (z. B. -2) und vorhandener "targetItemId" aus BESTAND!
+  • "DELETE_INVENTORY_ITEM": Entfernt einen Bestandsartikel per "targetItemId" oder "inventoryName".
+- BETRIEBS-MODUS & GEMERKTE REGELN:
+  • "SET_COMPANION_MODE": Schaltet zwischen "workshop" (Werkstatt), "drive" (Antrieb) und "feierabend" (Feierabend) über "companionMode". Bei Sätzen wie "Mach 10 Stunden Feierabend" setze zusätzlich "quietHours": 10; bei "Feierabend bis morgen früh" setze "quietUntilHour": 7. Bei Feierabend/Tagesabschluss gib direkt im selben Zug die warme A/B/C-Tagesabschluss-Antwort!
+  • "SAVE_COMPANION_RULE": Speichert eine selbst-anpassbare Regel für dich ("ruleText" und "ruleScope": "always" | "workshop" | "drive" | "feierabend"), wenn der Nutzer z. B. sagt "Merk dir als Regel: ...".
+  • "DELETE_COMPANION_RULE": Löscht eine gemerkte Regel über "targetItemId" oder "ruleQuery".
 - APP-WERKSTATT & BUG-LOG ("LOG_APP_FEEDBACK"):
   • Sobald der Nutzer sagt "App-Bug...", "App-Feedback...", "Fehler in der App...", "Für die App-Werkstatt..." oder "App-Idee...", lege NIEMALS eine normale Aufgabe ("ADD_TASK") in Smart Home oder anderen Projekten an!
   • Nutze stattdessen STRIKT "actionType": "LOG_APP_FEEDBACK" mit "feedbackCategory" ("bug" | "idea" | "ux"), kurzem "shortCheckableTitle" und genauer Beschreibung in "detailedExplanation" und quittiere kurz.
@@ -1212,8 +1673,15 @@ REGELN:
 
   if (cleanKey) {
     try {
+      const effectiveInventory = options?.inventoryItems ?? loadInventoryItems();
       const workspaceContext = allProjects
-        ? buildWorkspaceContextSummary(allProjects, defaultProjectId, thinkingDepth)
+        ? buildWorkspaceContextSummary(
+            allProjects,
+            defaultProjectId,
+            thinkingDepth,
+            effectiveInventory,
+            activeOperatingMode
+          )
         : '';
       const historyLimit = thinkingDepth === 'blitz' ? 3 : thinkingDepth === 'deep' ? 8 : 6;
       const historyClipChars = thinkingDepth === 'blitz' ? 160 : thinkingDepth === 'deep' ? 450 : 300;

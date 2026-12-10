@@ -10,9 +10,12 @@ import {
   Attachment,
   BanditUserPreferences,
   CartItem,
+  CompanionOperatingMode,
+  CompanionRule,
   DayBlockId,
   DomainType,
   ForemanProposal,
+  InventoryItem,
   KnowledgeItem,
   KnowledgeKind,
   OfflineAudioMemo,
@@ -71,6 +74,12 @@ import {
   loadAppFeedbackLog,
   loadAppFeedbackLogAsync,
   saveAppFeedbackLog,
+  loadInventoryItems,
+  loadInventoryItemsAsync,
+  saveInventoryItems,
+  loadCompanionRules,
+  loadCompanionRulesAsync,
+  saveCompanionRules,
   STORAGE_KEYS
 } from './services/storage';
 import {
@@ -82,6 +91,10 @@ import {
   stopAllSpeech,
   StructuredAiResponse
 } from './services/aiRouter';
+import {
+  findBestInventoryMatch,
+  upsertInventoryByName
+} from './services/inventoryManager';
 import { buildProcurementCheck } from './plugins/procurementCheck';
 import { RealityCheckModal, SelfCheckModal } from './plugins/mindfulChecks';
 import { Flip7CoverView } from './core/Flip7CoverView';
@@ -332,10 +345,17 @@ export default function App() {
     loadSmartHomeSwitches
   );
   const [appFeedbackLog, setAppFeedbackLog] = useState<AppFeedbackEntry[]>(loadAppFeedbackLog);
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(loadInventoryItems);
+  const [companionRules, setCompanionRules] = useState<CompanionRule[]>(loadCompanionRules);
   const stateRef = useRef<AppStateSnapshot>(state);
   stateRef.current = state;
   const appFeedbackLogRef = useRef<AppFeedbackEntry[]>(appFeedbackLog);
   appFeedbackLogRef.current = appFeedbackLog;
+  const inventoryItemsRef = useRef<InventoryItem[]>(inventoryItems);
+  inventoryItemsRef.current = inventoryItems;
+  const companionRulesRef = useRef<CompanionRule[]>(companionRules);
+  companionRulesRef.current = companionRules;
+  const feierabendAutoTriggeredDateRef = useRef<string>('');
   const actionUndoRegistryRef = useRef<Map<string, () => void>>(new Map());
   const pendingBulkClearRef = useRef<{
     projectId?: string;
@@ -353,6 +373,42 @@ export default function App() {
       void saveUserPrefs(next);
       return next;
     });
+  };
+
+  const handleUpdateInventoryItems = (next: InventoryItem[]) => {
+    inventoryItemsRef.current = next;
+    setInventoryItems(next);
+    void saveInventoryItems(next);
+  };
+
+  const handleUpdateCompanionRules = (next: CompanionRule[]) => {
+    companionRulesRef.current = next;
+    setCompanionRules(next);
+    void saveCompanionRules(next);
+  };
+
+  const handleChangeCompanionMode = (mode: CompanionOperatingMode) => {
+    handleUpdatePrefs({ companionMode: mode });
+    notify(
+      mode === 'feierabend'
+        ? 'Feierabend-Modus aktiv.'
+        : mode === 'drive'
+          ? 'Antriebs-Modus aktiv.'
+          : 'Werkstatt-Modus aktiv.'
+    );
+  };
+
+  const handleSetQuietUntilIso = (iso: string) => {
+    handleUpdatePrefs({ quietUntilIso: iso });
+    if (!iso) {
+      notify('Ruhezeit beendet.');
+      return;
+    }
+    const dt = new Date(iso);
+    const label = !Number.isNaN(dt.getTime())
+      ? dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+      : '';
+    notify(label ? `Ruhezeit aktiv bis ${label} Uhr.` : 'Ruhezeit aktiviert.');
   };
 
   const aiVoiceSettings: AiVoiceSettings = state.aiVoiceSettings || DEFAULT_AI_VOICE_SETTINGS;
@@ -540,9 +596,39 @@ export default function App() {
     shoulderTapQuietStart: prefs.shoulderTapQuietStart || '22:00',
     shoulderTapQuietEnd: prefs.shoulderTapQuietEnd || '08:00',
     shoulderTapTone: prefs.shoulderTapTone || 'calm',
+    quietUntilIso: prefs.quietUntilIso || '',
+    onQuietExpired: () => {
+      handleUpdatePrefs({ quietUntilIso: '' });
+    },
     hydrated,
     onMarkReminderFired: handleMarkReminderFired
   });
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const autoTime = (prefs.feierabendAutoTime || '').trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(autoTime)) return;
+
+    const checkAutoFeierabend = () => {
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+        now.getDate()
+      ).padStart(2, '0')}`;
+      if (feierabendAutoTriggeredDateRef.current === todayKey) return;
+      const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
+        now.getMinutes()
+      ).padStart(2, '0')}`;
+      if (nowHHMM >= autoTime && prefs.companionMode !== 'feierabend') {
+        feierabendAutoTriggeredDateRef.current = todayKey;
+        handleUpdatePrefs({ companionMode: 'feierabend' });
+        notify('Feierabend-Modus automatisch aktiviert.');
+      }
+    };
+
+    checkAutoFeierabend();
+    const timer = window.setInterval(checkAutoFeierabend, 30000);
+    return () => window.clearInterval(timer);
+  }, [hydrated, prefs.feierabendAutoTime, prefs.companionMode]);
 
   useEffect(() => {
     document.documentElement.dataset.density = prefs.uiDensity || 'standard';
@@ -632,7 +718,9 @@ export default function App() {
         loadedDismissedIds,
         loadedAudioMemos,
         loadedSmartSwitches,
-        loadedFeedbackLog
+        loadedFeedbackLog,
+        loadedInventoryItems,
+        loadedCompanionRules
       ] = await Promise.all([
         loadIdbItem<Record<string, PhotoMeasurePin[]>>(STORAGE_KEYS.PHOTO_PINS, {}),
         loadUserPrefsAsync(),
@@ -641,6 +729,8 @@ export default function App() {
         loadOfflineAudioMemosAsync(),
         loadSmartHomeSwitchesAsync(),
         loadAppFeedbackLogAsync(),
+        loadInventoryItemsAsync(),
+        loadCompanionRulesAsync(),
         loadIdbItem(STORAGE_KEYS.CLOUD_SYNC, DEFAULT_CLOUD_CONFIG),
         loadIdbItem(STORAGE_KEYS.AUDIT_SETTINGS, { weeklyAutoAuditEnabled: true, lastRunIso: null }),
         loadIdbItem(STORAGE_KEYS.BLUEPRINTS, [])
@@ -670,6 +760,10 @@ export default function App() {
         setOfflineAudioMemos(loadedAudioMemos);
         setSmartHomeSwitches(loadedSmartSwitches);
         setAppFeedbackLog(loadedFeedbackLog);
+        inventoryItemsRef.current = loadedInventoryItems;
+        setInventoryItems(loadedInventoryItems);
+        companionRulesRef.current = loadedCompanionRules;
+        setCompanionRules(loadedCompanionRules);
       }
 
       // 2. Load persisted app state & unified AI/Voice settings
@@ -770,15 +864,33 @@ export default function App() {
         setAppFeedbackLog(detail);
       }
     };
+    const onInventoryUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (Array.isArray(detail)) {
+        inventoryItemsRef.current = detail;
+        setInventoryItems(detail);
+      }
+    };
+    const onRulesUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (Array.isArray(detail)) {
+        companionRulesRef.current = detail;
+        setCompanionRules(detail);
+      }
+    };
     window.addEventListener('banditos:foreman-proposals-updated', onProposalsUpdated);
     window.addEventListener('banditos:dismissed-thinker-updated', onDismissedUpdated);
     window.addEventListener('banditos:offline-audio-memos-updated', onOfflineAudioUpdated);
     window.addEventListener('banditos:app-feedback-updated', onFeedbackUpdated);
+    window.addEventListener('banditos:inventory-items-updated', onInventoryUpdated);
+    window.addEventListener('banditos:companion-rules-updated', onRulesUpdated);
     return () => {
       window.removeEventListener('banditos:foreman-proposals-updated', onProposalsUpdated);
       window.removeEventListener('banditos:dismissed-thinker-updated', onDismissedUpdated);
       window.removeEventListener('banditos:offline-audio-memos-updated', onOfflineAudioUpdated);
       window.removeEventListener('banditos:app-feedback-updated', onFeedbackUpdated);
+      window.removeEventListener('banditos:inventory-items-updated', onInventoryUpdated);
+      window.removeEventListener('banditos:companion-rules-updated', onRulesUpdated);
     };
   }, []);
 
@@ -1149,6 +1261,39 @@ export default function App() {
       ...p,
       cart: p.cart.filter((c) => c.id !== cartId)
     }));
+  };
+
+  const handleClearBoughtCartItems = (targets: Array<{ projectId: string; cartId: string }>) => {
+    if (targets.length === 0) return;
+    const byProject = new Map<string, Set<string>>();
+    for (const t of targets) {
+      const set = byProject.get(t.projectId) || new Set<string>();
+      set.add(t.cartId);
+      byProject.set(t.projectId, set);
+    }
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => {
+        const removeIds = byProject.get(p.id);
+        if (!removeIds) return p;
+        return {
+          ...p,
+          cart: p.cart.filter((c) => !removeIds.has(c.id))
+        };
+      })
+    }));
+  };
+
+  const handleRestoreCartItems = (projId: string, itemsToRestore: CartItem[]) => {
+    if (itemsToRestore.length === 0) return;
+    updateProject(projId, (p) => {
+      const existingIds = new Set(p.cart.map((c) => c.id));
+      const uniqueRestore = itemsToRestore.filter((it) => !existingIds.has(it.id));
+      return {
+        ...p,
+        cart: [...uniqueRestore, ...p.cart]
+      };
+    });
   };
 
   const handleAddCartItems = (
@@ -2103,6 +2248,257 @@ export default function App() {
           return;
         }
 
+        if (actionType === 'UPSERT_INVENTORY_ITEM') {
+          const prevInventorySnapshot = [...inventoryItemsRef.current];
+          const rawName = (act.inventoryName || act.shortCheckableTitle || rawText).trim();
+          const invMode = act.inventoryMode === 'delta' ? 'delta' : 'set';
+          const rawQty =
+            typeof act.inventoryQuantity === 'number' && Number.isFinite(act.inventoryQuantity)
+              ? act.inventoryQuantity
+              : 1;
+          const existingMatch = findBestInventoryMatch(prevInventorySnapshot, {
+            id: act.targetItemId,
+            name: rawName,
+            preferredProjectId: target.id
+          });
+          const resolvedProjectId =
+            invMode === 'delta' && existingMatch ? existingMatch.projectId : target.id;
+          const upsertRes = upsertInventoryByName(prevInventorySnapshot, {
+            id: existingMatch?.id,
+            name: existingMatch?.name || rawName,
+            quantity: rawQty,
+            unit: act.inventoryUnit,
+            mode: invMode,
+            minQuantity: act.inventoryMinQuantity,
+            projectId: resolvedProjectId,
+            category: act.inventoryCategory,
+            notes: act.inventoryNotes
+          });
+          handleUpdateInventoryItems(upsertRes.nextItems);
+
+          const undoFn = () => {
+            handleUpdateInventoryItems(prevInventorySnapshot);
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `Bestand „${upsertRes.item.name}“: ${upsertRes.item.quantity} ${upsertRes.item.unit}`,
+            undo: undoFn
+          };
+
+          const matchedProj =
+            nextProjects.find((p) => p.id === upsertRes.item.projectId) || target;
+          executedActions.push({
+            actionId,
+            actionType: 'UPSERT_INVENTORY_ITEM',
+            targetProjectId: matchedProj.id,
+            targetProjectName: matchedProj.name,
+            targetSubTab: 'inventory',
+            targetItemId: upsertRes.item.id,
+            shortCheckableTitle: enforceMaxSixWords(
+              `${upsertRes.item.name} (${upsertRes.item.quantity} ${upsertRes.item.unit})`,
+              upsertRes.item.name
+            ),
+            detailedExplanation: act.detailedExplanation || rawText,
+            quantityOrMeasure: `${upsertRes.item.quantity} ${upsertRes.item.unit}`,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'DELETE_INVENTORY_ITEM') {
+          const prevInventorySnapshot = [...inventoryItemsRef.current];
+          const queryName = (act.inventoryName || act.shortCheckableTitle || rawText).trim();
+          const match = findBestInventoryMatch(prevInventorySnapshot, {
+            id: act.targetItemId,
+            name: queryName,
+            preferredProjectId: target.id
+          });
+          if (!match) {
+            overrideReplyText = 'Diesen Artikel habe ich im Bestand nicht gefunden.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          handleUpdateInventoryItems(
+            prevInventorySnapshot.filter((it) => it.id !== match.id)
+          );
+          const undoFn = () => {
+            handleUpdateInventoryItems(prevInventorySnapshot);
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `Bestand „${match.name}“ gelöscht`,
+            undo: undoFn
+          };
+
+          const matchedProj = nextProjects.find((p) => p.id === match.projectId) || target;
+          executedActions.push({
+            actionId,
+            actionType: 'DELETE_INVENTORY_ITEM',
+            targetProjectId: matchedProj.id,
+            targetProjectName: matchedProj.name,
+            targetSubTab: 'inventory',
+            targetItemId: match.id,
+            shortCheckableTitle: enforceMaxSixWords(
+              `Gelöscht: ${match.name}`,
+              'Bestand gelöscht'
+            ),
+            detailedExplanation: act.detailedExplanation || rawText,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'SET_COMPANION_MODE') {
+          const nextMode: CompanionOperatingMode =
+            act.companionMode === 'drive' || act.companionMode === 'feierabend'
+              ? act.companionMode
+              : 'workshop';
+          let nextQuietIso: string | undefined;
+          if (typeof act.quietHours === 'number' && Number.isFinite(act.quietHours) && act.quietHours > 0) {
+            nextQuietIso = new Date(Date.now() + act.quietHours * 3600_000).toISOString();
+          } else if (
+            typeof act.quietUntilHour === 'number' &&
+            Number.isFinite(act.quietUntilHour) &&
+            act.quietUntilHour >= 0 &&
+            act.quietUntilHour <= 23
+          ) {
+            const targetDt = new Date();
+            if (targetDt.getHours() >= act.quietUntilHour) {
+              targetDt.setDate(targetDt.getDate() + 1);
+            }
+            targetDt.setHours(Math.floor(act.quietUntilHour), 0, 0, 0);
+            nextQuietIso = targetDt.toISOString();
+          }
+
+          const prevSnapshot = {
+            companionMode: prefs.companionMode || ('workshop' as CompanionOperatingMode),
+            quietUntilIso: prefs.quietUntilIso || ''
+          };
+          handleUpdatePrefs({
+            companionMode: nextMode,
+            ...(nextQuietIso !== undefined ? { quietUntilIso: nextQuietIso } : {})
+          });
+
+          const undoFn = () => {
+            handleUpdatePrefs(prevSnapshot);
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          const modeLabel =
+            nextMode === 'feierabend'
+              ? 'Feierabend'
+              : nextMode === 'drive'
+                ? 'Antrieb'
+                : 'Werkstatt';
+          latestUndoToast = {
+            message: `Modus „${modeLabel}“ aktiviert`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'SET_COMPANION_MODE',
+            targetProjectId: target.id,
+            targetProjectName: 'Begleiter',
+            targetSubTab: 'companion',
+            targetItemId: `mode-${nextMode}`,
+            shortCheckableTitle: `Modus: ${modeLabel}`,
+            detailedExplanation: act.detailedExplanation || rawText,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'SAVE_COMPANION_RULE') {
+          const prevRules = [...companionRulesRef.current];
+          const cleanRuleText = (
+            act.ruleText ||
+            act.detailedExplanation ||
+            act.shortCheckableTitle ||
+            rawText
+          ).trim();
+          const ruleScope: CompanionRule['scope'] =
+            act.ruleScope === 'workshop' ||
+            act.ruleScope === 'drive' ||
+            act.ruleScope === 'feierabend'
+              ? act.ruleScope
+              : 'always';
+          const newRule: CompanionRule = {
+            id: `rule-${Date.now()}-${idx}`,
+            text: cleanRuleText,
+            scope: ruleScope,
+            enabled: true,
+            createdAt: nowIso
+          };
+          handleUpdateCompanionRules([newRule, ...prevRules]);
+          const undoFn = () => {
+            handleUpdateCompanionRules(prevRules);
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `Regel gemerkt`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'SAVE_COMPANION_RULE',
+            targetProjectId: target.id,
+            targetProjectName: 'Begleiter-Regel',
+            targetSubTab: 'companion',
+            targetItemId: newRule.id,
+            shortCheckableTitle: enforceMaxSixWords(cleanRuleText, 'Regel gemerkt'),
+            detailedExplanation: cleanRuleText,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'DELETE_COMPANION_RULE') {
+          const prevRules = [...companionRulesRef.current];
+          const query = (act.ruleQuery || act.shortCheckableTitle || rawText)
+            .toLowerCase()
+            .trim();
+          const matchedRule =
+            (act.targetItemId && prevRules.find((r) => r.id === act.targetItemId)) ||
+            prevRules.find((r) => r.text.toLowerCase().includes(query)) ||
+            prevRules.find((r) => query.includes(r.text.toLowerCase()));
+          if (!matchedRule) {
+            overrideReplyText = 'Keine passende Begleiter-Regel zum Löschen gefunden.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          handleUpdateCompanionRules(prevRules.filter((r) => r.id !== matchedRule.id));
+          const undoFn = () => {
+            handleUpdateCompanionRules(prevRules);
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `Regel gelöscht`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'DELETE_COMPANION_RULE',
+            targetProjectId: target.id,
+            targetProjectName: 'Begleiter-Regel',
+            targetSubTab: 'companion',
+            targetItemId: matchedRule.id,
+            shortCheckableTitle: enforceMaxSixWords(
+              `Gelöscht: ${matchedRule.text}`,
+              'Regel gelöscht'
+            ),
+            detailedExplanation: matchedRule.text,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
         if (actionType === 'DELETE_CART_ITEM') {
           const match = findBestItemMatch(
             nextProjects,
@@ -2862,10 +3258,26 @@ export default function App() {
       /^(?:bitte\s+)?(?:öffne|oeffne|zeige?|mach(?:e)?(?:\s+mal)?\s+auf|gehe?\s+zu|starte)\s+/.test(
         normalizedNav
       ) ||
-      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
+      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
         normalizedNav
       );
     if (!isExplicitOpen) return null;
+
+    if (/\b(?:bestandsverwaltung|bestand|lager)\b/.test(normalizedNav)) {
+      setIsBackoffice(false);
+      setFloatingCartOpen(false);
+      setAppDeckState('inventory');
+      setVoiceModalOpen(false);
+      notify('Bestandsverwaltung geöffnet.');
+      return {
+        replyText: 'Ich habe die Bestandsverwaltung für dich geöffnet.',
+        spokenText: 'Bestandsverwaltung ist geöffnet.',
+        needsClarification: false,
+        expectFollowUp: false,
+        engine: 'Lokal (Navigation)',
+        actions: []
+      };
+    }
 
     if (/\b(?:app[\s-]?deck|apps)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
@@ -2959,7 +3371,10 @@ export default function App() {
         settings: effectiveRequestSettings,
         hintMode: options?.hintMode,
         previousMode: options?.previousMode,
-        thinkingDepth: options?.thinkingDepth
+        thinkingDepth: options?.thinkingDepth,
+        inventoryItems: inventoryItemsRef.current,
+        companionRules: companionRulesRef.current,
+        companionMode: prefs.companionMode || 'workshop'
       }
     );
 
@@ -3026,7 +3441,15 @@ export default function App() {
     setState((prev) => {
       const log = prev.aiLogs.find((l) => l.id === logId);
       const act = log?.actions.find((a) => a.actionId === actionId);
-      if (!act || act.undone || act.targetSubTab === 'feedback') return prev;
+      if (
+        !act ||
+        act.undone ||
+        act.targetSubTab === 'feedback' ||
+        act.targetSubTab === 'inventory' ||
+        act.targetSubTab === 'companion'
+      ) {
+        return prev;
+      }
       const subTab = (
         act.targetSubTab === 'explanations' || act.targetSubTab === 'infos'
           ? 'knowledge'
@@ -3191,6 +3614,17 @@ export default function App() {
       setIsBackoffice(true);
       return;
     }
+    if (act.targetSubTab === 'inventory') {
+      setIsBackoffice(false);
+      setFloatingCartOpen(false);
+      setAppDeckState('inventory');
+      return;
+    }
+    if (act.targetSubTab === 'companion') {
+      setZentraleSection('ai');
+      setIsBackoffice(true);
+      return;
+    }
     const targetProj = state.projects.find((p) => p.id === act.targetProjectId);
     if (!targetProj) return;
     setIsBackoffice(false);
@@ -3254,6 +3688,8 @@ export default function App() {
           offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
           companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
           companionQuickChipsEnabled={prefs.companionQuickChipsEnabled !== false}
+          feierabendQuickChipEnabled={prefs.feierabendQuickChipEnabled !== false}
+          onTriggerFeierabend={() => handleUpdatePrefs({ companionMode: 'feierabend' })}
           activeProjectId={
             activeProject?.id || state.projects[0]?.id || activeBrandMeta.defaultProjectId
           }
@@ -3439,6 +3875,8 @@ export default function App() {
               onAddCartItems={handleAddCartItems}
               onToggleCartItem={handleToggleCartItem}
               onDeleteCartItem={handleDeleteCartItem}
+              onClearBoughtCartItems={handleClearBoughtCartItems}
+              onRestoreCartItems={handleRestoreCartItems}
               onUpdateCartItem={handleUpdateCartItem}
               onMoveCartItem={handleMoveCartItem}
               onMoveKnowledge={handleMoveKnowledge}
@@ -3492,6 +3930,10 @@ export default function App() {
                 setAppFeedbackLog(entries);
                 void saveAppFeedbackLog(entries);
               }}
+              inventoryItems={inventoryItems}
+              onUpdateInventoryItems={handleUpdateInventoryItems}
+              onChangeCompanionMode={handleChangeCompanionMode}
+              onSetQuietUntilIso={handleSetQuietUntilIso}
               onUpdateProject={handleUpdateProject}
               onToggleArchiveProject={(projId) => {
                 const ts = formatNow();
@@ -3633,6 +4075,14 @@ export default function App() {
                 void loadOfflineAudioMemosAsync().then(setOfflineAudioMemos);
                 void loadSmartHomeSwitchesAsync().then(setSmartHomeSwitches);
                 void loadAppFeedbackLogAsync().then(setAppFeedbackLog);
+                void loadInventoryItemsAsync().then((rows) => {
+                  inventoryItemsRef.current = rows;
+                  setInventoryItems(rows);
+                });
+                void loadCompanionRulesAsync().then((rows) => {
+                  companionRulesRef.current = rows;
+                  setCompanionRules(rows);
+                });
                 notify('Backup geladen.');
               }}
               appFeedbackLog={appFeedbackLog}
@@ -3640,6 +4090,8 @@ export default function App() {
                 setAppFeedbackLog(entries);
                 void saveAppFeedbackLog(entries);
               }}
+              companionRules={companionRules}
+              onUpdateCompanionRules={handleUpdateCompanionRules}
               onUploadProjectLogo={async (projId, file) => {
                 const { dataUrl } = await compressImageFile(file);
                 updateProject(projId, (p) => ({
@@ -3833,6 +4285,8 @@ export default function App() {
           highlightedItemId={highlightedItemId}
           onToggleCartItem={handleToggleCartItem}
           onDeleteCartItem={handleDeleteCartItem}
+          onClearBoughtCartItems={handleClearBoughtCartItems}
+          onRestoreCartItems={handleRestoreCartItems}
           onAddCartItems={handleAddCartItems}
           onUpdateCartItem={handleUpdateCartItem}
           onMoveCartItem={handleMoveCartItem}
@@ -3842,7 +4296,7 @@ export default function App() {
             setIsBackoffice(true);
           }}
           onNotify={notify}
-          onRegisterUndo={(action) => notify(action.message)}
+          onRegisterUndo={registerExternalUndo}
           onConfigMissing={(msg) => notify(msg)}
         />
 
@@ -3872,6 +4326,8 @@ export default function App() {
         offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
         companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
         companionQuickChipsEnabled={prefs.companionQuickChipsEnabled !== false}
+        feierabendQuickChipEnabled={prefs.feierabendQuickChipEnabled !== false}
+        onTriggerFeierabend={() => handleUpdatePrefs({ companionMode: 'feierabend' })}
         activeProjectId={
           activeProject?.id || state.projects[0]?.id || activeBrandMeta.defaultProjectId
         }

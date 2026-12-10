@@ -471,6 +471,22 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
 
 ---
 
+## 25d  Paket 3 – Einkaufsliste-Löschen, Bestandsverwaltung (Sprache ↔ Excel-CSV), Betriebs-Modi, Ruhezeit & Begleiter-Regeln
+
+- **Einkaufsliste-Löschen & Sammel-Aufräumen (`CartView.tsx`, `FloatingCartOverlay.tsx`, `FrontWorkspace.tsx`, `App.tsx`):**
+  - Ruhiger Einzel-Löschen-Button (`cart-delete-item-btn`, `min-h-[44px] min-w-[44px]`) direkt an jeder Einkaufsposition in `CartView` & `FloatingCartOverlay` inkl. 4-Sekunden-Rückgängig-Leiste (`z-[47]`).
+  - Bedingte Sammel-Aktion **`Erledigte entfernen (N)`** (`cart-clear-bought-btn`) mit inline 2-Schritt-Bestätigung (*„N erledigte Artikel endgültig entfernen?“*) und atomarer 4s-Wiederherstellung.
+- **Bestandsverwaltung mit Sprache ↔ Excel-CSV-Roundtrip (`types.ts`, `storage.ts`, `src/services/inventoryManager.ts`, `src/core/front/InventoryView.tsx`, `AppDeckView.tsx`, `aiRouter.ts`):**
+  - Neues `InventoryItem`-Datenmodell in IndexedDB (`STORAGE_KEYS.INVENTORY_ITEMS`, lückenlos in `downloadFullBackupV2` & `importFullBackupV2`).
+  - Reines Modul `inventoryManager.ts` für deutschen Excel-CSV-Export (`UTF-8-BOM`, `;`, Dezimalkomma, Spalten `Artikel;Menge;Einheit;Mindestbestand;Projekt;Kategorie;Notiz;ID`), verlustfreien Re-Import/Merge (`parseInventoryCsvImport` inkl. `windows-1252`-Fallback) sowie `upsertInventoryByName` (`set` / `delta`, Clamp `>= 0`).
+  - Neue App-Deck-Kachel `Bestandsverwaltung` (`appdeck-tile-inventory`) mit `InventoryView` (Projekt-Filter, Suche, `-`/`+`-Stepper, Honig-Gold-Badge `Nachbestellen` + 1-Tipp `Auf Einkauf`, CSV-Export/-Import) sowie Sprach-Aktionen `UPSERT_INVENTORY_ITEM` & `DELETE_INVENTORY_ITEM`.
+- **Betriebs-Modi, Ruhezeit-Timer & selbst-anpassbare Begleiter-Regeln (`NavigationDrawer.tsx`, `useReminderEngine.ts`, `brandConfig.ts`, `aiRouter.ts`, `CompanionStageOne.tsx`, `CompanionChatSheet.tsx`, `AiAndVoiceSection.tsx`):**
+  - 3er-Modus-Pille (`drawer-mode-switcher`: `Werkstatt` · `Antrieb` · `Feierabend`) oben im Seitenmenü inkl. Ruhezeit-Auswahl (`10 Std. Ruhe`, `Bis morgen 07:00`, `Ruhe beenden`, Mono-Anzeige in `#E5A93C`) bei aktivem Feierabend.
+  - `useReminderEngine.ts` unterdrückt während `Date.now() < Date.parse(quietUntilIso)` konsequent alle Erinnerungen, Push-Meldungen und Schultertipp-Eskalationen und setzt abgelaufene Ruhezeiten sauber zurück.
+  - Lockerer, warmherziger Feierabend-Charakterwechsel mit A/B/C-Tagesabschluss (inkl. `feierabend-quick-chip` im Begleiter und optionaler `feierabendAutoTime`), Antriebs-Modus mit konkreten Aufgaben-Anstößen sowie persistente `STORAGE_KEYS.COMPANION_RULES` (inkl. Voll-Backup v2, Prompt-Injektion `PERSÖNLICHE BEGLEITER-REGELN DES NUTZERS`, Sprach-Aktionen `SET_COMPANION_MODE` / `SAVE_COMPANION_RULE` / `DELETE_COMPANION_RULE` und zugeklapptem Akkordeon `companion-rules-accordion` in Zentrale Bereich 3; `Station 29`).
+
+---
+
 ## 26  Verpflichtendes Selbst-Check-Protokoll vor jedem Commit
 
 Vor jedem Commit und Push laufen in `nexusflow-pwa` automatisch über `npm run verify` (`scripts/self-check.mjs`) **8 harte Prüfregeln**, ergänzt um die manuelle Diff-Sichtprüfung:

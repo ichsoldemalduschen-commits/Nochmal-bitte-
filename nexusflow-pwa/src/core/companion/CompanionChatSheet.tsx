@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   Minimize2,
+  Moon,
   MoreVertical,
   Trash2,
   Volume2,
@@ -50,6 +51,8 @@ export interface CompanionChatSheetProps {
   organicMotion: boolean;
   messageToolsEnabled: boolean;
   quickChipsEnabled: boolean;
+  feierabendQuickChipEnabled?: boolean;
+  onTriggerFeierabend?: () => void;
   projectColor: string;
   progressPercent: number;
   silenceLineColor: string;
@@ -113,6 +116,8 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   organicMotion,
   messageToolsEnabled,
   quickChipsEnabled,
+  feierabendQuickChipEnabled = true,
+  onTriggerFeierabend,
   projectColor,
   progressPercent,
   silenceLineColor,
@@ -476,23 +481,38 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
               </div>
 
               {/* Quick-Command-Chips nur wenn aktiviert UND der Chat leer ist */}
-              {quickChipsEnabled && quickCommands && quickCommands.length > 0 && (
+              {((quickChipsEnabled && quickCommands && quickCommands.length > 0) ||
+                (feierabendQuickChipEnabled && Boolean(onTriggerFeierabend))) && (
                 <div
                   data-testid="companion-quick-chips"
                   className="w-full flex flex-wrap items-center justify-center gap-2 pt-1"
                 >
-                  {quickCommands.map((cmd, idx) => (
+                  {feierabendQuickChipEnabled && onTriggerFeierabend && (
                     <button
                       type="button"
-                      key={idx}
+                      data-testid="feierabend-quick-chip"
                       disabled={isProcessing}
-                      onClick={() => onSubmitTranscript(cmd)}
-                      className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/[0.06] text-xs font-medium text-[#F1F5F9] flex items-center gap-2 text-left transition active:scale-95 cursor-pointer max-w-full"
+                      onClick={onTriggerFeierabend}
+                      className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 border border-[#E5A93C]/35 text-xs font-bold text-[#E5A93C] flex items-center gap-2 transition active:scale-95 cursor-pointer"
                     >
-                      <Zap className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
-                      <span className="break-words">{cmd}</span>
+                      <Moon className="w-3.5 h-3.5 shrink-0" />
+                      <span>Feierabend</span>
                     </button>
-                  ))}
+                  )}
+                  {quickChipsEnabled &&
+                    quickCommands &&
+                    quickCommands.map((cmd, idx) => (
+                      <button
+                        type="button"
+                        key={idx}
+                        disabled={isProcessing}
+                        onClick={() => onSubmitTranscript(cmd)}
+                        className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/[0.06] text-xs font-medium text-[#F1F5F9] flex items-center gap-2 text-left transition active:scale-95 cursor-pointer max-w-full"
+                      >
+                        <Zap className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                        <span className="break-words">{cmd}</span>
+                      </button>
+                    ))}
                 </div>
               )}
             </div>
@@ -550,6 +570,21 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           )}
           <div ref={scrollEndRef} />
         </div>
+
+        {messages.length > 0 && feierabendQuickChipEnabled && onTriggerFeierabend && (
+          <div className="px-3 pb-1 flex justify-end">
+            <button
+              type="button"
+              data-testid="feierabend-quick-chip"
+              disabled={isProcessing}
+              onClick={onTriggerFeierabend}
+              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 border border-[#E5A93C]/35 text-xs font-bold text-[#E5A93C] flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+            >
+              <Moon className="w-3.5 h-3.5 shrink-0" />
+              <span>Feierabend</span>
+            </button>
+          </div>
+        )}
 
         <CompanionComposer
           offlineAudioBufferEnabled={offlineAudioBufferEnabled}

@@ -9,11 +9,13 @@ import {
   Attachment,
   BanditUserPreferences,
   CartItem,
+  CompanionOperatingMode,
   CustomMeta,
   DayBlockId,
   DomainType,
   EventSalesLog,
   ForemanProposal,
+  InventoryItem,
   KnowledgeItem,
   KnowledgeKind,
   PriorityType,
@@ -140,6 +142,8 @@ interface FrontWorkspaceProps {
   ) => void;
   onToggleCartItem: (projectId: string, cartId: string) => void;
   onDeleteCartItem: (projectId: string, cartId: string) => void;
+  onClearBoughtCartItems?: (items: Array<{ projectId: string; cartId: string }>) => void;
+  onRestoreCartItems?: (projectId: string, items: CartItem[]) => void;
   onUpdateCartItem?: (projectId: string, cartId: string, patch: Partial<CartItem>) => void;
   onMoveCartItem?: (fromProjectId: string, toProjectId: string, cartId: string) => void;
   onMoveKnowledge?: (fromProjectId: string, toProjectId: string, itemId: string) => void;
@@ -166,6 +170,10 @@ interface FrontWorkspaceProps {
   onChangeAppDeckState?: (next: 'closed' | 'home' | AppDeckMiniAppId) => void;
   appFeedbackLog?: AppFeedbackEntry[];
   onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
+  inventoryItems?: InventoryItem[];
+  onUpdateInventoryItems?: (items: InventoryItem[]) => void;
+  onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
+  onSetQuietUntilIso?: (iso: string) => void;
   onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
   onToggleArchiveProject?: (projectId: string) => void;
   onTogglePluginForProject?: (projectId: string, pluginId: string) => void;
@@ -214,6 +222,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onAddCartItems,
   onToggleCartItem,
   onDeleteCartItem,
+  onClearBoughtCartItems,
+  onRestoreCartItems,
   onUpdateCartItem,
   onMoveCartItem,
   onMoveKnowledge,
@@ -244,6 +254,10 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onChangeAppDeckState,
   appFeedbackLog = [],
   onUpdateAppFeedbackLog,
+  inventoryItems = [],
+  onUpdateInventoryItems,
+  onChangeCompanionMode,
+  onSetQuietUntilIso,
   onUpdateProject,
   onToggleArchiveProject,
   onTogglePluginForProject,
@@ -612,11 +626,12 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         </div>
       )}
 
-      {/* 4-SEKUNDEN-RÜCKGÄNGIG-LEISTE (direkt über der unteren Leiste) */}
+      {/* 4-SEKUNDEN-RÜCKGÄNGIG-LEISTE (direkt über der unteren Leiste, auch über schwebendem Einkauf) */}
       {(undoAction || externalUndoAction) && (
         <div
           role="status"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-[420px] min-h-[44px] px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
+          data-testid="undo-toast-bar"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[47] w-[92%] max-w-[420px] min-h-[44px] px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
           style={{
             backgroundColor: '#191C22',
             borderColor: 'rgba(255,255,255,0.08)'
@@ -716,6 +731,16 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         activeTab={activeTab}
         isAppDeckOpen={appDeckState !== 'closed'}
         starterProfile={prefs.starterProfile}
+        companionMode={prefs.companionMode || 'workshop'}
+        quietUntilIso={prefs.quietUntilIso || ''}
+        onChangeCompanionMode={(mode) => {
+          if (onChangeCompanionMode) onChangeCompanionMode(mode);
+          else updatePrefs({ companionMode: mode });
+        }}
+        onSetQuietUntilIso={(iso) => {
+          if (onSetQuietUntilIso) onSetQuietUntilIso(iso);
+          else updatePrefs({ quietUntilIso: iso });
+        }}
         onSelectProjectAndSection={selectProjectAndSection}
         onOpenAppDeck={() => setAppDeckState('home')}
         onClose={() => setDrawerOpen(false)}
@@ -739,6 +764,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           userApiKey={userApiKey}
           onToggleCartItem={onToggleCartItem}
           onDeleteCartItem={onDeleteCartItem}
+          onClearBoughtCartItems={onClearBoughtCartItems}
+          onRestoreCartItems={onRestoreCartItems}
           onAddCartItems={onAddCartItems}
           onUpdateCartItem={onUpdateCartItem}
           onMoveCartItem={onMoveCartItem}
@@ -764,6 +791,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onParkForemanProposal={onParkForemanProposal}
           appFeedbackLog={appFeedbackLog}
           onUpdateAppFeedbackLog={onUpdateAppFeedbackLog || (() => {})}
+          inventoryItems={inventoryItems}
+          onUpdateInventoryItems={onUpdateInventoryItems}
           foremanProposals={allVisibleForemanProposals}
           onAcceptForemanProposal={onAcceptForemanProposal}
           onSnoozeForemanProposal={onSnoozeForemanProposal}
@@ -860,6 +889,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   highlightedItemId={highlightedItemId}
                   onToggleCartItem={onToggleCartItem}
                   onDeleteCartItem={onDeleteCartItem}
+                  onClearBoughtCartItems={onClearBoughtCartItems}
+                  onRestoreCartItems={onRestoreCartItems}
                   onAddCartItems={onAddCartItems}
                   onUpdateCartItem={onUpdateCartItem}
                   onMoveCartItem={onMoveCartItem}

@@ -14,6 +14,27 @@ export type UiDensityMode = 'compact' | 'standard' | 'large';
 export type CartOpenMode = 'floating' | 'tab';
 export type EnergyLevel = 'low' | 'medium' | 'high';
 export type ShoulderTapTone = 'calm' | 'direct';
+export type CompanionOperatingMode = 'workshop' | 'drive' | 'feierabend';
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  minQuantity?: number;
+  projectId: string;
+  category?: string;
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface CompanionRule {
+  id: string;
+  text: string;
+  scope: 'always' | CompanionOperatingMode;
+  enabled: boolean;
+  createdAt: string;
+}
 
 export interface BanditUserPreferences {
   // Schaltbare ADHS-Unterstützung
@@ -62,6 +83,11 @@ export interface BanditUserPreferences {
   byokStarterToolsEnabled?: boolean;
   // Paket 1: 3-Stufen-Denktiefe
   defaultThinkingDepth?: ThinkingDepth;
+  // Paket 3: Betriebs-Modi, Ruhezeit-Timer & Feierabend
+  companionMode?: CompanionOperatingMode;
+  quietUntilIso?: string;
+  feierabendAutoTime?: string;
+  feierabendQuickChipEnabled?: boolean;
   quickCommands: string[];
   activeFocusTaskId: string | null;
   activeFocusTaskTitle: string | null;
@@ -222,14 +248,27 @@ export type AiActionType =
   | 'DELETE_TASK'
   | 'MOVE_TASK'
   | 'UPDATE_TASK'
-  | 'LOG_APP_FEEDBACK';
+  | 'LOG_APP_FEEDBACK'
+  | 'UPSERT_INVENTORY_ITEM'
+  | 'DELETE_INVENTORY_ITEM'
+  | 'SET_COMPANION_MODE'
+  | 'SAVE_COMPANION_RULE'
+  | 'DELETE_COMPANION_RULE';
 
 export interface AiExecutedAction {
   actionId: string;
   actionType: AiActionType;
   targetProjectId: string;
   targetProjectName?: string;
-  targetSubTab: 'tasks' | 'cart' | 'knowledge' | 'explanations' | 'infos' | 'feedback';
+  targetSubTab:
+    | 'tasks'
+    | 'cart'
+    | 'knowledge'
+    | 'explanations'
+    | 'infos'
+    | 'feedback'
+    | 'inventory'
+    | 'companion';
   targetItemId: string;
   shortCheckableTitle: string;
   detailedExplanation: string;
@@ -418,6 +457,8 @@ export interface FullBackupV2 {
   haccpLogs?: HaccpLogEntry[];
   smartHomeSwitches?: SmartHomeSwitchItem[];
   appFeedbackLog?: AppFeedbackEntry[];
+  inventoryItems?: InventoryItem[];
+  companionRules?: CompanionRule[];
   pizzaCatalog: PizzaCatalogItem[];
   posSlots: PosPizzaSlot[];
   doughCalcDefaults: DoughCalcDefaults;
