@@ -200,7 +200,7 @@ export function setTtsEnabled(enabled: boolean): void {
   saveIdbItem(STORAGE_KEYS.TTS_ENABLED, enabled);
 }
 
-export interface StructuredAiActionPlan {
+interface StructuredAiActionPlan {
   actionType: AiActionType;
   knowledgeKind?: KnowledgeKind;
   targetProjectId: string;
@@ -266,8 +266,6 @@ export interface ChatTurnHistory {
   text: string;
 }
 
-export const DEMO_VOICE_COMMANDS: Array<{ id: string; label: string; text: string }> = [];
-
 export const enforceMaxSixWords = (str: string, fallback = 'Neuer Eintrag'): string => {
   if (!str || typeof str !== 'string') return fallback;
   const words = str.trim().replace(/\s+/g, ' ').split(' ');
@@ -330,8 +328,8 @@ export function resolveEffectiveThinkingDepth(
 } {
   const preferredModelMode = settings?.preferredModelMode ?? getPreferredModelMode();
 
-  // 1. Explizit gewählte Denktiefe hat strikt Vorrang — niemals durch alte activeAiMode/preferredModelMode-Reste überschreiben!
-  if (requestedDepth === 'blitz' || requestedDepth === 'standard' || requestedDepth === 'deep') {
+  // 1. Expliziter Einzel-Override auf Blitz oder Tief hat strikt Vorrang
+  if (requestedDepth === 'blitz' || requestedDepth === 'deep') {
     return {
       thinkingDepth: requestedDepth,
       effectiveMode: requestedDepth === 'deep' ? 'research' : 'flash',
@@ -350,9 +348,9 @@ export function resolveEffectiveThinkingDepth(
     };
   }
 
-  // 3. Fallback auf gespeicherte Default-Denktiefe aus User-Prefs
+  // 3. Gespeicherte nicht-Standard-Denktiefe aus User-Prefs (Blitz / Tief) greift direkt
   const savedDepth = prefs?.defaultThinkingDepth;
-  if (savedDepth === 'blitz' || savedDepth === 'standard' || savedDepth === 'deep') {
+  if (savedDepth === 'blitz' || savedDepth === 'deep') {
     return {
       thinkingDepth: savedDepth,
       effectiveMode: savedDepth === 'deep' ? 'research' : 'flash',
@@ -361,6 +359,7 @@ export function resolveEffectiveThinkingDepth(
     };
   }
 
+  // 4. Bei Standard-Denktiefe wirkt der Experten-Modell-Fallback (ALWAYS_PRO / ALWAYS_FLASH / SMART_PRO)
   if (preferredModelMode === 'ALWAYS_PRO') {
     return {
       thinkingDepth: 'deep',
@@ -381,7 +380,9 @@ export function resolveEffectiveThinkingDepth(
   const currentMode = requestedMode || settings?.activeAiMode || getActiveAiMode() || 'flash';
   const hasPhoto = Boolean(attachment && attachment.dataUrl && attachment.dataUrl.startsWith('data:image/'));
   const isDeepAnalysisQuery = DEEP_ANALYSIS_REGEX.test(rawText);
-  const autoUpscaledToPro = currentMode === 'flash' && (hasPhoto || isDeepAnalysisQuery);
+  const autoUpscaledToPro =
+    (preferredModelMode === 'SMART_PRO' || currentMode === 'flash') &&
+    (hasPhoto || isDeepAnalysisQuery);
   const resolvedDepth: ThinkingDepth =
     autoUpscaledToPro || currentMode === 'research' ? 'deep' : 'standard';
 
@@ -390,28 +391,6 @@ export function resolveEffectiveThinkingDepth(
     effectiveMode: resolvedDepth === 'deep' ? 'research' : 'flash',
     autoUpscaledToPro,
     preferredModelMode
-  };
-}
-
-export function resolveEffectiveAiMode(
-  rawText: string,
-  attachment?: Attachment | null,
-  requestedMode?: 'flash' | 'research',
-  settings?: Partial<AiVoiceSettings>,
-  requestedDepth?: ThinkingDepth
-): { effectiveMode: 'flash' | 'research'; autoUpscaledToPro: boolean; preferredModelMode: string } {
-  const res = resolveEffectiveThinkingDepth(
-    rawText,
-    attachment,
-    requestedDepth,
-    requestedMode,
-    settings,
-    loadUserPrefs()
-  );
-  return {
-    effectiveMode: res.effectiveMode,
-    autoUpscaledToPro: res.autoUpscaledToPro,
-    preferredModelMode: res.preferredModelMode
   };
 }
 
@@ -918,24 +897,28 @@ function buildWorkspaceContextSummary(
       : '';
 
   if (thinkingDepth === 'blitz') {
+    const clipBlitzTitle = (rawTitle: string): string => {
+      const compact = String(rawTitle || '').trim().replace(/\s+/g, ' ');
+      return compact.length > 36 ? `${compact.slice(0, 35)}…` : compact;
+    };
     const base = activeProjects
       .map((p) => {
         if (p.id === resolvedActiveId) {
-          const openTaskIds = p.tasks
+          const openTasksCompact = p.tasks
             .filter((t) => !t.completed)
-            .slice(0, 10)
-            .map((t) => t.id)
-            .join(', ');
-          const openCartIds = p.cart
+            .slice(0, 12)
+            .map((t) => `${t.id}: ${clipBlitzTitle(t.title)}`)
+            .join(' | ');
+          const openCartCompact = p.cart
             .filter((c) => !c.completed)
-            .slice(0, 10)
-            .map((c) => c.id)
-            .join(', ');
+            .slice(0, 12)
+            .map((c) => `${c.id}: ${clipBlitzTitle(c.title)}`)
+            .join(' | ');
           const boughtCount = p.cart.filter((c) => c.completed).length;
           return (
             `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}" (AKTIV)` +
-            `${openTaskIds ? ` | TASK_IDS=[${openTaskIds}]` : ''}` +
-            `${openCartIds ? ` | EINKAUF_IDS=[${openCartIds}]` : ''}` +
+            `${openTasksCompact ? ` | OFFENE_TASKS=[${openTasksCompact}]` : ''}` +
+            `${openCartCompact ? ` | OFFENE_EINKÄUFE=[${openCartCompact}]` : ''}` +
             `${boughtCount > 0 ? ` | ERLEDIGTE_EINKÄUFE=${boughtCount}` : ''}`
           );
         }

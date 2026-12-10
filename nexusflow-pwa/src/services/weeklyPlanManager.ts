@@ -4,6 +4,7 @@ import {
   WeekdayId,
   WeeklyPlanBlock
 } from '../types';
+import { formatIcsLocalDateTime } from './exportBridge';
 
 export const WEEKDAY_ORDER: WeekdayId[] = [
   'mon',
@@ -108,7 +109,7 @@ export function parseTimeToMinutes(hhmm: string): number | null {
 /**
  * Formatiert HH:mm zero-padded mit Fallback.
  */
-export function normalizeClockTime(hhmm: string, fallback = '09:00'): string {
+function normalizeClockTime(hhmm: string, fallback = '09:00'): string {
   const mins = parseTimeToMinutes(hhmm);
   if (mins === null) return fallback;
   const hh = String(Math.floor(mins / 60)).padStart(2, '0');
@@ -441,15 +442,6 @@ function escapeIcsText(val: string): string {
     .replace(/,/g, '\\,');
 }
 
-function formatIcsLocalDateTime(date: Date, totalMinutes: number): string {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
-  const min = String(totalMinutes % 60).padStart(2, '0');
-  return `${yyyy}${mm}${dd}T${hh}${min}00`;
-}
-
 function formatIcsUtcStamp(date: Date): string {
   const yyyy = date.getUTCFullYear();
   const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
@@ -464,7 +456,7 @@ function formatIcsUtcStamp(date: Date): string {
  * Erzeugt eine RFC-5545-konforme .ics-Kalenderdatei mit wöchentlichen Serienterminen
  * (RRULE:FREQ=WEEKLY;BYDAY=MO..SU) für Google Kalender / Samsung Kalender.
  */
-export function exportWeeklyPlanToIcs(
+function exportWeeklyPlanToIcs(
   blocks: WeeklyPlanBlock[],
   projects: Project[],
   now: Date = new Date()

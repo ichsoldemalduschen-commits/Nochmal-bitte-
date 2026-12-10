@@ -313,44 +313,10 @@ export function buildGoogleCalendarTemplateUrl(
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: `[${projectName}] ${task.title}`,
-    details: `${appName} Projekt: ${projectName}\nPriorität: ${task.priority}\nGeplante Dauer: ${
-      task.estimatedMinutes || 30
-    } Min.`,
+    details: `${appName} Projekt: ${projectName}\nPriorität: ${task.priority}\nGeplante Dauer: ${task.estimatedMinutes || 30
+      } Min.`,
     dates: `${fmt(start)}/${fmt(end)}`
   });
 
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
-
-export function checkAndFireDueReminders(
-  projects: Project[],
-  onReminderTriggered: (msg: string) => void
-): void {
-  if (typeof window === 'undefined') return;
-
-  const now = new Date();
-  const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
-    now.getMinutes()
-  ).padStart(2, '0')}`;
-  const dateKey = now.toISOString().slice(0, 10);
-
-  const firedMap = getIdbItemSync<Record<string, boolean>>(STORAGE_KEYS.FIRED_REMINDERS, {});
-
-  for (const proj of projects) {
-    if (proj.archived) continue;
-    for (const task of proj.tasks) {
-      if (!isReminderDueForWindow(task, now)) continue;
-      const uniqueKey = `${dateKey}_${proj.id}_${task.id}_${task.reminderAt.trim()}`;
-      if (firedMap[uniqueKey]) continue;
-
-      firedMap[uniqueKey] = true;
-      saveIdbItem(STORAGE_KEYS.FIRED_REMINDERS, firedMap);
-
-      const badge = formatReminderBadge(task.reminderAt) || currentHHMM;
-      const text = `Erinnerung (${badge} Uhr) – ${proj.name}: ${task.title}`;
-      triggerHapticFeedback([30, 60, 40]);
-      onReminderTriggered(text);
-      void triggerDesktopReminderNotification(proj.name, task.title);
-    }
-  }
 }

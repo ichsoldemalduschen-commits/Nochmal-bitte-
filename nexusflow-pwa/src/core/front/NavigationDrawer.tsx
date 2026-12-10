@@ -20,7 +20,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { loadUserPrefs } from '../../services/storage';
 import { getActiveWeeklyBlock } from '../../services/weeklyPlanManager';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
-import { ZentraleSectionId } from '../BackofficeWorkspace';
+import type { ZentraleSectionId } from '../BackofficeWorkspace';
 import { ThemeColors } from './FrontHeader';
 
 interface NavigationDrawerProps {

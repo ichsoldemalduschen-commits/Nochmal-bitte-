@@ -10,7 +10,6 @@ export const API_TIMEOUT_BLITZ_MS = 16000;
 export const API_TIMEOUT_FLASH_MS = 24000;
 export const API_TIMEOUT_EXTENDED_MS = 30000;
 export const API_TIMEOUT_PRO_MS = 45000;
-export const API_TIMEOUT_MS = API_TIMEOUT_FLASH_MS;
 export const SILENCE_QUICK_MS = 2000;
 export const SILENCE_COLLECT_MS = 5500;
 export const SILENCE_DIALOG_MS = 3500;

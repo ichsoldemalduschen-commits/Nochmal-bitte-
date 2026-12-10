@@ -159,6 +159,24 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
     return `${wd}, ${ddMm} · ${endClock ? `${startClock}–${endClock}` : startClock}`;
   };
 
+  const isOfflineOrNetworkError = (err: any): boolean => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+    const msg = String(err?.message || err || '').toLowerCase();
+    return (
+      msg.includes('failed to fetch') ||
+      msg.includes('networkerror') ||
+      msg.includes('network request failed') ||
+      msg.includes('load failed') ||
+      msg.includes('offline')
+    );
+  };
+
+  const isAuthExpiredError = (err: any): boolean => {
+    if (err?.name === 'GoogleCalendarAuthError' || err?.needsReauth === true) return true;
+    const msg = String(err?.message || '').toLowerCase();
+    return msg.includes('401') || msg.includes('403') || msg.includes('abgelaufen') || msg.includes('neu verbinden');
+  };
+
   const handlePushToGoogle = async () => {
     if (enabledCount === 0) {
       onNotify('Keine aktiven Wochenblöcke zum Übertragen vorhanden.');
@@ -190,11 +208,28 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
       setGcalReceipt({ text: msg, tone: 'petrol' });
       onNotify(`Google Kalender: ${msg}.`);
     } catch (err: any) {
-      setGcalReceipt({
-        text: err?.message || 'Übertragung in Google Kalender fehlgeschlagen.',
-        tone: 'honey',
-        needsConnect: true
-      });
+      if (isOfflineOrNetworkError(err)) {
+        const offlineMsg =
+          'Offline – Google Kalender ist aktuell nicht erreichbar. Deine Verbindung bleibt gespeichert.';
+        setGcalReceipt({
+          text: offlineMsg,
+          tone: 'honey',
+          needsConnect: false
+        });
+        onNotify('Offline – später erneut in Google Kalender schreiben.');
+      } else if (isAuthExpiredError(err)) {
+        setGcalReceipt({
+          text: err?.message || 'Google-Verbindung abgelaufen – bitte kurz neu verbinden.',
+          tone: 'honey',
+          needsConnect: true
+        });
+      } else {
+        setGcalReceipt({
+          text: err?.message || 'Übertragung in Google Kalender fehlgeschlagen.',
+          tone: 'honey',
+          needsConnect: false
+        });
+      }
     } finally {
       setGcalBusy(null);
     }
@@ -221,11 +256,26 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
         });
       }
     } catch (err: any) {
-      setGcalReceipt({
-        text: err?.message || 'Termine konnten nicht aktualisiert werden.',
-        tone: 'honey',
-        needsConnect: true
-      });
+      if (isOfflineOrNetworkError(err)) {
+        setGcalReceipt({
+          text: 'Offline – gespeicherte Google-Kalender-Termine werden weiter angezeigt.',
+          tone: 'honey',
+          needsConnect: false
+        });
+        onNotify('Offline – Termine konnten nicht aktualisiert werden.');
+      } else if (isAuthExpiredError(err)) {
+        setGcalReceipt({
+          text: err?.message || 'Google-Verbindung abgelaufen – bitte kurz neu verbinden.',
+          tone: 'honey',
+          needsConnect: true
+        });
+      } else {
+        setGcalReceipt({
+          text: err?.message || 'Termine konnten nicht aktualisiert werden.',
+          tone: 'honey',
+          needsConnect: false
+        });
+      }
     } finally {
       setGcalBusy(null);
     }

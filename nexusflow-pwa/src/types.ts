@@ -3,14 +3,13 @@ export type PriorityType = 'Hoch' | 'Mittel' | 'Niedrig';
 export type DayBlockId = 'morning' | 'focus' | 'errands' | 'evening' | null;
 export type ReminderRecurrence = 'none' | 'daily' | 'weekly';
 export type ProjectTabId = 'tasks' | 'cart' | 'knowledge' | 'extras' | 'receipt' | 'research';
-export type BackofficeTabId = 'analytics' | 'planner' | 'addons' | 'system';
 export type AmbientLightMode = 'off' | 'static' | 'shimmer';
 export type VoiceProvider = 'azure-gisela' | 'browser';
 export type PreferredModelMode = 'SMART_PRO' | 'ALWAYS_PRO' | 'ALWAYS_FLASH' | string;
-export type QuickAiMode = 'flash' | 'research';
+type QuickAiMode = 'flash' | 'research';
 export type ThinkingDepth = 'blitz' | 'standard' | 'deep';
 export type VoiceInteractionMode = 'quick' | 'collect' | 'dialog';
-export type UiDensityMode = 'compact' | 'standard' | 'large';
+type UiDensityMode = 'compact' | 'standard' | 'large';
 export type CartOpenMode = 'floating' | 'tab';
 export type EnergyLevel = 'low' | 'medium' | 'high';
 export type ShoulderTapTone = 'calm' | 'direct';
@@ -364,7 +363,7 @@ export interface SelfCheckEntry {
   customMeta: CustomMeta;
 }
 
-export interface PosSoldVariety {
+interface PosSoldVariety {
   id: string;
   name: string;
   unitPrice: number;
@@ -539,8 +538,8 @@ export interface SmartHomeSwitchItem {
   lastTriggeredAt?: string;
 }
 
-export type ForemanProposalKind = 'murmur-research' | 'thinker-contradiction';
-export type ForemanProposalStatus = 'pending' | 'snoozed' | 'accepted' | 'dismissed';
+type ForemanProposalKind = 'murmur-research' | 'thinker-contradiction';
+type ForemanProposalStatus = 'pending' | 'snoozed' | 'accepted' | 'dismissed';
 
 export interface ForemanProposalAction {
   type: 'add-cart' | 'add-task' | 'add-knowledge' | 'dedupe-cart' | 'mark-cart-bought';

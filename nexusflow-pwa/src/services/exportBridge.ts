@@ -32,18 +32,19 @@ export function exportEventSalesToCsv(logs: EventSalesLog[]): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `pizza-bandit-abrechnungen-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `event-abrechnungen-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
-function formatIcsLocalDateTime(date: Date): string {
+export function formatIcsLocalDateTime(date: Date, totalMinutes?: number): string {
   const y = date.getFullYear();
   const mo = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
-  const h = String(date.getHours()).padStart(2, '0');
-  const mi = String(date.getMinutes()).padStart(2, '0');
-  const s = String(date.getSeconds()).padStart(2, '0');
+  const hasExplicitMin = typeof totalMinutes === 'number' && Number.isFinite(totalMinutes);
+  const h = String(hasExplicitMin ? Math.floor(totalMinutes / 60) : date.getHours()).padStart(2, '0');
+  const mi = String(hasExplicitMin ? totalMinutes % 60 : date.getMinutes()).padStart(2, '0');
+  const s = hasExplicitMin ? '00' : String(date.getSeconds()).padStart(2, '0');
   return `${y}${mo}${d}T${h}${mi}${s}`;
 }
 

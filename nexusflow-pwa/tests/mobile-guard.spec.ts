@@ -953,6 +953,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   });
 
   test('Station 12 – Proaktive Erinnerungen: Schnell-Chip setzen, fälliges Honig-Gold-Banner auslösen & +30 Min Snooze (390px-Schutz)', async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 11, 10, 14, 0, 0) });
+    await page.clock.resume();
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
 
@@ -3549,5 +3551,176 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     );
     await page.locator('button:has-text("Zurück")').click();
     await assertNoHorizontalOverflow(page, 'Station 31 – Abschluss');
+  });
+
+  test('Station 32 – Post-Paket-4.2 Hardening: Lazy-Loading-Navigation, Google-Kalender-Offline-Schutz & Auto-Feierabend-Einmaligkeit (390px-Schutz)', async ({ page }) => {
+    let simulateOffline = false;
+
+    await page.addInitScript(() => {
+      (window as any).google = {
+        accounts: {
+          oauth2: {
+            initTokenClient: (config: { callback: (resp: any) => void }) => ({
+              requestAccessToken: () => {
+                config.callback({
+                  access_token: 'mock-gcal-offline-test-token',
+                  expires_in: 3600
+                });
+              }
+            }),
+            revoke: (_token: string, done?: () => void) => {
+              done?.();
+            }
+          }
+        }
+      };
+    });
+
+    await page.route('https://www.googleapis.com/calendar/v3/**', async (route) => {
+      if (simulateOffline) {
+        await route.abort('failed');
+        return;
+      }
+      const method = route.request().method();
+      if (method === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            summary: 'offline-guard@example.com',
+            items: []
+          })
+        });
+        return;
+      }
+      await route.fulfill({ status: 204, body: '' });
+    });
+
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    // ── 1. Lazy-Loading-Navigation: App-Deck -> Wochenplan & Bestand, Projekt-Zahnrad, Zentrale ──
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await expect(page.locator('[data-testid="app-deck-view"]')).toBeVisible();
+
+    await page.locator('[data-testid="appdeck-tile-weekly-plan"]').click();
+    await expect(page.locator('[data-testid="weekly-plan-view"]')).toBeVisible({ timeout: 10000 });
+    await assertNoHorizontalOverflow(page, 'Station 32 – Lazy Wochenplan');
+
+    await page.locator('[data-testid="app-deck-back-btn"]').click();
+    await page.locator('[data-testid="appdeck-tile-inventory"]').click();
+    await expect(page.locator('[data-testid="inventory-view"]')).toBeVisible({ timeout: 10000 });
+    await assertNoHorizontalOverflow(page, 'Station 32 – Lazy Bestand');
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('button:has-text("Pizza Bandit")').first().click();
+    await page.locator('[data-testid="project-settings-btn"]').click();
+    await expect(page.locator('[data-testid="project-settings-sheet"]')).toBeVisible({ timeout: 10000 });
+    await assertNoHorizontalOverflow(page, 'Station 32 – Lazy Projekt-Zahnrad');
+    await page.locator('[data-testid="project-settings-close-btn"]').click();
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await expect(page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")')).toBeVisible({
+      timeout: 10000
+    });
+    await assertNoHorizontalOverflow(page, 'Station 32 – Lazy Zentrale');
+
+    // ── 2. Google-Kalender Offline-Verhalten (kein Login-Reset bei Netzwerkfehler) ──
+    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    const gcalToggle = page.locator('[data-testid="toggle-google-calendar-sync"]');
+    if ((await gcalToggle.getAttribute('aria-checked')) !== 'true') {
+      await gcalToggle.click();
+    }
+    await page
+      .locator('[data-testid="google-calendar-client-id-input"]')
+      .fill('987654321-hardening.apps.googleusercontent.com');
+    await page.locator('[data-testid="google-calendar-connect-btn"]').click();
+    await expect(page.locator('[data-testid="google-calendar-status-box"]')).toContainText('Verbunden');
+    await page.locator('button:has-text("Zurück")').click();
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="appdeck-tile-weekly-plan"]').click();
+    await expect(page.locator('[data-testid="weekly-plan-view"]')).toBeVisible();
+
+    await page.locator('[data-testid="weekly-plan-add-btn"]').click();
+    await page.locator('[data-testid="weekly-form-title"]').fill('Offline Test Block');
+    await page.locator('[data-testid="weekly-form-save-btn"]').click();
+    await expect(
+      page.locator('[data-testid="weekly-plan-card"]:has-text("Offline Test Block")')
+    ).toBeVisible();
+
+    simulateOffline = true;
+    await page.locator('[data-testid="weekly-plan-push-gcal-btn"]').click();
+    const receipt = page.locator('[data-testid="weekly-plan-gcal-receipt"]');
+    await expect(receipt).toBeVisible({ timeout: 5000 });
+    await expect(receipt).toContainText(/Offline/i);
+    await expect(receipt.locator('button:has-text("Verbinden")')).toHaveCount(0);
+    await assertNoHorizontalOverflow(page, 'Station 32 – GCal Offline-Hinweis');
+
+    await page
+      .locator(
+        '[data-testid="weekly-plan-card"]:has-text("Offline Test Block") [data-testid="weekly-block-delete-btn"]'
+      )
+      .click();
+    await expect(
+      page.locator('[data-testid="weekly-plan-card"]:has-text("Offline Test Block")')
+    ).toHaveCount(0);
+
+    // Prüfen, dass Verbindung in Zentrale weiterhin aktiv ist -> dann sauber trennen
+    simulateOffline = false;
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await expect(page.locator('[data-testid="google-calendar-status-box"]')).toContainText('Verbunden');
+    await page.locator('[data-testid="google-calendar-disconnect-btn"]').click();
+    await page.locator('[data-testid="toggle-google-calendar-sync"]').click();
+
+    // ── 3. Auto-Feierabend-Einmaligkeit (kein erneutes Überschreiben nach manuellem Werkstatt-Wechsel) ──
+    await page.locator('button:has-text("KI & Stimme")').click();
+    const feierabendInput = page.locator('[data-testid="input-feierabend-auto-time"]');
+    await expect(feierabendInput).toBeVisible();
+    await feierabendInput.fill('00:00');
+    await page.locator('button:has-text("Zurück")').click();
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+      { timeout: 5000 }
+    );
+
+    await page.locator('[data-testid="drawer-mode-workshop"]').click();
+    await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await page.waitForTimeout(350);
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+
+    // Aufräumen
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("KI & Stimme")').click();
+    const clearAutoBtn = page.locator('[data-testid="clear-feierabend-auto-time"]');
+    if ((await clearAutoBtn.count()) > 0) {
+      await clearAutoBtn.click();
+    }
+    await page.locator('button:has-text("Zurück")').click();
+    await assertNoHorizontalOverflow(page, 'Station 32 – Abschluss');
   });
 });

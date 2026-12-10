@@ -1,14 +1,6 @@
-import { Attachment, Project, VisionCaptureCategory, VisionCaptureItem } from '../types';
+import { Attachment, Project } from '../types';
 import { API_TIMEOUT_PRO_MS } from '../config/runtimeConfig';
-import { compressImageFile, parseGeminiJsonResponse } from './aiRouter';
-import { formatNow } from './storage';
-
-export interface GeneralVisionAnalysisResult {
-  ok: boolean;
-  item: VisionCaptureItem;
-  usedFallback: boolean;
-  notice?: string;
-}
+import { parseGeminiJsonResponse } from './aiRouter';
 
 export type ChatPhotoAutoCategory =
   | 'receipt'
@@ -42,48 +34,12 @@ export interface ChatPhotoAutoAnalysis {
   error?: string;
 }
 
-const CATEGORY_LABELS: Record<VisionCaptureCategory, string> = {
-  nameplate: 'Typenschild',
-  sketch: 'Skizze',
-  'site-photo': 'Baustellen-Foto'
-};
-
 const CHAT_AUTO_CATEGORY_LABELS: Record<ChatPhotoAutoCategory, string> = {
   receipt: 'Beleg / Rechnung',
   nameplate: 'Typenschild / Technik',
   sketch: 'Skizze / Plan',
   site_photo: 'Baustellen- / Werkstatt-Foto',
   general: 'Foto-Notiz'
-};
-
-const GENERAL_VISION_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    title: {
-      type: 'STRING',
-      description: 'Klarer, präziser Titel (z. B. Gerät/Bauteil/Skizze, max. 8 Wörter)'
-    },
-    summary: {
-      type: 'STRING',
-      description: 'Kurze fachliche Zusammenfassung des Bildinhalts (1-3 Sätze)'
-    },
-    extractedSpecs: {
-      type: 'ARRAY',
-      items: { type: 'STRING' },
-      description:
-        'Konkrete technische Daten, Modellnummern, Volt/Watt/Ampere, Maße oder Materialangaben'
-    },
-    suggestedTaskTitle: {
-      type: 'STRING',
-      description: 'Optionaler kurzer Aufgabenvorschlag (max. 6 Wörter), falls Handlungsbedarf erkennbar'
-    },
-    suggestedCartItems: {
-      type: 'ARRAY',
-      items: { type: 'STRING' },
-      description: 'Optionale erkannte benötigte Teile/Materialien für die Einkaufsliste'
-    }
-  },
-  required: ['title', 'summary', 'extractedSpecs']
 };
 
 const CHAT_AUTO_VISION_SCHEMA = {
@@ -146,14 +102,6 @@ const CHAT_AUTO_VISION_SCHEMA = {
   required: ['category', 'title', 'summary', 'extractedSpecs']
 };
 
-export function getVisionCategoryLabel(category: VisionCaptureCategory): string {
-  return CATEGORY_LABELS[category] || 'Foto';
-}
-
-export function getChatPhotoCategoryLabel(category: ChatPhotoAutoCategory): string {
-  return CHAT_AUTO_CATEGORY_LABELS[category] || 'Foto';
-}
-
 async function createThumbnailDataUrl(sourceDataUrl: string, maxDim = 480): Promise<string | undefined> {
   if (!sourceDataUrl || typeof document === 'undefined') return undefined;
   if (sourceDataUrl.startsWith('data:image/svg+xml')) {
@@ -198,207 +146,6 @@ async function createThumbnailDataUrl(sourceDataUrl: string, maxDim = 480): Prom
     };
     img.src = sourceDataUrl;
   });
-}
-
-function buildFallbackCapture(
-  category: VisionCaptureCategory,
-  userHint: string,
-  activeProject: Project,
-  fileName: string,
-  thumbnailDataUrl?: string,
-  notice?: string
-): GeneralVisionAnalysisResult {
-  const cleanHint = userHint.trim();
-  const catLabel = getVisionCategoryLabel(category);
-  const cleanFileName = fileName.replace(/\.[a-z0-9]+$/i, '').trim();
-  const title = cleanHint || (cleanFileName ? `${catLabel}: ${cleanFileName}` : `${catLabel}-Aufnahme`);
-
-  const specs: string[] = [`Kategorie: ${catLabel}`];
-  if (cleanHint) {
-    specs.push(`Kontext: ${cleanHint}`);
-  }
-  specs.push('Offline-Ablage (ohne Live-KI)');
-
-  return {
-    ok: true,
-    usedFallback: true,
-    notice:
-      notice ||
-      'Offline-Fallback aktiv: Foto & Kontext wurden sicher im Projekt abgelegt.',
-    item: {
-      id: `vis-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      projectId: activeProject.id,
-      category,
-      title,
-      summary: cleanHint
-        ? `Lokale ${catLabel}-Notiz zu „${cleanHint}“ im Projekt ${activeProject.name} gesichert.`
-        : `Lokales ${catLabel} im Projekt ${activeProject.name} ohne API-Analyse gesichert.`,
-      extractedSpecs: specs,
-      ...(cleanHint ? { suggestedTaskTitle: `${catLabel} prüfen: ${cleanHint.slice(0, 28)}` } : {}),
-      ...(thumbnailDataUrl ? { thumbnailDataUrl } : {}),
-      createdAt: formatNow()
-    }
-  };
-}
-
-export async function analyzeGeneralImageWithGemini(
-  file: File,
-  category: VisionCaptureCategory,
-  userHint: string,
-  activeProject: Project,
-  apiKey: string
-): Promise<GeneralVisionAnalysisResult> {
-  const { dataUrl } = await compressImageFile(file);
-  const thumbnailDataUrl = await createThumbnailDataUrl(dataUrl, 480);
-
-  const cleanKey = (apiKey || '').trim();
-  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-
-  if (!cleanKey) {
-    return buildFallbackCapture(
-      category,
-      userHint,
-      activeProject,
-      file.name,
-      thumbnailDataUrl,
-      'Kein Gemini API-Key hinterlegt – Foto & Notiz im Offline-Modus gesichert.'
-    );
-  }
-
-  if (!isOnline) {
-    return buildFallbackCapture(
-      category,
-      userHint,
-      activeProject,
-      file.name,
-      thumbnailDataUrl,
-      'Funkloch erkannt – Foto & Notiz lokal im Projekt gesichert.'
-    );
-  }
-
-  const [meta = '', base64Data = ''] = dataUrl.split(',');
-  const mimeMatch = meta.match(/data:(.*?);base64/);
-  const resolvedMimeType = mimeMatch?.[1] || file.type || 'image/jpeg';
-  const catLabel = getVisionCategoryLabel(category);
-
-  const categoryInstruction =
-    category === 'nameplate'
-      ? 'Fokus TYPENSCHILD: Lies Hersteller, Modellbezeichnung, Seriennummer, Spannung (V), Leistung (W/kW), Strom (A), Schutzart (IP), Gasart/Druck (mbar) oder Baujahr exakt ab.'
-      : category === 'sketch'
-        ? 'Fokus SKIZZE / PLAN: Extrahiere alle sichtbaren Maße, Winkel, Beschriftungen, Bauteile und benötigte Materialien.'
-        : 'Fokus BAUSTELLEN-FOTO: Beschreibe Zustand, Montage-Details, Anschlüsse, erkennbare Maße/Mängel und sinnvolle nächste Schritte.';
-
-  const prompt = [
-    `Analysiere dieses Bild (${catLabel}) für das Projekt "${activeProject.name}".`,
-    categoryInstruction,
-    userHint.trim() ? `Nutzer-Hinweis: "${userHint.trim()}"` : '',
-    'Antworte ausschließlich im vorgegebenen JSON-Schema auf Deutsch.'
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-pro'];
-  const timeoutMs = Math.max(API_TIMEOUT_PRO_MS, 45_000);
-
-  for (const model of candidateModels) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const endpoint =
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` +
-        encodeURIComponent(cleanKey);
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { text: prompt },
-                {
-                  inlineData: {
-                    mimeType: resolvedMimeType,
-                    data: base64Data
-                  }
-                }
-              ]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.15,
-            responseMimeType: 'application/json',
-            responseSchema: GENERAL_VISION_SCHEMA
-          }
-        })
-      });
-
-      if (!res.ok) {
-        if (res.status === 404 || res.status === 429 || res.status >= 500) continue;
-        return buildFallbackCapture(
-          category,
-          userHint,
-          activeProject,
-          file.name,
-          thumbnailDataUrl,
-          `Vision-API nicht erreichbar (${res.status}) – Foto lokal gesichert.`
-        );
-      }
-
-      const data = await res.json();
-      const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawJson) continue;
-
-      const parsed = parseGeminiJsonResponse<{
-        title?: string;
-        summary?: string;
-        extractedSpecs?: string[];
-        suggestedTaskTitle?: string;
-        suggestedCartItems?: string[];
-      }>(rawJson);
-
-      const specs = Array.isArray(parsed.extractedSpecs)
-        ? parsed.extractedSpecs.map((s) => String(s || '').trim()).filter(Boolean)
-        : [];
-      const cartItems = Array.isArray(parsed.suggestedCartItems)
-        ? parsed.suggestedCartItems.map((s) => String(s || '').trim()).filter(Boolean)
-        : [];
-
-      return {
-        ok: true,
-        usedFallback: false,
-        item: {
-          id: `vis-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          projectId: activeProject.id,
-          category,
-          title: (parsed.title || userHint || `${catLabel}-Analyse`).trim(),
-          summary: (parsed.summary || `${catLabel} ausgewertet.`).trim(),
-          extractedSpecs: specs.length > 0 ? specs : [`Kategorie: ${catLabel}`],
-          ...(cartItems.length > 0 ? { suggestedCartItems: cartItems } : {}),
-          ...(parsed.suggestedTaskTitle?.trim()
-            ? { suggestedTaskTitle: parsed.suggestedTaskTitle.trim() }
-            : {}),
-          ...(thumbnailDataUrl ? { thumbnailDataUrl } : {}),
-          createdAt: formatNow()
-        }
-      };
-    } catch {
-      continue;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  return buildFallbackCapture(
-    category,
-    userHint,
-    activeProject,
-    file.name,
-    thumbnailDataUrl,
-    'Verbindung unterbrochen – Foto & Notiz im Offline-Modus gesichert.'
-  );
 }
 
 /**

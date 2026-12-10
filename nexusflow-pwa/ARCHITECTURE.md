@@ -495,22 +495,28 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
   - **Schlankes OAuth2- & Calendar-v3-Modul (`services/googleCalendarBridge.ts`):** Lädt `accounts.google.com/gsi/client` erst bei Bedarf per Script-Tag (ohne `gapi`-npm-Ballast, Bundle bleibt weit unter 900 KB), hält Token + Ablaufzeit in `sessionStorage` + Memory (`https://www.googleapis.com/auth/calendar.events`), liest Termine für heute..+14 Tage (`fetchUpcomingGoogleEvents`), legt Termine an/aktualisiert sie dublettenfrei über `banditBlockId` (`createOrUpdateGoogleCalendarEvent`, `syncWeeklyPlanToGoogleCalendar`) und formatiert die nächsten 7 Tage kompakt (`formatGoogleEventsCompactSummary`).
   - **Zentrale, Wochenplan & Gisela (`AutomationSection.tsx`, `WeeklyPlanView.tsx`, `aiRouter.ts`, `App.tsx`):** Geschlossene Schublade in Zentrale Bereich 4 (`toggle-google-calendar-sync`, Client-ID, Kalender-ID, 3-Schritte-Origin-Hilfe mit Kopierbutton, Verbinden/Sync/Trennen); `In Google Kalender schreiben` und zugeklapptes Termine-Akkordeon im Wochenplan; Kontext-Injektion in `aiRouter.ts` (nur `standard`/`deep`) und Sprach-Aktion `CREATE_GOOGLE_CALENDAR_EVENT` (`Station 31`).
 
+- **25g. Post-Paket-4.2 Hardening, Lazy-Loading & Altlasten-Bereinigung:**
+  - **Code-Splitting (`App.tsx`, `FrontWorkspace.tsx`, `AppDeckView.tsx`, `front/index.ts`):** `BackofficeWorkspace`, `DeepResearchAndAuditModal`, `SingleFocusOverlay`, `Flip7CoverView`, `ReceiptScanView`, `DeepResearchView`, `InventoryView`, `WeeklyPlanView` und `ProjectSettingsSheet` laden erst bei Bedarf via `React.lazy` + `<Suspense>` (mit `#111317`-Fallback ohne Layout-Sprung); der Entry-Chunk `index-*.js` bleibt strikt **`<= 450 KB`**.
+  - **Timer-, Modus- & Matching-Hardening (`aiRouter.ts`, `App.tsx`, `useReminderEngine.ts`, `WeeklyPlanView.tsx`, `azureSpeech.ts`, `storage.ts`):** Kompakte `id: Titel`-Liste (max. 36 Zeichen / 12 Einträge) für `blitz` + Open-Item-Priorität in `findBestItemMatch`; persistierter Tages-Marker `banditos_auto_feierabend_date` verhindert Re-Trigger von `feierabendAutoTime`; `applyActiveWeeklyBlock` respektiert längere manuelle `quietUntilIso` (`Math.max`); `useReminderEngine` bereinigt abgelaufenes `quietUntilIso` auch bei deaktivierten Erinnerungen, leert die Queue bei `isWithinQuietHours` unabhängig von `shoulderTapEnabled` und verhindert Doppel-Scans direkt nach `onMarkFired`; reaktivierter `preferredModelMode`-Fallback (`ALWAYS_PRO`/`ALWAYS_FLASH`/`SMART_PRO`), Google-Kalender-Offline-Differenzierung ohne Login-Reset, bereinigte Cache-Instanzen nach `PATCH`, 60s-Token-Expiry-Sync, `photoPins`-Restore & Dossier-/Beleg-Normalisierung beim Backup-v2-Import sowie Audio-Watchdog/Fehler-Cleanup in `testGiselaVoice` (`Station 32`).
+  - **Altlasten & BYOK:** Verwaiste `visionCapture.ts`-/IDB-Vision-Reste, ungenutzte Exports und doppelter `formatIcsLocalDateTime`-Code über `exportBridge.ts` bereinigt; neutraler CSV-Dateiname `event-abrechnungen-*.csv`.
+
 ---
 
 ## 26  Verpflichtendes Selbst-Check-Protokoll vor jedem Commit
 
-Vor jedem Commit und Push laufen in `nexusflow-pwa` automatisch über `npm run verify` (`scripts/self-check.mjs`) **8 harte Prüfregeln**, ergänzt um die manuelle Diff-Sichtprüfung:
+Vor jedem Commit und Push laufen in `nexusflow-pwa` automatisch über `npm run verify` (`scripts/self-check.mjs`) **die folgenden harten Prüfregeln**, ergänzt um die manuelle Diff-Sichtprüfung:
 
 | # | Regel | Modus | Zweck |
 |---|---|---|---|
-| 1 | Kein doppeltes `BanditUserPreferences`-Interface | Pre-Build | Single Source of Truth ausschließlich in `src/types.ts` |
+| 1 | Kein doppeltes `BanditUserPreferences`-Interface + Prefs-Schema-Sync | Pre-Build | Single Source of Truth in `src/types.ts`; jedes Feld in `DEFAULT_USER_PREFS` und `normalizeUserPrefs` gepflegt |
 | 2 | Voll-Backup-v2-Vollständigkeit | Pre-Build | Jeder Key in `STORAGE_KEYS` (außer Snapshot-Hauptkey `STATE` und flüchtigem `FIRED_REMINDERS`) muss in `downloadFullBackupV2` **und** `importFullBackupV2` abgedeckt sein |
 | 3 | Keine hardcoded Projekt-IDs | Pre-Build | `'proj-foodtruck'` / `'proj-baeckerei'` ausschließlich in `brandConfig.ts`, `pizzaBanditTsaSeed.ts`, `neutralStarterSeed.ts` und der Migrations-Funktion von `storage.ts` |
-| 4 | Keine BYOK-Marken-Leaks | Pre-Build | `'Pizza Bandit'` und `'BANDIT.OS'` ausschließlich in `brandConfig.ts` und `pizzaBanditTsaSeed.ts` (Kern-UI nutzt `getActiveBrandMeta`) |
+| 4 | Case-insensitiver BYOK- & Akku-Wächter | Pre-Build | Verhindert `pizza-bandit`, `BANDIT.OS`, `Brotopie`, `Wakenitz`, `Bäckerei` außerhalb der Allowlist sowie Rückfälle von `energyPlannerEnabled` / `filterTasksByEnergy` |
 | 5 | Design-DNA-Wächter (Fonts < 12 px) | Pre-Build | Verbietet `text-[8px]` bis `text-[11px]` in `src/` |
 | 6 | Alarm-Rot-Wächter | Pre-Build | Prüft `red-400/500/600` und `#EF4444` gegen explizite Allowlist destruktiver Lösch-Komponenten |
 | 7 | Repo-Hygiene | Pre-Build | Verhindert versehentliche Commit-, Merge- oder Output-Hilfsdateien (`commit*.txt`, `merge*.txt`, `output.txt`) |
-| 8 | Chunk-Größen-Wächter (`--dist`) | Post-Build | Garantiert alle `.js`-Chunks in `dist/assets/` < **900 KB** (Schutz vor der 1-MiB-Grenze unter Windows-`esbuild`) |
+| 8 | Lazy-Loading & `ObjectURL`-Hygiene | Pre-Build | Prüft `React.lazy` für `BackofficeWorkspace` und Paarigkeit von `URL.createObjectURL(` / `URL.revokeObjectURL(` |
+| 9 | Chunk-Größen-Wächter (`--dist`) | Post-Build | Garantiert Entry-Chunk `index-*.js` **<= 450 KB** und alle `.js`-Chunks < **900 KB** (Schutz vor der 1-MiB-Grenze unter Windows-`esbuild`) |
 
 **Manuelle Diff-Pflichtprüfung vor Commit (`git diff`):**
 1. **Prinzip der geschlossenen Schublade:** Jede deaktivierte Option blendet zugehörige Detail-UI vollständig aus und stoppt Hintergrund-Timer/-Effekte.

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, MessageSquare, Scale, Mic, Plus, X, Send } from 'lucide-react';
 import {
   AiExecutedAction,
@@ -124,18 +124,15 @@ import {
 } from './services/googleCalendarBridge';
 import { buildProcurementCheck } from './plugins/procurementCheck';
 import { RealityCheckModal, SelfCheckModal } from './plugins/mindfulChecks';
-import { Flip7CoverView } from './core/Flip7CoverView';
 import { VoiceModal } from './core/VoiceModal';
 import { FrontWorkspace } from './core/FrontWorkspace';
 import { HexThumbHub } from './core/front/HexThumbHub';
-import { SingleFocusOverlay } from './core/front/SingleFocusOverlay';
 import { FloatingCartOverlay } from './core/front/FloatingCartOverlay';
 import {
   AppDeckMiniAppId,
   ByokOnboardingModal,
   type ByokOnboardingResult
 } from './core/front';
-import { DeepResearchAndAuditModal } from './components/DeepResearchAndAuditModal';
 import {
   computeNextRecurrenceReminder,
   DEFAULT_CLOUD_CONFIG,
@@ -149,10 +146,66 @@ import { rollHurdleTask } from './services/adhsDriveEngine';
 import {
   inspectAndQueueCriticalTopic
 } from './services/deepResearchAndScanner';
-import { BackofficeWorkspace, ZentraleSectionId } from './core/BackofficeWorkspace';
+import type { ZentraleSectionId } from './core/BackofficeWorkspace';
 import type { BlueprintTemplate } from './core/backoffice/SystemAndBackupSection';
 import type { CartReconcileMatch } from './services/receiptForeman';
 import type { SavedScannedReceipt } from './services/storage';
+
+const BackofficeWorkspace = React.lazy(() =>
+  import('./core/BackofficeWorkspace').then((m) => ({ default: m.BackofficeWorkspace }))
+);
+const DeepResearchAndAuditModal = React.lazy(() =>
+  import('./components/DeepResearchAndAuditModal').then((m) => ({
+    default: m.DeepResearchAndAuditModal
+  }))
+);
+const SingleFocusOverlay = React.lazy(() =>
+  import('./core/front/SingleFocusOverlay').then((m) => ({ default: m.SingleFocusOverlay }))
+);
+const Flip7CoverView = React.lazy(() =>
+  import('./core/Flip7CoverView').then((m) => ({ default: m.Flip7CoverView }))
+);
+
+const LazyFullScreenFallback = (
+  <div className="min-h-screen bg-[#111317] flex items-center justify-center text-xs text-[#94A3B8]">
+    Ansicht wird geladen…
+  </div>
+);
+
+const LazyOverlayFallback = (
+  <div className="fixed inset-0 z-50 bg-[#111317]/90 flex items-center justify-center text-xs text-[#94A3B8]">
+    Ansicht wird geladen…
+  </div>
+);
+
+const AUTO_FEIERABEND_DATE_KEY = 'banditos_auto_feierabend_date';
+
+function readAutoFeierabendDate(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return (
+      window.localStorage?.getItem(AUTO_FEIERABEND_DATE_KEY) ||
+      window.sessionStorage?.getItem(AUTO_FEIERABEND_DATE_KEY) ||
+      ''
+    );
+  } catch {
+    return '';
+  }
+}
+
+function writeAutoFeierabendDate(dateKey: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage?.setItem(AUTO_FEIERABEND_DATE_KEY, dateKey);
+  } catch {
+    // ignore storage quota errors
+  }
+  try {
+    window.sessionStorage?.setItem(AUTO_FEIERABEND_DATE_KEY, dateKey);
+  } catch {
+    // ignore sessionStorage errors
+  }
+}
 
 interface PhotoMeasurePin {
   id: string;
@@ -208,7 +261,7 @@ const MATCH_STOP_WORDS = new Set([
   'verschiebe'
 ]);
 
-function findBestItemMatch<T extends { id: string; title: string }>(
+function findBestItemMatch<T extends { id: string; title: string; completed?: boolean; checked?: boolean }>(
   projects: Project[],
   selectList: (p: Project) => T[],
   preferredProjectId: string,
@@ -248,6 +301,8 @@ function findBestItemMatch<T extends { id: string; title: string }>(
     item: T;
     index: number;
     score: number;
+    rankScore: number;
+    isOpen: boolean;
     isPreferredProject: boolean;
   }
 
@@ -276,7 +331,16 @@ function findBestItemMatch<T extends { id: string; title: string }>(
         }
       }
       if (score >= 30) {
-        candidates.push({ project: proj, item, index, score, isPreferredProject: isPref });
+        const isOpen = item.completed !== true && item.checked !== true;
+        candidates.push({
+          project: proj,
+          item,
+          index,
+          score,
+          rankScore: score + (isOpen ? 35 : 0),
+          isOpen,
+          isPreferredProject: isPref
+        });
       }
     });
   }
@@ -284,6 +348,7 @@ function findBestItemMatch<T extends { id: string; title: string }>(
   if (candidates.length === 0) return { status: 'none' };
 
   candidates.sort((a, b) => {
+    if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
     if (b.score !== a.score) return b.score - a.score;
     if (a.isPreferredProject !== b.isPreferredProject) return a.isPreferredProject ? -1 : 1;
     return 0;
@@ -293,6 +358,7 @@ function findBestItemMatch<T extends { id: string; title: string }>(
   const closeCompetitors = candidates.filter(
     (c, idx) =>
       idx > 0 &&
+      (!best.isOpen || c.isOpen) &&
       c.score >= best.score - 5 &&
       (c.isPreferredProject === best.isPreferredProject || best.score < 85)
   );
@@ -354,6 +420,7 @@ export default function App() {
   const [singleFocusOpen, setSingleFocusOpen] = useState(false);
   const [singleFocusTaskId, setSingleFocusTaskId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [externalUndoAction, setExternalUndoAction] = useState<{
     message: string;
     undo: () => void;
@@ -506,16 +573,18 @@ export default function App() {
         stateRef.current.projects,
         googleCalendarCacheRef.current.events
       );
-      const mergedEvents = [...googleCalendarCacheRef.current.events];
-      for (const synced of res.syncedEvents) {
-        const existingIdx = mergedEvents.findIndex(
-          (ev) =>
-            ev.id === synced.id ||
-            (synced.banditBlockId && ev.banditBlockId === synced.banditBlockId)
-        );
-        if (existingIdx >= 0) mergedEvents[existingIdx] = synced;
-        else mergedEvents.push(synced);
-      }
+      const syncedIds = new Set(res.syncedEvents.map((ev) => ev.id));
+      const syncedBlockIds = new Set(
+        res.syncedEvents
+          .map((ev) => ev.banditBlockId)
+          .filter((id): id is string => Boolean(id))
+      );
+      const mergedEvents = [
+        ...googleCalendarCacheRef.current.events.filter(
+          (ev) => !syncedIds.has(ev.id) && (!ev.banditBlockId || !syncedBlockIds.has(ev.banditBlockId))
+        ),
+        ...res.syncedEvents
+      ];
       handleUpdateGoogleCalendarCache({
         ...googleCalendarCacheRef.current,
         events: mergedEvents,
@@ -688,8 +757,14 @@ export default function App() {
   };
 
   const notify = (msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast(msg);
-    window.setTimeout(() => setToast(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3200);
   };
 
   const registerExternalUndo = (action: { message: string; undo: () => void }) => {
@@ -758,12 +833,22 @@ export default function App() {
       const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
         now.getDate()
       ).padStart(2, '0')}`;
-      if (feierabendAutoTriggeredDateRef.current === todayKey) return;
       const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
         now.getMinutes()
       ).padStart(2, '0')}`;
-      if (nowHHMM >= autoTime && prefs.companionMode !== 'feierabend') {
+      if (nowHHMM < autoTime) return;
+      if (feierabendAutoTriggeredDateRef.current === todayKey || readAutoFeierabendDate() === todayKey) {
         feierabendAutoTriggeredDateRef.current = todayKey;
+        return;
+      }
+
+      feierabendAutoTriggeredDateRef.current = todayKey;
+      writeAutoFeierabendDate(todayKey);
+
+      const activeBlockHasTargetMode =
+        prefsRef.current.weeklyPlanAutoModeEnabled === true &&
+        Boolean(getActiveWeeklyBlock(weeklyPlanBlocksRef.current, now)?.block.targetMode);
+      if (prefsRef.current.companionMode !== 'feierabend' && !activeBlockHasTargetMode) {
         handleUpdatePrefs({ companionMode: 'feierabend' });
         notify('Feierabend-Modus automatisch aktiviert.');
       }
@@ -772,7 +857,7 @@ export default function App() {
     checkAutoFeierabend();
     const timer = window.setInterval(checkAutoFeierabend, 30000);
     return () => window.clearInterval(timer);
-  }, [hydrated, prefs.feierabendAutoTime, prefs.companionMode]);
+  }, [hydrated, prefs.feierabendAutoTime]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -797,7 +882,18 @@ export default function App() {
         patch.companionMode = match.block.targetMode;
       }
       if (match.block.autoQuiet) {
-        patch.quietUntilIso = match.endsAtIso;
+        const newEndsMs = Date.parse(match.endsAtIso);
+        const existingQuietMs = Date.parse(prefsRef.current.quietUntilIso || '');
+        const effectiveQuietMs =
+          Number.isFinite(existingQuietMs) && existingQuietMs > Date.now()
+            ? Math.max(existingQuietMs, Number.isFinite(newEndsMs) ? newEndsMs : 0)
+            : newEndsMs;
+        if (Number.isFinite(effectiveQuietMs) && effectiveQuietMs > Date.now()) {
+          const nextIso = new Date(effectiveQuietMs).toISOString();
+          if (nextIso !== prefsRef.current.quietUntilIso) {
+            patch.quietUntilIso = nextIso;
+          }
+        }
       }
       if (Object.keys(patch).length > 0) {
         handleUpdatePrefs(patch);
@@ -818,6 +914,30 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [hydrated, prefs.weeklyPlanAutoModeEnabled, weeklyPlanBlocks]);
+
+  useEffect(() => {
+    if (!hydrated || prefs.googleCalendarSyncEnabled !== true) {
+      setGoogleCalendarTokenValid(false);
+      return;
+    }
+
+    const syncTokenValidity = () => {
+      setGoogleCalendarTokenValid(hasValidGoogleCalendarToken());
+    };
+
+    syncTokenValidity();
+    const timer = window.setInterval(syncTokenValidity, 60000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncTokenValidity();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [hydrated, prefs.googleCalendarSyncEnabled]);
 
   useEffect(() => {
     document.documentElement.dataset.density = prefs.uiDensity || 'standard';
@@ -3764,8 +3884,12 @@ export default function App() {
       notify(disabledMsg);
       return {
         ...baseResult,
-        replyText: disabledMsg,
-        spokenText: 'Google Kalender-Anbindung ist ausgeschaltet.',
+        replyText:
+          nonGcalActions.length > 0 ? `${baseResult.replyText}\n${disabledMsg}` : disabledMsg,
+        spokenText:
+          nonGcalActions.length > 0
+            ? `${baseResult.spokenText} Hinweis: Google Kalender-Anbindung ist ausgeschaltet.`
+            : 'Google Kalender-Anbindung ist ausgeschaltet.',
         needsClarification: false
       };
     }
@@ -3777,8 +3901,11 @@ export default function App() {
       notify('Google Kalender bitte kurz neu verbinden.');
       return {
         ...baseResult,
-        replyText: authMsg,
-        spokenText: 'Bitte verbinde Google Kalender zuerst kurz neu.',
+        replyText: nonGcalActions.length > 0 ? `${baseResult.replyText}\n${authMsg}` : authMsg,
+        spokenText:
+          nonGcalActions.length > 0
+            ? `${baseResult.spokenText} Hinweis: Bitte verbinde Google Kalender kurz neu.`
+            : 'Bitte verbinde Google Kalender zuerst kurz neu.',
         needsClarification: false
       };
     }
@@ -3896,8 +4023,11 @@ export default function App() {
         notify(reauthMsg);
         return {
           ...baseResult,
-          replyText: reauthMsg,
-          spokenText: 'Google Kalender-Sitzung ist abgelaufen. Bitte kurz neu verbinden.',
+          replyText: nonGcalActions.length > 0 ? `${baseResult.replyText}\n${reauthMsg}` : reauthMsg,
+          spokenText:
+            nonGcalActions.length > 0
+              ? `${baseResult.spokenText} Hinweis: Google Kalender-Sitzung abgelaufen.`
+              : 'Google Kalender-Sitzung ist abgelaufen. Bitte kurz neu verbinden.',
           needsClarification: false
         };
       }
@@ -3906,8 +4036,11 @@ export default function App() {
       notify(errMsg);
       return {
         ...baseResult,
-        replyText: errMsg,
-        spokenText: 'Der Termin konnte gerade nicht in Google Kalender eingetragen werden.',
+        replyText: nonGcalActions.length > 0 ? `${baseResult.replyText}\n${errMsg}` : errMsg,
+        spokenText:
+          nonGcalActions.length > 0
+            ? `${baseResult.spokenText} Hinweis: Google-Kalender-Termin konnte nicht gespeichert werden.`
+            : 'Der Termin konnte gerade nicht in Google Kalender eingetragen werden.',
         needsClarification: false
       };
     }
@@ -4204,25 +4337,27 @@ export default function App() {
   if (flip7CoverMode) {
     return (
       <>
-        <Flip7CoverView
-          activeProject={activeProject}
-          fallbackProjectName={state.projects[0]?.name || activeBrandMeta.defaultProjectName}
-          topTasks={topThreeOpenTasks}
-          onToggleTask={(projId, taskId) => {
-            const ts = formatNow();
-            updateProject(projId, (p) => ({
-              ...p,
-              tasks: p.tasks.map((t) =>
-                t.id === taskId ? { ...t, completed: !t.completed, lastModified: ts } : t
-              )
-            }));
-          }}
-          onOpenVoice={() => {
-            setAutoStartMicOnOpen(true);
-            setVoiceModalOpen(true);
-          }}
-          onExitCoverMode={() => toggleCoverMode(false)}
-        />
+        <Suspense fallback={LazyFullScreenFallback}>
+          <Flip7CoverView
+            activeProject={activeProject}
+            fallbackProjectName={state.projects[0]?.name || activeBrandMeta.defaultProjectName}
+            topTasks={topThreeOpenTasks}
+            onToggleTask={(projId, taskId) => {
+              const ts = formatNow();
+              updateProject(projId, (p) => ({
+                ...p,
+                tasks: p.tasks.map((t) =>
+                  t.id === taskId ? { ...t, completed: !t.completed, lastModified: ts } : t
+                )
+              }));
+            }}
+            onOpenVoice={() => {
+              setAutoStartMicOnOpen(true);
+              setVoiceModalOpen(true);
+            }}
+            onExitCoverMode={() => toggleCoverMode(false)}
+          />
+        </Suspense>
         <VoiceModal
           open={voiceModalOpen}
           autoStartMic={autoStartMicOnOpen}
@@ -4510,8 +4645,9 @@ export default function App() {
               onNotify={notify}
             />
           ) : (
-            <BackofficeWorkspace
-              projects={state.projects}
+            <Suspense fallback={LazyFullScreenFallback}>
+              <BackofficeWorkspace
+                projects={state.projects}
               selfChecks={state.selfChecks}
               eventSalesLogs={state.eventSalesLogs}
               userApiKey={state.userApiKey}
@@ -4620,6 +4756,9 @@ export default function App() {
               onImportFullBackup={(snap) => {
                 skipNextAutoSyncRef.current = true;
                 setState(snap);
+                void loadIdbItem<Record<string, PhotoMeasurePin[]>>(STORAGE_KEYS.PHOTO_PINS, {}).then(
+                  setPhotoPins
+                );
                 void loadUserPrefsAsync().then(setPrefs);
                 void loadForemanProposalsAsync().then(setForemanProposals);
                 void loadDismissedThinkerIdsAsync().then(setDismissedThinkerIds);
@@ -4682,6 +4821,7 @@ export default function App() {
               onExportNeutralStarterJson={handleExportNeutralStarterJson}
               onNotify={notify}
             />
+            </Suspense>
           )}
         </main>
 
@@ -4798,32 +4938,36 @@ export default function App() {
         )}
 
         {/* 1-FOKUS-OVERLAY (Lesebrillen-Modus) */}
-        <SingleFocusOverlay
-          open={singleFocusOpen}
-          onClose={() => setSingleFocusOpen(false)}
-          activeProject={activeProject}
-          initialTaskId={singleFocusTaskId}
-          driveDiceEnabled={prefs.driveDiceEnabled !== false}
-          onRollAnotherTask={(currentId?: string | null) => {
-            if (!activeProject) return;
-            const rolled = rollHurdleTask(
-              activeProject.tasks,
-              currentId ?? singleFocusTaskId
-            );
-            if (rolled) {
-              setSingleFocusTaskId(rolled.id);
-            }
-          }}
-          onToggleTask={handleToggleTask}
-          onToggleSubTask={handleToggleSubTask}
-          onRegisterUndo={(action) => {
-            notify(action.message);
-          }}
-          themeColors={{
-            primary: activeVisualTheme.primary,
-            highlight: activeVisualTheme.highlight
-          }}
-        />
+        {singleFocusOpen && (
+          <Suspense fallback={LazyOverlayFallback}>
+            <SingleFocusOverlay
+              open={singleFocusOpen}
+              onClose={() => setSingleFocusOpen(false)}
+              activeProject={activeProject}
+              initialTaskId={singleFocusTaskId}
+              driveDiceEnabled={prefs.driveDiceEnabled !== false}
+              onRollAnotherTask={(currentId?: string | null) => {
+                if (!activeProject) return;
+                const rolled = rollHurdleTask(
+                  activeProject.tasks,
+                  currentId ?? singleFocusTaskId
+                );
+                if (rolled) {
+                  setSingleFocusTaskId(rolled.id);
+                }
+              }}
+              onToggleTask={handleToggleTask}
+              onToggleSubTask={handleToggleSubTask}
+              onRegisterUndo={(action) => {
+                notify(action.message);
+              }}
+              themeColors={{
+                primary: activeVisualTheme.primary,
+                highlight: activeVisualTheme.highlight
+              }}
+            />
+          </Suspense>
+        )}
 
         {/* SCHWEBENDER EINKAUFSWAGEN */}
         <FloatingCartOverlay
@@ -5002,52 +5146,56 @@ export default function App() {
           onSpeakingChange={setCompanionIsSpeaking}
         />
 
-        <DeepResearchAndAuditModal
-          open={deepResearchModalOpen}
-          projects={state.projects}
-          activeProject={activeProject}
-          starterProfile={prefs.starterProfile === 'neutral' ? 'neutral' : 'bandit'}
-          userApiKey={state.userApiKey}
-          fullState={state}
-          themeColors={{
-            primary: activeVisualTheme.primary,
-            highlight: activeVisualTheme.highlight,
-            label: activeDomain.toUpperCase()
-          }}
-          onClose={() => setDeepResearchModalOpen(false)}
-          onSaveDossierToProject={handleSaveDossierToProject}
-          onReconcileReceiptWithCart={handleReconcileReceiptWithCart}
-          onAddTask={(projId, title, prio = 'Mittel', mins = 25) => {
-            const ts = formatNow();
-            updateProject(projId, (p) => ({
-              ...p,
-              tasks: [
-                {
-                  id: `t-${Date.now()}`,
-                  title,
-                  completed: false,
-                  priority: prio,
-                  estimatedMinutes: mins,
-                  dayBlock: null,
-                  reminderAt: '',
-                  aiTouched: false,
-                  lastModified: ts,
-                  changeReason: 'Aus Deep Research übernommen',
-                  source: 'Deep Research',
-                  customMeta: {}
-                },
-                ...p.tasks
-              ]
-            }));
-          }}
-          onAddKnowledge={handleAddKnowledge}
-          onOpenSettings={(sec) => {
-            setZentraleSection(sec || 'ai');
-            setIsBackoffice(true);
-          }}
-          onReplaceFullStateFromCloud={handleReplaceFullStateFromCloud}
-          onNotify={notify}
-        />
+        {deepResearchModalOpen && (
+          <Suspense fallback={LazyOverlayFallback}>
+            <DeepResearchAndAuditModal
+              open={deepResearchModalOpen}
+              projects={state.projects}
+              activeProject={activeProject}
+              starterProfile={prefs.starterProfile === 'neutral' ? 'neutral' : 'bandit'}
+              userApiKey={state.userApiKey}
+              fullState={state}
+              themeColors={{
+                primary: activeVisualTheme.primary,
+                highlight: activeVisualTheme.highlight,
+                label: activeDomain.toUpperCase()
+              }}
+              onClose={() => setDeepResearchModalOpen(false)}
+              onSaveDossierToProject={handleSaveDossierToProject}
+              onReconcileReceiptWithCart={handleReconcileReceiptWithCart}
+              onAddTask={(projId, title, prio = 'Mittel', mins = 25) => {
+                const ts = formatNow();
+                updateProject(projId, (p) => ({
+                  ...p,
+                  tasks: [
+                    {
+                      id: `t-${Date.now()}`,
+                      title,
+                      completed: false,
+                      priority: prio,
+                      estimatedMinutes: mins,
+                      dayBlock: null,
+                      reminderAt: '',
+                      aiTouched: false,
+                      lastModified: ts,
+                      changeReason: 'Aus Deep Research übernommen',
+                      source: 'Deep Research',
+                      customMeta: {}
+                    },
+                    ...p.tasks
+                  ]
+                }));
+              }}
+              onAddKnowledge={handleAddKnowledge}
+              onOpenSettings={(sec) => {
+                setZentraleSection(sec || 'ai');
+                setIsBackoffice(true);
+              }}
+              onReplaceFullStateFromCloud={handleReplaceFullStateFromCloud}
+              onNotify={notify}
+            />
+          </Suspense>
+        )}
 
         <RealityCheckModal open={realityModalOpen} onClose={() => setRealityModalOpen(false)} />
 

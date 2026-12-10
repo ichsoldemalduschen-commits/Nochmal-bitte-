@@ -437,10 +437,10 @@ export async function fetchUpcomingGoogleEvents(
     }
   });
 
-  if (res.status === 401) {
-    writeSessionToken(null);
+  if (res.status === 401 || res.status === 403) {
+    if (res.status === 401) writeSessionToken(null);
     throw new GoogleCalendarAuthError(
-      'Google-Sitzung abgelaufen – bitte kurz neu verbinden.'
+      'Google-Sitzung oder Berechtigung abgelaufen – bitte kurz neu verbinden.'
     );
   }
 
@@ -600,10 +600,10 @@ export async function createOrUpdateGoogleCalendarEvent(
     body: JSON.stringify(body)
   });
 
-  if (res.status === 401) {
-    writeSessionToken(null);
+  if (res.status === 401 || res.status === 403) {
+    if (res.status === 401) writeSessionToken(null);
     throw new GoogleCalendarAuthError(
-      'Google-Sitzung abgelaufen – bitte kurz neu verbinden.'
+      'Google-Sitzung oder Berechtigung abgelaufen – bitte kurz neu verbinden.'
     );
   }
 

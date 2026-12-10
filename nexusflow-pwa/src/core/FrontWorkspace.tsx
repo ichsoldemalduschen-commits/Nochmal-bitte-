@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crosshair,
   RotateCcw,
@@ -38,7 +38,7 @@ import {
   triggerHapticFeedback
 } from '../services/storage';
 import { UNDO_TOAST_MS } from '../config/runtimeConfig';
-import { ZentraleSectionId } from './BackofficeWorkspace';
+import type { ZentraleSectionId } from './BackofficeWorkspace';
 import type { CartReconcileMatch } from '../services/receiptForeman';
 import type { SavedScannedReceipt } from '../services/storage';
 import { analyzeProjectConsistency } from '../services/silentThinker';
@@ -49,13 +49,26 @@ import {
   CartView,
   KnowledgeView,
   ExtrasView,
-  ReceiptScanView,
-  DeepResearchView,
   ForemanInboxCard,
-  ProjectSettingsSheet,
   AppDeckView,
   AppDeckMiniAppId
 } from './front';
+
+const ReceiptScanView = React.lazy(() =>
+  import('./front/ReceiptScanView').then((m) => ({ default: m.ReceiptScanView }))
+);
+const DeepResearchView = React.lazy(() =>
+  import('./front/DeepResearchView').then((m) => ({ default: m.DeepResearchView }))
+);
+const ProjectSettingsSheet = React.lazy(() =>
+  import('./front/ProjectSettingsSheet').then((m) => ({ default: m.ProjectSettingsSheet }))
+);
+
+const LazyPanelFallback = (
+  <div className="min-h-[180px] rounded-3xl bg-[#111317] flex items-center justify-center text-xs text-[#94A3B8]">
+    Ansicht wird geladen…
+  </div>
+);
 
 interface FrontWorkspaceProps {
   activeDomain: DomainType;
@@ -977,50 +990,54 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
 
               {/* SEKTION: BELEG-SCAN */}
               {showReceiptSection && (
-                <ReceiptScanView
-                  activeProject={activeProject}
-                  allProjects={allProjects.length > 0 ? allProjects : domainProjects}
-                  themeColors={themeColors}
-                  userApiKey={userApiKey}
-                  receiptForemanEnabled={prefs.receiptForemanEnabled !== false}
-                  onReconcileReceiptWithCart={
-                    onReconcileReceiptWithCart ||
-                    ((projectId, storeName, purchaseDate, totalAmount, items) => {
-                      onAddCartItems(
-                        projectId,
-                        items.map((it) => ({
-                          title: it.title,
-                          quantity: it.quantity,
-                          price: it.price,
-                          reason: `Aus Kassenbon ${storeName}`
-                        }))
-                      );
-                    })
-                  }
-                  onReconcileCartItems={onReconcileCartItems}
-                  onAddKnowledge={onAddKnowledge}
-                  onAddTask={onAddTask}
-                  onAddCartItems={onAddCartItems}
-                  onOpenSettings={(sec) => onOpenAddonsBackoffice(sec || 'ai')}
-                  onNotify={onNotify}
-                />
+                <Suspense fallback={LazyPanelFallback}>
+                  <ReceiptScanView
+                    activeProject={activeProject}
+                    allProjects={allProjects.length > 0 ? allProjects : domainProjects}
+                    themeColors={themeColors}
+                    userApiKey={userApiKey}
+                    receiptForemanEnabled={prefs.receiptForemanEnabled !== false}
+                    onReconcileReceiptWithCart={
+                      onReconcileReceiptWithCart ||
+                      ((projectId, storeName, purchaseDate, totalAmount, items) => {
+                        onAddCartItems(
+                          projectId,
+                          items.map((it) => ({
+                            title: it.title,
+                            quantity: it.quantity,
+                            price: it.price,
+                            reason: `Aus Kassenbon ${storeName}`
+                          }))
+                        );
+                      })
+                    }
+                    onReconcileCartItems={onReconcileCartItems}
+                    onAddKnowledge={onAddKnowledge}
+                    onAddTask={onAddTask}
+                    onAddCartItems={onAddCartItems}
+                    onOpenSettings={(sec) => onOpenAddonsBackoffice(sec || 'ai')}
+                    onNotify={onNotify}
+                  />
+                </Suspense>
               )}
 
               {/* SEKTION: DEEP RESEARCH */}
               {showResearchSection && (
-                <DeepResearchView
-                  activeProject={activeProject}
-                  allProjects={allProjects.length > 0 ? allProjects : domainProjects}
-                  themeColors={themeColors}
-                  userApiKey={userApiKey}
-                  murmurAutopilotEnabled={prefs.murmurAutopilotEnabled !== false}
-                  onParkForemanProposal={onParkForemanProposal}
-                  onSaveDossierToProject={onSaveDossierToProject}
-                  onAddTask={onAddTask}
-                  onAddKnowledge={onAddKnowledge}
-                  onOpenSettings={(sec) => onOpenAddonsBackoffice(sec || 'ai')}
-                  onNotify={onNotify}
-                />
+                <Suspense fallback={LazyPanelFallback}>
+                  <DeepResearchView
+                    activeProject={activeProject}
+                    allProjects={allProjects.length > 0 ? allProjects : domainProjects}
+                    themeColors={themeColors}
+                    userApiKey={userApiKey}
+                    murmurAutopilotEnabled={prefs.murmurAutopilotEnabled !== false}
+                    onParkForemanProposal={onParkForemanProposal}
+                    onSaveDossierToProject={onSaveDossierToProject}
+                    onAddTask={onAddTask}
+                    onAddKnowledge={onAddKnowledge}
+                    onOpenSettings={(sec) => onOpenAddonsBackoffice(sec || 'ai')}
+                    onNotify={onNotify}
+                  />
+                </Suspense>
               )}
             </div>
           )}
@@ -1028,18 +1045,22 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       )}
 
       {/* PROJEKT-EINSTELLUNGS-SHEET (Kopf-Zahnrad) */}
-      <ProjectSettingsSheet
-        isOpen={projectSettingsOpen && Boolean(activeProject)}
-        project={activeProject}
-        onClose={() => setProjectSettingsOpen(false)}
-        onUpdateProject={onUpdateProject}
-        onToggleTabForProject={onToggleTabForProject}
-        onTogglePluginForProject={onTogglePluginForProject}
-        onUploadProjectLogo={onUploadProjectLogo}
-        onResetProjectLogo={_onResetProjectLogo}
-        onToggleArchiveProject={onToggleArchiveProject || (() => {})}
-        onNotify={onNotify}
-      />
+      {projectSettingsOpen && Boolean(activeProject) && (
+        <Suspense fallback={null}>
+          <ProjectSettingsSheet
+            isOpen={true}
+            project={activeProject}
+            onClose={() => setProjectSettingsOpen(false)}
+            onUpdateProject={onUpdateProject}
+            onToggleTabForProject={onToggleTabForProject}
+            onTogglePluginForProject={onTogglePluginForProject}
+            onUploadProjectLogo={onUploadProjectLogo}
+            onResetProjectLogo={_onResetProjectLogo}
+            onToggleArchiveProject={onToggleArchiveProject || (() => {})}
+            onNotify={onNotify}
+          />
+        </Suspense>
+      )}
 
       {/* FREIHÄNDIGER VORLESEMODUS (StepByStepAudioGuide Overlay) */}
       {activeAudioGuideExp && (

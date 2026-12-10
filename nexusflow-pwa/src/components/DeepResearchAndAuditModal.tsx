@@ -7,7 +7,7 @@ import { loadUserPrefs } from '../services/storage';
 import { DeepResearchView } from '../core/front/DeepResearchView';
 import { ReceiptScanView } from '../core/front/ReceiptScanView';
 import { ThemeColors } from '../core/front/FrontHeader';
-import { ZentraleSectionId } from '../core/BackofficeWorkspace';
+import type { ZentraleSectionId } from '../core/BackofficeWorkspace';
 import { CloudSyncPanel } from '../core/backoffice/CloudSyncPanel';
 import { requestPushNotificationPermission } from '../services/cloudSyncAndPush';
 
