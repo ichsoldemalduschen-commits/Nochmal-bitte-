@@ -134,6 +134,10 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       onRetryMessage={session.handleRetryMessage}
       onParkAsNote={session.handleParkMessageAsNote}
       onSaveAsInfo={session.handleSaveMessageAsInfo}
+      onSaveVisionReceipt={(msg) => void session.handleSaveVisionReceipt(msg)}
+      onSaveVisionTask={session.handleSaveVisionTask}
+      onSaveVisionCart={session.handleSaveVisionCart}
+      onSaveVisionKnowledge={session.handleSaveVisionKnowledge}
       onSpeakMessage={session.speakAssistantMessage}
       onEditPrompt={session.loadPromptIntoComposer}
       onReprocessPrompt={(promptText, mode) =>

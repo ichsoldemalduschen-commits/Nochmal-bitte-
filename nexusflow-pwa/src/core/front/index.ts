@@ -1,5 +1,8 @@
 export { NavigationDrawer } from './NavigationDrawer';
 export { FrontHeader, type ThemeColors } from './FrontHeader';
+export { ProjectSettingsSheet, ProjectSettingsFields } from './ProjectSettingsSheet';
+export { AppDeckView, type AppDeckMiniAppId } from './AppDeckView';
+export { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
 export { TasksView } from './TasksView';
 export { TasksNowStage, type TasksNowStageProps } from './TasksNowStage';
 export { CartView } from './CartView';

@@ -21,7 +21,16 @@ import {
   unlockAudioPlayback
 } from '../../services/aiRouter';
 import {
+  analyzeChatPhotoAutoWithGemini,
+  type ChatPhotoAutoAnalysis
+} from '../../services/visionCapture';
+import {
+  checkReceiptPlausibilityAndDuplicates
+} from '../../services/receiptForeman';
+import {
   STORAGE_KEYS,
+  type SavedScannedReceipt,
+  formatNow,
   getActiveAiMode,
   getAutoModeDetection,
   getAzureSpeechKey,
@@ -30,10 +39,12 @@ import {
   getIdbItemSync,
   getVoiceProvider,
   loadOfflineAudioMemos,
+  loadScannedReceiptsAsync,
   loadUserPrefs,
   saveActiveAiMode,
   saveIdbItem,
-  saveOfflineAudioMemos
+  saveOfflineAudioMemos,
+  saveScannedReceipts
 } from '../../services/storage';
 import {
   API_TIMEOUT_BLITZ_MS,
@@ -57,6 +68,15 @@ import {
   triggerTextDownload
 } from './companionExport';
 
+export type ChatVisionMessageMeta = ChatPhotoAutoAnalysis & {
+  targetProjectId: string;
+  targetProjectName: string;
+  savedReceiptId?: string;
+  savedTask?: boolean;
+  savedCart?: boolean;
+  savedKnowledge?: boolean;
+};
+
 export interface ConversationMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -66,6 +86,8 @@ export interface ConversationMessage {
   logId?: string;
   actions?: AiExecutedAction[];
   attachmentName?: string;
+  attachmentPreviewUrl?: string;
+  visionAnalysis?: ChatVisionMessageMeta;
   isErrorFallback?: boolean;
   errorReason?: 'timeout' | 'network' | 'api';
   retryText?: string;
@@ -152,6 +174,9 @@ export interface VoiceModalProps {
   onUndoAiAction?: (logId: string, actionId: string) => void;
   onConfirmAiAction?: (logId: string, actionId: string) => void;
   onMoveAiAction?: (logId: string, actionId: string, newProjectId: string) => void;
+  onAddVisionTask?: (projectId: string, title: string) => void;
+  onAddVisionCartItems?: (projectId: string, titles: string[]) => void;
+  onNotifyMessage?: (msg: string) => void;
   onListeningChange?: (listening: boolean) => void;
   onProcessingChange?: (processing: boolean) => void;
   onSpeakingChange?: (speaking: boolean) => void;
@@ -312,6 +337,10 @@ export interface UseVoiceSessionReturn {
   handleRetryMessage: (msg: ConversationMessage) => void;
   handleParkMessageAsNote: (msg: ConversationMessage) => void;
   handleSaveMessageAsInfo: (msg: ConversationMessage) => void;
+  handleSaveVisionReceipt: (msg: ConversationMessage) => Promise<void>;
+  handleSaveVisionTask: (msg: ConversationMessage) => void;
+  handleSaveVisionCart: (msg: ConversationMessage) => void;
+  handleSaveVisionKnowledge: (msg: ConversationMessage) => void;
   handleStage1TouchStart: (clientY: number) => void;
   handleStage1TouchEnd: (clientY: number) => void;
   handleHeaderTouchStart: (clientY: number) => void;
@@ -356,6 +385,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     onSaveChatAsKnowledge,
     onUndoAiAction,
     onConfirmAiAction,
+    onAddVisionTask,
+    onAddVisionCartItems,
+    onNotifyMessage,
     onListeningChange,
     onProcessingChange,
     onSpeakingChange
@@ -1209,7 +1241,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     overrideThinkingDepth?: ThinkingDepth
   ) => {
     const clean = textToProcess.trim();
-    if (!clean || voicePhaseRef.current === 'PROCESSING' || isSendingRef.current) return;
+    const peekAtt = overrideAttachment !== undefined ? overrideAttachment : attachmentRef.current;
+    if ((!clean && !peekAtt) || voicePhaseRef.current === 'PROCESSING' || isSendingRef.current) return;
     isSendingRef.current = true;
     autoSendTriggeredRef.current = true;
 
@@ -1265,7 +1298,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     const requestPrevMode = lastDetectedModeRef.current;
     const requestTimeoutMs =
       effectiveDepth === 'deep' || hasPhotoAttachment
-        ? API_TIMEOUT_PRO_MS
+        ? Math.max(API_TIMEOUT_PRO_MS, 45_000)
         : effectiveDepth === 'blitz'
           ? API_TIMEOUT_BLITZ_MS
           : wordCount > 30 || requestHintMode === 'collect' || requestHintMode === 'dialog'
@@ -1282,12 +1315,17 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     setShowStage1TextInput(false);
     setShareIntakeNotice(null);
 
+    const displayUserText =
+      clean || (currentAtt ? `Foto gesendet: ${currentAtt.name}` : '');
     const userMsg: ConversationMessage = {
       id: `msg-u-${Date.now()}`,
       role: 'user',
-      text: clean,
+      text: displayUserText,
       timestamp: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
-      attachmentName: currentAtt?.name
+      attachmentName: currentAtt?.name,
+      ...(currentAtt?.type === 'image' && currentAtt.dataUrl
+        ? { attachmentPreviewUrl: currentAtt.dataUrl }
+        : {})
     };
 
     const recentHistory = messagesRef.current
@@ -1310,6 +1348,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       logId?: string;
       actions: AiExecutedAction[];
       autoUpscaledToPro?: boolean;
+      visionAnalysis?: ChatVisionMessageMeta;
       isErrorFallback?: boolean;
       errorReason?: 'timeout' | 'network' | 'api';
       retryText?: string;
@@ -1327,6 +1366,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         engine: result.engine,
         logId: result.logId,
         actions: result.actions,
+        visionAnalysis: result.visionAnalysis,
         isErrorFallback: isErr,
         errorReason: result.errorReason,
         retryText: isErr ? (result.retryText ?? clean) : undefined,
@@ -1337,8 +1377,14 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       const resolvedMode = result.detectedMode || requestHintMode;
       lastDetectedModeRef.current = resolvedMode;
 
-      // Smart Auto-Expand von Stufe 1 nach Stufe 2 bei Klärungsbedarf, Fehlerkarte oder langer Antwort (>120 Zeichen)
-      if (currentStageRef.current === 1 && (result.needsClarification || isErr || result.replyText.length > 120)) {
+      // Smart Auto-Expand von Stufe 1 nach Stufe 2 bei Klärungsbedarf, Foto-Vision, Fehlerkarte oder langer Antwort
+      if (
+        currentStageRef.current === 1 &&
+        (result.needsClarification ||
+          isErr ||
+          Boolean(result.visionAnalysis) ||
+          result.replyText.length > 120)
+      ) {
         updateStage(2);
       }
 
@@ -1376,12 +1422,66 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         actions: [],
         isErrorFallback: true,
         errorReason: 'timeout',
-        retryText: clean,
+        retryText: clean || 'Foto auswerten',
         retryAttachment: currentAtt
       });
     }, requestTimeoutMs);
 
     try {
+      if (hasPhotoAttachment && currentAtt) {
+        const targetProj =
+          projects.find((p) => p.id === (activeProjectId || '')) ||
+          projects.find((p) => !p.archived) ||
+          ({
+            id: activeProjectId || getActiveBrandMeta(prefs.starterProfile).defaultProjectId,
+            name: activeProjectName || getActiveBrandMeta(prefs.starterProfile).defaultProjectName
+          } as Project);
+        const caption = clean === 'Foto oder Datei auswerten' ? '' : clean;
+        const analysis = await analyzeChatPhotoAutoWithGemini(
+          currentAtt,
+          caption,
+          targetProj,
+          props.userApiKey || '',
+          controller.signal
+        );
+        if (settled || requestId !== activeRequestIdRef.current) return;
+        settled = true;
+        if (activeTimeoutRef.current !== null) {
+          window.clearTimeout(activeTimeoutRef.current);
+          activeTimeoutRef.current = null;
+        }
+        activeRequestControllerRef.current = null;
+
+        const isErr = Boolean(analysis.error) && !analysis.ok;
+        const replyText = analysis.summary;
+        const spokenText =
+          analysis.category === 'receipt'
+            ? 'Ich habe einen Kassenbon erkannt. Über den Button unten kannst du ihn in den Belegscanner speichern.'
+            : analysis.summary;
+
+        finalizeWithResult({
+          replyText,
+          spokenText,
+          needsClarification: false,
+          detectedMode: 'dialog',
+          expectFollowUp: false,
+          engine: analysis.modelUsed
+            ? `Vision Auto (${analysis.modelUsed})`
+            : 'Vision Auto',
+          actions: [],
+          visionAnalysis: {
+            ...analysis,
+            targetProjectId: targetProj.id,
+            targetProjectName: targetProj.name
+          },
+          isErrorFallback: isErr,
+          errorReason: isErr ? 'api' : undefined,
+          retryText: isErr ? (clean || 'Foto auswerten') : undefined,
+          retryAttachment: isErr ? currentAtt : undefined
+        });
+        return;
+      }
+
       const result = await onExecuteCommand(
         clean,
         currentAtt,
@@ -1444,7 +1544,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     const file = e.target.files?.[0];
     if (!file) return;
     lastSpeechTimestampRef.current = Date.now();
-    const isImage = file.type.startsWith('image/');
+    const isImage =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     const { dataUrl, sizeKB } = await compressImageFile(file);
     setAttachment({
@@ -1724,6 +1826,112 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     onSaveAnswerToInfos('KI-Notiz', msg.text, null);
   };
 
+  const handleSaveVisionReceipt = async (msg: ConversationMessage) => {
+    const vis = msg.visionAnalysis;
+    if (!vis || vis.savedReceiptId) return;
+    const existing = await loadScannedReceiptsAsync();
+    const draft = vis.receiptDraft;
+    const newId = `rcpt-${Date.now()}`;
+    const baseReceipt: SavedScannedReceipt = {
+      id: newId,
+      projectId: vis.targetProjectId,
+      projectName: vis.targetProjectName,
+      storeName: draft?.storeName || vis.title || 'Beleg',
+      purchaseDate: draft?.purchaseDate || new Date().toLocaleDateString('de-DE'),
+      totalAmount: draft?.totalAmount || '0,00',
+      items:
+        draft?.items && draft.items.length > 0
+          ? draft.items
+          : [{ title: vis.title || 'Belegposition', quantity: '1x', price: draft?.totalAmount || '' }],
+      createdAt: formatNow(),
+      reconciled: false,
+      ...(typeof draft?.netAmount === 'number' ? { netAmount: draft.netAmount } : {}),
+      ...(typeof draft?.vatAmount === 'number' ? { vatAmount: draft.vatAmount } : {}),
+      ...(typeof draft?.vatRate === 'number' ? { vatRate: draft.vatRate } : {}),
+      ...(draft?.category ? { category: draft.category } : {})
+    };
+    const check = checkReceiptPlausibilityAndDuplicates(baseReceipt, existing);
+    const enriched: SavedScannedReceipt = {
+      ...baseReceipt,
+      vatRate: baseReceipt.vatRate ?? check.vatRate,
+      netAmount: baseReceipt.netAmount ?? check.netAmount,
+      vatAmount: baseReceipt.vatAmount ?? check.vatAmount,
+      category: baseReceipt.category || check.suggestedCategory
+    };
+    saveScannedReceipts([enriched, ...existing]);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id !== msg.id || !m.visionAnalysis
+          ? m
+          : { ...m, visionAnalysis: { ...m.visionAnalysis, savedReceiptId: newId } }
+      )
+    );
+    triggerHapticFeedback(15);
+    onNotifyMessage?.(`Beleg "${enriched.storeName}" im Belegscanner gespeichert ✓`);
+  };
+
+  const handleSaveVisionTask = (msg: ConversationMessage) => {
+    const vis = msg.visionAnalysis;
+    if (!vis || vis.savedTask) return;
+    const taskTitle = enforceMaxSixWords(
+      vis.suggestedTaskTitle || vis.title,
+      'Foto-Aufgabe'
+    );
+    onAddVisionTask?.(vis.targetProjectId, taskTitle);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id !== msg.id || !m.visionAnalysis
+          ? m
+          : { ...m, visionAnalysis: { ...m.visionAnalysis, savedTask: true } }
+      )
+    );
+    triggerHapticFeedback(12);
+  };
+
+  const handleSaveVisionCart = (msg: ConversationMessage) => {
+    const vis = msg.visionAnalysis;
+    if (!vis || vis.savedCart || !vis.suggestedCartItems?.length) return;
+    onAddVisionCartItems?.(vis.targetProjectId, vis.suggestedCartItems);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id !== msg.id || !m.visionAnalysis
+          ? m
+          : { ...m, visionAnalysis: { ...m.visionAnalysis, savedCart: true } }
+      )
+    );
+    triggerHapticFeedback(12);
+  };
+
+  const handleSaveVisionKnowledge = (msg: ConversationMessage) => {
+    const vis = msg.visionAnalysis;
+    if (!vis || vis.savedKnowledge) return;
+    const specsBlock =
+      vis.extractedSpecs.length > 0
+        ? `\n\nErkannte Details:\n${vis.extractedSpecs.map((s) => `- ${s}`).join('\n')}`
+        : '';
+    const content = `${vis.summary}${specsBlock}`.trim();
+    const att: Attachment | null = vis.thumbnailDataUrl
+      ? {
+          id: `att-vis-${Date.now()}`,
+          name: `${vis.title.slice(0, 32)}.jpg`,
+          type: 'image',
+          mimeType: 'image/jpeg',
+          size: `${Math.max(1, Math.round((vis.thumbnailDataUrl.length * 0.75) / 1024))} KB`,
+          dataUrl: vis.thumbnailDataUrl,
+          textContent: null
+        }
+      : null;
+    onSaveAnswerToInfos(vis.title, content, att);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id !== msg.id || !m.visionAnalysis
+          ? m
+          : { ...m, visionAnalysis: { ...m.visionAnalysis, savedKnowledge: true } }
+      )
+    );
+    triggerHapticFeedback(12);
+  };
+
   const handleStage1TouchStart = (clientY: number) => {
     stage1TouchYRef.current = clientY;
   };
@@ -1824,6 +2032,10 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     handleRetryMessage,
     handleParkMessageAsNote,
     handleSaveMessageAsInfo,
+    handleSaveVisionReceipt,
+    handleSaveVisionTask,
+    handleSaveVisionCart,
+    handleSaveVisionKnowledge,
     handleStage1TouchStart,
     handleStage1TouchEnd,
     handleHeaderTouchStart,

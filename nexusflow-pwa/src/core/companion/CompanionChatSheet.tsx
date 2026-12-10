@@ -74,6 +74,10 @@ export interface CompanionChatSheetProps {
   onRetryMessage: (msg: ConversationMessage) => void;
   onParkAsNote: (msg: ConversationMessage) => void;
   onSaveAsInfo: (msg: ConversationMessage) => void;
+  onSaveVisionReceipt?: (msg: ConversationMessage) => void;
+  onSaveVisionTask?: (msg: ConversationMessage) => void;
+  onSaveVisionCart?: (msg: ConversationMessage) => void;
+  onSaveVisionKnowledge?: (msg: ConversationMessage) => void;
   onSpeakMessage: (text: string) => void;
   onEditPrompt: (text: string) => void;
   onReprocessPrompt: (promptText: string, mode?: 'flash' | 'research') => void;
@@ -133,6 +137,10 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   onRetryMessage,
   onParkAsNote,
   onSaveAsInfo,
+  onSaveVisionReceipt,
+  onSaveVisionTask,
+  onSaveVisionCart,
+  onSaveVisionKnowledge,
   onSpeakMessage,
   onEditPrompt,
   onReprocessPrompt,
@@ -518,6 +526,10 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                   onRetryMessage={onRetryMessage}
                   onParkAsNote={onParkAsNote}
                   onSaveAsInfo={onSaveAsInfo}
+                  onSaveVisionReceipt={onSaveVisionReceipt}
+                  onSaveVisionTask={onSaveVisionTask}
+                  onSaveVisionCart={onSaveVisionCart}
+                  onSaveVisionKnowledge={onSaveVisionKnowledge}
                   onSpeakMessage={onSpeakMessage}
                   onEditPrompt={onEditPrompt}
                   onReprocessPrompt={onReprocessPrompt}

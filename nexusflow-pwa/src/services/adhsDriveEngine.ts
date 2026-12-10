@@ -1,4 +1,4 @@
-import { EnergyLevel, ShoulderTapTone, TaskItem } from '../types';
+import { ShoulderTapTone, TaskItem } from '../types';
 import { parseReminderDate } from './cloudSyncAndPush';
 
 function parseHHMMToMinutes(hhmm: string): number | null {
@@ -114,25 +114,18 @@ export function getShoulderTapCopy(
 }
 
 /**
- * Wählt zufällig eine offene Aufgabe aus dem „Schweinehund-Pool“ (mit Energie-Priorisierung)
+ * Wählt zufällig eine offene Aufgabe aus dem „Schweinehund-Pool“
  * und vermeidet nach Möglichkeit die aktuell angezeigte Aufgabe.
  */
 export function rollHurdleTask(
   tasks: TaskItem[],
-  currentTaskId?: string | null,
-  activeEnergy: EnergyLevel | 'all' = 'all'
+  currentTaskId?: string | null
 ): TaskItem | null {
   const openTasks = tasks.filter((t) => !t.completed);
   if (openTasks.length === 0) return null;
 
-  const matchesEnergy = (t: TaskItem) =>
-    activeEnergy === 'all' || (t.energyLevel ?? 'medium') === activeEnergy;
-
-  const hurdleMatching = openTasks.filter((t) => t.isHurdleTask === true && matchesEnergy(t));
   const hurdleAny = openTasks.filter((t) => t.isHurdleTask === true);
-  const energyMatching = openTasks.filter((t) => matchesEnergy(t));
-
-  const tiers = [hurdleMatching, hurdleAny, energyMatching, openTasks];
+  const tiers = [hurdleAny, openTasks];
   let chosenPool: TaskItem[] = openTasks;
 
   for (const tier of tiers) {
@@ -149,16 +142,5 @@ export function rollHurdleTask(
 
   const index = Math.floor(Math.random() * chosenPool.length);
   return chosenPool[index] || openTasks[0] || null;
-}
-
-/**
- * Filtert Aufgaben deterministisch nach Energielevel (unmarkierte Altaufgaben gelten als 'medium').
- */
-export function filterTasksByEnergy(
-  tasks: TaskItem[],
-  energyFilter: EnergyLevel | 'all'
-): TaskItem[] {
-  if (energyFilter === 'all') return tasks;
-  return tasks.filter((t) => (t.energyLevel ?? 'medium') === energyFilter);
 }
 

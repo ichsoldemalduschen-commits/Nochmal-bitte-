@@ -1,6 +1,7 @@
 import { Project, ScannedReceiptItem } from '../types';
-import { compressImageFile } from './aiRouter';
+import { compressImageFile, parseGeminiJsonResponse } from './aiRouter';
 import { BRAND_CONFIG } from '../config/brandConfig';
+import { API_TIMEOUT_PRO_MS } from '../config/runtimeConfig';
 import { STORAGE_KEYS, getIdbItemSync, saveIdbItem } from './storage';
 
 export type { ScannedReceiptItem };
@@ -132,12 +133,19 @@ export async function runDeepResearchWithCitations(
     };
   }
 
-  const candidateModels = [
-    'gemini-3.8-pro',
-    'gemini-3.8-flash',
-    'gemini-3.5-pro',
-    'gemini-3.5-flash'
-  ];
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      title: `Offline-Entwurf: ${topic.slice(0, 42)}`,
+      markdownDossier:
+        'Keine Internetverbindung aktiv. Live-Web-Recherche wird gestartet, sobald wieder Empfang besteht.',
+      sources: [],
+      followUpTasks: [],
+      modelUsed: 'Offline'
+    };
+  }
+
+  const candidateModels = ['gemini-2.5-pro', 'gemini-2.5-flash'];
+  const timeoutMs = Math.max(API_TIMEOUT_PRO_MS, 45_000);
 
   const prompt = `Du bist ein juristisch und ingenieurtechnisch präziser Deep-Research-Prüfer für das deutsche Handwerks-, Bau-, Gastronomie- und Fahrzeugrecht.
 Erstelle für das Projekt "${projectName}" zum Thema:
@@ -160,6 +168,8 @@ STRIKTE ANFORDERUNGEN:
   let lastError = 'Unbekannter Fehler';
 
   for (const model of candidateModels) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const endpoint =
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` +
@@ -168,6 +178,7 @@ STRIKTE ANFORDERUNGEN:
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           tools: [{ googleSearch: {} }],
@@ -183,6 +194,7 @@ STRIKTE ANFORDERUNGEN:
         const retryRes = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: { temperature: 0.15 }
@@ -217,7 +229,12 @@ STRIKTE ANFORDERUNGEN:
 
       return parseResearchOutput(topic, text, sources, model);
     } catch (e: any) {
-      lastError = e?.message || 'Netzwerkfehler';
+      lastError =
+        e?.name === 'AbortError'
+          ? 'Zeitüberschreitung (> 45 s) bei der Deep-Research-Anfrage.'
+          : e?.message || 'Netzwerkfehler';
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -309,67 +326,109 @@ export async function scanReceiptImageWithGemini(
       error: 'Bitte zuerst in den Einstellungen deinen Gemini API-Key hinterlegen.'
     };
   }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      ok: false,
+      error: 'Keine Internetverbindung – Beleg kann erst online gescannt werden.'
+    };
+  }
 
   try {
     const { dataUrl } = await compressImageFile(file);
     const [meta = '', base64Data = ''] = dataUrl.split(',');
+    if (!base64Data) {
+      return {
+        ok: false,
+        error: 'Bilddatei konnte nicht eingelesen werden (leere Bilddaten).'
+      };
+    }
     const mimeMatch = meta.match(/data:(.*?);base64/);
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     const resolvedMimeType =
-      mimeMatch?.[1] || (isPdf ? 'application/pdf' : file.type || 'image/jpeg');
+      mimeMatch?.[1] && mimeMatch[1] !== 'application/octet-stream'
+        ? mimeMatch[1]
+        : isPdf
+          ? 'application/pdf'
+          : file.type || 'image/jpeg';
 
-    const candidateModels = ['gemini-3.8-flash', 'gemini-3.8-pro', 'gemini-3.5-flash'];
+    const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-pro'];
+    const timeoutMs = Math.max(API_TIMEOUT_PRO_MS, 45_000);
+    let lastError = 'Vision-API derzeit nicht erreichbar.';
+
     for (const model of candidateModels) {
-      const endpoint =
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` +
-        encodeURIComponent(cleanKey);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const endpoint =
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` +
+          encodeURIComponent(cleanKey);
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: 'Analysiere diesen Kassenbon oder diese Rechnung (Bild oder PDF). Extrahiere Händler, Datum, Gesamtsumme, nach Möglichkeit Netto/MwSt/Steuersatz/Kategorie und alle gekauften Einzelpositionen mit klarer Bezeichnung, Menge und Preis in Euro.'
-                },
-                {
-                  inlineData: {
-                    mimeType: resolvedMimeType,
-                    data: base64Data
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: 'Analysiere diesen Kassenbon oder diese Rechnung (Bild oder PDF). Extrahiere Händler, Datum, Gesamtsumme, nach Möglichkeit Netto/MwSt/Steuersatz/Kategorie und alle gekauften Einzelpositionen mit klarer Bezeichnung, Menge und Preis in Euro.'
+                  },
+                  {
+                    inlineData: {
+                      mimeType: resolvedMimeType,
+                      data: base64Data
+                    }
                   }
-                }
-              ]
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+              responseSchema: RECEIPT_SCHEMA
             }
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json',
-            responseSchema: RECEIPT_SCHEMA
+          })
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          lastError = err?.error?.message || `Vision-API-Fehler (HTTP ${res.status})`;
+          if (res.status === 404 || res.status === 429 || res.status >= 500) {
+            continue;
           }
-        })
-      });
+          return { ok: false, error: lastError };
+        }
 
-      if (!res.ok) {
-        if (res.status === 404) continue;
-        const err = await res.json().catch(() => ({}));
-        return {
-          ok: false,
-          error: err?.error?.message || `API-Fehler (${res.status})`
-        };
-      }
-
-      const data = await res.json();
-      const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (rawJson) {
-        const parsed = JSON.parse(rawJson) as ScannedReceiptResult;
-        return { ok: true, result: parsed };
+        const data = await res.json();
+        const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawJson) {
+          lastError = 'Die KI hat keine Belegdaten zurückgegeben.';
+          continue;
+        }
+        try {
+          const parsed = parseGeminiJsonResponse<ScannedReceiptResult>(rawJson);
+          return { ok: true, result: parsed };
+        } catch {
+          return {
+            ok: false,
+            error:
+              'Beleg-Antwort konnte nicht als JSON gelesen werden – bitte ein schärferes Foto testen.'
+          };
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError') {
+          lastError = 'Zeitüberschreitung (> 45 s) beim Beleg-Scan – versuche Fallback.';
+          continue;
+        }
+        lastError = err?.message || 'Netzwerkfehler beim Beleg-Scan.';
+      } finally {
+        clearTimeout(timer);
       }
     }
 
-    return { ok: false, error: 'Kein passendes Vision-Modell verfügbar.' };
+    return { ok: false, error: lastError };
   } catch (e: any) {
     return { ok: false, error: e?.message || 'Fehler beim Scannen des Belegs.' };
   }

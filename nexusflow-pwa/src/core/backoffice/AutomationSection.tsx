@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Bell,
   BrainCircuit,
-  Camera,
   Clock,
   Plus,
   Receipt,
@@ -383,27 +382,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         icon={<Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0" />}
         ariaLabel="Nebenbei-Murmel-Autopilot umschalten"
         testId="toggle-murmur-autopilot"
-      />
-
-      {/* Allgemeine Bild-Vision */}
-      <ZentraleToggleRow
-        title="Allgemeine Bild-Vision (Typenschilder, Skizzen & Fotos)"
-        description="Erweitert den Scanner um Typenschild-, Skizzen- und Baustellen-Foto-Analyse inkl. Projekt-Galerie."
-        checked={prefs.generalVisionEnabled !== false}
-        onToggle={() => {
-          const next = !(prefs.generalVisionEnabled !== false);
-          onUpdatePrefs({ generalVisionEnabled: next });
-          onNotify(
-            next
-              ? 'Allgemeine Bild-Vision aktiviert.'
-              : 'Allgemeine Bild-Vision ausgeblendet.'
-          );
-        }}
-        onLabel="An"
-        offLabel="Aus"
-        icon={<Camera className="w-4 h-4 text-[#14B8A6] shrink-0" />}
-        ariaLabel="Allgemeine Bild-Vision umschalten"
-        testId="toggle-general-vision"
       />
 
       {/* Gastro-Einkaufswagen-Brücke (POS & Teigrechner) */}

@@ -5,13 +5,13 @@ import {
   Sparkles
 } from 'lucide-react';
 import {
+  AppFeedbackEntry,
   Attachment,
   BanditUserPreferences,
   CartItem,
   CustomMeta,
   DayBlockId,
   DomainType,
-  EnergyLevel,
   EventSalesLog,
   ForemanProposal,
   KnowledgeItem,
@@ -47,7 +47,10 @@ import {
   ExtrasView,
   ReceiptScanView,
   DeepResearchView,
-  ForemanInboxCard
+  ForemanInboxCard,
+  ProjectSettingsSheet,
+  AppDeckView,
+  AppDeckMiniAppId
 } from './front';
 
 interface FrontWorkspaceProps {
@@ -102,7 +105,7 @@ interface FrontWorkspaceProps {
     assemblyGroup?: string,
     reminderAt?: string,
     reminderRecurrence?: ReminderRecurrence,
-    extra?: { energyLevel?: EnergyLevel; isHurdleTask?: boolean; dayBlock?: DayBlockId }
+    extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
   ) => void;
   externalUndoAction?: { message: string; undo: () => void } | null;
   onClearExternalUndo?: () => void;
@@ -159,6 +162,17 @@ interface FrontWorkspaceProps {
   haWebhookUrl?: string;
   onTriggerSmartHomeSwitch?: (switchId: string, triggeredAt: string) => void;
   forceSingleViewSeq?: number;
+  appDeckState?: 'closed' | 'home' | AppDeckMiniAppId;
+  onChangeAppDeckState?: (next: 'closed' | 'home' | AppDeckMiniAppId) => void;
+  appFeedbackLog?: AppFeedbackEntry[];
+  onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
+  onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
+  onToggleArchiveProject?: (projectId: string) => void;
+  onTogglePluginForProject?: (projectId: string, pluginId: string) => void;
+  onToggleTabForProject?: (
+    projectId: string,
+    tab: 'tasks' | 'cart' | 'knowledge' | 'extras'
+  ) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -226,11 +240,26 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onSaveDossierToProject,
   onReconcileReceiptWithCart,
   onReconcileCartItems,
+  appDeckState: appDeckStateProp,
+  onChangeAppDeckState,
+  appFeedbackLog = [],
+  onUpdateAppFeedbackLog,
+  onUpdateProject,
+  onToggleArchiveProject,
+  onTogglePluginForProject,
+  onToggleTabForProject,
   onNotify
 }) => {
   const [localPrefs, setLocalPrefs] = useState<BanditUserPreferences>(loadUserPrefs);
   const prefs = prefsProp || localPrefs;
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [localAppDeckState, setLocalAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
+  const appDeckState = appDeckStateProp ?? localAppDeckState;
+  const setAppDeckState = (next: 'closed' | 'home' | AppDeckMiniAppId) => {
+    if (onChangeAppDeckState) onChangeAppDeckState(next);
+    else setLocalAppDeckState(next);
+  };
+  const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const [activeAudioGuideExp, setActiveAudioGuideExp] = useState<any | null>(null);
   const [viewAllSections, setViewAllSections] = useState(true);
   const [showSearch, setShowSearch] = useState(false);
@@ -382,6 +411,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   }, [forceSingleViewSeq]);
 
   const selectProjectAndSection = (proj: Project, tab: ProjectTabId | 'ALL') => {
+    setAppDeckState('closed');
     if (proj.domain !== activeDomain) onSwitchDomain(proj.domain);
     onSelectProject(proj.id);
     if (tab === 'ALL') {
@@ -452,7 +482,48 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     dismissedThinkerIds
   ]);
 
+  const allVisibleForemanProposals = useMemo(() => {
+    const nowMs = Date.now();
+    const storedById = new Map(foremanProposals.map((p) => [p.id, p]));
+    const activeProjs = projectsSource.filter((p) => !p.archived);
+    const thinkerProps: ForemanProposal[] =
+      prefs.silentThinkerEnabled !== false
+        ? activeProjs.flatMap((proj) =>
+            analyzeProjectConsistency(proj, dismissedThinkerIds).filter((tp) => {
+              const stored = storedById.get(tp.id);
+              if (!stored) return true;
+              if (stored.status === 'dismissed' || stored.status === 'accepted') return false;
+              if (stored.status === 'snoozed' && stored.snoozedUntil) {
+                const until = Date.parse(stored.snoozedUntil);
+                if (Number.isFinite(until) && until > nowMs) return false;
+              }
+              return true;
+            })
+          )
+        : [];
+    const murmurProps: ForemanProposal[] =
+      prefs.murmurAutopilotEnabled !== false
+        ? foremanProposals.filter((p) => {
+            if (p.kind !== 'murmur-research') return false;
+            if (p.status === 'accepted' || p.status === 'dismissed') return false;
+            if (p.status === 'snoozed' && p.snoozedUntil) {
+              const until = Date.parse(p.snoozedUntil);
+              if (Number.isFinite(until) && until > nowMs) return false;
+            }
+            return true;
+          })
+        : [];
+    return [...murmurProps, ...thinkerProps];
+  }, [
+    projectsSource,
+    prefs.silentThinkerEnabled,
+    prefs.murmurAutopilotEnabled,
+    foremanProposals,
+    dismissedThinkerIds
+  ]);
+
   const showForemanInbox =
+    appDeckState === 'closed' &&
     (showTasksSection || showCartSection || showKnowledgeSection) &&
     visibleForemanProposals.length > 0 &&
     Boolean(onAcceptForemanProposal && onSnoozeForemanProposal && onDismissForemanProposal);
@@ -643,206 +714,277 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         activeProject={activeProject}
         viewAllSections={viewAllSections}
         activeTab={activeTab}
-        cartOpenMode={prefs.cartOpenMode || 'floating'}
+        isAppDeckOpen={appDeckState !== 'closed'}
         starterProfile={prefs.starterProfile}
         onSelectProjectAndSection={selectProjectAndSection}
+        onOpenAppDeck={() => setAppDeckState('home')}
         onClose={() => setDrawerOpen(false)}
         onOpenNewProjectModal={onOpenNewProjectModal}
-        onOpenDeepResearchModal={onOpenDeepResearchModal}
         onOpenAddonsBackoffice={onOpenAddonsBackoffice}
-        onOpenFloatingCart={onOpenFloatingCart}
         isTabEnabled={isTabEnabled}
       />
 
-      {/* RUHIGE PROJEKT-KOPFZEILE */}
-      {activeProject && (
-        <FrontHeader
-          activeProject={activeProject}
-          themeColors={themeColors}
-          viewAllSections={viewAllSections}
-          showSearch={showSearch}
-          searchQuery={searchQuery}
-          onToggleViewAll={() => setViewAllSections((v) => !v)}
-          onToggleSearch={() => {
-            setShowSearch((s) => !s);
-            if (showSearch) setSearchQuery('');
-          }}
-          onSetSearchQuery={setSearchQuery}
+      {/* PROJEKTÜBERGREIFENDES APP-DECK ODER PROJEKTANSICHT */}
+      {appDeckState !== 'closed' && activeProject ? (
+        <AppDeckView
+          activeAppId={appDeckState === 'home' ? null : appDeckState}
+          onSelectApp={(miniId) => setAppDeckState(miniId || 'home')}
           onOpenDrawer={() => setDrawerOpen(true)}
-          onUploadProjectLogo={onUploadProjectLogo}
+          activeProject={activeProject}
+          allProjects={projectsSource}
+          themeColors={themeColors}
+          prefs={prefs}
+          searchQuery={searchQuery}
+          highlightedItemId={highlightedItemId}
+          userApiKey={userApiKey}
+          onToggleCartItem={onToggleCartItem}
+          onDeleteCartItem={onDeleteCartItem}
+          onAddCartItems={onAddCartItems}
+          onUpdateCartItem={onUpdateCartItem}
+          onMoveCartItem={onMoveCartItem}
+          onConfirmRedDot={onConfirmRedDot}
+          onReconcileReceiptWithCart={
+            onReconcileReceiptWithCart ||
+            ((projectId, storeName, _purchaseDate, _totalAmount, items) => {
+              onAddCartItems(
+                projectId,
+                items.map((it) => ({
+                  title: it.title,
+                  quantity: it.quantity,
+                  price: it.price,
+                  reason: `Aus Kassenbon ${storeName}`
+                }))
+              );
+            })
+          }
+          onReconcileCartItems={onReconcileCartItems}
+          onAddKnowledge={onAddKnowledge}
+          onAddTask={onAddTask}
+          onSaveDossierToProject={onSaveDossierToProject}
+          onParkForemanProposal={onParkForemanProposal}
+          appFeedbackLog={appFeedbackLog}
+          onUpdateAppFeedbackLog={onUpdateAppFeedbackLog || (() => {})}
+          foremanProposals={allVisibleForemanProposals}
+          onAcceptForemanProposal={onAcceptForemanProposal}
+          onSnoozeForemanProposal={onSnoozeForemanProposal}
+          onDismissForemanProposal={onDismissForemanProposal}
+          smartHomeSwitches={smartHomeSwitches}
+          haWebhookUrl={haWebhookUrl}
+          onTriggerSmartHomeSwitch={onTriggerSmartHomeSwitch}
+          onOpenSettings={(sec) => onOpenAddonsBackoffice(sec)}
+          onRegisterUndo={handleRegisterUndo}
+          onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
+          onNotify={onNotify}
         />
-      )}
-
-      {/* HAUPTARBEITSFELD */}
-      {activeProject && (
-        <div className="space-y-4">
-          {showForemanInbox && (
-            <ForemanInboxCard
-              proposals={visibleForemanProposals}
-              onAcceptProposal={onAcceptForemanProposal!}
-              onSnoozeProposal={onSnoozeForemanProposal!}
-              onDismissProposal={onDismissForemanProposal!}
-            />
-          )}
-
-          {/* SEKTION 1: TASKS */}
-          {showTasksSection && (
-            <TasksView
+      ) : (
+        <>
+          {/* RUHIGE PROJEKT-KOPFZEILE */}
+          {activeProject && (
+            <FrontHeader
               activeProject={activeProject}
-              allProjects={allProjects}
               themeColors={themeColors}
-              prefs={prefs}
-              taskExtendedMetaEnabled={prefs.taskExtendedMetaEnabled !== false}
-              changeHistoryEnabled={prefs.changeHistoryEnabled !== false}
-              nowStageEnabled={
-                typeof nowStageEnabled === 'boolean'
-                  ? nowStageEnabled
-                  : prefs.nowStageEnabled === true
-              }
+              viewAllSections={viewAllSections}
+              showSearch={showSearch}
               searchQuery={searchQuery}
-              highlightedItemId={highlightedItemId}
-              onToggleTask={onToggleTask}
-              onAddSubTask={onAddSubTask}
-              onToggleSubTask={onToggleSubTask}
-              onDeleteSubTask={onDeleteSubTask}
-              onAddTask={onAddTask}
-              onDeleteTask={onDeleteTask}
-              onUpdateTask={onUpdateTask}
-              onMoveTask={onMoveTask}
-              onSendTaskToCart={onSendTaskToCart}
-              onAddCartItems={onAddCartItems}
-              onConfirmRedDot={onConfirmRedDot}
-              onResetChecklist={onResetChecklist}
-              onResetChecklistForDeployment={onResetChecklistForDeployment}
-              onUpdatePrefs={updatePrefs}
-              onOpenSingleFocus={onOpenSingleFocus}
-              onOpenSettings={() => onOpenAddonsBackoffice('focus')}
-              onNotify={onNotify}
-              onRegisterUndo={handleRegisterUndo}
-              onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
-            />
-          )}
-
-          {/* SEKTION 2: EINKAUFSWAGEN */}
-          {showCartSection && (
-            <CartView
-              activeProject={activeProject}
-              allProjects={allProjects}
-              themeColors={themeColors}
-              searchQuery={searchQuery}
-              highlightedItemId={highlightedItemId}
-              onToggleCartItem={onToggleCartItem}
-              onDeleteCartItem={onDeleteCartItem}
-              onAddCartItems={onAddCartItems}
-              onUpdateCartItem={onUpdateCartItem}
-              onMoveCartItem={onMoveCartItem}
-              onConfirmRedDot={onConfirmRedDot}
-              onOpenSettings={() => onOpenAddonsBackoffice('projects')}
-              onNotify={onNotify}
-              onRegisterUndo={handleRegisterUndo}
-              onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
-            />
-          )}
-
-          {/* SEKTION 3: WISSEN */}
-          {showKnowledgeSection && (
-            <KnowledgeView
-              activeProject={activeProject}
-              allProjects={allProjects}
-              themeColors={themeColors}
-              knowledgeStepReadAloudEnabled={prefs.knowledgeStepReadAloudEnabled !== false}
-              changeHistoryEnabled={prefs.changeHistoryEnabled !== false}
-              searchQuery={searchQuery}
-              highlightedItemId={highlightedItemId}
-              userApiKey={userApiKey}
-              onAddKnowledge={onAddKnowledge}
-              onUpdateKnowledge={onUpdateKnowledge}
-              onDeleteKnowledge={onDeleteKnowledge}
-              onRestoreKnowledge={onRestoreKnowledge}
-              onUploadKnowledgeAttachment={onUploadKnowledgeAttachment}
-              onPreviewAttachment={onPreviewAttachment}
-              onConfirmRedDot={onConfirmRedDot}
-              onMoveKnowledge={onMoveKnowledge}
-              onSetActiveAudioGuideExp={setActiveAudioGuideExp}
-              onOpenSettings={() => onOpenAddonsBackoffice('ai')}
-              onAskAi={(prompt) => {
-                navigator.clipboard?.writeText(prompt);
-                onNotify('In Zwischenablage kopiert & Deep Research geöffnet.');
-                onOpenDeepResearchModal?.();
+              onToggleViewAll={() => setViewAllSections((v) => !v)}
+              onToggleSearch={() => {
+                setShowSearch((s) => !s);
+                if (showSearch) setSearchQuery('');
               }}
-              onNotify={onNotify}
-              onRegisterUndo={handleRegisterUndo}
-              onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
-            />
-          )}
-
-          {/* SEKTION 5: WERKZEUGE / EXTRAS */}
-          {showExtrasSection && (
-            <ExtrasView
-              activeProject={activeProject}
-              activePlugins={activePlugins}
-              gastroCartBridgeEnabled={prefs.gastroCartBridgeEnabled !== false}
-              smartHomeEnabled={prefs.smartHomeEnabled === true}
-              smartHomeSwitches={smartHomeSwitches}
-              haWebhookUrl={haWebhookUrl}
-              onTriggerSmartHomeSwitch={onTriggerSmartHomeSwitch}
-              onUpdateProjectMeta={onUpdateProjectMeta}
-              onAddCartItems={onAddCartItems}
-              onRecordEventSale={onRecordEventSale}
-              onNotify={onNotify}
-            />
-          )}
-
-          {/* SEKTION: BELEG-SCAN */}
-          {showReceiptSection && (
-            <ReceiptScanView
-              activeProject={activeProject}
-              allProjects={allProjects.length > 0 ? allProjects : domainProjects}
-              themeColors={themeColors}
-              userApiKey={userApiKey}
-              receiptForemanEnabled={prefs.receiptForemanEnabled !== false}
-              generalVisionEnabled={prefs.generalVisionEnabled !== false}
-              onReconcileReceiptWithCart={
-                onReconcileReceiptWithCart ||
-                ((projectId, storeName, purchaseDate, totalAmount, items) => {
-                  onAddCartItems(
-                    projectId,
-                    items.map((it) => ({
-                      title: it.title,
-                      quantity: it.quantity,
-                      price: it.price,
-                      reason: `Aus Kassenbon ${storeName}`
-                    }))
-                  );
-                })
+              onSetSearchQuery={setSearchQuery}
+              onOpenDrawer={() => setDrawerOpen(true)}
+              onOpenProjectSettings={
+                onUpdateProject ? () => setProjectSettingsOpen(true) : undefined
               }
-              onReconcileCartItems={onReconcileCartItems}
-              onAddKnowledge={onAddKnowledge}
-              onAddTask={onAddTask}
-              onAddCartItems={onAddCartItems}
-              onOpenSettings={(sec) => onOpenAddonsBackoffice(sec || 'ai')}
-              onNotify={onNotify}
+              onUploadProjectLogo={onUploadProjectLogo}
             />
           )}
 
-          {/* SEKTION: DEEP RESEARCH */}
-          {showResearchSection && (
-            <DeepResearchView
-              activeProject={activeProject}
-              allProjects={allProjects.length > 0 ? allProjects : domainProjects}
-              themeColors={themeColors}
-              userApiKey={userApiKey}
-              murmurAutopilotEnabled={prefs.murmurAutopilotEnabled !== false}
-              onParkForemanProposal={onParkForemanProposal}
-              onSaveDossierToProject={onSaveDossierToProject}
-              onAddTask={onAddTask}
-              onAddKnowledge={onAddKnowledge}
-              onOpenSettings={(sec) => onOpenAddonsBackoffice(sec || 'ai')}
-              onNotify={onNotify}
-            />
+          {/* HAUPTARBEITSFELD */}
+          {activeProject && (
+            <div className="space-y-4">
+              {showForemanInbox && (
+                <ForemanInboxCard
+                  proposals={visibleForemanProposals}
+                  onAcceptProposal={onAcceptForemanProposal!}
+                  onSnoozeProposal={onSnoozeForemanProposal!}
+                  onDismissProposal={onDismissForemanProposal!}
+                />
+              )}
+
+              {/* SEKTION 1: TASKS */}
+              {showTasksSection && (
+                <TasksView
+                  activeProject={activeProject}
+                  allProjects={allProjects}
+                  themeColors={themeColors}
+                  prefs={prefs}
+                  taskExtendedMetaEnabled={prefs.taskExtendedMetaEnabled !== false}
+                  changeHistoryEnabled={prefs.changeHistoryEnabled !== false}
+                  nowStageEnabled={
+                    typeof nowStageEnabled === 'boolean'
+                      ? nowStageEnabled
+                      : prefs.nowStageEnabled === true
+                  }
+                  searchQuery={searchQuery}
+                  highlightedItemId={highlightedItemId}
+                  onToggleTask={onToggleTask}
+                  onAddSubTask={onAddSubTask}
+                  onToggleSubTask={onToggleSubTask}
+                  onDeleteSubTask={onDeleteSubTask}
+                  onAddTask={onAddTask}
+                  onDeleteTask={onDeleteTask}
+                  onUpdateTask={onUpdateTask}
+                  onMoveTask={onMoveTask}
+                  onSendTaskToCart={onSendTaskToCart}
+                  onAddCartItems={onAddCartItems}
+                  onConfirmRedDot={onConfirmRedDot}
+                  onResetChecklist={onResetChecklist}
+                  onResetChecklistForDeployment={onResetChecklistForDeployment}
+                  onUpdatePrefs={updatePrefs}
+                  onOpenSingleFocus={onOpenSingleFocus}
+                  onOpenSettings={() => onOpenAddonsBackoffice('focus')}
+                  onNotify={onNotify}
+                  onRegisterUndo={handleRegisterUndo}
+                  onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
+                />
+              )}
+
+              {/* SEKTION 2: EINKAUFSWAGEN */}
+              {showCartSection && (
+                <CartView
+                  activeProject={activeProject}
+                  allProjects={allProjects}
+                  themeColors={themeColors}
+                  searchQuery={searchQuery}
+                  highlightedItemId={highlightedItemId}
+                  onToggleCartItem={onToggleCartItem}
+                  onDeleteCartItem={onDeleteCartItem}
+                  onAddCartItems={onAddCartItems}
+                  onUpdateCartItem={onUpdateCartItem}
+                  onMoveCartItem={onMoveCartItem}
+                  onConfirmRedDot={onConfirmRedDot}
+                  onOpenSettings={() => onOpenAddonsBackoffice('projects')}
+                  onNotify={onNotify}
+                  onRegisterUndo={handleRegisterUndo}
+                  onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
+                />
+              )}
+
+              {/* SEKTION 3: WISSEN */}
+              {showKnowledgeSection && (
+                <KnowledgeView
+                  activeProject={activeProject}
+                  allProjects={allProjects}
+                  themeColors={themeColors}
+                  knowledgeStepReadAloudEnabled={prefs.knowledgeStepReadAloudEnabled !== false}
+                  changeHistoryEnabled={prefs.changeHistoryEnabled !== false}
+                  searchQuery={searchQuery}
+                  highlightedItemId={highlightedItemId}
+                  userApiKey={userApiKey}
+                  onAddKnowledge={onAddKnowledge}
+                  onUpdateKnowledge={onUpdateKnowledge}
+                  onDeleteKnowledge={onDeleteKnowledge}
+                  onRestoreKnowledge={onRestoreKnowledge}
+                  onUploadKnowledgeAttachment={onUploadKnowledgeAttachment}
+                  onPreviewAttachment={onPreviewAttachment}
+                  onConfirmRedDot={onConfirmRedDot}
+                  onMoveKnowledge={onMoveKnowledge}
+                  onSetActiveAudioGuideExp={setActiveAudioGuideExp}
+                  onOpenSettings={() => onOpenAddonsBackoffice('ai')}
+                  onAskAi={(prompt) => {
+                    navigator.clipboard?.writeText(prompt);
+                    onNotify('In Zwischenablage kopiert & Deep Research geöffnet.');
+                    onOpenDeepResearchModal?.();
+                  }}
+                  onNotify={onNotify}
+                  onRegisterUndo={handleRegisterUndo}
+                  onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
+                />
+              )}
+
+              {/* SEKTION 5: WERKZEUGE / EXTRAS */}
+              {showExtrasSection && (
+                <ExtrasView
+                  activeProject={activeProject}
+                  activePlugins={activePlugins}
+                  gastroCartBridgeEnabled={prefs.gastroCartBridgeEnabled !== false}
+                  smartHomeEnabled={prefs.smartHomeEnabled === true}
+                  smartHomeSwitches={smartHomeSwitches}
+                  haWebhookUrl={haWebhookUrl}
+                  onTriggerSmartHomeSwitch={onTriggerSmartHomeSwitch}
+                  onUpdateProjectMeta={onUpdateProjectMeta}
+                  onAddCartItems={onAddCartItems}
+                  onRecordEventSale={onRecordEventSale}
+                  onNotify={onNotify}
+                />
+              )}
+
+              {/* SEKTION: BELEG-SCAN */}
+              {showReceiptSection && (
+                <ReceiptScanView
+                  activeProject={activeProject}
+                  allProjects={allProjects.length > 0 ? allProjects : domainProjects}
+                  themeColors={themeColors}
+                  userApiKey={userApiKey}
+                  receiptForemanEnabled={prefs.receiptForemanEnabled !== false}
+                  onReconcileReceiptWithCart={
+                    onReconcileReceiptWithCart ||
+                    ((projectId, storeName, purchaseDate, totalAmount, items) => {
+                      onAddCartItems(
+                        projectId,
+                        items.map((it) => ({
+                          title: it.title,
+                          quantity: it.quantity,
+                          price: it.price,
+                          reason: `Aus Kassenbon ${storeName}`
+                        }))
+                      );
+                    })
+                  }
+                  onReconcileCartItems={onReconcileCartItems}
+                  onAddKnowledge={onAddKnowledge}
+                  onAddTask={onAddTask}
+                  onAddCartItems={onAddCartItems}
+                  onOpenSettings={(sec) => onOpenAddonsBackoffice(sec || 'ai')}
+                  onNotify={onNotify}
+                />
+              )}
+
+              {/* SEKTION: DEEP RESEARCH */}
+              {showResearchSection && (
+                <DeepResearchView
+                  activeProject={activeProject}
+                  allProjects={allProjects.length > 0 ? allProjects : domainProjects}
+                  themeColors={themeColors}
+                  userApiKey={userApiKey}
+                  murmurAutopilotEnabled={prefs.murmurAutopilotEnabled !== false}
+                  onParkForemanProposal={onParkForemanProposal}
+                  onSaveDossierToProject={onSaveDossierToProject}
+                  onAddTask={onAddTask}
+                  onAddKnowledge={onAddKnowledge}
+                  onOpenSettings={(sec) => onOpenAddonsBackoffice(sec || 'ai')}
+                  onNotify={onNotify}
+                />
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
+
+      {/* PROJEKT-EINSTELLUNGS-SHEET (Kopf-Zahnrad) */}
+      <ProjectSettingsSheet
+        isOpen={projectSettingsOpen && Boolean(activeProject)}
+        project={activeProject}
+        onClose={() => setProjectSettingsOpen(false)}
+        onUpdateProject={onUpdateProject}
+        onToggleTabForProject={onToggleTabForProject}
+        onTogglePluginForProject={onTogglePluginForProject}
+        onUploadProjectLogo={onUploadProjectLogo}
+        onResetProjectLogo={_onResetProjectLogo}
+        onToggleArchiveProject={onToggleArchiveProject || (() => {})}
+        onNotify={onNotify}
+      />
 
       {/* FREIHÄNDIGER VORLESEMODUS (StepByStepAudioGuide Overlay) */}
       {activeAudioGuideExp && (

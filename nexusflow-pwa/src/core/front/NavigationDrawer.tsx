@@ -1,17 +1,13 @@
 import React from 'react';
 import {
-  Camera,
   ChevronRight,
   FolderPlus,
   LayoutGrid,
   Puzzle,
-  Scale,
   Settings,
-  ShoppingCart,
-  Sparkles,
   X
 } from 'lucide-react';
-import { CartOpenMode, DomainType, Project, ProjectTabId } from '../../types';
+import { DomainType, Project, ProjectTabId } from '../../types';
 import { BRAND_CONFIG, getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
@@ -27,14 +23,13 @@ interface NavigationDrawerProps {
   activeProject?: Project;
   viewAllSections: boolean;
   activeTab: ProjectTabId;
-  cartOpenMode?: CartOpenMode;
+  isAppDeckOpen?: boolean;
   starterProfile?: 'bandit' | 'neutral';
   onSelectProjectAndSection: (proj: Project, tab: ProjectTabId | 'ALL') => void;
+  onOpenAppDeck?: () => void;
   onClose: () => void;
   onOpenNewProjectModal: () => void;
-  onOpenDeepResearchModal?: () => void;
   onOpenAddonsBackoffice: (section?: ZentraleSectionId) => void;
-  onOpenFloatingCart?: () => void;
   isTabEnabled: (proj: Project | undefined, tab: 'tasks' | 'cart' | 'knowledge' | 'extras') => boolean;
 }
 
@@ -47,14 +42,13 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   activeProject,
   viewAllSections,
   activeTab,
-  cartOpenMode = 'floating',
+  isAppDeckOpen = false,
   starterProfile,
   onSelectProjectAndSection,
+  onOpenAppDeck,
   onClose,
   onOpenNewProjectModal,
-  onOpenDeepResearchModal,
   onOpenAddonsBackoffice,
-  onOpenFloatingCart,
   isTabEnabled
 }) => {
   const renderProjectList = (projects: Project[], domainColorKey: 'business' | 'private') => {
@@ -229,66 +223,40 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             </button>
           </div>
 
-          {/* 3ER-ICON-SCHNELLLEISTE */}
-          <div role="toolbar" aria-label="Schnellzugriff" className="grid grid-cols-3 gap-2">
+          {/* PROJEKTÜBERGREIFENDES APP-DECK */}
+          {onOpenAppDeck && (
             <button
               type="button"
+              data-testid="drawer-apps-btn"
               onClick={() => {
-                if (cartOpenMode !== 'tab' && onOpenFloatingCart) {
-                  onOpenFloatingCart();
-                } else {
-                  const target = activeProject || workProjects[0] || privateProjects[0];
-                  if (target) {
-                    onSelectProjectAndSection(target, 'cart');
-                  }
-                }
+                onOpenAppDeck();
                 onClose();
               }}
-              className={`min-h-[56px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1 active:scale-95 transition cursor-pointer ${!viewAllSections && activeTab === 'cart'
-                ? 'bg-[#0D9488]/20 border-[#0D9488] text-white shadow-sm'
-                : 'bg-[#191C22] hover:bg-[#22262F] text-[#94A3B8] hover:text-white border-white/5'
-                }`}
+              className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 active:scale-95 transition cursor-pointer ${
+                isAppDeckOpen
+                  ? 'bg-[#E5A93C]/15 border-[#E5A93C] text-[#F1F5F9]'
+                  : 'bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] border-white/10'
+              }`}
             >
-              <ShoppingCart className="w-5 h-5 text-[#14B8A6]" />
-              <span className="text-xs font-semibold leading-none truncate">Einkauf</span>
+              <div className="flex items-center gap-3 min-w-0">
+                <LayoutGrid className="w-5 h-5 text-[#E5A93C] shrink-0" />
+                <div className="text-left min-w-0">
+                  <div className="text-sm font-bold leading-snug">Apps</div>
+                  <div className="text-xs text-[#94A3B8] truncate">
+                    Einkauf · Beleg-Scan · Research · Werkstatt
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {totalOpenCartCount > 0 && (
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[#111317] text-[#14B8A6] border border-white/5">
+                    {totalOpenCartCount}
+                  </span>
+                )}
+                <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
+              </div>
             </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                const target = activeProject || workProjects[0] || privateProjects[0];
-                if (target) {
-                  onSelectProjectAndSection(target, 'receipt');
-                }
-                onClose();
-              }}
-              className={`min-h-[56px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1 active:scale-95 transition cursor-pointer ${!viewAllSections && activeTab === 'receipt'
-                ? 'bg-[#0D9488]/20 border-[#0D9488] text-white shadow-sm'
-                : 'bg-[#191C22] hover:bg-[#22262F] text-[#94A3B8] hover:text-white border-white/5'
-                }`}
-            >
-              <Camera className="w-5 h-5 text-[#14B8A6]" />
-              <span className="text-xs font-semibold leading-none truncate">Beleg-Scan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                const target = activeProject || workProjects[0] || privateProjects[0];
-                if (target) {
-                  onSelectProjectAndSection(target, 'research');
-                }
-                onClose();
-              }}
-              className={`min-h-[56px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1 active:scale-95 transition cursor-pointer ${!viewAllSections && activeTab === 'research'
-                ? 'bg-[#0D9488]/20 border-[#0D9488] text-white shadow-sm'
-                : 'bg-[#191C22] hover:bg-[#22262F] text-[#94A3B8] hover:text-white border-white/5'
-                }`}
-            >
-              <Sparkles className="w-5 h-5 text-[#14B8A6]" />
-              <span className="text-xs font-semibold leading-none truncate">Deep Research</span>
-            </button>
-          </div>
+          )}
 
           {/* ARBEIT */}
           <div className="space-y-3">

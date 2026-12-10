@@ -4,9 +4,12 @@ import {
   BookmarkPlus,
   Brain,
   Check,
+  CheckSquare,
   Copy,
   Pencil,
+  Receipt,
   RotateCw,
+  ShoppingCart,
   Undo2,
   Volume2
 } from 'lucide-react';
@@ -30,6 +33,10 @@ export interface CompanionMessageItemProps {
   onRetryMessage: (msg: ConversationMessage) => void;
   onParkAsNote: (msg: ConversationMessage) => void;
   onSaveAsInfo: (msg: ConversationMessage) => void;
+  onSaveVisionReceipt?: (msg: ConversationMessage) => void;
+  onSaveVisionTask?: (msg: ConversationMessage) => void;
+  onSaveVisionCart?: (msg: ConversationMessage) => void;
+  onSaveVisionKnowledge?: (msg: ConversationMessage) => void;
   onSpeakMessage: (text: string) => void;
   onEditPrompt: (text: string) => void;
   onReprocessPrompt: (promptText: string, mode?: 'flash' | 'research') => void;
@@ -51,6 +58,10 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
   onRetryMessage,
   onParkAsNote,
   onSaveAsInfo,
+  onSaveVisionReceipt,
+  onSaveVisionTask,
+  onSaveVisionCart,
+  onSaveVisionKnowledge,
   onSpeakMessage,
   onEditPrompt,
   onReprocessPrompt
@@ -86,6 +97,13 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
     return (
       <div className="flex flex-col items-end space-y-1 min-w-0">
         <div className="max-w-[88%] rounded-2xl rounded-br-md bg-[#222630] px-3.5 py-2.5 text-sm text-[#F1F5F9] leading-relaxed break-words">
+          {msg.attachmentPreviewUrl && (
+            <img
+              src={msg.attachmentPreviewUrl}
+              alt={msg.attachmentName || 'Foto-Anhang'}
+              className="w-32 max-h-32 object-cover rounded-xl mb-2 border border-white/10"
+            />
+          )}
           {msg.attachmentName && (
             <div className="text-xs text-[#94A3B8] mb-1 break-all">
               Anhang: {msg.attachmentName}
@@ -238,6 +256,137 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                 )}
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Strukturierte Auto-Vision-Erkennung + DATEV-sichere 1-Tipp-Buttons */}
+        {msg.visionAnalysis && (
+          <div
+            data-testid="chat-vision-card"
+            className="mt-3 pt-2.5 border-t border-white/10 space-y-2.5"
+          >
+            <div className="flex items-start gap-2.5">
+              {msg.visionAnalysis.thumbnailDataUrl && (
+                <img
+                  src={msg.visionAnalysis.thumbnailDataUrl}
+                  alt={msg.visionAnalysis.title}
+                  className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0"
+                />
+              )}
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    data-testid={`chat-vision-category-${msg.visionAnalysis.category}`}
+                    className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#E5A93C]/15 text-[#E5A93C] border border-[#E5A93C]/30"
+                  >
+                    {msg.visionAnalysis.categoryLabel}
+                  </span>
+                  <span className="text-xs font-semibold text-[#F1F5F9] break-words">
+                    {msg.visionAnalysis.title}
+                  </span>
+                </div>
+                {msg.visionAnalysis.extractedSpecs.length > 0 && (
+                  <ul className="text-xs text-[#94A3B8] space-y-0.5 pl-3 list-disc">
+                    {msg.visionAnalysis.extractedSpecs.slice(0, 5).map((spec, sIdx) => (
+                      <li key={sIdx} className="break-words">
+                        {spec}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            {msg.visionAnalysis.category === 'receipt' && msg.visionAnalysis.receiptDraft && (
+              <div className="p-2.5 rounded-xl bg-[#111317] border border-[#E5A93C]/30 flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#F1F5F9] truncate">
+                  {msg.visionAnalysis.receiptDraft.storeName} ·{' '}
+                  {msg.visionAnalysis.receiptDraft.purchaseDate}
+                </span>
+                <span className="font-mono font-bold text-[#14B8A6] shrink-0">
+                  {msg.visionAnalysis.receiptDraft.totalAmount} €
+                </span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-1.5">
+              {msg.visionAnalysis.category === 'receipt' && onSaveVisionReceipt && (
+                <button
+                  type="button"
+                  data-testid="btn-save-chat-vision-receipt"
+                  disabled={Boolean(msg.visionAnalysis.savedReceiptId)}
+                  onClick={() => onSaveVisionReceipt(msg)}
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-70"
+                  style={{
+                    backgroundColor: msg.visionAnalysis.savedReceiptId ? '#14B8A622' : '#E5A93C',
+                    color: msg.visionAnalysis.savedReceiptId ? '#14B8A6' : '#111317'
+                  }}
+                >
+                  <Receipt className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {msg.visionAnalysis.savedReceiptId
+                      ? 'Im Belegscanner gespeichert ✓'
+                      : 'Als Beleg in Belegscanner speichern'}
+                  </span>
+                </button>
+              )}
+
+              {(msg.visionAnalysis.suggestedTaskTitle || msg.visionAnalysis.category !== 'receipt') &&
+                onSaveVisionTask && (
+                  <button
+                    type="button"
+                    data-testid="btn-save-chat-vision-task"
+                    disabled={Boolean(msg.visionAnalysis.savedTask)}
+                    onClick={() => onSaveVisionTask(msg)}
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
+                  >
+                    <CheckSquare className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                    <span>
+                      {msg.visionAnalysis.savedTask
+                        ? 'Aufgabe angelegt ✓'
+                        : msg.visionAnalysis.suggestedTaskTitle
+                          ? `Aufgabe: ${msg.visionAnalysis.suggestedTaskTitle}`
+                          : 'Als Aufgabe anlegen'}
+                    </span>
+                  </button>
+                )}
+
+              {msg.visionAnalysis.suggestedCartItems &&
+                msg.visionAnalysis.suggestedCartItems.length > 0 &&
+                onSaveVisionCart && (
+                  <button
+                    type="button"
+                    data-testid="btn-save-chat-vision-cart"
+                    disabled={Boolean(msg.visionAnalysis.savedCart)}
+                    onClick={() => onSaveVisionCart(msg)}
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                    <span>
+                      {msg.visionAnalysis.savedCart
+                        ? 'Auf Einkaufsliste ✓'
+                        : `Auf Einkauf (${msg.visionAnalysis.suggestedCartItems.length})`}
+                    </span>
+                  </button>
+                )}
+
+              {onSaveVisionKnowledge && (
+                <button
+                  type="button"
+                  data-testid="btn-save-chat-vision-knowledge"
+                  disabled={Boolean(msg.visionAnalysis.savedKnowledge)}
+                  onClick={() => onSaveVisionKnowledge(msg)}
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
+                >
+                  <BookmarkPlus className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                  <span>
+                    {msg.visionAnalysis.savedKnowledge
+                      ? 'Als Wissen gesichert ✓'
+                      : 'Als Projekt-Wissen'}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 

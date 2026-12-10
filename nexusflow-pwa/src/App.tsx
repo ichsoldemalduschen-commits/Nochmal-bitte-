@@ -12,7 +12,6 @@ import {
   CartItem,
   DayBlockId,
   DomainType,
-  EnergyLevel,
   ForemanProposal,
   KnowledgeItem,
   KnowledgeKind,
@@ -91,7 +90,11 @@ import { FrontWorkspace } from './core/FrontWorkspace';
 import { HexThumbHub } from './core/front/HexThumbHub';
 import { SingleFocusOverlay } from './core/front/SingleFocusOverlay';
 import { FloatingCartOverlay } from './core/front/FloatingCartOverlay';
-import { ByokOnboardingModal, type ByokOnboardingResult } from './core/front';
+import {
+  AppDeckMiniAppId,
+  ByokOnboardingModal,
+  type ByokOnboardingResult
+} from './core/front';
 import { DeepResearchAndAuditModal } from './components/DeepResearchAndAuditModal';
 import {
   computeNextRecurrenceReminder,
@@ -292,6 +295,7 @@ export default function App() {
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const [companionStage, setCompanionStage] = useState<1 | 2>(1);
   const [floatingCartOpen, setFloatingCartOpen] = useState(false);
+  const [appDeckState, setAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
   const [quickFanOpen, setQuickFanOpen] = useState(false);
   const [deepResearchModalOpen, setDeepResearchModalOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -511,19 +515,19 @@ export default function App() {
         p.id !== projId
           ? p
           : {
-              ...p,
-              tasks: p.tasks.map((t) =>
-                t.id === taskId
-                  ? {
-                      ...t,
-                      lastReminderFiredAt: firedIso,
-                      ...(typeof shoulderTapStage === 'number'
-                        ? { lastShoulderTapStage: shoulderTapStage }
-                        : {})
-                    }
-                  : t
-              )
-            }
+            ...p,
+            tasks: p.tasks.map((t) =>
+              t.id === taskId
+                ? {
+                  ...t,
+                  lastReminderFiredAt: firedIso,
+                  ...(typeof shoulderTapStage === 'number'
+                    ? { lastShoulderTapStage: shoulderTapStage }
+                    : {})
+                }
+                : t
+            )
+          }
       )
     }));
   };
@@ -650,10 +654,10 @@ export default function App() {
         !(loadedPrefs.starterProfile === 'neutral' && loadedPrefs.onboardingCompleted === true);
       const effectivePrefs: BanditUserPreferences = shouldInitNeutralStarter
         ? {
-            ...loadedPrefs,
-            starterProfile: 'neutral',
-            onboardingCompleted: false
-          }
+          ...loadedPrefs,
+          starterProfile: 'neutral',
+          onboardingCompleted: false
+        }
         : loadedPrefs;
 
       if (!cancelled) {
@@ -819,14 +823,12 @@ export default function App() {
           } else if (actionParam === 'receipt') {
             setIsBackoffice(false);
             setFloatingCartOpen(false);
-            setActiveProjectTab('receipt');
-            setForceSingleViewSeq((s) => s + 1);
+            setAppDeckState('receipt');
           } else if (actionParam === 'cart') {
             setIsBackoffice(false);
             if (prefs.cartOpenMode === 'tab') {
               setFloatingCartOpen(false);
-              setActiveProjectTab('cart');
-              setForceSingleViewSeq((s) => s + 1);
+              setAppDeckState('cart');
             } else {
               setFloatingCartOpen(true);
             }
@@ -1009,10 +1011,10 @@ export default function App() {
         const nextSubs = t.subTasks.map((st) =>
           st.id === subTaskId
             ? {
-                ...st,
-                completed: !st.completed,
-                completedAt: !st.completed ? ts : undefined
-              }
+              ...st,
+              completed: !st.completed,
+              completedAt: !st.completed ? ts : undefined
+            }
             : st
         );
         const allDone = nextSubs.length > 0 && nextSubs.every((st) => st.completed);
@@ -1062,9 +1064,6 @@ export default function App() {
         if (patch.reminderAt !== undefined && patch.reminderAt !== t.reminderAt) {
           changes.push('Erinnerung');
         }
-        if (patch.energyLevel !== undefined && patch.energyLevel !== t.energyLevel) {
-          changes.push('Akku');
-        }
         if (patch.isHurdleTask !== undefined && patch.isHurdleTask !== t.isHurdleTask) {
           changes.push('Schweinehund');
         }
@@ -1080,13 +1079,13 @@ export default function App() {
           lastModified: ts,
           ...(summary
             ? {
-                updatedAt: nowIso,
-                changeLog: appendChangeLogEntry(t.changeLog, {
-                  at: nowIso,
-                  actor: 'user',
-                  summary
-                })
-              }
+              updatedAt: nowIso,
+              changeLog: appendChangeLogEntry(t.changeLog, {
+                at: nowIso,
+                actor: 'user',
+                summary
+              })
+            }
             : {})
         };
       })
@@ -1135,11 +1134,11 @@ export default function App() {
       cart: p.cart.map((c) =>
         c.id === cartId
           ? {
-              ...c,
-              completed: !c.completed,
-              boughtAt: !c.completed ? new Date().toISOString() : undefined,
-              lastModified: ts
-            }
+            ...c,
+            completed: !c.completed,
+            boughtAt: !c.completed ? new Date().toISOString() : undefined,
+            lastModified: ts
+          }
           : c
       )
     }));
@@ -1521,8 +1520,8 @@ export default function App() {
       const exists = prev.some((p) => p.id === proposal.id);
       const next = exists
         ? prev.map((p) =>
-            p.id === proposal.id ? { ...p, status: 'snoozed' as const, snoozedUntil } : p
-          )
+          p.id === proposal.id ? { ...p, status: 'snoozed' as const, snoozedUntil } : p
+        )
         : [{ ...proposal, status: 'snoozed' as const, snoozedUntil }, ...prev];
       void saveForemanProposals(next);
       return next;
@@ -1590,12 +1589,12 @@ export default function App() {
               nextCart = nextCart.map((c) =>
                 c.id === targetId
                   ? {
-                      ...c,
-                      completed: true,
-                      boughtAt: c.boughtAt || new Date().toISOString(),
-                      lastModified: ts,
-                      changeReason: 'Vorarbeiter-Abgleich'
-                    }
+                    ...c,
+                    completed: true,
+                    boughtAt: c.boughtAt || new Date().toISOString(),
+                    lastModified: ts,
+                    changeReason: 'Vorarbeiter-Abgleich'
+                  }
                   : c
               );
             }
@@ -2001,8 +2000,8 @@ export default function App() {
         rawText,
         firstTargetProjectId,
         activeProject?.name ||
-          currentSnapshot.projects[0]?.name ||
-          activeBrandMeta.defaultProjectName,
+        currentSnapshot.projects[0]?.name ||
+        activeBrandMeta.defaultProjectName,
         currentSnapshot.projects
       );
     }
@@ -2200,10 +2199,10 @@ export default function App() {
             Boolean(act.confirmed) ||
             Boolean(
               pendingBulkClearRef.current &&
-                Date.now() - pendingBulkClearRef.current.createdAt < 60000 &&
-                /^(ja|ok|okay|bestätig|löschen|leeren|mach|weg\s*damit|bitte)/i.test(
-                  rawText.trim()
-                )
+              Date.now() - pendingBulkClearRef.current.createdAt < 60000 &&
+              /^(ja|ok|okay|bestätig|löschen|leeren|mach|weg\s*damit|bitte)/i.test(
+                rawText.trim()
+              )
             );
 
           if (!isConfirmed) {
@@ -2497,15 +2496,15 @@ export default function App() {
             const updatedTask: TaskItem = {
               ...prevTask,
               ...(actionType === 'UPDATE_TASK' &&
-              act.shortCheckableTitle &&
-              safeTitle !== 'Neuer Punkt' &&
-              safeTitle !== 'Neuer Eintrag'
+                act.shortCheckableTitle &&
+                safeTitle !== 'Neuer Punkt' &&
+                safeTitle !== 'Neuer Eintrag'
                 ? { title: safeTitle }
                 : {}),
               ...(actionType === 'UPDATE_TASK' && act.priority ? { priority: act.priority } : {}),
               ...(actionType === 'UPDATE_TASK' &&
-              typeof act.estimatedMinutes === 'number' &&
-              act.estimatedMinutes > 0
+                typeof act.estimatedMinutes === 'number' &&
+                act.estimatedMinutes > 0
                 ? { estimatedMinutes: act.estimatedMinutes }
                 : {}),
               ...(actionType === 'UPDATE_TASK' && act.assemblyGroup
@@ -2539,9 +2538,9 @@ export default function App() {
                   p.id !== matchedProj.id
                     ? p
                     : {
-                        ...p,
-                        tasks: p.tasks.map((t) => (t.id === prevTask.id ? prevTask : t))
-                      }
+                      ...p,
+                      tasks: p.tasks.map((t) => (t.id === prevTask.id ? prevTask : t))
+                    }
                 )
               }));
             };
@@ -2682,11 +2681,11 @@ export default function App() {
                   p.id !== target.id
                     ? p
                     : {
-                        ...p,
-                        knowledge: (p.knowledge || []).map((k) =>
-                          k.id === prevExp.id ? prevExp : k
-                        )
-                      }
+                      ...p,
+                      knowledge: (p.knowledge || []).map((k) =>
+                        k.id === prevExp.id ? prevExp : k
+                      )
+                    }
                 )
               }));
             };
@@ -2853,6 +2852,76 @@ export default function App() {
       : activeProject.id;
   };
 
+  const tryHandleNavigationVoiceCommand = (
+    rawText: string,
+    attachment: Attachment | null
+  ) => {
+    if (attachment) return null;
+    const normalizedNav = rawText.trim().toLowerCase();
+    const isExplicitOpen =
+      /^(?:bitte\s+)?(?:öffne|oeffne|zeige?|mach(?:e)?(?:\s+mal)?\s+auf|gehe?\s+zu|starte)\s+/.test(
+        normalizedNav
+      ) ||
+      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
+        normalizedNav
+      );
+    if (!isExplicitOpen) return null;
+
+    if (/\b(?:app[\s-]?deck|apps)\b/.test(normalizedNav)) {
+      setIsBackoffice(false);
+      setFloatingCartOpen(false);
+      setAppDeckState('home');
+      setVoiceModalOpen(false);
+      notify('App-Deck geöffnet.');
+      return {
+        replyText: 'Ich habe das App-Deck für dich geöffnet.',
+        spokenText: 'App-Deck ist geöffnet.',
+        needsClarification: false,
+        expectFollowUp: false,
+        engine: 'Lokal (Navigation)',
+        actions: []
+      };
+    }
+
+    if (/\b(?:beleg[\s-]?(?:scanner|scan)|rechnungsscanner)\b/.test(normalizedNav)) {
+      setIsBackoffice(false);
+      setFloatingCartOpen(false);
+      setAppDeckState('receipt');
+      setVoiceModalOpen(false);
+      notify('Belegscanner geöffnet.');
+      return {
+        replyText: 'Beleg- & Rechnungsscanner ist geöffnet.',
+        spokenText: 'Belegscanner ist geöffnet.',
+        needsClarification: false,
+        expectFollowUp: false,
+        engine: 'Lokal (Navigation)',
+        actions: []
+      };
+    }
+
+    if (/\beinkauf(?:swagen|sliste)?\b/.test(normalizedNav)) {
+      setIsBackoffice(false);
+      if (prefs.cartOpenMode === 'tab') {
+        setFloatingCartOpen(false);
+        setAppDeckState('cart');
+      } else {
+        setFloatingCartOpen(true);
+      }
+      setVoiceModalOpen(false);
+      notify('Einkaufswagen geöffnet.');
+      return {
+        replyText: 'Ich habe den Einkaufswagen geöffnet.',
+        spokenText: 'Einkaufswagen ist geöffnet.',
+        needsClarification: false,
+        expectFollowUp: false,
+        engine: 'Lokal (Navigation)',
+        actions: []
+      };
+    }
+
+    return null;
+  };
+
   const handleDistributeVoiceCommand = async (
     rawText: string,
     attachment: Attachment | null,
@@ -2867,6 +2936,10 @@ export default function App() {
       thinkingDepth?: ThinkingDepth;
     }
   ) => {
+    const navResult = tryHandleNavigationVoiceCommand(rawText, attachment);
+    if (navResult) {
+      return navResult;
+    }
     const activeProjects = stateRef.current.projects.filter((p) => !p.archived);
     const effectiveDefaultProjId = getEffectiveDefaultProjectId();
     const baseSettings = options?.settings || aiVoiceSettingsRef.current;
@@ -2904,6 +2977,10 @@ export default function App() {
     hintMode?: VoiceInteractionMode,
     previousMode?: VoiceInteractionMode | null
   ) => {
+    const navResult = tryHandleNavigationVoiceCommand(rawText, attachment);
+    if (navResult) {
+      return navResult;
+    }
     if (state.userApiKey.trim()) {
       return {
         replyText: 'Die Verbindung hat diesmal zu lange gedauert – es wurde nichts angelegt.',
@@ -2935,11 +3012,11 @@ export default function App() {
           l.id !== logId
             ? l
             : {
-                ...l,
-                actions: l.actions.map((a) =>
-                  a.actionId === actionId ? { ...a, undone: true } : a
-                )
-              }
+              ...l,
+              actions: l.actions.map((a) =>
+                a.actionId === actionId ? { ...a, undone: true } : a
+              )
+            }
         )
       }));
       notify('Aktion rückgängig gemacht.');
@@ -3034,17 +3111,17 @@ export default function App() {
           l.id !== logId
             ? l
             : {
-                ...l,
-                actions: l.actions.map((a) =>
-                  a.actionId === actionId
-                    ? {
-                        ...a,
-                        confirmationPending: false,
-                        shortCheckableTitle: `${removedCount} Artikel geleert`
-                      }
-                    : a
-                )
-              }
+              ...l,
+              actions: l.actions.map((a) =>
+                a.actionId === actionId
+                  ? {
+                    ...a,
+                    confirmationPending: false,
+                    shortCheckableTitle: `${removedCount} Artikel geleert`
+                  }
+                  : a
+              )
+            }
         )
       }));
       notify(`${removedCount} abgehakte Artikel geleert ✓`);
@@ -3300,7 +3377,7 @@ export default function App() {
                 assemblyGroup,
                 reminderAt,
                 reminderRecurrence,
-                extra?: { energyLevel?: EnergyLevel; isHurdleTask?: boolean; dayBlock?: DayBlockId }
+                extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
               ) => {
                 const ts = formatNow();
                 updateProject(projId, (p) => ({
@@ -3315,7 +3392,6 @@ export default function App() {
                       dayBlock: extra?.dayBlock ?? null,
                       reminderAt: reminderAt || '',
                       reminderRecurrence: reminderAt ? reminderRecurrence || 'none' : undefined,
-                      ...(extra?.energyLevel ? { energyLevel: extra.energyLevel } : {}),
                       ...(extra?.isHurdleTask ? { isHurdleTask: true } : {}),
                       aiTouched: false,
                       lastModified: ts,
@@ -3409,6 +3485,35 @@ export default function App() {
               onSaveDossierToProject={handleSaveDossierToProject}
               onReconcileReceiptWithCart={handleReconcileReceiptWithCart}
               onReconcileCartItems={handleReconcileCartItems}
+              appDeckState={appDeckState}
+              onChangeAppDeckState={setAppDeckState}
+              appFeedbackLog={appFeedbackLog}
+              onUpdateAppFeedbackLog={(entries) => {
+                setAppFeedbackLog(entries);
+                void saveAppFeedbackLog(entries);
+              }}
+              onUpdateProject={handleUpdateProject}
+              onToggleArchiveProject={(projId) => {
+                const ts = formatNow();
+                updateProject(projId, (p) => ({
+                  ...p,
+                  archived: !p.archived,
+                  archivedAt: !p.archived ? ts : undefined
+                }));
+                notify('Archiv-Status aktualisiert.');
+              }}
+              onTogglePluginForProject={(projId, pluginId) =>
+                updateProject(projId, (p) => ({
+                  ...p,
+                  enabledPlugins: (p.enabledPlugins || []).includes(pluginId)
+                    ? (p.enabledPlugins || []).filter((id) => id !== pluginId)
+                    : [...(p.enabledPlugins || []), pluginId],
+                  ...(pluginId === 'haccp-protocol'
+                    ? { customMeta: { ...p.customMeta, haccpProtocolSeeded: true } }
+                    : {})
+                }))
+              }
+              onToggleTabForProject={handleToggleTabForProject}
               onNotify={notify}
             />
           ) : (
@@ -3575,8 +3680,12 @@ export default function App() {
               domainProjects={domainProjects}
               allProjects={state.projects}
               activeTab={activeProjectTab}
-              onSelectProject={(id) => setSelectedProjectId(id)}
+              onSelectProject={(id) => {
+                setAppDeckState('closed');
+                setSelectedProjectId(id);
+              }}
               onChangeTab={(tab) => {
+                setAppDeckState('closed');
                 setActiveProjectTab(tab);
                 setForceSingleViewSeq((s) => s + 1);
               }}
@@ -3706,8 +3815,7 @@ export default function App() {
           onClose={() => setFloatingCartOpen(false)}
           onSwitchToFullScreen={() => {
             setFloatingCartOpen(false);
-            setActiveProjectTab('cart');
-            setForceSingleViewSeq((s) => s + 1);
+            setAppDeckState('cart');
           }}
           activeProject={
             activeProject ||
@@ -3832,6 +3940,41 @@ export default function App() {
           if (!activeProject) return;
           handleAddKnowledge(activeProject.id, 'info', title, content);
         }}
+        onAddVisionTask={(projId, title) => {
+          const ts = formatNow();
+          updateProject(projId, (p) => ({
+            ...p,
+            tasks: [
+              {
+                id: `t-vis-${Date.now()}`,
+                title,
+                completed: false,
+                priority: 'Mittel',
+                estimatedMinutes: 25,
+                dayBlock: null,
+                reminderAt: '',
+                aiTouched: true,
+                lastModified: ts,
+                changeReason: 'Aus Chat-Foto erstellt',
+                source: 'KI-Zuordnung',
+                customMeta: {}
+              },
+              ...p.tasks
+            ]
+          }));
+          notify(`Aufgabe „${title}“ angelegt.`);
+        }}
+        onAddVisionCartItems={(projId, titles) => {
+          handleAddCartItems(
+            projId,
+            titles.map((title) => ({
+              title,
+              quantity: '1x',
+              reason: 'Aus Chat-Foto'
+            }))
+          );
+        }}
+        onNotifyMessage={notify}
         onListeningChange={setCompanionIsListening}
         onProcessingChange={setCompanionIsProcessing}
         onSpeakingChange={setCompanionIsSpeaking}

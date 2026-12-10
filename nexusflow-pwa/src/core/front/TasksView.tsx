@@ -19,7 +19,6 @@ import {
 import {
   BanditUserPreferences,
   DayBlockId,
-  EnergyLevel,
   PriorityType,
   Project,
   ReminderRecurrence,
@@ -32,7 +31,7 @@ import {
   parseReminderDate,
   toLocalDateTimeInputValue
 } from '../../services/cloudSyncAndPush';
-import { filterTasksByEnergy, rollHurdleTask } from '../../services/adhsDriveEngine';
+import { rollHurdleTask } from '../../services/adhsDriveEngine';
 import { triggerHapticFeedback } from '../../services/storage';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { CHECK_GLOW_MS } from '../../config/runtimeConfig';
@@ -80,7 +79,7 @@ interface TasksViewProps {
     assemblyGroup?: string,
     reminderAt?: string,
     reminderRecurrence?: ReminderRecurrence,
-    extra?: { energyLevel?: EnergyLevel; isHurdleTask?: boolean; dayBlock?: DayBlockId }
+    extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
   ) => void;
   onDeleteTask: (projectId: string, taskId: string) => void;
   onUpdateTask?: (projectId: string, taskId: string, patch: Partial<TaskItem>) => void;
@@ -133,7 +132,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [newTaskGroup, setNewTaskGroup] = useState('');
   const [newTaskReminderAt, setNewTaskReminderAt] = useState('');
   const [newTaskRecurrence, setNewTaskRecurrence] = useState<ReminderRecurrence>('none');
-  const [newTaskEnergy, setNewTaskEnergy] = useState<EnergyLevel>('medium');
   const [newTaskHurdle, setNewTaskHurdle] = useState(false);
   const [newTaskPriority, setNewTaskPriority] = useState<PriorityType>('Mittel');
   const [newTaskMinutes, setNewTaskMinutes] = useState<number>(25);
@@ -144,12 +142,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [editTaskGroup, setEditTaskGroup] = useState('');
   const [editTaskReminderAt, setEditTaskReminderAt] = useState('');
   const [editTaskRecurrence, setEditTaskRecurrence] = useState<ReminderRecurrence>('none');
-  const [editTaskEnergy, setEditTaskEnergy] = useState<EnergyLevel>('medium');
   const [editTaskHurdle, setEditTaskHurdle] = useState(false);
   const [editTaskPriority, setEditTaskPriority] = useState<PriorityType>('Mittel');
   const [editTaskMinutes, setEditTaskMinutes] = useState<number>(15);
   const [editTaskDayBlock, setEditTaskDayBlock] = useState<DayBlockId>(null);
-  const [energyFilter, setEnergyFilter] = useState<EnergyLevel | 'all'>('all');
   const [singleFocusActive, setSingleFocusActive] = useState(false);
   const [nowListExpanded, setNowListExpanded] = useState(false);
   const [expandedActionCards, setExpandedActionCards] = useState<Record<string, boolean>>({});
@@ -182,7 +178,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
   }, [isMenuOpen]);
 
   const driveDiceEnabled = prefs.driveDiceEnabled !== false;
-  const energyPlannerEnabled = prefs.energyPlannerEnabled !== false;
   const showExtendedMeta =
     typeof taskExtendedMetaEnabled === 'boolean'
       ? taskExtendedMetaEnabled
@@ -193,7 +188,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
       : prefs.changeHistoryEnabled !== false;
   const isNowStageActive =
     typeof nowStageEnabled === 'boolean' ? nowStageEnabled : prefs.nowStageEnabled === true;
-  const effectiveEnergyFilter: EnergyLevel | 'all' = energyPlannerEnabled ? energyFilter : 'all';
 
   const toggleActionCard = (id: string) => {
     triggerHapticFeedback(10);
@@ -201,13 +195,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   };
 
   const sortedTasks = useMemo(() => {
-    const baseTasks =
-      effectiveEnergyFilter === 'all'
-        ? [...activeProject.tasks]
-        : filterTasksByEnergy(
-            activeProject.tasks.filter((t) => !t.completed),
-            effectiveEnergyFilter
-          );
+    const baseTasks = [...activeProject.tasks];
 
     const filtered = baseTasks
       .filter((t) => {
@@ -228,7 +216,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       return nextOpen ? [nextOpen] : filtered.slice(0, 1);
     }
     return filtered;
-  }, [activeProject, searchQuery, prefs, singleFocusActive, glowTaskId, effectiveEnergyFilter]);
+  }, [activeProject, searchQuery, prefs, singleFocusActive, glowTaskId]);
 
   const openTasksForNowStage = useMemo(
     () => sortedTasks.filter((t) => !t.completed),
@@ -303,7 +291,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
           taskBackup.reminderAt || undefined,
           taskBackup.reminderRecurrence,
           {
-            ...(taskBackup.energyLevel ? { energyLevel: taskBackup.energyLevel } : {}),
             ...(taskBackup.isHurdleTask ? { isHurdleTask: true } : {})
           }
         );
@@ -591,11 +578,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   role="menuitem"
                   data-testid="menu-drive-dice"
                   onClick={() => {
-                    const rolled = rollHurdleTask(
-                      activeProject.tasks,
-                      null,
-                      effectiveEnergyFilter
-                    );
+                    const rolled = rollHurdleTask(activeProject.tasks, null);
                     setIsMenuOpen(false);
                     if (rolled) {
                       onOpenSingleFocus(rolled.id);
@@ -659,7 +642,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
               newTaskReminderAt || undefined,
               newTaskReminderAt ? newTaskRecurrence : undefined,
               {
-                ...(energyPlannerEnabled ? { energyLevel: newTaskEnergy } : {}),
                 ...(driveDiceEnabled && newTaskHurdle ? { isHurdleTask: true } : {}),
                 ...(showExtendedMeta && newTaskDayBlock ? { dayBlock: newTaskDayBlock } : {})
               }
@@ -668,7 +650,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
             setNewTaskGroup('');
             setNewTaskReminderAt('');
             setNewTaskRecurrence('none');
-            setNewTaskEnergy('medium');
             setNewTaskHurdle(false);
             setNewTaskPriority('Mittel');
             setNewTaskMinutes(25);
@@ -699,48 +680,23 @@ export const TasksView: React.FC<TasksViewProps> = ({
               className="sm:w-44 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/20"
             />
           </div>
-          {(energyPlannerEnabled || driveDiceEnabled) && (
+          {driveDiceEnabled && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {energyPlannerEnabled &&
-                ([
-                  { id: 'low', label: 'Niedrig' },
-                  { id: 'medium', label: 'Mittel' },
-                  { id: 'high', label: 'Hoch' }
-                ] as const).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`task-form-energy-${opt.id}`}
-                    onClick={() => setNewTaskEnergy(opt.id)}
-                    className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
-                      newTaskEnergy === opt.id
-                        ? 'text-white border-white/30'
-                        : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
-                    }`}
-                    style={
-                      newTaskEnergy === opt.id ? { backgroundColor: themeColors.primary } : {}
-                    }
-                  >
-                    Akku: {opt.label}
-                  </button>
-                ))}
-              {driveDiceEnabled && (
-                <button
-                  type="button"
-                  data-testid="task-form-hurdle-toggle"
-                  onClick={() => setNewTaskHurdle((v) => !v)}
-                  className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
-                    newTaskHurdle
-                      ? 'text-[#111317] border-transparent font-bold'
-                      : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
-                  }`}
-                  style={
-                    newTaskHurdle ? { backgroundColor: DESIGN_TOKENS.accentHoney } : {}
-                  }
-                >
-                  Schweinehund-Pool
-                </button>
-              )}
+              <button
+                type="button"
+                data-testid="task-form-hurdle-toggle"
+                onClick={() => setNewTaskHurdle((v) => !v)}
+                className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
+                  newTaskHurdle
+                    ? 'text-[#111317] border-transparent font-bold'
+                    : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                }`}
+                style={
+                  newTaskHurdle ? { backgroundColor: DESIGN_TOKENS.accentHoney } : {}
+                }
+              >
+                Schweinehund-Pool
+              </button>
             </div>
           )}
           {showExtendedMeta && (
@@ -782,11 +738,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 setNewTaskGroup('');
                 setNewTaskReminderAt('');
                 setNewTaskRecurrence('none');
-                setNewTaskEnergy('medium');
-                setNewTaskHurdle(false);
-                setNewTaskPriority('Mittel');
-                setNewTaskMinutes(25);
-                setNewTaskDayBlock(null);
                 setShowNewTaskExtendedMeta(false);
               }}
               className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white transition cursor-pointer"
@@ -803,40 +754,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
             </button>
           </div>
         </form>
-      )}
-
-      {/* Energie-gekoppelter Tagesplaner (Akku-Filterleiste) */}
-      {energyPlannerEnabled && (
-        <div
-          data-testid="energy-filter-bar"
-          className="flex items-center gap-1.5 flex-wrap px-1"
-        >
-          <span className="text-xs font-semibold text-[#94A3B8] mr-1">Akku:</span>
-          {([
-            { id: 'all', label: 'Alle' },
-            { id: 'low', label: 'Niedrig' },
-            { id: 'medium', label: 'Mittel' },
-            { id: 'high', label: 'Hoch' }
-          ] as const).map((chip) => {
-            const isActive = effectiveEnergyFilter === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                data-testid={`energy-filter-${chip.id}`}
-                onClick={() => setEnergyFilter(chip.id)}
-                className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
-                  isActive
-                    ? 'text-white border-white/25'
-                    : 'bg-[#191C22] text-[#94A3B8] hover:text-[#F1F5F9] border-white/5'
-                }`}
-                style={isActive ? { backgroundColor: themeColors.primary } : {}}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
-        </div>
       )}
 
       {/* Opt-in A+C-„Jetzt-Vorbühne“ über der Aufgabenliste */}
@@ -859,24 +776,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {/* Tasks-Liste: Zwei-Zonen-Karten direkt auf dem Canvas */}
       {(!isNowStageActive || nowListExpanded || isAddingTask || openTasksForNowStage.length === 0) && (
       <div className={isNowStageActive ? 'space-y-2.5 bandit-reveal' : 'space-y-2.5'}>
-        {energyPlannerEnabled && effectiveEnergyFilter !== 'all' && sortedTasks.length === 0 && (
-          <div
-            data-testid="energy-filter-empty"
-            className="p-3.5 rounded-2xl bg-[#191C22] border border-white/5 flex items-center justify-between gap-2 flex-wrap"
-          >
-            <span className="text-xs text-[#94A3B8]">
-              Keine offenen Aufgaben für dieses Akku-Level.
-            </span>
-            <button
-              type="button"
-              onClick={() => setEnergyFilter('all')}
-              className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold text-[#111317] active:scale-95 transition cursor-pointer"
-              style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
-            >
-              Alle zeigen
-            </button>
-          </div>
-        )}
         {sortedTasks.map((task) => {
           const isAnchored = prefs.activeFocusTaskId === task.id;
           const isTrayOpen = !!expandedActionCards[task.id];
@@ -994,13 +893,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         )}
                       </span>
                     )}
-
-                    {energyPlannerEnabled &&
-                      (task.energyLevel === 'low' || task.energyLevel === 'high') && (
-                        <span className="text-xs font-medium text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#111317]">
-                          {task.energyLevel === 'low' ? 'Akku: Niedrig' : 'Akku: Hoch'}
-                        </span>
-                      )}
 
                     {driveDiceEnabled && task.isHurdleTask === true && (
                       <span className="text-xs font-semibold text-[#E5A93C] bg-[#E5A93C]/10 px-2 py-0.5 rounded-md border border-[#E5A93C]/20">
@@ -1158,52 +1050,25 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         placeholder="Baugruppe (optional)"
                         className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
                       />
-                      {(energyPlannerEnabled || driveDiceEnabled) && (
+                      {driveDiceEnabled && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {energyPlannerEnabled &&
-                            ([
-                              { id: 'low', label: 'Niedrig' },
-                              { id: 'medium', label: 'Mittel' },
-                              { id: 'high', label: 'Hoch' }
-                            ] as const).map((opt) => (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                data-testid={`edit-task-energy-${opt.id}`}
-                                onClick={() => setEditTaskEnergy(opt.id)}
-                                className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
-                                  editTaskEnergy === opt.id
-                                    ? 'text-white border-white/30'
-                                    : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
-                                }`}
-                                style={
-                                  editTaskEnergy === opt.id
-                                    ? { backgroundColor: themeColors.primary }
-                                    : {}
-                                }
-                              >
-                                Akku: {opt.label}
-                              </button>
-                            ))}
-                          {driveDiceEnabled && (
-                            <button
-                              type="button"
-                              data-testid="edit-task-hurdle-toggle"
-                              onClick={() => setEditTaskHurdle((v) => !v)}
-                              className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
-                                editTaskHurdle
-                                  ? 'text-[#111317] border-transparent font-bold'
-                                  : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
-                              }`}
-                              style={
-                                editTaskHurdle
-                                  ? { backgroundColor: DESIGN_TOKENS.accentHoney }
-                                  : {}
-                              }
-                            >
-                              Schweinehund-Pool
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            data-testid="edit-task-hurdle-toggle"
+                            onClick={() => setEditTaskHurdle((v) => !v)}
+                            className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
+                              editTaskHurdle
+                                ? 'text-[#111317] border-transparent font-bold'
+                                : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                            }`}
+                            style={
+                              editTaskHurdle
+                                ? { backgroundColor: DESIGN_TOKENS.accentHoney }
+                                : {}
+                            }
+                          >
+                            Schweinehund-Pool
+                          </button>
                         </div>
                       )}
                       {showExtendedMeta &&
@@ -1249,7 +1114,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 : {}),
                               reminderAt: nextReminder,
                               reminderRecurrence: nextReminder ? editTaskRecurrence : 'none',
-                              ...(energyPlannerEnabled ? { energyLevel: editTaskEnergy } : {}),
                               ...(driveDiceEnabled ? { isHurdleTask: editTaskHurdle } : {}),
                               ...(nextReminder !== (task.reminderAt || '')
                                 ? { lastReminderFiredAt: undefined, lastShoulderTapStage: 0 }
@@ -1325,7 +1189,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         setEditTaskGroup(task.assemblyGroup || (m ? m[1] : ''));
                         setEditTaskReminderAt(task.reminderAt || '');
                         setEditTaskRecurrence(task.reminderRecurrence || 'none');
-                        setEditTaskEnergy(task.energyLevel ?? 'medium');
                         setEditTaskHurdle(Boolean(task.isHurdleTask));
                         setEditTaskPriority(task.priority || 'Mittel');
                         setEditTaskMinutes(task.estimatedMinutes || 15);

@@ -455,6 +455,22 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
 
 ---
 
+## 25c  Paket 2 – Entschlackung, App-Deck, Projekt-Zahnrad, Belegscanner & Auto-Chat-Foto-Vision
+
+- **Akku-Anzeige rückstandsfrei entfernt (`TasksView.tsx`, `FocusAndSmartphoneSection.tsx`, `adhsDriveEngine.ts`, `types.ts`, `storage.ts`):**
+  - Akku-/Energie-Filterleiste, Akku-Chips in Aufgabenformularen und `toggle-energy-planner` aus dem UI entfernt (`TaskItem.energyLevel?` bleibt rein optional abwärtskompatibel für Alt-Backups). `TasksNowStage` und Schweinehund-Pool / Antriebs-Würfel bleiben vollständig aktiv.
+- **Projektübergreifendes App-Deck (`AppDeckView.tsx`, `AppFeedbackWorkshopPanel.tsx`, `NavigationDrawer.tsx`, `FrontWorkspace.tsx`, `App.tsx`):**
+  - Alte 3er-Schnellleiste durch genau einen ruhigen Eintrag **`Apps`** (`drawer-apps-btn`) ersetzt; App-Deck zeigt 2-spaltige Karten (`Einkaufswagen`, `Beleg- & Rechnungsscanner`, `Deep Research`, `App-Werkstatt` synchron zu Zentrale Bereich 5, `Vorarbeiter-Posteingang`, sowie `Smart Home` strikt nach geschlossener Schublade nur bei Aktivierung).
+  - Lokaler Schnellpfad in `App.tsx` für Sprach-/Textbefehle wie *„Öffne Einkauf“*, *„Öffne Belegscanner“* und *„Öffne Apps“*.
+- **Projekt-Zahnrad & geteilte Einstellungen (`ProjectSettingsSheet.tsx`, `FrontHeader.tsx`, `ProjectsSection.tsx`):**
+  - Zahnrad (`project-settings-btn`) im geöffneten Projektkopf öffnet `ProjectSettingsSheet` über gemeinsame `ProjectSettingsFields` ohne Logik-Duplikat zu Zentrale Bereich 1 (`COLOR_PRESETS`, Logo, Lebenszyklus, Domain, `enabledTabs`, `overviewEnabled`, `legalWatchEnabled`, `enabledPlugins`, JSON-Export & Archiv).
+- **Entschlackter Belegscanner, Vision-API-Hardening & Auto-Chat-Foto-Vision (`ReceiptScanView.tsx`, `deepResearchAndScanner.ts`, `visionCapture.ts`, `aiRouter.ts`, `useVoiceSession.ts`, `CompanionMessageItem.tsx`):**
+  - 2-Wege-Umschalter und manuelle Kategorie-Chips aus `ReceiptScanView.tsx` entfernt; prominentes Upload-Feld oben, letzter Scan direkt darunter, Steuerberater-CSV-Paket & Beleg-Historie zugeklappt unter `receipt-tax-accordion`.
+  - Gemini-Vision & Deep-Research einheitlich auf `gemini-2.5-flash` / `gemini-2.5-pro` mit `>= 45 s` AbortController-Timeout, Online-Prüfung, bereinigtem JSON-Parser (`parseGeminiJsonResponse`) und erweiterter Canvas-Komprimierung (`<= 1400 px`, Payloadsicherung) umgestellt.
+  - Chat-Begleiter klassifiziert Foto-Uploads automatisch (`receipt` | `nameplate` | `sketch` | `site_photo` | `general`) via `analyzeChatPhotoAutoWithGemini` mit strukturierten Daten und 1-Tipp-Buttons; **DATEV-Schutzregel**: erkannte Belege werden erst nach Klick auf *„Als Beleg in Belegscanner speichern“* in `SCANNED_RECEIPTS` abgelegt (`Station 28`).
+
+---
+
 ## 26  Verpflichtendes Selbst-Check-Protokoll vor jedem Commit
 
 Vor jedem Commit und Push laufen in `nexusflow-pwa` automatisch über `npm run verify` (`scripts/self-check.mjs`) **8 harte Prüfregeln**, ergänzt um die manuelle Diff-Sichtprüfung:

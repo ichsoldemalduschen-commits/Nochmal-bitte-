@@ -200,7 +200,13 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
               aria-label="Foto oder Datei anhängen"
             >
               <Plus className="w-4 h-4" />
-              <input type="file" className="hidden" onChange={onFileUpload} />
+              <input
+                type="file"
+                data-testid="companion-file-input"
+                accept="image/*,.heic,.heif,application/pdf"
+                className="hidden"
+                onChange={onFileUpload}
+              />
             </label>
 
             <button

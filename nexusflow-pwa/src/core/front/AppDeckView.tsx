@@ -1,0 +1,493 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Bug,
+  Camera,
+  Home,
+  Inbox,
+  LayoutGrid,
+  Menu,
+  ShoppingCart,
+  Sparkles
+} from 'lucide-react';
+import {
+  AppFeedbackEntry,
+  BanditUserPreferences,
+  CartItem,
+  DayBlockId,
+  ForemanProposal,
+  KnowledgeKind,
+  PriorityType,
+  Project,
+  ReminderRecurrence,
+  SmartHomeSwitchItem
+} from '../../types';
+import { DESIGN_TOKENS } from '../../config/designTokens';
+import type { CartReconcileMatch } from '../../services/receiptForeman';
+import {
+  type SavedScannedReceipt,
+  loadSavedDossiers,
+  loadScannedReceipts,
+  loadScannedReceiptsAsync
+} from '../../services/storage';
+import { ZentraleSectionId } from '../BackofficeWorkspace';
+import { ThemeColors } from './FrontHeader';
+import { CartView } from './CartView';
+import { ReceiptScanView } from './ReceiptScanView';
+import { DeepResearchView } from './DeepResearchView';
+import { ForemanInboxCard } from './ForemanInboxCard';
+import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
+import { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
+
+export type AppDeckMiniAppId =
+  | 'cart'
+  | 'receipt'
+  | 'research'
+  | 'workshop'
+  | 'foreman'
+  | 'smarthome';
+
+interface AppDeckViewProps {
+  activeAppId: AppDeckMiniAppId | null;
+  onSelectApp: (appId: AppDeckMiniAppId | null) => void;
+  onOpenDrawer: () => void;
+  activeProject: Project;
+  allProjects: Project[];
+  themeColors: ThemeColors;
+  prefs: BanditUserPreferences;
+  searchQuery: string;
+  highlightedItemId: string | null;
+  userApiKey?: string;
+  onToggleCartItem: (projectId: string, cartId: string) => void;
+  onDeleteCartItem: (projectId: string, cartId: string) => void;
+  onAddCartItems: (
+    projectId: string,
+    items: Array<{ title: string; quantity: string; price?: string; reason?: string }>
+  ) => void;
+  onUpdateCartItem?: (projectId: string, cartId: string, patch: Partial<CartItem>) => void;
+  onMoveCartItem?: (fromProjectId: string, toProjectId: string, cartId: string) => void;
+  onConfirmRedDot: (
+    projectId: string,
+    section: 'tasks' | 'cart' | 'knowledge',
+    itemId: string
+  ) => void;
+  onReconcileReceiptWithCart: (
+    projectId: string,
+    storeName: string,
+    purchaseDate: string,
+    totalAmount: string,
+    items: Array<{ title: string; quantity: string; price: string }>
+  ) => void;
+  onReconcileCartItems?: (
+    matches: CartReconcileMatch[],
+    receipt: SavedScannedReceipt
+  ) => void;
+  onAddKnowledge?: (
+    projectId: string,
+    kind: KnowledgeKind,
+    title: string,
+    content: string
+  ) => void;
+  onAddTask?: (
+    projectId: string,
+    title: string,
+    priority?: PriorityType,
+    estimatedMinutes?: number,
+    assemblyGroup?: string,
+    reminderAt?: string,
+    reminderRecurrence?: ReminderRecurrence,
+    extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
+  ) => void;
+  onSaveDossierToProject?: (
+    projectId: string,
+    title: string,
+    markdownContent: string,
+    followUpTasks: string[]
+  ) => void;
+  onParkForemanProposal?: (proposal: ForemanProposal) => void;
+  appFeedbackLog: AppFeedbackEntry[];
+  onUpdateAppFeedbackLog: (entries: AppFeedbackEntry[]) => void;
+  foremanProposals: ForemanProposal[];
+  onAcceptForemanProposal?: (proposal: ForemanProposal) => void;
+  onSnoozeForemanProposal?: (proposal: ForemanProposal) => void;
+  onDismissForemanProposal?: (proposal: ForemanProposal) => void;
+  smartHomeSwitches: SmartHomeSwitchItem[];
+  haWebhookUrl?: string;
+  onTriggerSmartHomeSwitch?: (switchId: string, triggeredAt: string) => void;
+  onOpenSettings: (section?: ZentraleSectionId) => void;
+  onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
+  onConfigMissing?: (msg: string) => void;
+  onNotify: (msg: string) => void;
+}
+
+const APP_TITLES: Record<AppDeckMiniAppId, string> = {
+  cart: 'Einkaufswagen',
+  receipt: 'Beleg- & Rechnungsscanner',
+  research: 'Deep Research',
+  workshop: 'App-Werkstatt',
+  foreman: 'Vorarbeiter-Posteingang',
+  smarthome: 'Smart Home'
+};
+
+/**
+ * Projektübergreifendes App-Deck: zentrale, ruhige Schaltzentrale für Einkaufswagen,
+ * Belegscanner, Deep Research, App-Werkstatt, Vorarbeiter-Posteingang & optional Smart Home.
+ */
+export const AppDeckView: React.FC<AppDeckViewProps> = ({
+  activeAppId,
+  onSelectApp,
+  onOpenDrawer,
+  activeProject,
+  allProjects,
+  themeColors,
+  prefs,
+  searchQuery,
+  highlightedItemId,
+  userApiKey,
+  onToggleCartItem,
+  onDeleteCartItem,
+  onAddCartItems,
+  onUpdateCartItem,
+  onMoveCartItem,
+  onConfirmRedDot,
+  onReconcileReceiptWithCart,
+  onReconcileCartItems,
+  onAddKnowledge,
+  onAddTask,
+  onSaveDossierToProject,
+  onParkForemanProposal,
+  appFeedbackLog,
+  onUpdateAppFeedbackLog,
+  foremanProposals,
+  onAcceptForemanProposal,
+  onSnoozeForemanProposal,
+  onDismissForemanProposal,
+  smartHomeSwitches,
+  haWebhookUrl,
+  onTriggerSmartHomeSwitch,
+  onOpenSettings,
+  onRegisterUndo,
+  onConfigMissing,
+  onNotify
+}) => {
+  const [receiptCount, setReceiptCount] = useState<number>(
+    () => loadScannedReceipts().length
+  );
+  const [dossierCount, setDossierCount] = useState<number>(
+    () => loadSavedDossiers().length
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadScannedReceiptsAsync().then((rows) => {
+      if (!cancelled) setReceiptCount(rows.length);
+    });
+    setDossierCount(loadSavedDossiers().length);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAppId]);
+
+  const activeProjects = allProjects.filter((p) => !p.archived);
+  const openCartCount = activeProjects
+    .flatMap((p) => p.cart || [])
+    .filter((c) => !c.completed).length;
+  const openFeedbackCount = appFeedbackLog.filter((e) => e.status === 'open').length;
+  const openForemanCount = foremanProposals.length;
+  const showForemanCard =
+    openForemanCount > 0 ||
+    prefs.silentThinkerEnabled !== false ||
+    prefs.murmurAutopilotEnabled !== false;
+  const showSmartHomeCard = prefs.smartHomeEnabled === true;
+
+  if (activeAppId) {
+    return (
+      <div data-testid="app-deck-subview" className="space-y-3.5 animate-fadeIn">
+        <div
+          className="p-3 rounded-3xl border flex items-center justify-between gap-2 shadow-lg"
+          style={{
+            backgroundColor: '#191C22',
+            borderColor: 'rgba(255,255,255,0.04)'
+          }}
+        >
+          <button
+            type="button"
+            data-testid="app-deck-back-btn"
+            onClick={() => onSelectApp(null)}
+            className="min-h-[44px] px-3.5 rounded-2xl bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4 text-[#E5A93C] shrink-0" />
+            <span>App-Deck</span>
+          </button>
+
+          <h2 className="text-sm font-bold text-[#F1F5F9] truncate text-center flex-1 min-w-0">
+            {APP_TITLES[activeAppId]}
+          </h2>
+
+          <button
+            type="button"
+            onClick={onOpenDrawer}
+            aria-label="Navigation öffnen"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-white border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        </div>
+
+        {activeAppId === 'cart' && (
+          <CartView
+            activeProject={activeProject}
+            allProjects={allProjects}
+            themeColors={themeColors}
+            searchQuery={searchQuery}
+            highlightedItemId={highlightedItemId}
+            onToggleCartItem={onToggleCartItem}
+            onDeleteCartItem={onDeleteCartItem}
+            onAddCartItems={onAddCartItems}
+            onUpdateCartItem={onUpdateCartItem}
+            onMoveCartItem={onMoveCartItem}
+            onConfirmRedDot={onConfirmRedDot}
+            onOpenSettings={() => onOpenSettings('projects')}
+            onNotify={onNotify}
+            onRegisterUndo={onRegisterUndo}
+            onConfigMissing={onConfigMissing}
+          />
+        )}
+
+        {activeAppId === 'receipt' && (
+          <ReceiptScanView
+            activeProject={activeProject}
+            allProjects={allProjects}
+            themeColors={themeColors}
+            userApiKey={userApiKey}
+            receiptForemanEnabled={prefs.receiptForemanEnabled !== false}
+            onReconcileReceiptWithCart={onReconcileReceiptWithCart}
+            onReconcileCartItems={onReconcileCartItems}
+            onAddKnowledge={onAddKnowledge}
+            onAddTask={onAddTask}
+            onAddCartItems={onAddCartItems}
+            onOpenSettings={(sec) => onOpenSettings(sec || 'ai')}
+            onNotify={onNotify}
+          />
+        )}
+
+        {activeAppId === 'research' && (
+          <DeepResearchView
+            activeProject={activeProject}
+            allProjects={allProjects}
+            themeColors={themeColors}
+            userApiKey={userApiKey}
+            murmurAutopilotEnabled={prefs.murmurAutopilotEnabled !== false}
+            onParkForemanProposal={onParkForemanProposal}
+            onSaveDossierToProject={onSaveDossierToProject}
+            onAddTask={onAddTask || (() => {})}
+            onAddKnowledge={onAddKnowledge}
+            onOpenSettings={(sec) => onOpenSettings(sec || 'ai')}
+            onNotify={onNotify}
+          />
+        )}
+
+        {activeAppId === 'workshop' && (
+          <div
+            data-testid="app-deck-workshop-view"
+            className="p-4 rounded-3xl bg-[#191C22] border border-white/5 space-y-3 shadow-lg"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#F1F5F9]">App-Werkstatt &amp; Bug-Log</h3>
+                <p className="text-xs text-[#94A3B8]">
+                  Synchron mit Zentrale (Bereich 5) · {openFeedbackCount} offen
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenSettings('system')}
+                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#111317] text-[#94A3B8] hover:text-white border border-white/10 cursor-pointer"
+              >
+                Zentrale
+              </button>
+            </div>
+            <AppFeedbackWorkshopPanel
+              entries={appFeedbackLog}
+              onUpdateEntries={onUpdateAppFeedbackLog}
+              defaultProjectName={activeProject?.name || 'Allgemein'}
+              screenLabel="App-Deck: App-Werkstatt"
+              onNotify={onNotify}
+            />
+          </div>
+        )}
+
+        {activeAppId === 'foreman' && (
+          <div data-testid="app-deck-foreman-view" className="space-y-3">
+            {foremanProposals.length > 0 &&
+            onAcceptForemanProposal &&
+            onSnoozeForemanProposal &&
+            onDismissForemanProposal ? (
+              <ForemanInboxCard
+                proposals={foremanProposals}
+                onAcceptProposal={onAcceptForemanProposal}
+                onSnoozeProposal={onSnoozeForemanProposal}
+                onDismissProposal={onDismissForemanProposal}
+              />
+            ) : (
+              <div className="p-5 rounded-3xl bg-[#191C22] border border-white/5 text-center space-y-2">
+                <Inbox className="w-7 h-7 text-[#E5A93C] mx-auto" />
+                <div className="text-sm font-bold text-[#F1F5F9]">
+                  Vorarbeiter-Posteingang leer
+                </div>
+                <p className="text-xs text-[#94A3B8]">
+                  Keine offenen Hinweise vom Stillen Mitdenker oder Murmur-Autopilot.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeAppId === 'smarthome' && showSmartHomeCard && (
+          <div data-testid="app-deck-smarthome-view" className="space-y-3">
+            <SmartHomeQuickPanel
+              smartHomeEnabled
+              switches={smartHomeSwitches}
+              haWebhookUrl={haWebhookUrl || ''}
+              onSwitchTriggered={onTriggerSmartHomeSwitch || (() => {})}
+            />
+            {smartHomeSwitches.length === 0 && (
+              <div className="p-4 rounded-3xl bg-[#191C22] border border-white/5 space-y-2 text-center">
+                <p className="text-xs text-[#94A3B8]">
+                  Noch keine Smart-Home-Schalter angelegt.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings('focus')}
+                  className="min-h-[44px] px-4 rounded-xl text-xs font-bold text-[#111317] cursor-pointer"
+                  style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
+                >
+                  In Zentrale einrichten
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const cards: Array<{
+    id: AppDeckMiniAppId;
+    title: string;
+    counter: string;
+    subtitle: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'cart',
+      title: 'Einkaufswagen',
+      counter: `${openCartCount} offen`,
+      subtitle: 'Alle Projekte',
+      icon: <ShoppingCart className="w-5 h-5 text-[#14B8A6]" />
+    },
+    {
+      id: 'receipt',
+      title: 'Beleg- & Rechnungsscanner',
+      counter: `${receiptCount} Belege`,
+      subtitle: 'Kassenbon & CSV',
+      icon: <Camera className="w-5 h-5 text-[#E5A93C]" />
+    },
+    {
+      id: 'research',
+      title: 'Deep Research',
+      counter: `${dossierCount} Dossiers`,
+      subtitle: 'Quellen & Technik',
+      icon: <Sparkles className="w-5 h-5 text-[#14B8A6]" />
+    },
+    {
+      id: 'workshop',
+      title: 'App-Werkstatt',
+      counter: `${openFeedbackCount} offen`,
+      subtitle: 'Bugs & Ideen',
+      icon: <Bug className="w-5 h-5 text-[#E5A93C]" />
+    }
+  ];
+
+  if (showForemanCard) {
+    cards.push({
+      id: 'foreman',
+      title: 'Vorarbeiter-Posteingang',
+      counter: `${openForemanCount} offen`,
+      subtitle: 'Mitdenker & Tipps',
+      icon: <Inbox className="w-5 h-5 text-[#E5A93C]" />
+    });
+  }
+
+  if (showSmartHomeCard) {
+    cards.push({
+      id: 'smarthome',
+      title: 'Smart Home',
+      counter: `${smartHomeSwitches.length} Schalter`,
+      subtitle: 'Direktsteuerung',
+      icon: <Home className="w-5 h-5 text-[#14B8A6]" />
+    });
+  }
+
+  return (
+    <div data-testid="app-deck-view" className="space-y-4 animate-fadeIn">
+      <div
+        className="p-4 rounded-3xl border flex items-center justify-between gap-3 shadow-lg"
+        style={{
+          backgroundColor: '#191C22',
+          borderColor: 'rgba(255,255,255,0.04)'
+        }}
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onOpenDrawer}
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white shrink-0 flex items-center justify-center active:scale-95 transition shadow-sm cursor-pointer"
+            style={{ backgroundColor: themeColors.primary }}
+            aria-label="Navigation öffnen"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="w-9 h-9 rounded-2xl bg-[#111317] border border-white/10 flex items-center justify-center shrink-0">
+            <LayoutGrid className="w-5 h-5 text-[#E5A93C]" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base sm:text-lg font-bold text-[#F1F5F9] leading-snug">
+              App-Deck
+            </h1>
+            <p className="text-xs text-[#94A3B8] truncate">
+              Projektübergreifende Werkzeuge
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {cards.map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            data-testid={`app-deck-card-${card.id}`}
+            onClick={() => onSelectApp(card.id)}
+            className="min-h-[88px] p-3.5 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/10 flex flex-col justify-between gap-2.5 text-left active:scale-95 transition shadow-md cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2 w-full">
+              <span className="w-9 h-9 rounded-xl bg-[#111317] border border-white/5 flex items-center justify-center shrink-0">
+                {card.icon}
+              </span>
+              <span className="text-xs font-mono font-semibold text-[#94A3B8] bg-[#111317] px-2 py-0.5 rounded-lg border border-white/5">
+                {card.counter}
+              </span>
+            </div>
+            <div className="min-w-0 w-full">
+              <div className="text-xs font-bold text-[#F1F5F9] leading-snug break-words">
+                {card.title}
+              </div>
+              <div className="text-xs text-[#94A3B8] truncate mt-0.5">{card.subtitle}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
