@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Menu,
   Search,
+  Settings,
   X
 } from 'lucide-react';
 import { Project } from '../../types';
@@ -24,6 +25,7 @@ interface FrontHeaderProps {
   onToggleSearch?: () => void;
   onSetSearchQuery?: (q: string) => void;
   onOpenDrawer: () => void;
+  onOpenProjectSettings?: () => void;
   onUploadProjectLogo?: (projectId: string, file: File) => void;
 }
 
@@ -37,6 +39,7 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
   onToggleSearch: _onToggleSearch,
   onSetSearchQuery,
   onOpenDrawer,
+  onOpenProjectSettings,
   onUploadProjectLogo: _onUploadProjectLogo
 }) => {
   return (
@@ -70,6 +73,19 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
             </h1>
           </div>
         </div>
+
+        {onOpenProjectSettings && (
+          <button
+            type="button"
+            data-testid="project-settings-btn"
+            onClick={onOpenProjectSettings}
+            aria-label={`Projekt-Einstellungen für ${activeProject.name}`}
+            title="Projekt-Einstellungen"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 shrink-0 flex items-center justify-center active:scale-95 transition cursor-pointer"
+          >
+            <Settings className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* SUCHE (falls aktiv) */}

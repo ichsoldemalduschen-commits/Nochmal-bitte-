@@ -22,9 +22,8 @@ export interface BanditUserPreferences {
   adhdSingleTaskMode: boolean;
   adhdTwoMinuteStarter: boolean;
   adhdTimeBufferAndHaptics: boolean;
-  // Welle 5: Antriebs-Würfel, Energie-Planer & 4-Stufen-Schultertipp
+  // Antriebs-Würfel & 4-Stufen-Schultertipp
   driveDiceEnabled?: boolean;
-  energyPlannerEnabled?: boolean;
   shoulderTapEnabled?: boolean;
   shoulderTapQuietStart?: string;
   shoulderTapQuietEnd?: string;

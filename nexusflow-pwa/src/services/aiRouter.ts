@@ -31,15 +31,75 @@ export {
   unlockAudioPlayback
 };
 
+function inferMimeFromFilename(fileName?: string): string {
+  const lower = String(fileName || '').trim().toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.bmp')) return 'image/bmp';
+  if (lower.endsWith('.heic')) return 'image/heic';
+  if (lower.endsWith('.heif')) return 'image/heif';
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  return 'image/jpeg';
+}
+
+function isCompressibleImageFile(file: File): boolean {
+  const mime = String(file.type || '').toLowerCase();
+  if (mime === 'image/svg+xml') return false;
+  if (mime.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || '');
+}
+
+function normalizeDataUrlMime(rawUrl: string, file: File): string {
+  if (!rawUrl.startsWith('data:')) return rawUrl;
+  const fallbackMime = file.type && file.type !== 'application/octet-stream'
+    ? file.type
+    : inferMimeFromFilename(file.name);
+  return rawUrl.replace(/^data:(?:application\/octet-stream)?;base64,/i, `data:${fallbackMime};base64,`);
+}
+
 /**
- * Update 1 (Performance): Komprimiert große Handy-Fotos automatisch vor dem Speichern in IndexedDB
+ * Bereinigt optionale Markdown-Codefences (```json ... ```) und extrahiert ein gültiges JSON-Objekt/Array.
+ */
+export function parseGeminiJsonResponse<T = unknown>(rawText: string): T {
+  const trimmed = String(rawText || '').trim();
+  const withoutFences = trimmed
+    .replace(/^```(?:json|JSON)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(withoutFences) as T;
+  } catch {
+    const firstObj = withoutFences.indexOf('{');
+    const lastObj = withoutFences.lastIndexOf('}');
+    if (firstObj >= 0 && lastObj > firstObj) {
+      return JSON.parse(withoutFences.slice(firstObj, lastObj + 1)) as T;
+    }
+    const firstArr = withoutFences.indexOf('[');
+    const lastArr = withoutFences.lastIndexOf(']');
+    if (firstArr >= 0 && lastArr > firstArr) {
+      return JSON.parse(withoutFences.slice(firstArr, lastArr + 1)) as T;
+    }
+    throw new SyntaxError('Die KI-Antwort enthielt kein gültiges JSON-Format.');
+  }
+}
+
+/**
+ * Update 1 (Performance): Komprimiert große Handy-Fotos automatisch vor dem Speichern/API-Upload
  */
 export async function compressImageFile(file: File): Promise<{ dataUrl: string; sizeKB: string }> {
   return new Promise((resolve) => {
     const reader = new FileReader();
+    reader.onerror = () => {
+      resolve({
+        dataUrl: '',
+        sizeKB: `${Math.max(1, Math.round((file.size || 1024) / 1024))} KB`
+      });
+    };
     reader.onload = (ev) => {
-      const rawUrl = String(ev.target?.result || '');
-      if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+      const rawUrl = normalizeDataUrlMime(String(ev.target?.result || ''), file);
+      if (!isCompressibleImageFile(file)) {
         resolve({
           dataUrl: rawUrl,
           sizeKB: `${Math.max(1, Math.round(file.size / 1024))} KB`
@@ -48,32 +108,47 @@ export async function compressImageFile(file: File): Promise<{ dataUrl: string; 
       }
       const img = new Image();
       img.onload = () => {
-        const maxDim = 1400;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
+        try {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve({
+              dataUrl: rawUrl,
+              sizeKB: `${Math.max(1, Math.round(file.size / 1024))} KB`
+            });
+            return;
           }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
+
+          const encodeAt = (maxEdge: number, quality: number): string => {
+            let { width, height } = img;
+            if (!width || !height) return rawUrl;
+            if (width > maxEdge || height > maxEdge) {
+              if (width > height) {
+                height = Math.max(1, Math.round((height * maxEdge) / width));
+                width = maxEdge;
+              } else {
+                width = Math.max(1, Math.round((width * maxEdge) / height));
+                height = maxEdge;
+              }
+            }
+            canvas.width = width;
+            canvas.height = height;
+            ctx.drawImage(img, 0, 0, width, height);
+            return canvas.toDataURL('image/jpeg', quality);
+          };
+
+          let compressed = encodeAt(1400, 0.82);
+          if (compressed.length > 1_800_000) compressed = encodeAt(1200, 0.72);
+          if (compressed.length > 1_800_000) compressed = encodeAt(1000, 0.62);
+
+          const approxKB = Math.max(1, Math.round((compressed.length * 0.75) / 1024));
+          resolve({ dataUrl: compressed, sizeKB: `${approxKB} KB` });
+        } catch {
           resolve({
             dataUrl: rawUrl,
             sizeKB: `${Math.max(1, Math.round(file.size / 1024))} KB`
           });
-          return;
         }
-        ctx.drawImage(img, 0, 0, width, height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.82);
-        const approxKB = Math.max(1, Math.round((compressed.length * 0.75) / 1024));
-        resolve({ dataUrl: compressed, sizeKB: `${approxKB} KB` });
       };
       img.onerror = () => {
         resolve({
@@ -1169,13 +1244,19 @@ REGELN:
         }
       ];
 
-      if (attachment && attachment.dataUrl && attachment.dataUrl.startsWith('data:image/')) {
+      if (
+        attachment &&
+        attachment.dataUrl &&
+        (attachment.type === 'image' ||
+          attachment.dataUrl.startsWith('data:image/') ||
+          attachment.dataUrl.startsWith('data:application/pdf'))
+      ) {
         const [meta, base64Data] = attachment.dataUrl.split(',');
         const mimeMatch = meta.match(/data:(.*?);base64/);
         if (base64Data) {
           userParts.push({
             inlineData: {
-              mimeType: mimeMatch ? mimeMatch[1] : 'image/jpeg',
+              mimeType: mimeMatch?.[1] || attachment.mimeType || inferMimeFromFilename(attachment.name),
               data: base64Data
             }
           });
@@ -1250,7 +1331,31 @@ REGELN:
 
       const rawJsonText = result.data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (rawJsonText) {
-        const parsed = JSON.parse(rawJsonText) as StructuredAiResponse;
+        let parsed: StructuredAiResponse;
+        try {
+          parsed = parseGeminiJsonResponse<StructuredAiResponse>(rawJsonText);
+        } catch {
+          return {
+            plan: {
+              isQuestion: false,
+              needsClarification: false,
+              detectedMode: autoHint,
+              expectFollowUp: false,
+              isErrorFallback: true,
+              errorReason: 'api',
+              spokenFeedback: 'Die KI-Antwort war diesmal unvollständig – bitte nochmal versuchen.',
+              directAnswer:
+                'Die KI-Antwort konnte nicht sauber gelesen werden (unvollständiges JSON) – es wurde nichts angelegt.',
+              summary: 'Antwort unvollständig – bitte erneut senden.',
+              actions: []
+            },
+            engine: `Parse-Fehler (${result.usedModel})`,
+            thinkingDepthUsed: thinkingDepth,
+            autoUpscaledToPro,
+            detectedMode: autoHint,
+            expectFollowUp: false
+          };
+        }
         const bufferMultiplier =
           prefs.adhdMasterEnabled && prefs.adhdTimeBufferAndHaptics ? 1.25 : 1;
 

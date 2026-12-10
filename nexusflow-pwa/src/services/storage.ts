@@ -945,7 +945,6 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   adhdTwoMinuteStarter: true,
   adhdTimeBufferAndHaptics: true,
   driveDiceEnabled: true,
-  energyPlannerEnabled: true,
   shoulderTapEnabled: false,
   shoulderTapQuietStart: '22:00',
   shoulderTapQuietEnd: '08:00',
@@ -1029,10 +1028,6 @@ export function normalizeUserPrefs(
       typeof src.driveDiceEnabled === 'boolean'
         ? src.driveDiceEnabled
         : DEFAULT_USER_PREFS.driveDiceEnabled,
-    energyPlannerEnabled:
-      typeof src.energyPlannerEnabled === 'boolean'
-        ? src.energyPlannerEnabled
-        : DEFAULT_USER_PREFS.energyPlannerEnabled,
     shoulderTapEnabled:
       typeof src.shoulderTapEnabled === 'boolean'
         ? src.shoulderTapEnabled

@@ -143,18 +143,6 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         />
 
         <ZentraleToggleRow
-          title="Energie-gekoppelter Tagesplaner (Akku-Filter)"
-          description="Filtert Aufgaben nach aktuellem Energielevel (Niedrig / Mittel / Hoch)."
-          checked={prefs.energyPlannerEnabled !== false}
-          onToggle={() =>
-            onUpdatePrefs({ energyPlannerEnabled: !(prefs.energyPlannerEnabled !== false) })
-          }
-          onLabel="An"
-          offLabel="Aus"
-          testId="toggle-energy-planner"
-        />
-
-        <ZentraleToggleRow
           title="Erweiterte Task-Felder (Priorität, Dauer & Tagesblock)"
           description="Zeigt beim Bearbeiten und Anlegen von Aufgaben Chips für Priorität, Minuten und Tagesblock."
           checked={prefs.taskExtendedMetaEnabled !== false}

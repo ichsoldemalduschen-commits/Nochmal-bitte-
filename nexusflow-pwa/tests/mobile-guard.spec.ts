@@ -86,7 +86,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 1 – Start & Kopfleiste');
   });
 
-  test('Station 2 – NavigationDrawer: 3er-Icon-Schnellleiste (Einkauf, Beleg-Scan, Deep Research), Beleg-Scan & Deep Research Ansichten, Punkt „Zentrale“', async ({ page }) => {
+  test('Station 2 – NavigationDrawer: ruhiger Apps-Eintrag (App-Deck), Einkauf, Beleg-Scan, Deep Research & Punkt „Zentrale“', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
 
@@ -99,19 +99,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const drawerTitle = page.locator('text=BANDIT.OS Navigation');
     await expect(drawerTitle).toBeVisible();
 
-    // 3er-Icon-Schnellleiste oben vorhanden (min-h-[56px], Einkauf, Beleg-Scan, Deep Research)
-    const quickBar = page.locator('div[role="toolbar"][aria-label="Schnellzugriff"]');
-    await expect(quickBar).toBeVisible();
-    const quickBarButtons = quickBar.locator('button');
-    await expect(quickBarButtons).toHaveCount(3);
-
-    const cartQuickBtn = quickBar.locator('button:has-text("Einkauf")');
-    const scanQuickBtn = quickBar.locator('button:has-text("Beleg-Scan")');
-    const researchQuickBtn = quickBar.locator('button:has-text("Deep Research")');
-
-    await expect(cartQuickBtn).toBeVisible();
-    await expect(scanQuickBtn).toBeVisible();
-    await expect(researchQuickBtn).toBeVisible();
+    // Alte 3er-Schnellleiste entfernt, dafür ruhiger „Apps“-Eintrag im Drawer
+    await expect(page.locator('div[role="toolbar"][aria-label="Schnellzugriff"]')).toHaveCount(0);
+    const appsBtn = page.locator('[data-testid="drawer-apps-btn"]');
+    await expect(appsBtn).toBeVisible();
+    expect((await appsBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     // Alter Zeileneintrag "Zentraler Einkaufswagen" und alter Cloud-Eintrag existieren nicht mehr im Seitenmenü
     await expect(page.locator('button:has-text("Zentraler Einkaufswagen")')).toHaveCount(0);
@@ -124,25 +116,27 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Überlauf im geöffneten Drawer prüfen
     await assertNoHorizontalOverflow(page, 'Station 2 – NavigationDrawer offen');
 
-    // 1. Klick auf Beleg-Scan öffnet eigenständige Beleg-Scan-Kartenansicht
-    await scanQuickBtn.click();
-    const scanHeading = page.locator('h3:has-text("Beleg-Scan")');
-    await expect(scanHeading).toBeVisible();
+    // Klick auf „Apps“ öffnet projektübergreifendes App-Deck
+    await appsBtn.click();
+    await expect(page.locator('[data-testid="app-deck-view"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 2 – App-Deck geöffnet');
+
+    // 1. Beleg-Scan aus App-Deck öffnen
+    await page.locator('[data-testid="app-deck-card-receipt"]').click();
+    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 2 – Beleg-Scan-Ansicht geöffnet');
 
-    // 2. Erneut Drawer öffnen und Deep Research aufrufen
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Deep Research")').click();
-    const researchHeading = page.locator('h3:has-text("Deep Research")');
-    await expect(researchHeading).toBeVisible();
+    // 2. Zurück ins App-Deck und Deep Research öffnen
+    await page.locator('[data-testid="app-deck-back-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-research"]').click();
+    await expect(page.locator('h3:has-text("Deep Research")')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 2 – Deep-Research-Ansicht geöffnet');
 
-    // 3. Erneut Drawer öffnen und Einkauf aufrufen
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Einkauf")').click();
-    const cartHeading = page.locator('h3:has-text("Einkaufswagen")');
-    await expect(cartHeading).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 2 – Einkaufswagen über Schnellleiste');
+    // 3. Zurück ins App-Deck und globalen Einkaufswagen öffnen
+    await page.locator('[data-testid="app-deck-back-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-cart"]').click();
+    await expect(page.locator('h3:has-text("Einkaufswagen")')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 2 – Einkaufswagen über App-Deck');
   });
 
   test('Station 3 – Aufgaben (TasksView): Kopfzeile mit + und ⋮-Menü, 1-Fokus & Reset im Menü, flache Zwei-Zonen-Karten, 4-Sekunden-Rückgängig', async ({ page }) => {
@@ -227,9 +221,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
 
-    // Über Drawer 3er-Schnellleiste in Einkauf navigieren
+    // Über Drawer -> Apps -> Einkaufswagen navigieren
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Einkauf")').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-cart"]').click();
 
     // Einkaufswagen Ansicht sichtbar
     const cartHeading = page.locator('h3:has-text("Einkaufswagen")');
@@ -1474,8 +1469,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button:has-text("Zurück")').click();
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Beleg-Scan")').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-receipt"]').click();
     await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible();
+    const taxAccordionOff = page.locator('[data-testid="receipt-tax-accordion"]');
+    await expect(taxAccordionOff).toHaveAttribute('aria-expanded', 'false');
+    await taxAccordionOff.click();
     await expect(page.locator('[data-testid="tax-advisor-package-card"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="receipt-duplicate-banner"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="foreman-cart-reconcile-card"]')).toHaveCount(0);
@@ -1549,6 +1548,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible({ timeout: 10000 });
 
+    // Unten liegendes Steuerberater-Monatspaket ist standardmäßig zugeklappt und sauber aufklappbar
+    const taxAccordion = page.locator('[data-testid="receipt-tax-accordion"]');
+    await expect(taxAccordion).toHaveAttribute('aria-expanded', 'false');
+    await taxAccordion.click();
+    await expect(taxAccordion).toHaveAttribute('aria-expanded', 'true');
+
     // Steuerberater-Monatspaket sichtbar mit korrekten Brutto-/Netto-Summen & CSV-Download
     const taxCard = page.locator('[data-testid="tax-advisor-package-card"]');
     await expect(taxCard).toBeVisible();
@@ -1590,7 +1595,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Im Einkaufswagen verifizieren, dass der Artikel abgehakt wurde
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Einkauf")').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-cart"]').click();
     const cartSection = page.locator('section:has(h3:has-text("Einkaufswagen"))');
     await expect(cartSection).toBeVisible();
     const gasReglerCard = cartSection.locator('div[id^="item-card-"]:has-text("Gewerbe-Gasdruckregler 50 mbar")');
@@ -1638,7 +1644,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // In Deep Research: Nebenbei-prüfen-Button komplett ausgeblendet
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Deep Research")').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-research"]').click();
     await expect(page.locator('h3:has-text("Deep Research")')).toBeVisible();
     await expect(page.locator('[data-testid="btn-murmur-research"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 19 – Deep Research im Aus-Zustand');
@@ -1848,7 +1855,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 5. „Nebenbei-Murmel“-Autopilot in Deep Research testen
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Deep Research")').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-research"]').click();
     await expect(page.locator('h3:has-text("Deep Research")')).toBeVisible();
 
     const topicInput = page.locator('textarea[placeholder*="DVGW G 607"]');
@@ -1884,23 +1892,16 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 19 – Abschluss');
   });
 
-  test('Station 20 – Allgemeine Bild-Vision & Offline-Audio-Puffer: 2 Zentrale-Schalter, geschlossene Schublade, Typenschild-Galerie mit 1-Tipp-Übernahme & Funkloch-Memo-Puffer (390px-Schutz)', async ({ page }) => {
+  test('Station 20 – Chat-Foto-Auto-Vision (ohne Vorab-Auswahl) & Offline-Audio-Puffer (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
-    // 1. Zentrale Bereich 4 & Bereich 3 öffnen -> beide neuen Schalter prüfen (min-h >= 44px, Default An) & ausschalten
+    // 1. Zentrale Bereich 3 & Bereich 4: manueller Bild-Vision-Schalter wurde entfernt, Offline-Audio-Puffer bleibt
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
     await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
-
-    const visionToggle = page.locator('[data-testid="toggle-general-vision"]');
-    await expect(visionToggle).toBeVisible();
-    await expect(visionToggle).toContainText('An');
-    expect((await visionToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await visionToggle.click();
-    await expect(visionToggle).toContainText('Aus');
-    await assertNoHorizontalOverflow(page, 'Station 20 – Bereich 4 Toggle Aus');
+    await expect(page.locator('[data-testid="toggle-general-vision"]')).toHaveCount(0);
 
     await page.locator('button:has-text("KI & Stimme")').click();
     const audioBufferToggle = page.locator('[data-testid="toggle-offline-audio-buffer"]');
@@ -1911,7 +1912,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(audioBufferToggle).toContainText('Aus');
     await assertNoHorizontalOverflow(page, 'Station 20 – Bereich 3 Toggle Aus');
 
-    // Reload -> Persistenz beider Schalter verifizieren
+    // Reload -> Persistenz verifizieren
     await page.waitForTimeout(250);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
@@ -1919,81 +1920,48 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
-    await expect(page.locator('[data-testid="toggle-general-vision"]')).toContainText('Aus');
     await page.locator('button:has-text("KI & Stimme")').click();
     await expect(page.locator('[data-testid="toggle-offline-audio-buffer"]')).toContainText('Aus');
-    await page.locator('button:has-text("Zurück")').click();
-
-    // 2. Geschlossene Schublade: in ReceiptScanView darf Umschalter "Foto & Typenschild" nicht sichtbar sein
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Beleg-Scan")').click();
-    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible();
-    await expect(page.locator('[data-testid="vision-mode-switch"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="mode-tab-vision"]')).toHaveCount(0);
-    await assertNoHorizontalOverflow(page, 'Station 20 – Beleg-Scan bei deaktivierter Vision');
-
-    // Beide Schalter wieder einschalten
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
-    await page.locator('[data-testid="toggle-general-vision"]').click();
-    await expect(page.locator('[data-testid="toggle-general-vision"]')).toContainText('An');
-    await page.locator('button:has-text("KI & Stimme")').click();
     await page.locator('[data-testid="toggle-offline-audio-buffer"]').click();
     await expect(page.locator('[data-testid="toggle-offline-audio-buffer"]')).toContainText('An');
     await page.waitForTimeout(250);
+    await page.locator('button:has-text("Zurück")').click();
 
-    // 3. Allgemeine Bild-Vision End-to-End (Moduswechsel, Upload im Offline-Fallback, Galerie & 1-Tipp-Übernahme)
+    // 2. Belegscanner: kein Foto-&-Typenschild-Umschalter mehr vorhanden
     await page.goto('./?action=receipt');
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.locator('[data-testid="vision-mode-switch"]')).toBeVisible({ timeout: 10000 });
-    await page.locator('[data-testid="mode-tab-vision"]').click();
+    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="vision-mode-switch"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="mode-tab-vision"]')).toHaveCount(0);
+    await assertNoHorizontalOverflow(page, 'Station 20 – Beleg-Scan entschlackt');
 
-    const visionPanel = page.locator('[data-testid="general-vision-panel"]');
-    await expect(visionPanel).toBeVisible();
+    // 3. Chat-Begleiter Foto-Upload ohne Vorab-Auswahl & ohne Auto-Schreiben in SCANNED_RECEIPTS (DATEV-Schutz)
+    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+    const stage1Open = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
+    await expect(stage1Open).toBeVisible();
+    await stage1Open.locator('button[aria-label="Vergrößern zu Vollbild"]').click();
 
-    for (const catId of ['nameplate', 'sketch', 'site-photo']) {
-      const chip = page.locator(`[data-testid="vision-cat-${catId}"]`);
-      await expect(chip).toBeVisible();
-      expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    }
-
-    await page.locator('[data-testid="vision-hint-input"]').fill('Ooni Koda 16 Typenschild');
     const pngBase64 =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
-    await page.locator('[data-testid="vision-file-input"]').setInputFiles({
-      name: 'typenschild.png',
+    await page.locator('[data-testid="companion-file-input"]').setInputFiles({
+      name: 'ooni-typenschild.png',
       mimeType: 'image/png',
       buffer: Buffer.from(pngBase64, 'base64')
     });
+    const sendBtn = page.locator('button[aria-label="Senden"]');
+    await expect(sendBtn).toBeEnabled({ timeout: 5000 });
+    await sendBtn.click();
 
-    const resultCard = page.locator('[data-testid="vision-result-card"]');
-    await expect(resultCard).toBeVisible({ timeout: 8000 });
-    await expect(resultCard).toContainText('Ooni Koda 16 Typenschild');
-    await expect(page.locator('[data-testid="vision-gallery-list"]')).toContainText('Ooni Koda 16 Typenschild');
-    await assertNoHorizontalOverflow(page, 'Station 20 – Vision-Ergebnis & Galerie sichtbar');
+    const visionCard = page.locator('[data-testid="chat-vision-card"]').last();
+    await expect(visionCard).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('[data-testid="btn-save-chat-vision-knowledge"]').last()).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 20 – Auto-Chat-Foto-Karte');
 
-    // 1-Tipp-Übernahme als Wissen & Aufgabe prüfen
-    const saveKnowledgeBtn = page.locator('[data-testid="vision-btn-save-knowledge"]');
-    const addTaskBtn = page.locator('[data-testid="vision-btn-add-task"]');
-    expect((await saveKnowledgeBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect((await addTaskBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-
-    await saveKnowledgeBtn.click();
-    await expect(page.locator('[data-testid="vision-action-confirmed"]')).toContainText('Als Wissen gesichert');
-    await addTaskBtn.click();
-    await expect(page.locator('[data-testid="vision-action-confirmed"]')).toContainText('Als Aufgabe angelegt');
-
-    // Sicherstellen, dass Beleg & Rechnung sauber getrennt bleibt (0 Belege)
-    await page.locator('[data-testid="mode-tab-receipt"]').click();
+    // Belegscanner hat weiterhin 0 Belege (kein ungefragter Import)
+    await page.goto('./?action=receipt');
+    await page.waitForLoadState('domcontentloaded');
+    await page.locator('[data-testid="receipt-tax-accordion"]').click();
     await expect(page.locator('text=Noch keine Belege erfasst')).toBeVisible();
-
-    // Im Projekt prüfen, dass Wissen-Eintrag übernommen wurde
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('button:has-text("Wissen")').first().click();
-    await expect(page.locator('section:has(h3:has-text("Wissen"))')).toContainText('Ooni Koda 16 Typenschild');
-    await assertNoHorizontalOverflow(page, 'Station 20 – Vision-Eintrag in Wissen');
 
     // 4. Offline-Audio-Puffer End-to-End über IDB-Seed
     await page.evaluate(async () => {
@@ -2221,13 +2189,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
     const driveDiceToggle = page.locator('[data-testid="toggle-drive-dice"]');
-    const energyPlannerToggle = page.locator('[data-testid="toggle-energy-planner"]');
     await expect(driveDiceToggle).toBeVisible();
-    await expect(energyPlannerToggle).toBeVisible();
     await expect(driveDiceToggle).toContainText('An');
-    await expect(energyPlannerToggle).toContainText('An');
     expect((await driveDiceToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect((await energyPlannerToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('[data-testid="toggle-energy-planner"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 22 – Bereich 2 Toggles');
 
     // Bereich 4 öffnen -> Schultertipp initial AUS & Ruhezeiten-Schublade geschlossen
@@ -2271,62 +2236,29 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="toggle-shoulder-tap"]')).toContainText('Aus');
     await expect(page.locator('[data-testid="shoulder-tap-settings-drawer"]')).toHaveCount(0);
 
-    // 2. Geschlossene Schublade: toggle-energy-planner auf AUS -> Akku-Filterleiste in TasksView komplett weg
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
-    await page.locator('[data-testid="toggle-energy-planner"]').click();
-    await expect(page.locator('[data-testid="toggle-energy-planner"]')).toContainText('Aus');
-    await page.waitForTimeout(200);
+    // 2. Akku-Anzeige vollständig entfernt prüfen, danach zurück zur Aufgabenliste
     await page.locator('button:has-text("Zurück")').click();
-
     await expect(page.locator('[data-testid="energy-filter-bar"]')).toHaveCount(0);
-    await assertNoHorizontalOverflow(page, 'Station 22 – Akku-Filter im Aus-Zustand ausgeblendet');
+    await assertNoHorizontalOverflow(page, 'Station 22 – Ohne Akku-Filter');
 
-    // Wieder einschalten
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
-    await page.locator('[data-testid="toggle-energy-planner"]').click();
-    await expect(page.locator('[data-testid="toggle-energy-planner"]')).toContainText('An');
-    await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
-
-    // 3. Energie-Filter & Schweinehund-Pool End-to-End in TasksView
-    const energyBar = page.locator('[data-testid="energy-filter-bar"]');
-    await expect(energyBar).toBeVisible();
-    for (const chipId of ['all', 'low', 'medium', 'high']) {
-      const chip = page.locator(`[data-testid="energy-filter-${chipId}"]`);
-      await expect(chip).toBeVisible();
-      expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    }
-
+    // 3. Schweinehund-Pool End-to-End in TasksView (keine Akku-Buttons im Formular)
     const addBtn = page.locator('button[aria-label="Aufgabe hinzufügen"]');
-    // Aufgabe 1: Niedrig + Schweinehund-Pool
+    // Aufgabe 1: Schweinehund-Pool
     await addBtn.click();
+    await expect(page.locator('[data-testid^="task-form-energy-"]')).toHaveCount(0);
     await page.locator('input[placeholder="Neue Aufgabe beschreiben..."]').fill('Belegordner vorsortieren');
-    await page.locator('[data-testid="task-form-energy-low"]').click();
     await page.locator('[data-testid="task-form-hurdle-toggle"]').click();
     await page.locator('form button[type="submit"]:has-text("Speichern")').click();
 
-    // Aufgabe 2: Hoch
+    // Aufgabe 2: normal
     await addBtn.click();
     await page.locator('input[placeholder="Neue Aufgabe beschreiben..."]').fill('Schwerlastrahmen ausrichten');
-    await page.locator('[data-testid="task-form-energy-high"]').click();
     await page.locator('form button[type="submit"]:has-text("Speichern")').click();
 
     const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
     await expect(tasksSection).toContainText('Belegordner vorsortieren');
     await expect(tasksSection).toContainText('Schwerlastrahmen ausrichten');
     await assertNoHorizontalOverflow(page, 'Station 22 – Neue Aufgaben angelegt');
-
-    // Filter Niedrig -> deterministisch nur Aufgabe 1 sichtbar
-    await page.locator('[data-testid="energy-filter-low"]').click();
-    await expect(tasksSection).toContainText('Belegordner vorsortieren');
-    await expect(tasksSection).not.toContainText('Schwerlastrahmen ausrichten');
-    await assertNoHorizontalOverflow(page, 'Station 22 – Filter Niedrig');
-
-    // Filter zurück auf Alle
-    await page.locator('[data-testid="energy-filter-all"]').click();
-    await expect(tasksSection).toContainText('Schwerlastrahmen ausrichten');
 
     // 4. Antriebs-Würfel im 1-Fokus über das ⋮-Menü starten
     await page.locator('button[aria-label="Weitere Aufgaben-Aktionen"]').click();
@@ -2431,7 +2363,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Im Einkaufswagen verifizieren, dass neue Artikel angekommen sind
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('div[role="toolbar"][aria-label="Schnellzugriff"] button:has-text("Einkauf")').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-cart"]').click();
     const floatingCart = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
     const cartSection = page.locator('section:has(h3:has-text("Einkaufswagen"))');
     await expect(cartSection).toContainText('Pizzakartons');
@@ -3003,5 +2936,92 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.locator('button:has-text("Zurück")').click();
     await assertNoHorizontalOverflow(page, 'Station 27 – Abschluss');
+  });
+
+  test('Station 28 – Paket 2: Akku-Anzeige entfernt + Jetzt-Vorbühne aktiv, App-Deck, entschlackter Belegscanner & Projekt-Zahnrad (390px-Schutz)', async ({ page }) => {
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    // 1. In TasksView: Akku-Anzeige komplett weg, Jetzt-Vorbühne einschalten & prüfen
+    await expect(page.locator('[data-testid="energy-filter-bar"]')).toHaveCount(0);
+    await expect(page.locator('text=Akku:')).toHaveCount(0);
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await page.locator('[data-testid="toggle-now-stage"]').click();
+    await expect(page.locator('[data-testid="toggle-now-stage"]')).toContainText('An');
+    await page.locator('button:has-text("Zurück")').click();
+
+    await expect(page.locator('[data-testid="tasks-now-stage"]')).toBeVisible();
+    await expect(page.locator('[data-testid="energy-filter-bar"]')).toHaveCount(0);
+    await assertNoHorizontalOverflow(page, 'Station 28 – TasksView mit Jetzt-Vorbühne ohne Akku');
+
+    // 2. Seitenmenü -> Apps (drawer-apps-btn) -> App-Deck prüfen
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    const drawerAppsBtn = page.locator('[data-testid="drawer-apps-btn"]');
+    await expect(drawerAppsBtn).toBeVisible();
+    expect((await drawerAppsBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await drawerAppsBtn.click();
+
+    const appDeck = page.locator('[data-testid="app-deck-view"]');
+    await expect(appDeck).toBeVisible();
+    await expect(page.locator('[data-testid="app-deck-card-cart"]')).toBeVisible();
+    await expect(page.locator('[data-testid="app-deck-card-receipt"]')).toBeVisible();
+    await expect(page.locator('[data-testid="app-deck-card-research"]')).toBeVisible();
+    await expect(page.locator('[data-testid="app-deck-card-workshop"]')).toBeVisible();
+    await expect(page.locator('[data-testid="app-deck-card-smarthome"]')).toHaveCount(0);
+    await assertNoHorizontalOverflow(page, 'Station 28 – App-Deck Kacheln');
+
+    // App-Werkstatt aus App-Deck öffnen & Zurück-Knopf prüfen
+    await page.locator('[data-testid="app-deck-card-workshop"]').click();
+    await expect(page.locator('[data-testid="app-deck-workshop-view"]')).toBeVisible();
+    await expect(page.locator('[data-testid="btn-copy-feedback-markdown"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 28 – App-Werkstatt im App-Deck');
+    await page.locator('[data-testid="app-deck-back-btn"]').click();
+
+    // 3. Aus App-Deck den Belegscanner öffnen & Entschlackung prüfen
+    await page.locator('[data-testid="app-deck-card-receipt"]').click();
+    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible();
+    await expect(page.locator('[data-testid="vision-mode-switch"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="mode-tab-vision"]')).toHaveCount(0);
+    await expect(page.locator('text=Foto & Typenschild')).toHaveCount(0);
+
+    const receiptUploadBtn = page.locator('[data-testid="receipt-upload-btn"]');
+    await expect(receiptUploadBtn).toBeVisible();
+    expect((await receiptUploadBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    const taxAccordion = page.locator('[data-testid="receipt-tax-accordion"]');
+    await expect(taxAccordion).toBeVisible();
+    await expect(taxAccordion).toHaveAttribute('aria-expanded', 'false');
+    await taxAccordion.click();
+    await expect(taxAccordion).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('[data-testid="tax-advisor-package-card"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 28 – Belegscanner entschlackt');
+
+    // 4. Projekt wieder öffnen & Projekt-Zahnrad (project-settings-btn) + Sheet testen
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('button:has-text("Pizza Bandit")').first().click();
+
+    const projectGearBtn = page.locator('[data-testid="project-settings-btn"]');
+    await expect(projectGearBtn).toBeVisible();
+    const gearBox = await projectGearBtn.boundingBox();
+    expect(gearBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(gearBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    await projectGearBtn.click();
+
+    const sheet = page.locator('[data-testid="project-settings-sheet"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('text=Akzentfarbe:')).toBeVisible();
+    await expect(sheet.locator('text=Lebenszyklus')).toBeVisible();
+    await expect(sheet.locator('text=Aktive Modul-Bereiche')).toBeVisible();
+    await expect(sheet.locator('text=Projekt-Werkzeuge / Plugins:')).toBeVisible();
+    await expect(sheet.locator('button:has-text("Archivieren")')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 28 – Projekt-Zahnrad Sheet offen');
+
+    await page.locator('[data-testid="project-settings-close-btn"]').click();
+    await expect(sheet).toHaveCount(0);
+    await assertNoHorizontalOverflow(page, 'Station 28 – Abschluss');
   });
 });

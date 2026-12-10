@@ -1,16 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   Camera,
   Check,
-  CheckSquare,
   ChevronDown,
   ChevronUp,
   Copy,
   Download,
   FileSpreadsheet,
-  Image as ImageIcon,
   Loader2,
   Receipt,
   ShoppingCart,
@@ -21,24 +18,15 @@ import {
   Attachment,
   KnowledgeKind,
   PriorityType,
-  Project,
-  VisionCaptureCategory,
-  VisionCaptureItem
+  Project
 } from '../../types';
 import { scanReceiptImageWithGemini } from '../../services/deepResearchAndScanner';
-import {
-  analyzeGeneralImageWithGemini,
-  getVisionCategoryLabel
-} from '../../services/visionCapture';
 import {
   SavedScannedReceipt,
   loadScannedReceipts,
   loadScannedReceiptsAsync,
   loadUserPrefs,
-  loadVisionCaptures,
-  loadVisionCapturesAsync,
   saveScannedReceipts,
-  saveVisionCaptures,
   formatNow
 } from '../../services/storage';
 import {
@@ -105,46 +93,28 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
   themeColors,
   userApiKey = '',
   receiptForemanEnabled: receiptForemanEnabledProp,
-  generalVisionEnabled: generalVisionEnabledProp,
   onReconcileReceiptWithCart,
   onReconcileCartItems,
   onUpdateReceipt,
-  onAddKnowledge,
-  onAddTask,
-  onAddCartItems,
   onOpenSettings,
   onNotify
 }) => {
   const [receipts, setReceipts] = useState<SavedScannedReceipt[]>(() => loadScannedReceipts());
   const [selectedProjectId, setSelectedProjectId] = useState<string>(activeProject.id);
   const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [latestScanId, setLatestScanId] = useState<string | null>(null);
   const [expandedReceiptIds, setExpandedReceiptIds] = useState<Record<string, boolean>>({});
   const [prefsForemanEnabled, setPrefsForemanEnabled] = useState<boolean>(
     () => loadUserPrefs().receiptForemanEnabled !== false
   );
-  const [prefsVisionEnabled, setPrefsVisionEnabled] = useState<boolean>(
-    () => loadUserPrefs().generalVisionEnabled !== false
-  );
 
-  // Allgemeine Bild-Vision State
-  const [scanMode, setScanMode] = useState<'receipt' | 'vision'>('receipt');
-  const [visionCategory, setVisionCategory] = useState<VisionCaptureCategory>('nameplate');
-  const [visionHint, setVisionHint] = useState('');
-  const [isAnalyzingVision, setIsAnalyzingVision] = useState(false);
-  const [visionCaptures, setVisionCaptures] = useState<VisionCaptureItem[]>(() =>
-    loadVisionCaptures()
-  );
-  const [activeVisionResultId, setActiveVisionResultId] = useState<string | null>(null);
-  const [visionNotice, setVisionNotice] = useState<string | null>(null);
-  const [visionGalleryOpen, setVisionGalleryOpen] = useState(true);
-  const [visionConfirmedAction, setVisionConfirmedAction] = useState<Record<string, string>>({});
-
-  // Vorarbeiter-State
+  // Vorarbeiter- & Steuerberater-State (standardmäßig eingeklappt unten)
   const [pendingReview, setPendingReview] = useState<{
     receipt: SavedScannedReceipt;
     check: ReceiptPlausibilityResult;
   } | null>(null);
-  const [taxPackageOpen, setTaxPackageOpen] = useState(true);
+  const [taxPackageOpen, setTaxPackageOpen] = useState(false);
   const [monthFilter, setMonthFilter] = useState<string>('all');
   const [projectFilter, setProjectFilter] = useState<string>('all');
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -155,21 +125,10 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
     typeof receiptForemanEnabledProp === 'boolean'
       ? receiptForemanEnabledProp
       : prefsForemanEnabled;
-  const visionEnabled =
-    typeof generalVisionEnabledProp === 'boolean'
-      ? generalVisionEnabledProp
-      : prefsVisionEnabled;
-  const effectiveMode = visionEnabled ? scanMode : 'receipt';
 
   useEffect(() => {
     setSelectedProjectId(activeProject.id);
   }, [activeProject.id]);
-
-  useEffect(() => {
-    if (!visionEnabled && scanMode !== 'receipt') {
-      setScanMode('receipt');
-    }
-  }, [visionEnabled, scanMode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -178,32 +137,16 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
         setReceipts(loaded);
       }
     });
-    void loadVisionCapturesAsync().then((loaded) => {
-      if (!cancelled) {
-        setVisionCaptures(loaded);
-      }
-    });
     const onPrefsUpdated = (ev: Event) => {
       const detail = (ev as CustomEvent)?.detail;
       if (detail && typeof detail.receiptForemanEnabled === 'boolean') {
         setPrefsForemanEnabled(detail.receiptForemanEnabled);
       }
-      if (detail && typeof detail.generalVisionEnabled === 'boolean') {
-        setPrefsVisionEnabled(detail.generalVisionEnabled);
-      }
-    };
-    const onVisionUpdated = (ev: Event) => {
-      const detail = (ev as CustomEvent)?.detail;
-      if (Array.isArray(detail)) {
-        setVisionCaptures(detail);
-      }
     };
     window.addEventListener('banditos:prefs-updated', onPrefsUpdated);
-    window.addEventListener('banditos:vision-captures-updated', onVisionUpdated);
     return () => {
       cancelled = true;
       window.removeEventListener('banditos:prefs-updated', onPrefsUpdated);
-      window.removeEventListener('banditos:vision-captures-updated', onVisionUpdated);
     };
   }, []);
 
@@ -265,6 +208,11 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
     setSelectedMatchIds(next);
   }, [activeReconcileCandidate?.receipt.id, activeReconcileCandidate?.matches.length]);
 
+  const latestReceipt = useMemo(() => {
+    if (!latestScanId) return receipts[0] || null;
+    return receipts.find((r) => r.id === latestScanId) || receipts[0] || null;
+  }, [receipts, latestScanId]);
+
   const toggleExpand = (id: string) => {
     triggerHapticFeedback(10);
     setExpandedReceiptIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -279,6 +227,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
   const commitReceipt = (receiptToSave: SavedScannedReceipt, runLegacyAutoReconcile: boolean) => {
     const updated = [receiptToSave, ...receipts];
     persistReceipts(updated);
+    setLatestScanId(receiptToSave.id);
     setExpandedReceiptIds((prev) => ({ ...prev, [receiptToSave.id]: true }));
     setPreferredReconcileReceiptId(receiptToSave.id);
 
@@ -307,6 +256,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
 
     const targetProj = allProjects.find((p) => p.id === selectedProjectId) || activeProject;
     setIsScanning(true);
+    setScanError(null);
     triggerHapticFeedback(15);
 
     try {
@@ -315,7 +265,9 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
       e.target.value = '';
 
       if (!scan.ok || !scan.result) {
-        onNotify(scan.error || 'Beleg konnte nicht gelesen werden.');
+        const msg = scan.error || 'Beleg konnte nicht gelesen werden.';
+        setScanError(msg);
+        onNotify(msg);
         return;
       }
 
@@ -358,7 +310,9 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
       commitReceipt(enrichedCandidate, !foremanEnabled);
     } catch (err: any) {
       setIsScanning(false);
-      onNotify(`Fehler beim Beleg-Scan: ${err?.message || 'Unbekannt'}`);
+      const msg = `Fehler beim Beleg-Scan: ${err?.message || 'Unbekannt'}`;
+      setScanError(msg);
+      onNotify(msg);
     }
   };
 
@@ -398,6 +352,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
     triggerHapticFeedback(15);
     const updated = receipts.filter((r) => r.id !== receiptId);
     persistReceipts(updated);
+    if (latestScanId === receiptId) setLatestScanId(null);
     onNotify('Beleg entfernt.');
   };
 
@@ -510,716 +465,91 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
     ? activeReconcileCandidate.matches.filter((m) => selectedMatchIds[m.cartItemId] !== false).length
     : 0;
 
-  const activeVisionResult = useMemo(() => {
-    if (visionCaptures.length === 0) return null;
-    if (activeVisionResultId) {
-      return visionCaptures.find((v) => v.id === activeVisionResultId) || visionCaptures[0];
-    }
-    return visionCaptures[0];
-  }, [visionCaptures, activeVisionResultId]);
-
-  const persistVisionCaptures = (updated: VisionCaptureItem[]) => {
-    setVisionCaptures(updated);
-    void saveVisionCaptures(updated);
-  };
-
-  const handleVisionFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const targetProj = allProjects.find((p) => p.id === selectedProjectId) || activeProject;
-    setIsAnalyzingVision(true);
-    setVisionNotice(null);
-    triggerHapticFeedback(15);
-
-    try {
-      const res = await analyzeGeneralImageWithGemini(
-        file,
-        visionCategory,
-        visionHint,
-        targetProj,
-        userApiKey
-      );
-      setIsAnalyzingVision(false);
-      e.target.value = '';
-
-      const updated = [res.item, ...visionCaptures].slice(0, 40);
-      persistVisionCaptures(updated);
-      setActiveVisionResultId(res.item.id);
-      setVisionHint('');
-      if (res.notice) {
-        setVisionNotice(res.notice);
-      }
-      onNotify(
-        res.usedFallback
-          ? `${getVisionCategoryLabel(visionCategory)} offline gesichert.`
-          : `${getVisionCategoryLabel(visionCategory)} analysiert ✓`
-      );
-    } catch {
-      setIsAnalyzingVision(false);
-      onNotify('Foto konnte nicht verarbeitet werden.');
-    }
-  };
-
-  const handleSaveVisionAsKnowledge = (item: VisionCaptureItem) => {
-    triggerHapticFeedback(12);
-    const targetProjId = item.projectId || activeProject.id;
-    const specsBlock =
-      item.extractedSpecs.length > 0
-        ? `\n\nTechnische Daten / Details:\n${item.extractedSpecs.map((s) => `- ${s}`).join('\n')}`
-        : '';
-    const content = `${item.summary || item.title}${specsBlock}`.trim();
-    const attachments: Attachment[] = item.thumbnailDataUrl
-      ? [
-          {
-            id: `att-${item.id}`,
-            name: `${item.title.slice(0, 32)}.jpg`,
-            type: 'image',
-            mimeType: 'image/jpeg',
-            size: `${Math.max(1, Math.round((item.thumbnailDataUrl.length * 0.75) / 1024))} KB`,
-            dataUrl: item.thumbnailDataUrl,
-            textContent: null
-          }
-        ]
-      : [];
-
-    if (onAddKnowledge) {
-      onAddKnowledge(targetProjId, 'info', item.title, content, attachments);
-    }
-    setVisionConfirmedAction((prev) => ({
-      ...prev,
-      [item.id]: 'Als Wissen gesichert ✓'
-    }));
-    onNotify(`„${item.title}“ als Wissen gesichert ✓`);
-  };
-
-  const handleSaveVisionAsTask = (item: VisionCaptureItem) => {
-    triggerHapticFeedback(12);
-    const targetProjId = item.projectId || activeProject.id;
-    const taskTitle = (item.suggestedTaskTitle || item.title).trim();
-    if (onAddTask) {
-      onAddTask(targetProjId, taskTitle, 'Mittel', 25);
-    }
-    setVisionConfirmedAction((prev) => ({
-      ...prev,
-      [item.id]: 'Als Aufgabe angelegt ✓'
-    }));
-    onNotify(`Aufgabe „${taskTitle}“ angelegt ✓`);
-  };
-
-  const handleSaveVisionToCart = (item: VisionCaptureItem) => {
-    const items = (item.suggestedCartItems || []).filter(Boolean);
-    if (items.length === 0) return;
-    triggerHapticFeedback(12);
-    const targetProjId = item.projectId || activeProject.id;
-    if (onAddCartItems) {
-      onAddCartItems(
-        targetProjId,
-        items.map((title) => ({
-          title,
-          quantity: '1x',
-          reason: `Aus ${getVisionCategoryLabel(item.category)}`
-        }))
-      );
-    } else {
-      onReconcileReceiptWithCart(
-        targetProjId,
-        item.title,
-        item.createdAt,
-        '0,00',
-        items.map((title) => ({ title, quantity: '1x', price: '' }))
-      );
-    }
-    setVisionConfirmedAction((prev) => ({
-      ...prev,
-      [item.id]: 'Auf Einkaufsliste gesetzt ✓'
-    }));
-    onNotify(`${items.length} Teil(e) auf Einkaufsliste gesetzt ✓`);
-  };
-
-  const handleDeleteVisionCapture = (captureId: string) => {
-    triggerHapticFeedback(12);
-    const updated = visionCaptures.filter((v) => v.id !== captureId);
-    persistVisionCaptures(updated);
-    if (activeVisionResultId === captureId) {
-      setActiveVisionResultId(updated[0]?.id || null);
-    }
-    onNotify('Foto-Eintrag entfernt.');
-  };
-
   return (
     <section className="space-y-4">
-      {/* Sektions-Kopfzeile */}
+      {/* KLARE SEKTIONS-KOPFZEILE */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2.5 min-w-0">
-          {effectiveMode === 'vision' ? (
-            <ImageIcon className="w-5 h-5 shrink-0" style={{ color: themeColors.highlight }} />
-          ) : (
-            <Receipt className="w-5 h-5 shrink-0" style={{ color: themeColors.highlight }} />
-          )}
+          <Receipt className="w-5 h-5 shrink-0" style={{ color: themeColors.highlight }} />
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
-              {effectiveMode === 'vision' ? 'Foto & Typenschild' : 'Beleg-Scan'}
-            </h3>
+            <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">Beleg-Scan</h3>
             <p className="text-xs text-[#94A3B8]">
-              {effectiveMode === 'vision'
-                ? 'Typenschilder, Skizzen & Baustellen-Fotos'
-                : 'Kassenbons, Baumarkt- & Großhandel-Belege'}
+              Kassenbons, Großhandel &amp; Rechnungs-PDFs
             </p>
           </div>
         </div>
         <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#191C22] border border-white/5 font-mono shrink-0">
-          {effectiveMode === 'vision' ? `${visionCaptures.length} Fotos` : `${receipts.length} erfasst`}
+          {receipts.length} erfasst
         </span>
       </div>
 
-      {/* RUHIGER 2-WEGE-UMSCHALTER (nur sichtbar wenn generalVisionEnabled !== false) */}
-      {visionEnabled && (
-        <div
-          data-testid="vision-mode-switch"
-          className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border"
-          style={{
-            backgroundColor: DESIGN_TOKENS.surface,
-            borderColor: DESIGN_TOKENS.borderSubtle
-          }}
+      {/* PROMINENTER HAUPT-SCAN OBEN */}
+      <div
+        className="p-4 rounded-3xl border space-y-3.5 shadow-md"
+        style={{
+          backgroundColor: DESIGN_TOKENS.surface,
+          borderColor: DESIGN_TOKENS.borderSubtle
+        }}
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <label className="text-xs font-semibold text-[#94A3B8]">Ziel-Projekt für Beleg:</label>
+          <select
+            aria-label="Ziel-Projekt für Abrechnung"
+            value={selectedProjectId}
+            onChange={(e) => setSelectedProjectId(e.target.value)}
+            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-white/20 cursor-pointer"
+          >
+            {activeProjects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <label
+          data-testid="receipt-upload-btn"
+          className={`w-full min-h-[56px] px-4 py-3.5 rounded-2xl border border-dashed flex items-center justify-center gap-2.5 text-sm font-bold transition active:scale-98 cursor-pointer shadow-sm ${
+            isScanning
+              ? 'bg-[#111317] text-[#94A3B8] border-white/20 cursor-not-allowed'
+              : 'bg-[#14B8A6]/12 hover:bg-[#14B8A6]/18 text-[#14B8A6] border-[#14B8A6]/45'
+          }`}
         >
-          <button
-            type="button"
-            data-testid="mode-tab-receipt"
-            onClick={() => {
-              triggerHapticFeedback(10);
-              setScanMode('receipt');
-            }}
-            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
-              effectiveMode === 'receipt'
-                ? 'text-white shadow-sm'
-                : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9]'
-            }`}
-            style={effectiveMode === 'receipt' ? { backgroundColor: themeColors.primary } : undefined}
-          >
-            <Receipt className="w-4 h-4 shrink-0" />
-            <span>Beleg &amp; Rechnung</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="mode-tab-vision"
-            onClick={() => {
-              triggerHapticFeedback(10);
-              setScanMode('vision');
-            }}
-            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
-              effectiveMode === 'vision'
-                ? 'text-white shadow-sm'
-                : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9]'
-            }`}
-            style={effectiveMode === 'vision' ? { backgroundColor: themeColors.primary } : undefined}
-          >
-            <ImageIcon className="w-4 h-4 shrink-0" />
-            <span>Foto &amp; Typenschild</span>
-          </button>
-        </div>
-      )}
-
-      {effectiveMode === 'vision' ? (
-        <div data-testid="general-vision-panel" className="space-y-4">
-          {/* AUSLÖSER & KATEGORIEN */}
-          <div
-            className="p-4 rounded-3xl border space-y-3.5 shadow-md"
-            style={{
-              backgroundColor: DESIGN_TOKENS.surface,
-              borderColor: DESIGN_TOKENS.borderSubtle
-            }}
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <label className="text-xs font-semibold text-[#94A3B8]">Ziel-Projekt:</label>
-              <select
-                aria-label="Ziel-Projekt für Foto"
-                value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-white/20 cursor-pointer"
-              >
-                {activeProjects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* 3 kompakte Kategorie-Chips */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {(
-                [
-                  { id: 'nameplate', label: 'Typenschild' },
-                  { id: 'sketch', label: 'Skizze' },
-                  { id: 'site-photo', label: 'Baustellen-Foto' }
-                ] as Array<{ id: VisionCaptureCategory; label: string }>
-              ).map((cat) => {
-                const selected = visionCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    data-testid={`vision-cat-${cat.id}`}
-                    onClick={() => {
-                      triggerHapticFeedback(10);
-                      setVisionCategory(cat.id);
-                    }}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
-                      selected
-                        ? 'text-white border-transparent shadow-sm'
-                        : 'bg-[#111317] text-[#94A3B8] border-white/10 hover:text-[#F1F5F9]'
-                    }`}
-                    style={selected ? { backgroundColor: themeColors.primary } : undefined}
-                  >
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Optionale kurze Kontext-Zeile */}
-            <input
-              type="text"
-              data-testid="vision-hint-input"
-              value={visionHint}
-              onChange={(e) => setVisionHint(e.target.value)}
-              placeholder="Kurzer Hinweis (z. B. Ofen-Typenschild Rückseite)"
-              className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
-            />
-
-            {/* Kamera / Foto-Upload */}
-            <label
-              className={`w-full min-h-[52px] px-4 py-3 rounded-2xl border border-dashed flex items-center justify-center gap-2.5 text-xs font-bold transition cursor-pointer shadow-sm ${
-                isAnalyzingVision
-                  ? 'bg-[#111317] text-[#94A3B8] border-white/20 cursor-not-allowed'
-                  : 'bg-[#14B8A6]/10 hover:bg-[#14B8A6]/15 text-[#14B8A6] border-[#14B8A6]/40'
-              }`}
-            >
-              {isAnalyzingVision ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin text-[#14B8A6] shrink-0" />
-                  <span>Foto wird analysiert...</span>
-                </>
-              ) : (
-                <>
-                  <Camera className="w-5 h-5 shrink-0" />
-                  <span>Foto aufnehmen oder Bild wählen</span>
-                </>
-              )}
-              <input
-                type="file"
-                data-testid="vision-file-input"
-                accept="image/*"
-                capture="environment"
-                disabled={isAnalyzingVision}
-                className="hidden"
-                onChange={handleVisionFileUpload}
-              />
-            </label>
-
-            {visionNotice && (
-              <div
-                data-testid="vision-fallback-notice"
-                className="p-3 rounded-2xl border text-xs leading-snug"
-                style={{
-                  backgroundColor: '#111317',
-                  borderColor: 'rgba(229,169,60,0.4)',
-                  color: DESIGN_TOKENS.accentHoney
-                }}
-              >
-                {visionNotice}
-              </div>
-            )}
-          </div>
-
-          {/* ERGEBNIS-KARTE FÜR AKTUELLES / AUSGEWÄHLTES FOTO */}
-          {activeVisionResult && (
-            <div
-              data-testid="vision-result-card"
-              className="p-4 rounded-3xl border space-y-3 shadow-md"
-              style={{
-                backgroundColor: DESIGN_TOKENS.surface,
-                borderColor: DESIGN_TOKENS.borderSubtle
-              }}
-            >
-              <div className="flex items-start gap-3">
-                {activeVisionResult.thumbnailDataUrl && (
-                  <img
-                    src={activeVisionResult.thumbnailDataUrl}
-                    alt={activeVisionResult.title}
-                    className="w-16 h-16 rounded-2xl object-cover border border-white/10 shrink-0"
-                  />
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className="text-xs font-bold px-2 py-0.5 rounded-md"
-                      style={{
-                        backgroundColor: 'rgba(229,169,60,0.16)',
-                        color: DESIGN_TOKENS.accentHoney
-                      }}
-                    >
-                      {getVisionCategoryLabel(activeVisionResult.category)}
-                    </span>
-                    <span className="text-xs text-[#94A3B8] font-mono">
-                      {allProjects.find((p) => p.id === activeVisionResult.projectId)?.name ||
-                        activeProject.name}
-                    </span>
-                  </div>
-                  <h4 className="text-base font-bold text-[#F1F5F9] leading-snug break-words">
-                    {activeVisionResult.title}
-                  </h4>
-                  {activeVisionResult.summary && (
-                    <p className="text-xs text-[#94A3B8] leading-snug break-words">
-                      {activeVisionResult.summary}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {activeVisionResult.extractedSpecs.length > 0 && (
-                <div className="p-3 rounded-2xl bg-[#111317] border border-white/5 space-y-1">
-                  <div className="text-xs font-semibold text-[#94A3B8]">
-                    Erkannte technische Daten &amp; Details:
-                  </div>
-                  <ul className="space-y-1">
-                    {activeVisionResult.extractedSpecs.map((spec, idx) => (
-                      <li
-                        key={idx}
-                        className="text-xs font-mono text-[#F1F5F9] break-words"
-                      >
-                        • {spec}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* 1-Tipp-Übernahme-Buttons */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  data-testid="vision-btn-save-knowledge"
-                  onClick={() => handleSaveVisionAsKnowledge(activeVisionResult)}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                  style={{ backgroundColor: themeColors.primary }}
-                >
-                  <BookOpen className="w-4 h-4 shrink-0" />
-                  <span>Als Wissen sichern</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="vision-btn-add-task"
-                  onClick={() => handleSaveVisionAsTask(activeVisionResult)}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] bg-[#111317] hover:bg-[#22262F] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                >
-                  <CheckSquare className="w-4 h-4 text-[#14B8A6] shrink-0" />
-                  <span>Als Aufgabe anlegen</span>
-                </button>
-
-                {activeVisionResult.suggestedCartItems &&
-                  activeVisionResult.suggestedCartItems.length > 0 && (
-                    <button
-                      type="button"
-                      data-testid="vision-btn-add-cart"
-                      onClick={() => handleSaveVisionToCart(activeVisionResult)}
-                      className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#111317] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                      style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
-                    >
-                      <ShoppingCart className="w-4 h-4 shrink-0" />
-                      <span>Auf Einkaufsliste</span>
-                    </button>
-                  )}
-              </div>
-
-              {visionConfirmedAction[activeVisionResult.id] && (
-                <div
-                  data-testid="vision-action-confirmed"
-                  className="text-xs font-semibold text-[#14B8A6]"
-                >
-                  {visionConfirmedAction[activeVisionResult.id]}
-                </div>
-              )}
-            </div>
+          {isScanning ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin text-[#14B8A6] shrink-0" />
+              <span>Beleg wird durch KI analysiert...</span>
+            </>
+          ) : (
+            <>
+              <Camera className="w-5 h-5 shrink-0" />
+              <span>Beleg fotografieren / Datei wählen</span>
+            </>
           )}
+          <input
+            type="file"
+            accept="image/*,application/pdf"
+            disabled={isScanning}
+            className="hidden"
+            onChange={handleFileUpload}
+          />
+        </label>
 
-          {/* SCHLANKE, AUFKLAPPBARE PROJEKT-FOTO-GALERIE */}
+        {scanError && (
           <div
-            className="rounded-3xl border overflow-hidden shadow-md"
+            role="alert"
+            className="p-3 rounded-2xl border text-xs flex items-start gap-2"
             style={{
-              backgroundColor: DESIGN_TOKENS.surface,
-              borderColor: DESIGN_TOKENS.borderSubtle
+              backgroundColor: '#111317',
+              borderColor: 'rgba(229,169,60,0.45)',
+              color: '#E5A93C'
             }}
           >
-            <button
-              type="button"
-              data-testid="vision-gallery-toggle"
-              aria-expanded={visionGalleryOpen}
-              onClick={() => {
-                triggerHapticFeedback(10);
-                setVisionGalleryOpen((o) => !o);
-              }}
-              className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-2 text-left active:bg-white/5 transition cursor-pointer"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="text-base font-bold text-[#F1F5F9] break-words">
-                  Projekt-Foto-Galerie
-                </div>
-                <div className="text-xs text-[#94A3B8]">
-                  Typenschilder, Skizzen &amp; Baustellen-Nachweise
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs font-mono text-[#14B8A6]">
-                  {visionCaptures.length}
-                </span>
-                {visionGalleryOpen ? (
-                  <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
-                )}
-              </div>
-            </button>
-
-            {visionGalleryOpen && (
-              <div
-                data-testid="vision-gallery-list"
-                className="px-4 pb-4 pt-2 border-t border-white/5 space-y-2.5 bg-[#111317]/40"
-              >
-                {visionCaptures.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-[#94A3B8]">
-                    Noch keine Fotos oder Typenschilder in dieser Galerie gespeichert.
-                  </div>
-                ) : (
-                  visionCaptures.map((cap) => {
-                    const projName =
-                      allProjects.find((p) => p.id === cap.projectId)?.name || activeProject.name;
-                    return (
-                      <div
-                        key={cap.id}
-                        data-testid={`vision-gallery-item-${cap.id}`}
-                        className="p-3 rounded-2xl bg-[#191C22] border border-white/5 space-y-2"
-                      >
-                        <div className="flex items-start gap-3">
-                          {cap.thumbnailDataUrl && (
-                            <img
-                              src={cap.thumbnailDataUrl}
-                              alt={cap.title}
-                              className="w-14 h-14 rounded-xl object-cover border border-white/10 shrink-0"
-                            />
-                          )}
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span
-                                className="text-xs font-bold px-2 py-0.5 rounded-md"
-                                style={{
-                                  backgroundColor: 'rgba(229,169,60,0.16)',
-                                  color: DESIGN_TOKENS.accentHoney
-                                }}
-                              >
-                                {getVisionCategoryLabel(cap.category)}
-                              </span>
-                              <span className="text-xs text-[#94A3B8] font-mono">
-                                {cap.createdAt}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setActiveVisionResultId(cap.id)}
-                              className="text-left text-base font-bold text-[#F1F5F9] leading-snug break-words hover:text-[#14B8A6] transition cursor-pointer"
-                            >
-                              {cap.title}
-                            </button>
-                            <div className="text-xs text-[#94A3B8]">{projName}</div>
-                          </div>
-                        </div>
-
-                        {cap.extractedSpecs.length > 0 && (
-                          <div className="text-xs font-mono text-[#94A3B8] break-words">
-                            {cap.extractedSpecs.slice(0, 3).join(' · ')}
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setActiveVisionResultId(cap.id)}
-                            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold text-[#14B8A6] bg-[#111317] border border-white/10 active:scale-95 transition cursor-pointer"
-                          >
-                            Details &amp; Übernahme
-                          </button>
-                          <button
-                            type="button"
-                            data-testid={`vision-delete-${cap.id}`}
-                            onClick={() => handleDeleteVisionCapture(cap.id)}
-                            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#111317] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4 shrink-0" />
-                            <span>Löschen</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="break-words">{scanError}</span>
           </div>
-        </div>
-      ) : (
-        <>
-
-      {/* VORARBEITER 3: STEUERBERATER-MONATSPAKET */}
-      {foremanEnabled && (
-        <div
-          data-testid="tax-advisor-package-card"
-          className="rounded-3xl border overflow-hidden shadow-md"
-          style={{
-            backgroundColor: DESIGN_TOKENS.surface,
-            borderColor: DESIGN_TOKENS.borderSubtle
-          }}
-        >
-          <button
-            type="button"
-            aria-expanded={taxPackageOpen}
-            onClick={() => {
-              triggerHapticFeedback(10);
-              setTaxPackageOpen((o) => !o);
-            }}
-            className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-2 text-left active:bg-white/5 transition cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <FileSpreadsheet className="w-5 h-5 text-[#14B8A6] shrink-0" />
-              <div className="min-w-0">
-                <div className="text-base font-bold text-[#F1F5F9] break-words">
-                  Steuerberater-Monatspaket
-                </div>
-                <div className="text-xs text-[#94A3B8]">
-                  DATEV-/Excel-CSV, Monatsfilter &amp; Netto/MwSt-Übersicht
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-xs font-mono text-[#14B8A6]">
-                {formatEuroDe(taxSummary.totalGross)} €
-              </span>
-              {taxPackageOpen ? (
-                <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
-              )}
-            </div>
-          </button>
-
-          {taxPackageOpen && (
-            <div className="px-4 pb-4 pt-2 border-t border-white/5 space-y-3 bg-[#111317]/40">
-              {/* Filterzeile */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <select
-                  aria-label="Monat filtern"
-                  data-testid="select-tax-month"
-                  value={monthFilter}
-                  onChange={(e) => setMonthFilter(e.target.value)}
-                  className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] cursor-pointer"
-                >
-                  <option value="all">Alle Monate</option>
-                  {taxSummary.availableMonths.map((mk) => (
-                    <option key={mk} value={mk}>
-                      {formatMonthLabel(mk)}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  aria-label="Projekt filtern"
-                  data-testid="select-tax-project"
-                  value={projectFilter}
-                  onChange={(e) => setProjectFilter(e.target.value)}
-                  className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] cursor-pointer"
-                >
-                  <option value="all">Alle Projekte</option>
-                  {activeProjects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* JetBrains Mono Kennzahlen */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
-                  <div className="text-xs text-[#94A3B8]">Belege</div>
-                  <div
-                    data-testid="tax-summary-count"
-                    className="text-sm font-mono font-bold text-[#F1F5F9]"
-                  >
-                    {taxSummary.count}
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
-                  <div className="text-xs text-[#94A3B8]">Netto</div>
-                  <div
-                    data-testid="tax-summary-net"
-                    className="text-sm font-mono font-bold text-[#F1F5F9]"
-                  >
-                    {formatEuroDe(taxSummary.totalNet)} €
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
-                  <div className="text-xs text-[#94A3B8]">MwSt</div>
-                  <div
-                    data-testid="tax-summary-vat"
-                    className="text-sm font-mono font-bold text-[#94A3B8]"
-                  >
-                    {formatEuroDe(taxSummary.totalVat)} €
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
-                  <div className="text-xs text-[#94A3B8]">Brutto</div>
-                  <div
-                    data-testid="tax-summary-gross"
-                    className="text-sm font-mono font-bold text-[#14B8A6]"
-                  >
-                    {formatEuroDe(taxSummary.totalGross)} €
-                  </div>
-                </div>
-              </div>
-
-              {/* Export & Kopieren Buttons */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  data-testid="btn-download-tax-csv"
-                  onClick={handleDownloadCsv}
-                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition shadow-sm cursor-pointer"
-                  style={{ backgroundColor: themeColors.primary }}
-                >
-                  <Download className="w-4 h-4 shrink-0" />
-                  <span>CSV-Monatspaket laden</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="btn-copy-tax-summary"
-                  onClick={handleCopySummary}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] bg-[#191C22] hover:bg-[#22262F] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-                >
-                  {copiedSummary ? (
-                    <Check className="w-4 h-4 text-[#14B8A6] shrink-0" />
-                  ) : (
-                    <Copy className="w-4 h-4 text-[#94A3B8] shrink-0" />
-                  )}
-                  <span>{copiedSummary ? 'Kopiert ✓' : 'Übersicht kopieren'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       {/* HONIG-GOLD-HINWEIS BEI FEHLENDEM GEMINI-KEY */}
       {!userApiKey?.trim() && (
@@ -1247,57 +577,6 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           </button>
         </div>
       )}
-
-      {/* KOMPAKTER AUSLÖSE-BEREICH ZUM FOTOGRAFIEREN / HOCHLADEN */}
-      <div
-        className="p-4 rounded-3xl border space-y-3.5 shadow-md"
-        style={{
-          backgroundColor: '#191C22',
-          borderColor: 'rgba(255,255,255,0.04)'
-        }}
-      >
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <label className="text-xs font-semibold text-[#94A3B8]">Ziel-Projekt für Abrechnung:</label>
-          <select
-            value={selectedProjectId}
-            onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-white/20 cursor-pointer"
-          >
-            {activeProjects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <label
-          className={`w-full min-h-[52px] px-4 py-3 rounded-2xl border border-dashed flex items-center justify-center gap-2.5 text-xs font-bold transition active:scale-98 cursor-pointer shadow-sm ${
-            isScanning
-              ? 'bg-[#111317] text-[#94A3B8] border-white/20 cursor-not-allowed'
-              : 'bg-[#14B8A6]/10 hover:bg-[#14B8A6]/15 text-[#14B8A6] border-[#14B8A6]/40'
-          }`}
-        >
-          {isScanning ? (
-            <>
-              <Loader2 className="w-5 h-5 animate-spin text-[#14B8A6] shrink-0" />
-              <span>Beleg wird durch KI analysiert &amp; Positionen erkannt...</span>
-            </>
-          ) : (
-            <>
-              <Camera className="w-5 h-5 shrink-0" />
-              <span>Beleg fotografieren, Bild oder PDF hochladen</span>
-            </>
-          )}
-          <input
-            type="file"
-            accept="image/*,application/pdf"
-            disabled={isScanning}
-            className="hidden"
-            onChange={handleFileUpload}
-          />
-        </label>
-      </div>
 
       {/* VORARBEITER 1A: AKTUELLER SCAN DUBLETTEN- & PLAUSIBILITÄTS-CHECK */}
       {foremanEnabled && pendingReview && (
@@ -1334,7 +613,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
               aria-label="Projekt zuordnen"
               value={pendingReview.receipt.projectId}
               onChange={(e) => {
-                const proj = activeProjects.find((p) => p.id === e.target.value);
+                const nextProj = activeProjects.find((p) => p.id === e.target.value);
                 setPendingReview((prev) =>
                   prev
                     ? {
@@ -1342,7 +621,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                         receipt: {
                           ...prev.receipt,
                           projectId: e.target.value,
-                          projectName: proj?.name || prev.receipt.projectName
+                          projectName: nextProj?.name || prev.receipt.projectName
                         }
                       }
                     : null
@@ -1353,25 +632,6 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
               {activeProjects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Kategorie wählen"
-              value={pendingReview.receipt.category || pendingReview.check.suggestedCategory}
-              onChange={(e) =>
-                setPendingReview((prev) =>
-                  prev
-                    ? { ...prev, receipt: { ...prev.receipt, category: e.target.value } }
-                    : null
-                )
-              }
-              className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10"
-            >
-              {RECEIPT_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
                 </option>
               ))}
             </select>
@@ -1426,6 +686,48 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
         </div>
       )}
 
+      {/* AKTUELLES / LETZTES ERKANNTES ERGEBNIS DIREKT UNTER DEM UPLOAD */}
+      {latestReceipt && !pendingReview && (() => {
+        const check = plausibilityById.get(latestReceipt.id);
+        const targetProj =
+          allProjects.find((p) => p.id === latestReceipt.projectId) || activeProject;
+        return (
+          <div
+            data-testid="receipt-latest-result-card"
+            className="p-4 rounded-3xl border space-y-2.5 shadow-sm"
+            style={{
+              backgroundColor: DESIGN_TOKENS.surface,
+              borderColor: 'rgba(255,255,255,0.06)'
+            }}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                  Letzter Beleg
+                </div>
+                <div className="text-base font-bold text-[#F1F5F9] break-words mt-0.5">
+                  {latestReceipt.storeName || 'Ohne Händler'}
+                </div>
+                <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
+                  {latestReceipt.purchaseDate} · {targetProj.name} ·{' '}
+                  {latestReceipt.items.length} Positionen
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="text-base font-mono font-bold text-[#14B8A6]">
+                  {check ? formatEuroDe(check.grossAmount) : latestReceipt.totalAmount} €
+                </div>
+                {check && (
+                  <div className="text-xs font-mono text-[#94A3B8]">
+                    MwSt {check.vatRate}% ({formatEuroDe(check.vatAmount)} €)
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* VORARBEITER 1B: DUBLETTEN- & PLAUSIBILITÄTS-HINWEIS FÜR GESPEICHERTE BELEGE */}
       {foremanEnabled && flaggedReceipts.length > 0 && (
         <div
@@ -1470,17 +772,15 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             borderColor: 'rgba(20,184,166,0.3)'
           }}
         >
-          <div className="flex items-start justify-between gap-2 flex-wrap">
-            <div className="flex items-start gap-2.5 min-w-0 flex-1">
-              <ShoppingCart className="w-5 h-5 text-[#14B8A6] shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <div className="text-base font-bold text-[#F1F5F9] break-words">
-                  Vorarbeiter: {activeReconcileCandidate.matches.length} offene Artikel im Einkaufswagen gefunden
-                </div>
-                <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
-                  Beleg: {activeReconcileCandidate.receipt.storeName || 'Händler'} ·{' '}
-                  {activeReconcileCandidate.receipt.purchaseDate}
-                </div>
+          <div className="flex items-start gap-2.5 min-w-0">
+            <ShoppingCart className="w-5 h-5 text-[#14B8A6] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <div className="text-base font-bold text-[#F1F5F9] break-words">
+                Vorarbeiter: {activeReconcileCandidate.matches.length} offene Artikel im Einkaufswagen gefunden
+              </div>
+              <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
+                Beleg: {activeReconcileCandidate.receipt.storeName || 'Händler'} ·{' '}
+                {activeReconcileCandidate.receipt.purchaseDate}
               </div>
             </div>
           </div>
@@ -1556,243 +856,386 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
         </div>
       )}
 
-      {/* LISTE DER ERFASSTEN BELEGE ALS FLACHE KARTEN */}
-      {receipts.length === 0 ? (
-        <div
-          className="p-8 rounded-3xl border text-center space-y-2 shadow-sm"
-          style={{
-            backgroundColor: '#191C22',
-            borderColor: 'rgba(255,255,255,0.04)'
+      {/* STANDARDMÄSSIG ZUGEKLAPPT: STEUERBERATER-MONATSPAKET (CSV), FILTER & BELEG-HISTORIE */}
+      <div
+        className="rounded-3xl border overflow-hidden shadow-md"
+        style={{
+          backgroundColor: DESIGN_TOKENS.surface,
+          borderColor: DESIGN_TOKENS.borderSubtle
+        }}
+      >
+        <button
+          type="button"
+          data-testid="receipt-tax-accordion"
+          aria-expanded={taxPackageOpen}
+          onClick={() => {
+            triggerHapticFeedback(10);
+            setTaxPackageOpen((o) => !o);
           }}
+          className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-2 text-left active:bg-white/5 transition cursor-pointer"
         >
-          <Receipt className="w-8 h-8 text-[#94A3B8] mx-auto opacity-50" />
-          <div className="text-base font-bold text-[#F1F5F9]">Noch keine Belege erfasst</div>
-          <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">
-            Fotografiere Kassenbons von Baumarkt, Großhandel oder Supermarkt. Die Positionen werden
-            automatisch extrahiert und mit deinem Einkaufswagen abgeglichen.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {receipts.map((rcpt) => {
-            const isExpanded = !!expandedReceiptIds[rcpt.id];
-            const targetProj = allProjects.find((p) => p.id === rcpt.projectId) || activeProject;
-            const projColor =
-              (targetProj?.customMeta?.customAccentColor as string) ||
-              targetProj?.accentColor ||
-              themeColors.primary;
-            const check = plausibilityById.get(rcpt.id);
-            const hasWarning = foremanEnabled && Boolean(check && (check.isDuplicate || check.warnings.length > 0));
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <FileSpreadsheet className="w-5 h-5 text-[#14B8A6] shrink-0" />
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-[#F1F5F9] break-words">
+                Steuerberater-Monatspaket (CSV) &amp; Belege
+              </div>
+              <div className="text-xs text-[#94A3B8]">
+                DATEV-CSV, Monatsfilter &amp; Historie ({receipts.length})
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-mono text-[#14B8A6]">
+              {formatEuroDe(taxSummary.totalGross)} €
+            </span>
+            {taxPackageOpen ? (
+              <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
+            )}
+          </div>
+        </button>
 
-            return (
-              <div
-                key={rcpt.id}
-                data-testid={`receipt-card-${rcpt.id}`}
-                className="rounded-2xl border relative overflow-hidden transition-all shadow-sm"
-                style={{
-                  backgroundColor: '#191C22',
-                  borderColor: hasWarning
-                    ? 'rgba(229,169,60,0.35)'
-                    : isExpanded
-                      ? 'rgba(255,255,255,0.1)'
-                      : 'rgba(255,255,255,0.04)'
-                }}
-              >
-                {/* 3-px Projektfarbstreifen links */}
-                <div
-                  className="absolute left-0 top-0 bottom-0 w-[3px]"
-                  style={{ backgroundColor: projColor }}
-                  aria-hidden="true"
-                />
+        {taxPackageOpen && (
+          <div className="px-4 pb-4 pt-3 border-t border-white/5 space-y-4 bg-[#111317]/40">
+            {/* STEUERBERATER-MONATSPAKET */}
+            {foremanEnabled && (
+              <div data-testid="tax-advisor-package-card" className="space-y-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <select
+                    aria-label="Monat filtern"
+                    data-testid="select-tax-month"
+                    value={monthFilter}
+                    onChange={(e) => setMonthFilter(e.target.value)}
+                    className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] cursor-pointer"
+                  >
+                    <option value="all">Alle Monate</option>
+                    {taxSummary.availableMonths.map((mk) => (
+                      <option key={mk} value={mk}>
+                        {formatMonthLabel(mk)}
+                      </option>
+                    ))}
+                  </select>
 
-                {/* Ziffern & Titel-Zeile (In-Place Aufklappen) */}
-                <button
-                  type="button"
-                  onClick={() => toggleExpand(rcpt.id)}
-                  className="w-full min-h-[52px] p-3.5 pl-4 flex items-center justify-between gap-3 text-left active:bg-white/5 transition cursor-pointer"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-base font-bold text-[#F1F5F9] break-words">
-                        {rcpt.storeName || 'Ohne Händler'}
-                      </span>
-                      <span className="text-xs px-2 py-0.5 rounded-md bg-white/5 text-[#94A3B8] font-medium">
-                        {targetProj?.name || rcpt.projectName || 'Ohne Projekt'}
-                      </span>
-                      {hasWarning && (
-                        <span
-                          className="text-xs px-2 py-0.5 rounded-md font-bold"
-                          style={{
-                            backgroundColor: 'rgba(229,169,60,0.16)',
-                            color: '#E5A93C'
-                          }}
-                        >
-                          {check?.isDuplicate ? 'Dubletten-Hinweis' : 'Prüfen'}
-                        </span>
-                      )}
-                      {foremanEnabled && (rcpt.reconciledAt || rcpt.reconciled) && (
-                        <span className="text-xs px-2 py-0.5 rounded-md bg-[#14B8A6]/15 text-[#14B8A6] font-medium">
-                          Abgeglichen ✓
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
-                      {rcpt.purchaseDate || 'ohne Datum'} • {rcpt.items.length} Positionen
+                  <select
+                    aria-label="Projekt filtern"
+                    data-testid="select-tax-project"
+                    value={projectFilter}
+                    onChange={(e) => setProjectFilter(e.target.value)}
+                    className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] cursor-pointer"
+                  >
+                    <option value="all">Alle Projekte</option>
+                    {activeProjects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
+                    <div className="text-xs text-[#94A3B8]">Belege</div>
+                    <div
+                      data-testid="tax-summary-count"
+                      className="text-sm font-mono font-bold text-[#F1F5F9]"
+                    >
+                      {taxSummary.count}
                     </div>
                   </div>
+                  <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
+                    <div className="text-xs text-[#94A3B8]">Netto</div>
+                    <div
+                      data-testid="tax-summary-net"
+                      className="text-sm font-mono font-bold text-[#F1F5F9]"
+                    >
+                      {formatEuroDe(taxSummary.totalNet)} €
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
+                    <div className="text-xs text-[#94A3B8]">MwSt</div>
+                    <div
+                      data-testid="tax-summary-vat"
+                      className="text-sm font-mono font-bold text-[#94A3B8]"
+                    >
+                      {formatEuroDe(taxSummary.totalVat)} €
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
+                    <div className="text-xs text-[#94A3B8]">Brutto</div>
+                    <div
+                      data-testid="tax-summary-gross"
+                      className="text-sm font-mono font-bold text-[#14B8A6]"
+                    >
+                      {formatEuroDe(taxSummary.totalGross)} €
+                    </div>
+                  </div>
+                </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="font-mono text-sm font-bold text-[#14B8A6]">
-                      {check ? formatEuroDe(check.grossAmount) : rcpt.totalAmount} €
-                    </span>
-                    {isExpanded ? (
-                      <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    data-testid="btn-download-tax-csv"
+                    onClick={handleDownloadCsv}
+                    className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition shadow-sm cursor-pointer"
+                    style={{ backgroundColor: themeColors.primary }}
+                  >
+                    <Download className="w-4 h-4 shrink-0" />
+                    <span>CSV-Monatspaket laden</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="btn-copy-tax-summary"
+                    onClick={handleCopySummary}
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] bg-[#191C22] hover:bg-[#22262F] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                  >
+                    {copiedSummary ? (
+                      <Check className="w-4 h-4 text-[#14B8A6] shrink-0" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
+                      <Copy className="w-4 h-4 text-[#94A3B8] shrink-0" />
                     )}
-                  </div>
-                </button>
+                    <span>{copiedSummary ? 'Kopiert ✓' : 'Übersicht kopieren'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
-                {/* AUFGEKLAPPTE BELEG-DETAILS & POSITIONEN */}
-                {isExpanded && (
-                  <div className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-3 bg-[#111317]/60">
-                    {hasWarning && check && (
+            {/* BELEG-HISTORIE */}
+            {receipts.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-[#191C22] border border-white/5 text-center space-y-1.5">
+                <Receipt className="w-7 h-7 text-[#94A3B8] mx-auto opacity-50" />
+                <div className="text-sm font-bold text-[#F1F5F9]">Noch keine Belege erfasst</div>
+                <p className="text-xs text-[#94A3B8]">
+                  Fotografiere Kassenbons oder Rechnungen oben, um Positionen automatisch zu extrahieren.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {receipts.map((rcpt) => {
+                  const isExpanded = !!expandedReceiptIds[rcpt.id];
+                  const targetProj =
+                    allProjects.find((p) => p.id === rcpt.projectId) || activeProject;
+                  const projColor =
+                    (targetProj?.customMeta?.customAccentColor as string) ||
+                    targetProj?.accentColor ||
+                    themeColors.primary;
+                  const check = plausibilityById.get(rcpt.id);
+                  const hasWarning =
+                    foremanEnabled &&
+                    Boolean(check && (check.isDuplicate || check.warnings.length > 0));
+
+                  return (
+                    <div
+                      key={rcpt.id}
+                      data-testid={`receipt-card-${rcpt.id}`}
+                      className="rounded-2xl border relative overflow-hidden transition-all shadow-sm"
+                      style={{
+                        backgroundColor: '#191C22',
+                        borderColor: hasWarning
+                          ? 'rgba(229,169,60,0.35)'
+                          : isExpanded
+                            ? 'rgba(255,255,255,0.1)'
+                            : 'rgba(255,255,255,0.04)'
+                      }}
+                    >
                       <div
-                        className="p-2.5 rounded-xl border text-xs space-y-1"
-                        style={{
-                          backgroundColor: '#191C22',
-                          borderColor: 'rgba(229,169,60,0.35)',
-                          color: '#E5A93C'
-                        }}
+                        className="absolute left-0 top-0 bottom-0 w-[3px]"
+                        style={{ backgroundColor: projColor }}
+                        aria-hidden="true"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(rcpt.id)}
+                        className="w-full min-h-[52px] p-3.5 pl-4 flex items-center justify-between gap-3 text-left active:bg-white/5 transition cursor-pointer"
                       >
-                        {check.isDuplicate && check.duplicateSummary && (
-                          <div>{check.duplicateSummary}</div>
-                        )}
-                        {check.warnings.map((w, idx) => (
-                          <div key={idx}>• {w}</div>
-                        ))}
-                      </div>
-                    )}
-
-                    {foremanEnabled && check && (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <select
-                            aria-label="Beleg-Projekt ändern"
-                            value={rcpt.projectId}
-                            onChange={(e) => {
-                              const nextProj = activeProjects.find((p) => p.id === e.target.value);
-                              handleUpdateSavedReceipt(rcpt.id, {
-                                projectId: e.target.value,
-                                projectName: nextProj?.name || rcpt.projectName
-                              });
-                            }}
-                            className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
-                          >
-                            {activeProjects.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.name}
-                              </option>
-                            ))}
-                          </select>
-
-                          <select
-                            aria-label="Beleg-Kategorie ändern"
-                            value={rcpt.category || check.suggestedCategory}
-                            onChange={(e) =>
-                              handleUpdateSavedReceipt(rcpt.id, { category: e.target.value })
-                            }
-                            className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
-                          >
-                            {RECEIPT_CATEGORIES.map((cat) => (
-                              <option key={cat} value={cat}>
-                                {cat}
-                              </option>
-                            ))}
-                          </select>
-
-                          <select
-                            aria-label="Beleg-MwSt ändern"
-                            value={String(rcpt.vatRate ?? check.vatRate)}
-                            onChange={(e) =>
-                              handleUpdateSavedReceipt(rcpt.id, { vatRate: Number(e.target.value) })
-                            }
-                            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
-                          >
-                            <option value="19">19 %</option>
-                            <option value="7">7 %</option>
-                            <option value="0">0 %</option>
-                          </select>
-                        </div>
-
-                        <div className="text-xs font-mono text-[#94A3B8] px-0.5 flex items-center gap-2 flex-wrap">
-                          <span>Netto {formatEuroDe(check.netAmount)} €</span>
-                          <span>·</span>
-                          <span>
-                            MwSt ({check.vatRate}%) {formatEuroDe(check.vatAmount)} €
-                          </span>
-                          {check.taxIsEstimated && <span>(berechnet)</span>}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-semibold text-[#94A3B8] px-0.5">
-                        Erkannte Positionen:
-                      </div>
-                      <div className="space-y-1 rounded-xl bg-[#191C22] p-2 border border-white/5">
-                        {rcpt.items.map((item, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded hover:bg-white/5 border-b border-white/5 last:border-b-0"
-                          >
-                            <span className="text-[#F1F5F9] break-words flex-1 min-w-0">
-                              {item.title}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-bold text-[#F1F5F9] break-words">
+                              {rcpt.storeName || 'Ohne Händler'}
                             </span>
-                            <span className="font-mono text-[#94A3B8] shrink-0">
-                              {item.quantity}
+                            <span className="text-xs px-2 py-0.5 rounded-md bg-white/5 text-[#94A3B8] font-medium">
+                              {targetProj?.name || rcpt.projectName || 'Ohne Projekt'}
                             </span>
-                            {item.price && (
-                              <span className="font-mono text-[#14B8A6] font-semibold shrink-0">
-                                {item.price} €
+                            {hasWarning && (
+                              <span
+                                className="text-xs px-2 py-0.5 rounded-md font-bold"
+                                style={{
+                                  backgroundColor: 'rgba(229,169,60,0.16)',
+                                  color: '#E5A93C'
+                                }}
+                              >
+                                {check?.isDuplicate ? 'Dubletten-Hinweis' : 'Prüfen'}
+                              </span>
+                            )}
+                            {foremanEnabled && (rcpt.reconciledAt || rcpt.reconciled) && (
+                              <span className="text-xs px-2 py-0.5 rounded-md bg-[#14B8A6]/15 text-[#14B8A6] font-medium">
+                                Abgeglichen ✓
                               </span>
                             )}
                           </div>
-                        ))}
-                      </div>
-                    </div>
+                          <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
+                            {rcpt.purchaseDate || 'ohne Datum'} • {rcpt.items.length} Positionen
+                          </div>
+                        </div>
 
-                    {/* Aktionen für den Beleg */}
-                    <div className="flex items-center gap-2 flex-wrap pt-1">
-                      <button
-                        type="button"
-                        onClick={() => handleReconcileAgain(rcpt)}
-                        className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition shadow-sm cursor-pointer"
-                        style={{ backgroundColor: themeColors.primary }}
-                      >
-                        <ShoppingCart className="w-4 h-4 shrink-0" />
-                        <span>Mit Einkaufswagen abgleichen</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono text-sm font-bold text-[#14B8A6]">
+                            {check ? formatEuroDe(check.grossAmount) : rcpt.totalAmount} €
+                          </span>
+                          {isExpanded ? (
+                            <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
+                          )}
+                        </div>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteReceipt(rcpt.id)}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#191C22] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                        title="Beleg löschen"
-                      >
-                        <Trash2 className="w-4 h-4 shrink-0" />
-                        <span>Löschen</span>
-                      </button>
+                      {isExpanded && (
+                        <div className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-3 bg-[#111317]/60">
+                          {hasWarning && check && (
+                            <div
+                              className="p-2.5 rounded-xl border text-xs space-y-1"
+                              style={{
+                                backgroundColor: '#191C22',
+                                borderColor: 'rgba(229,169,60,0.35)',
+                                color: '#E5A93C'
+                              }}
+                            >
+                              {check.isDuplicate && check.duplicateSummary && (
+                                <div>{check.duplicateSummary}</div>
+                              )}
+                              {check.warnings.map((w, idx) => (
+                                <div key={idx}>• {w}</div>
+                              ))}
+                            </div>
+                          )}
+
+                          {foremanEnabled && check && (
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <select
+                                  aria-label="Beleg-Projekt ändern"
+                                  value={rcpt.projectId}
+                                  onChange={(e) => {
+                                    const nextProj = activeProjects.find(
+                                      (p) => p.id === e.target.value
+                                    );
+                                    handleUpdateSavedReceipt(rcpt.id, {
+                                      projectId: e.target.value,
+                                      projectName: nextProj?.name || rcpt.projectName
+                                    });
+                                  }}
+                                  className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
+                                >
+                                  {activeProjects.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.name}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <select
+                                  aria-label="Beleg-Kategorie ändern"
+                                  value={rcpt.category || check.suggestedCategory}
+                                  onChange={(e) =>
+                                    handleUpdateSavedReceipt(rcpt.id, { category: e.target.value })
+                                  }
+                                  className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
+                                >
+                                  {RECEIPT_CATEGORIES.map((cat) => (
+                                    <option key={cat} value={cat}>
+                                      {cat}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <select
+                                  aria-label="Beleg-MwSt ändern"
+                                  value={String(rcpt.vatRate ?? check.vatRate)}
+                                  onChange={(e) =>
+                                    handleUpdateSavedReceipt(rcpt.id, {
+                                      vatRate: Number(e.target.value)
+                                    })
+                                  }
+                                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
+                                >
+                                  <option value="19">19 %</option>
+                                  <option value="7">7 %</option>
+                                  <option value="0">0 %</option>
+                                </select>
+                              </div>
+
+                              <div className="text-xs font-mono text-[#94A3B8] px-0.5 flex items-center gap-2 flex-wrap">
+                                <span>Netto {formatEuroDe(check.netAmount)} €</span>
+                                <span>·</span>
+                                <span>
+                                  MwSt ({check.vatRate}%) {formatEuroDe(check.vatAmount)} €
+                                </span>
+                                {check.taxIsEstimated && <span>(berechnet)</span>}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="space-y-1.5">
+                            <div className="text-xs font-semibold text-[#94A3B8] px-0.5">
+                              Erkannte Positionen:
+                            </div>
+                            <div className="space-y-1 rounded-xl bg-[#191C22] p-2 border border-white/5">
+                              {rcpt.items.map((item, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded hover:bg-white/5 border-b border-white/5 last:border-b-0"
+                                >
+                                  <span className="text-[#F1F5F9] break-words flex-1 min-w-0">
+                                    {item.title}
+                                  </span>
+                                  <span className="font-mono text-[#94A3B8] shrink-0">
+                                    {item.quantity}
+                                  </span>
+                                  {item.price && (
+                                    <span className="font-mono text-[#14B8A6] font-semibold shrink-0">
+                                      {item.price} €
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-wrap pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleReconcileAgain(rcpt)}
+                              className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition shadow-sm cursor-pointer"
+                              style={{ backgroundColor: themeColors.primary }}
+                            >
+                              <ShoppingCart className="w-4 h-4 shrink-0" />
+                              <span>Mit Einkaufswagen abgleichen</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReceipt(rcpt.id)}
+                              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#191C22] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                              title="Beleg löschen"
+                            >
+                              <Trash2 className="w-4 h-4 shrink-0" />
+                              <span>Löschen</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                )}
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-      )}
-        </>
-      )}
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 };
