@@ -434,6 +434,27 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
 
 ---
 
+## 25b  Paket 1 – KI-Tempo, 3 Denktiefen, Stufe-1-Sechseck rechts unten, Sprach-Verwaltung & App-Werkstatt-Log
+
+- **3-Stufen-Denktiefe (`ThinkingDepth = 'blitz' | 'standard' | 'deep'` in `types.ts`, `storage.ts`, `aiRouter.ts`, `AiAndVoiceSection.tsx`):**
+  - Einheitliche Single Source of Truth in `BanditUserPreferences.defaultThinkingDepth` (Default `'standard'`, inkl. IDB & Voll-Backup v2) mit sofortiger Ref+State-Synchronisation im Begleiter (`useVoiceSession.ts`), ohne Stör-Überschreibungen durch alte `activeAiMode`/`preferredModelMode`-Reste.
+  - **`⚡ Blitz`:** `gemini-2.5-flash` (Fallback `gemini-2.5-flash-lite`) mit `thinkingBudget: 0`, radikal verschlanktem Workspace-Kontext (nur Projekt-IDs, Namen, Domain, aktives Projekt & kompakte IDs) und max. 3 Chat-Turns.
+  - **`💬 Standard`:** `gemini-2.5-flash` (`thinkingBudget: 512`) mit moderatem Kontext inkl. Item-IDs und ausgewogenem Timeout.
+  - **`🧠 Tief`:** `gemini-2.5-pro` (sauberer Flash-Fallback bei echtem API-/Quota-Fehler 429/5xx) mit vollem Kontext.
+  - Zentrale Bereich 3 nutzt primär die 3-Stufen-Denktiefe; die alte Modellwahl steckt zugeklappt unter *„Erweitert: Modell-Fallback“*.
+  - Text-Antworten und Aktions-Quittungen erscheinen im Begleiter sofort nach Gemini-Antwort, während Azure-Gisela parallel non-blocking startet.
+- **2,0-s-Auto-Send & Zuhör-Lock (`runtimeConfig.ts`, `voiceModeClassifier.ts`, `useVoiceSession.ts`):**
+  - `SILENCE_QUICK_MS = 2000` (2,0 s), `SILENCE_DIALOG_MS = 3500`, `SILENCE_COLLECT_MS = 5500`.
+  - Zuschaltbarer `listenLockEnabled` („Dauer-Ohr“) pausiert den Auto-Send-Silence-Timer, startet bei Android-`onend` sauber unter Erhalt von `accumulatedPrefixRef` nach und setzt sich nach Absenden oder Deaktivieren zurück.
+- **Stufe-1-Redesign & genau ein Sechseck (`CompanionStageOne.tsx`, `CompanionComposer.tsx`, `HexThumbHub.tsx`):**
+  - Sobald `VoiceModal` (Stufe 1 oder 2) offen ist, blendet sich der schwebende `HexThumbHub` aus, sodass stets genau ein Sechseck sichtbar ist (`stage1-hex-action` rechts unten in Stufe 1).
+  - Tastatur-Button entfernt (direkt ansprechbares Textfeld), `⊞`, `⤢` und `✕` oben in der Kopfzeile, unten links `depth-toggle-btn` und `listen-lock-btn`. Das Sechseck rechts unten zeigt je nach Zustand Mikrofon (IDLE), Absenden (`aria-label="Jetzt absenden"`, LISTENING oder Text vorhanden), Stopp (SPEAKING / Barge-In) oder Lade-Indikator (PROCESSING). Stufe 2 (`CompanionComposer.tsx`) nutzt dieselbe 3-Stufen-Denktiefe und denselben Zuhör-Lock.
+- **Sprach-/Text-Vollzugriff & App-Werkstatt-Log (`aiRouter.ts`, `App.tsx`, `storage.ts`, `SystemAndBackupSection.tsx`):**
+  - Neue Aktionen `DELETE_CART_ITEM`, `CLEAR_BOUGHT_CART_ITEMS` (Sammel-Löschung mit vorheriger Bestätigung), `DELETE_TASK` (Einzellöschung mit 4s-Rückgängig / Rückfrage bei Mehrdeutigkeit), `CHECK_OFF_TASK` (repariertes Abhaken bestehender Aufgaben), `MOVE_TASK`, `UPDATE_TASK` und `LOG_APP_FEEDBACK`.
+  - Separater IndexedDB-Key `STORAGE_KEYS.APP_FEEDBACK_LOG` (`AppFeedbackEntry` mit Screen, aktivem Projekt & `__BUILD_COMMIT__`, vollständig in `downloadFullBackupV2` / `importFullBackupV2` eingebunden) sowie zugeklappter Bereich *„App-Werkstatt & Bug-Log“* in Zentrale Bereich 5 inkl. Markdown-Export (`Report als Markdown kopieren`) & `Erledigte leeren` (`Station 27`).
+
+---
+
 ## 26  Verpflichtendes Selbst-Check-Protokoll vor jedem Commit
 
 Vor jedem Commit und Push laufen in `nexusflow-pwa` automatisch über `npm run verify` (`scripts/self-check.mjs`) **8 harte Prüfregeln**, ergänzt um die manuelle Diff-Sichtprüfung:

@@ -1,11 +1,13 @@
 import {
   AiActionType,
   AiVoiceSettings,
+  AppFeedbackCategory,
   Attachment,
   BanditUserPreferences,
   KnowledgeKind,
   PriorityType,
   Project,
+  ThinkingDepth,
   VoiceInteractionMode
 } from '../types';
 import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
@@ -105,6 +107,11 @@ export interface StructuredAiActionPlan {
   actionType: AiActionType;
   knowledgeKind?: KnowledgeKind;
   targetProjectId: string;
+  targetItemId?: string;
+  destinationProjectId?: string;
+  completed?: boolean;
+  feedbackCategory?: AppFeedbackCategory;
+  confirmed?: boolean;
   shortCheckableTitle: string;
   detailedExplanation: string;
   assemblyGroup?: string;
@@ -121,8 +128,10 @@ export interface StructuredAiResponse {
   directAnswer?: string;
   isQuestion?: boolean;
   needsClarification?: boolean;
+  requiresConfirmation?: boolean;
   detectedMode?: VoiceInteractionMode;
   expectFollowUp?: boolean;
+  thinkingDepthUsed?: ThinkingDepth;
   isErrorFallback?: boolean;
   errorReason?: 'timeout' | 'network' | 'api';
   actions: StructuredAiActionPlan[];
@@ -182,29 +191,103 @@ export async function fetchAvailableGeminiModels(
 const DEEP_ANALYSIS_REGEX =
   /(tiefenanalyse|ausführlicher\s+vergleich|rechtlich\s+prüfen|gutachten)/i;
 
+export function resolveEffectiveThinkingDepth(
+  rawText: string,
+  attachment?: Attachment | null,
+  requestedDepth?: ThinkingDepth,
+  requestedMode?: 'flash' | 'research',
+  settings?: Partial<AiVoiceSettings>,
+  prefs?: Partial<BanditUserPreferences>
+): {
+  thinkingDepth: ThinkingDepth;
+  effectiveMode: 'flash' | 'research';
+  autoUpscaledToPro: boolean;
+  preferredModelMode: string;
+} {
+  const preferredModelMode = settings?.preferredModelMode ?? getPreferredModelMode();
+
+  // 1. Explizit gewählte Denktiefe hat strikt Vorrang — niemals durch alte activeAiMode/preferredModelMode-Reste überschreiben!
+  if (requestedDepth === 'blitz' || requestedDepth === 'standard' || requestedDepth === 'deep') {
+    return {
+      thinkingDepth: requestedDepth,
+      effectiveMode: requestedDepth === 'deep' ? 'research' : 'flash',
+      autoUpscaledToPro: false,
+      preferredModelMode
+    };
+  }
+
+  // 2. Expliziter Legacy-Override (z. B. "Mit 🧠 Pro" Reprocess)
+  if (requestedMode === 'research') {
+    return {
+      thinkingDepth: 'deep',
+      effectiveMode: 'research',
+      autoUpscaledToPro: false,
+      preferredModelMode
+    };
+  }
+
+  // 3. Fallback auf gespeicherte Default-Denktiefe aus User-Prefs
+  const savedDepth = prefs?.defaultThinkingDepth;
+  if (savedDepth === 'blitz' || savedDepth === 'standard' || savedDepth === 'deep') {
+    return {
+      thinkingDepth: savedDepth,
+      effectiveMode: savedDepth === 'deep' ? 'research' : 'flash',
+      autoUpscaledToPro: false,
+      preferredModelMode
+    };
+  }
+
+  if (preferredModelMode === 'ALWAYS_PRO') {
+    return {
+      thinkingDepth: 'deep',
+      effectiveMode: 'research',
+      autoUpscaledToPro: false,
+      preferredModelMode
+    };
+  }
+  if (preferredModelMode === 'ALWAYS_FLASH') {
+    return {
+      thinkingDepth: 'blitz',
+      effectiveMode: 'flash',
+      autoUpscaledToPro: false,
+      preferredModelMode
+    };
+  }
+
+  const currentMode = requestedMode || settings?.activeAiMode || getActiveAiMode() || 'flash';
+  const hasPhoto = Boolean(attachment && attachment.dataUrl && attachment.dataUrl.startsWith('data:image/'));
+  const isDeepAnalysisQuery = DEEP_ANALYSIS_REGEX.test(rawText);
+  const autoUpscaledToPro = currentMode === 'flash' && (hasPhoto || isDeepAnalysisQuery);
+  const resolvedDepth: ThinkingDepth =
+    autoUpscaledToPro || currentMode === 'research' ? 'deep' : 'standard';
+
+  return {
+    thinkingDepth: resolvedDepth,
+    effectiveMode: resolvedDepth === 'deep' ? 'research' : 'flash',
+    autoUpscaledToPro,
+    preferredModelMode
+  };
+}
+
 export function resolveEffectiveAiMode(
   rawText: string,
   attachment?: Attachment | null,
   requestedMode?: 'flash' | 'research',
-  settings?: Partial<AiVoiceSettings>
+  settings?: Partial<AiVoiceSettings>,
+  requestedDepth?: ThinkingDepth
 ): { effectiveMode: 'flash' | 'research'; autoUpscaledToPro: boolean; preferredModelMode: string } {
-  const preferredModelMode = settings?.preferredModelMode ?? getPreferredModelMode();
-  const currentMode = requestedMode || settings?.activeAiMode || getActiveAiMode() || 'flash';
-  const hasPhoto = Boolean(attachment && attachment.dataUrl && attachment.dataUrl.startsWith('data:image/'));
-  const isDeepAnalysisQuery = DEEP_ANALYSIS_REGEX.test(rawText);
-
-  if (preferredModelMode === 'ALWAYS_PRO') {
-    return { effectiveMode: 'research', autoUpscaledToPro: false, preferredModelMode };
-  }
-  if (preferredModelMode === 'ALWAYS_FLASH') {
-    return { effectiveMode: 'flash', autoUpscaledToPro: false, preferredModelMode };
-  }
-
-  const autoUpscaledToPro = currentMode === 'flash' && (hasPhoto || isDeepAnalysisQuery);
+  const res = resolveEffectiveThinkingDepth(
+    rawText,
+    attachment,
+    requestedDepth,
+    requestedMode,
+    settings,
+    loadUserPrefs()
+  );
   return {
-    effectiveMode: autoUpscaledToPro ? 'research' : currentMode,
-    autoUpscaledToPro,
-    preferredModelMode
+    effectiveMode: res.effectiveMode,
+    autoUpscaledToPro: res.autoUpscaledToPro,
+    preferredModelMode: res.preferredModelMode
   };
 }
 
@@ -212,22 +295,48 @@ async function buildModelCandidateList(
   _apiKey: string,
   _task: 'sort' | 'qa',
   effectiveMode?: 'flash' | 'research',
-  preferredModelModeOverride?: string
+  preferredModelModeOverride?: string,
+  thinkingDepth?: ThinkingDepth
 ): Promise<string[]> {
   const mode = (preferredModelModeOverride || getPreferredModelMode() || 'SMART_PRO').trim();
+  const isCustomDirectModel =
+    mode !== '' && mode !== 'SMART_PRO' && mode !== 'ALWAYS_PRO' && mode !== 'ALWAYS_FLASH';
+
+  if (thinkingDepth === 'blitz') {
+    const list = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    if (isCustomDirectModel && mode.includes('flash')) {
+      return Array.from(new Set(['gemini-2.5-flash', mode, 'gemini-2.5-flash-lite']));
+    }
+    return list;
+  }
+
+  if (thinkingDepth === 'standard') {
+    const list = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
+    if (isCustomDirectModel) {
+      return Array.from(new Set(['gemini-2.5-flash', mode, 'gemini-2.5-flash-lite']));
+    }
+    return list;
+  }
+
+  if (thinkingDepth === 'deep') {
+    const list = ['gemini-2.5-pro', 'gemini-2.5-flash'];
+    if (isCustomDirectModel) {
+      return Array.from(new Set(['gemini-2.5-pro', mode, 'gemini-2.5-flash']));
+    }
+    return list;
+  }
+
   const defaultsProFirst = ['gemini-2.5-pro', 'gemini-2.5-flash'];
-  const defaultsFlashFirst = ['gemini-2.5-flash', 'gemini-2.5-pro'];
+  const defaultsFlashFirst = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
   let baseList: string[] = [];
-  if (mode !== 'SMART_PRO' && mode !== 'ALWAYS_PRO' && mode !== 'ALWAYS_FLASH') {
-    // Direkte Modellwahl aus Zentrale hat Vorrang
+  if (isCustomDirectModel) {
     baseList = [mode, ...(effectiveMode === 'research' ? defaultsProFirst : defaultsFlashFirst)];
   } else if (mode === 'ALWAYS_PRO') {
     baseList = defaultsProFirst;
   } else if (mode === 'ALWAYS_FLASH') {
     baseList = defaultsFlashFirst;
   } else {
-    // SMART_PRO: Research-Modus / Foto / Tiefenanalyse -> Pro zuerst, normale Befehle & Fragen -> Flash zuerst
     baseList = effectiveMode === 'research' ? defaultsProFirst : defaultsFlashFirst;
   }
 
@@ -239,22 +348,34 @@ const modelsRejectingThinkingConfig = new Set<string>();
 function withFlashThinkingDisabled(
   payload: Record<string, unknown>,
   modelName: string,
-  effectiveMode?: 'flash' | 'research'
+  effectiveMode?: 'flash' | 'research',
+  thinkingDepth?: ThinkingDepth
 ): { bodyPayload: Record<string, unknown>; usedThinkingConfig: boolean } {
-  const shouldDisableThinking =
-    effectiveMode === 'flash' &&
-    modelName.includes('2.5-flash') &&
-    !modelsRejectingThinkingConfig.has(modelName) &&
-    payload.generationConfig;
-  if (!shouldDisableThinking) {
+  const isFlash25 = modelName.includes('2.5-flash');
+  if (!isFlash25 || modelsRejectingThinkingConfig.has(modelName) || !payload.generationConfig) {
     return { bodyPayload: payload, usedThinkingConfig: false };
   }
+
+  const resolvedDepth: ThinkingDepth =
+    thinkingDepth || (effectiveMode === 'research' ? 'deep' : 'blitz');
+
+  let budget: number | null = null;
+  if (resolvedDepth === 'blitz') {
+    budget = 0;
+  } else if (resolvedDepth === 'standard' && !modelName.includes('lite')) {
+    budget = 512;
+  }
+
+  if (budget === null) {
+    return { bodyPayload: payload, usedThinkingConfig: false };
+  }
+
   return {
     bodyPayload: {
       ...payload,
       generationConfig: {
         ...(payload.generationConfig as Record<string, unknown>),
-        thinkingConfig: { thinkingBudget: 0 }
+        thinkingConfig: { thinkingBudget: budget }
       }
     },
     usedThinkingConfig: true
@@ -267,7 +388,8 @@ async function callGeminiWithAutoFallback(
   payload: Record<string, unknown>,
   effectiveMode?: 'flash' | 'research',
   preferredModelModeOverride?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  thinkingDepth?: ThinkingDepth
 ): Promise<{
   ok: boolean;
   data?: any;
@@ -281,11 +403,12 @@ async function callGeminiWithAutoFallback(
     cleanKey,
     task,
     effectiveMode,
-    preferredModelModeOverride
+    preferredModelModeOverride,
+    thinkingDepth
   );
   let lastError = 'Unbekannter API-Fehler';
   let lastErrorReason: 'network' | 'api' = 'api';
-  let hitNon404Failure = false;
+  let sawOnly404 = true;
 
   for (const modelName of candidates) {
     if (signal?.aborted) {
@@ -299,7 +422,8 @@ async function callGeminiWithAutoFallback(
       const { bodyPayload, usedThinkingConfig } = withFlashThinkingDisabled(
         payload,
         modelName,
-        effectiveMode
+        effectiveMode,
+        thinkingDepth
       );
       let res = await fetch(endpoint, {
         method: 'POST',
@@ -327,10 +451,13 @@ async function callGeminiWithAutoFallback(
       const errData = await res.json().catch(() => ({}));
       lastError = errData?.error?.message || `HTTP ${res.status}`;
       lastErrorReason = 'api';
-      if (res.status === 404) {
+      if (res.status !== 404) {
+        sawOnly404 = false;
+      }
+      // Sauberer Fallback auf nächstes Modell (z. B. Flash-Lite oder Flash) bei 404, 429 (Quota) oder 5xx
+      if (res.status === 404 || res.status === 429 || res.status >= 500) {
         continue;
       }
-      hitNon404Failure = true;
       break;
     } catch (err: any) {
       if (signal?.aborted || err?.name === 'AbortError') {
@@ -338,13 +465,13 @@ async function callGeminiWithAutoFallback(
       }
       lastError = err?.message || 'Netzwerkfehler';
       lastErrorReason = 'network';
-      hitNon404Failure = true;
+      sawOnly404 = false;
       break;
     }
   }
 
   // Live-Modellermittlung ausschließlich dann, wenn ALLE Kandidaten mit 404 (Modell nicht gefunden) scheiterten
-  if (hitNon404Failure || signal?.aborted) {
+  if (!sawOnly404 || signal?.aborted) {
     return {
       ok: false,
       usedModel: candidates[0],
@@ -401,6 +528,10 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
       type: 'BOOLEAN',
       description: 'TRUE, wenn eine Angabe unklar ist und das Mikrofon nach der Antwort direkt wieder zuhören soll.'
     },
+    requiresConfirmation: {
+      type: 'BOOLEAN',
+      description: 'TRUE bei Sammel-Löschungen (z. B. CLEAR_BOUGHT_CART_ITEMS), bevor endgültig gelöscht wird.'
+    },
     detectedMode: {
       type: 'STRING',
       enum: ['quick', 'collect', 'dialog'],
@@ -435,11 +566,38 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
               'UPDATE_EXPLANATION',
               'ADD_INFO',
               'ADD_CART_ITEM',
-              'CHECK_OFF_TASK'
+              'CHECK_OFF_TASK',
+              'DELETE_CART_ITEM',
+              'CLEAR_BOUGHT_CART_ITEMS',
+              'DELETE_TASK',
+              'MOVE_TASK',
+              'UPDATE_TASK',
+              'LOG_APP_FEEDBACK'
             ]
           },
           targetProjectId: {
             type: 'STRING'
+          },
+          targetItemId: {
+            type: 'STRING',
+            description: 'Exakte ID eines bestehenden Tasks oder Einkaufsartikels aus DATENBESTAND (sofern bekannt).'
+          },
+          destinationProjectId: {
+            type: 'STRING',
+            description: 'Ziel-Projekt-ID bei MOVE_TASK.'
+          },
+          completed: {
+            type: 'BOOLEAN',
+            description: 'Neuer Status bei UPDATE_TASK.'
+          },
+          feedbackCategory: {
+            type: 'STRING',
+            enum: ['bug', 'idea', 'ux'],
+            description: 'Kategorie bei LOG_APP_FEEDBACK (bug, idea oder ux).'
+          },
+          confirmed: {
+            type: 'BOOLEAN',
+            description: 'TRUE nur wenn der Nutzer eine Sammel-Löschung (CLEAR_BOUGHT_CART_ITEMS) ausdrücklich bestätigt hat.'
           },
           shortCheckableTitle: {
             type: 'STRING',
@@ -447,7 +605,7 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           },
           detailedExplanation: {
             type: 'STRING',
-            description: 'Technische Details, Maße oder der erste 2-Minuten-Handgriff.'
+            description: 'Technische Details, Maße, Feedback-Beschreibung oder der erste 2-Minuten-Handgriff.'
           },
           assemblyGroup: {
             type: 'STRING',
@@ -484,7 +642,11 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
   required: ['isQuestion', 'needsClarification', 'spokenFeedback', 'directAnswer', 'summary', 'actions']
 };
 
-function buildWorkspaceContextSummary(projects: Project[], activeProjectId?: string): string {
+function buildWorkspaceContextSummary(
+  projects: Project[],
+  activeProjectId?: string,
+  thinkingDepth: ThinkingDepth = 'standard'
+): string {
   if (!Array.isArray(projects) || projects.length === 0) return 'Keine Projekte geladen.';
   const activeProjects = projects.filter((p) => !p.archived);
   if (activeProjects.length === 0) return 'Keine aktiven Projekte geladen.';
@@ -494,34 +656,80 @@ function buildWorkspaceContextSummary(projects: Project[], activeProjectId?: str
       ? activeProjectId
       : activeProjects[0].id;
 
+  if (thinkingDepth === 'blitz') {
+    return activeProjects
+      .map((p) => {
+        if (p.id === resolvedActiveId) {
+          const openTaskIds = p.tasks
+            .filter((t) => !t.completed)
+            .slice(0, 10)
+            .map((t) => t.id)
+            .join(', ');
+          const openCartIds = p.cart
+            .filter((c) => !c.completed)
+            .slice(0, 10)
+            .map((c) => c.id)
+            .join(', ');
+          const boughtCount = p.cart.filter((c) => c.completed).length;
+          return (
+            `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}" (AKTIV)` +
+            `${openTaskIds ? ` | TASK_IDS=[${openTaskIds}]` : ''}` +
+            `${openCartIds ? ` | EINKAUF_IDS=[${openCartIds}]` : ''}` +
+            `${boughtCount > 0 ? ` | ERLEDIGTE_EINKÄUFE=${boughtCount}` : ''}`
+          );
+        }
+        return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}"`;
+      })
+      .join('\n');
+  }
+
+  const maxActiveTasks = thinkingDepth === 'deep' ? 15 : 8;
+  const maxActiveCartOpen = thinkingDepth === 'deep' ? 10 : 8;
+  const maxActiveCartDone = thinkingDepth === 'deep' ? 5 : 3;
+  const maxActiveKnowledge = thinkingDepth === 'deep' ? 8 : 4;
+  const maxOtherItems = thinkingDepth === 'deep' ? 5 : 3;
+
   return activeProjects
     .map((p) => {
       if (p.id === resolvedActiveId) {
         const openTasks = p.tasks
           .filter((t) => !t.completed)
-          .slice(0, 10)
-          .map((t) => `- [Task] ${t.title}${t.assemblyGroup ? ` (Gruppe: ${t.assemblyGroup})` : ''}`)
+          .slice(0, maxActiveTasks)
+          .map(
+            (t) =>
+              `- [Task id="${t.id}"] ${t.title}${t.assemblyGroup ? ` (Gruppe: ${t.assemblyGroup})` : ''}`
+          )
           .join('\n');
         const openCart = p.cart
           .filter((c) => !c.completed)
-          .slice(0, 8)
-          .map((c) => `- [Einkauf] ${c.title} (${c.quantity})`)
+          .slice(0, maxActiveCartOpen)
+          .map((c) => `- [Einkauf id="${c.id}"] ${c.title} (${c.quantity})`)
+          .join('\n');
+        const boughtCart = p.cart
+          .filter((c) => c.completed)
+          .slice(0, maxActiveCartDone)
+          .map((c) => `- [Einkauf erledigt id="${c.id}"] ${c.title} (${c.quantity})`)
           .join('\n');
         const knowledgeTitles = (p.knowledge || [])
-          .slice(0, 5)
-          .map((k) => `- [Wissen] ${String(k.title || '').trim().slice(0, 80)}`)
+          .slice(0, maxActiveKnowledge)
+          .map((k) => `- [Wissen id="${k.id}"] ${String(k.title || '').trim().slice(0, 80)}`)
           .join('\n');
         return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}" (AKTIV):\n${
           openTasks || '(Keine offenen Tasks)'
-        }${openCart ? `\n${openCart}` : ''}${knowledgeTitles ? `\n${knowledgeTitles}` : ''}`;
+        }${openCart ? `\n${openCart}` : ''}${boughtCart ? `\n${boughtCart}` : ''}${
+          knowledgeTitles ? `\n${knowledgeTitles}` : ''
+        }`;
       }
 
       const anchorTitles = [
-        ...p.tasks.filter((t) => !t.completed).map((t) => t.title),
-        ...p.cart.filter((c) => !c.completed).map((c) => c.title)
+        ...p.tasks
+          .filter((t) => !t.completed)
+          .map((t) => `- [Task id="${t.id}"] ${String(t.title || '').trim().slice(0, 80)}`),
+        ...p.cart
+          .filter((c) => !c.completed)
+          .map((c) => `- [Einkauf id="${c.id}"] ${String(c.title || '').trim().slice(0, 80)}`)
       ]
-        .slice(0, 3)
-        .map((title) => `- ${String(title || '').trim().slice(0, 80)}`)
+        .slice(0, maxOtherItems)
         .join('\n');
 
       return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}"${
@@ -531,8 +739,11 @@ function buildWorkspaceContextSummary(projects: Project[], activeProjectId?: str
     .join('\n\n');
 }
 
+const APP_FEEDBACK_OFFLINE_REGEX =
+  /\b(?:app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|für\s+die\s+app[- ]?werkstatt|app[- ]?werkstatt|app[- ]?idee)\b/i;
+
 const EXPLICIT_OFFLINE_COMMAND_REGEX =
-  /^(?:notiere|erstelle|füge|lege|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt))\b/i;
+  /^(?:notiere|erstelle|füge|lege|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|app[- ]?bug|app[- ]?feedback)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
 
 const PROJECT_STOP_WORDS = new Set([
   'und',
@@ -623,6 +834,40 @@ export function buildLocalFallbackPlan(
     };
   }
 
+  // App-Werkstatt / App-Feedback immer vor Projekt-Tasks abfangen
+  if (APP_FEEDBACK_OFFLINE_REGEX.test(trimmed)) {
+    const isIdea = /\b(?:idee|vorschlag|wunsch|verbesserung)\b/i.test(trimmed);
+    const isUx = /\b(?:ux|design|layout|button|knopf|anzeige|darstellung)\b/i.test(trimmed);
+    const cleanFeedbackTitle = trimmed
+      .replace(/^(?:app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|für\s+die\s+app[- ]?werkstatt|app[- ]?werkstatt|app[- ]?idee)[:\s–-]*/i, '')
+      .trim();
+    const fallbackFeedbackProjectId =
+      (activeProjects.some((p) => p.id === defaultProjectId) ? defaultProjectId : undefined) ||
+      activeProjects[0]?.id ||
+      defaultProjectId ||
+      brandMeta.defaultProjectId;
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: 'quick',
+      expectFollowUp: false,
+      spokenFeedback: 'Im App-Werkstatt-Log notiert.',
+      directAnswer: `App-Feedback gespeichert: ${cleanFeedbackTitle || trimmed}`,
+      summary: 'App-Werkstatt-Eintrag gespeichert.',
+      actions: [
+        {
+          actionType: 'LOG_APP_FEEDBACK',
+          feedbackCategory: isIdea ? 'idea' : isUx ? 'ux' : 'bug',
+          targetProjectId: fallbackFeedbackProjectId,
+          shortCheckableTitle: enforceMaxSixWords(cleanFeedbackTitle || trimmed, 'App-Feedback'),
+          detailedExplanation: trimmed,
+          changeFooterNote: 'App-Werkstatt-Log',
+          priority: 'Mittel'
+        }
+      ]
+    };
+  }
+
   // Rückfrage-Schutz bei neutralen / mehrdeutigen Begriffen ohne Projektkontext
   const hasKnownProjectMatch =
     activeProjects.length > 0
@@ -687,7 +932,27 @@ export function buildLocalFallbackPlan(
     }
 
     let actionType: AiActionType = 'ADD_TASK';
-    if (
+    if (APP_FEEDBACK_OFFLINE_REGEX.test(lower)) {
+      actionType = 'LOG_APP_FEEDBACK';
+    } else if (
+      /(?:abgehakte|erledigte|gekaufte).*(?:leeren|löschen|entfernen)|einkaufsliste\s+(?:leeren|aufräumen)/i.test(
+        lower
+      )
+    ) {
+      actionType = 'CLEAR_BOUGHT_CART_ITEMS';
+    } else if (
+      /(?:lösche|entferne|streiche).*(?:einkauf|liste)|(?:aus|von)\s+(?:dem\s+|der\s+)?einkauf(?:swagen|sliste)?\s+(?:löschen|entfernen|streichen)/i.test(
+        lower
+      )
+    ) {
+      actionType = 'DELETE_CART_ITEM';
+    } else if (
+      /(?:lösche|entferne|streiche).*(?:aufgabe|task)|(?:aufgabe|task).*(?:löschen|entfernen|streichen)/i.test(
+        lower
+      )
+    ) {
+      actionType = 'DELETE_TASK';
+    } else if (
       /(einkauf|kaufe|besorgen|bestellen|brauche|säcke|paar|rollen|set|pakete|kartusche|schrauben|winkel)/i.test(
         lower
       )
@@ -702,7 +967,11 @@ export function buildLocalFallbackPlan(
     }
 
     const cleanTitle = seg
-      .replace(/^(packe|ergänze|erstelle|füge|lege|notiere|merke\s+dir|ich\s+muss\s+noch|bitte)\s+/i, '')
+      .replace(
+        /^(packe|ergänze|erstelle|füge|lege|notiere|merke\s+dir|ich\s+muss\s+noch|bitte|lösche|entferne|streiche|leere)\s+/i,
+        ''
+      )
+      .replace(/\s+(?:aus|von)\s+(?:dem\s+|der\s+)?(?:einkauf(?:swagen|sliste)?|aufgaben?(?:liste)?|tasks?)$/i, '')
       .split(/[:–-]/)[0]
       .trim();
 
@@ -765,10 +1034,12 @@ export async function routeVoiceCommand(
     settings?: AiVoiceSettings;
     hintMode?: VoiceInteractionMode;
     previousMode?: VoiceInteractionMode | null;
+    thinkingDepth?: ThinkingDepth;
   }
 ): Promise<{
   plan: StructuredAiResponse;
   engine: string;
+  thinkingDepthUsed?: ThinkingDepth;
   autoUpscaledToPro?: boolean;
   detectedMode?: VoiceInteractionMode;
   expectFollowUp?: boolean;
@@ -783,13 +1054,16 @@ export async function routeVoiceCommand(
   const signal = options?.signal;
   const autoHint = options?.hintMode || classifyLiveSpeechIntent(rawText, options?.previousMode).mode;
 
-  // 1-Tipp-Modus: Flash (⚡ Sprech) vs. Research (🧠 Pro) + Intelligenz-Modus aus Zentrale
-  const { effectiveMode, autoUpscaledToPro, preferredModelMode } = resolveEffectiveAiMode(
-    rawText,
-    attachment,
-    requestedMode,
-    options?.settings
-  );
+  // 3-Stufen-Denktiefe: Blitz | Standard | Tief (explizite Wahl greift sofort ohne Stör-Overrides)
+  const { thinkingDepth, effectiveMode, autoUpscaledToPro, preferredModelMode } =
+    resolveEffectiveThinkingDepth(
+      rawText,
+      attachment,
+      options?.thinkingDepth,
+      requestedMode,
+      options?.settings,
+      prefs
+    );
 
   if (signal?.aborted) {
     return {
@@ -842,8 +1116,18 @@ ${adhdInstruction}
 ${projectContextPrompt}
 
 REGELN:
-- Du hast vollen Lesezugriff auf alle Projekte, Tasks, Einkäufe und Wissenseinträge (Abläufe & Infos) im Kontext.
-- Bei einfachen Befehlen ("Merke dir...", "Leg X in den Einkaufswagen") halte "spokenFeedback" ultrakurz (z. B. "Ist erledigt.").
+- Du hast vollen Lese- UND Verwaltungszugriff auf alle Projekte, Tasks, Einkäufe und Wissenseinträge (Abläufe & Infos) im Kontext.
+- VERWALTUNG & LÖSCHEN PER SPRACHE:
+  • "DELETE_CART_ITEM": Löscht gezielt einen Einkaufsartikel (nutze "targetItemId" aus DATENBESTAND oder den Artikelnamen in "shortCheckableTitle", auch zur Beseitigung von Sprach-Fehleinträgen).
+  • "CLEAR_BOUGHT_CART_ITEMS": Entfernt erledigte/abgehakte Einkaufsartikel. WICHTIG: Bei Sammel-Löschung IMMER zuerst kurz rückfragen ("needsClarification": true, "requiresConfirmation": true, "expectFollowUp": true, z. B. "Soll ich alle abgehakten Artikel wirklich leeren?"), AUSSER der Nutzer hat im aktuellen Satz gerade ausdrücklich bestätigt (dann "confirmed": true).
+  • "DELETE_TASK": Löscht gezielt eine bestehende Aufgabe (nutze "targetItemId" falls eindeutig; bei mehreren möglichen Treffern frage kurz nach statt blind zu löschen!).
+  • "CHECK_OFF_TASK": Hakt eine bestehende Aufgabe ab (nutze "targetItemId" falls sichtbar).
+  • "MOVE_TASK": Verschiebt eine Aufgabe in ein anderes Projekt (setze "targetItemId", Quellprojekt in "targetProjectId", Zielprojekt in "destinationProjectId").
+  • "UPDATE_TASK": Ändert Titel, Priorität, Dauer oder Status ("completed") einer bestehenden Aufgabe (nutze "targetItemId").
+- APP-WERKSTATT & BUG-LOG ("LOG_APP_FEEDBACK"):
+  • Sobald der Nutzer sagt "App-Bug...", "App-Feedback...", "Fehler in der App...", "Für die App-Werkstatt..." oder "App-Idee...", lege NIEMALS eine normale Aufgabe ("ADD_TASK") in Smart Home oder anderen Projekten an!
+  • Nutze stattdessen STRIKT "actionType": "LOG_APP_FEEDBACK" mit "feedbackCategory" ("bug" | "idea" | "ux"), kurzem "shortCheckableTitle" und genauer Beschreibung in "detailedExplanation" und quittiere kurz.
+- Bei einfachen Befehlen ("Merke dir...", "Leg X in den Einkaufswagen", "Lösche X") halte "spokenFeedback" ultrakurz (z. B. "Ist erledigt.").
 - Bei Unklarheit setze "needsClarification": true und stelle eine präzise Rückfrage.
 - WICHTIG BEI MEHRDEUTIGKEIT: Wenn der Nutzer neutrale Werkzeuge, Baumaterialien oder Maße nennt, die ohne Kontext nicht eindeutig einem Projekt zuordenbar sind (z. B. "Silikon kaufen", "Schrauben besorgen", "Maße nehmen", "Acryl", "Malerband", "Dichtband"), ordne NICHT blind zu! Setze "needsClarification": true, "isQuestion": true, "actions": [] und frage kurz und präzise, zu welchem Projekt es gehört.
 - UNSICHTBARE 3-MODI-ERKENNUNG (setze "detectedMode" und "expectFollowUp"):
@@ -853,15 +1137,21 @@ REGELN:
 
   if (cleanKey) {
     try {
-      const workspaceContext = allProjects ? buildWorkspaceContextSummary(allProjects, defaultProjectId) : '';
+      const workspaceContext = allProjects
+        ? buildWorkspaceContextSummary(allProjects, defaultProjectId, thinkingDepth)
+        : '';
+      const historyLimit = thinkingDepth === 'blitz' ? 3 : thinkingDepth === 'deep' ? 8 : 6;
+      const historyClipChars = thinkingDepth === 'blitz' ? 160 : thinkingDepth === 'deep' ? 450 : 300;
       const historyText =
         chatHistory && chatHistory.length > 0
           ? chatHistory
-              .slice(-6)
+              .slice(-historyLimit)
               .map((h) => {
                 const cleanTurn = String(h.text || '').trim().replace(/\s+/g, ' ');
                 const clippedTurn =
-                  cleanTurn.length > 400 ? `${cleanTurn.slice(0, 397)}...` : cleanTurn;
+                  cleanTurn.length > historyClipChars
+                    ? `${cleanTurn.slice(0, historyClipChars - 3)}...`
+                    : cleanTurn;
                 return `${h.role === 'user' ? 'Nutzer' : 'Assistent'}: ${clippedTurn}`;
               })
               .join('\n')
@@ -871,7 +1161,7 @@ REGELN:
         {
           text: [
             `AKTUELLES PROJEKT: "${defaultProjectId}"`,
-            `MODUS-KONTEXT: vorläufiger Hinweis="${autoHint}"${options?.previousMode ? `, vorheriger Modus="${options.previousMode}"` : ''}`,
+            `DENKTIEFE: "${thinkingDepth}" | MODUS-KONTEXT: vorläufiger Hinweis="${autoHint}"${options?.previousMode ? `, vorheriger Modus="${options.previousMode}"` : ''}`,
             `GESPRÄCHSVERLAUF:\n${historyText}`,
             `DATENBESTAND:\n${workspaceContext}`,
             `EINGABE:\n"${rawText}"`
@@ -892,7 +1182,10 @@ REGELN:
         }
       }
 
-      const taskType = effectiveMode === 'research' || rawText.trim().endsWith('?') || Boolean(attachment) ? 'qa' : 'sort';
+      const taskType =
+        thinkingDepth === 'deep' || rawText.trim().endsWith('?') || Boolean(attachment)
+          ? 'qa'
+          : 'sort';
 
       const result = await callGeminiWithAutoFallback(
         cleanKey,
@@ -910,7 +1203,8 @@ REGELN:
         },
         effectiveMode,
         preferredModelMode,
-        signal
+        signal,
+        thinkingDepth
       );
 
       if (result.aborted || signal?.aborted) {
@@ -974,10 +1268,20 @@ REGELN:
             const candidateExists =
               activeProjectsList.length === 0 ||
               activeProjectsList.some((p) => p.id === candidateId);
+            const destId = act.destinationProjectId ? String(act.destinationProjectId).trim() : '';
+            const destExists =
+              destId &&
+              (activeProjectsList.length === 0 || activeProjectsList.some((p) => p.id === destId));
+            const normalizedType = String(act.actionType || 'ADD_TASK')
+              .trim()
+              .toUpperCase() as AiActionType;
             return {
               ...act,
+              actionType: normalizedType,
               targetProjectId:
                 candidateId && candidateExists ? candidateId : safeDefaultProjectId,
+              ...(act.targetItemId ? { targetItemId: String(act.targetItemId).trim() } : {}),
+              ...(destExists ? { destinationProjectId: destId } : {}),
               shortCheckableTitle: enforceMaxSixWords(act.shortCheckableTitle, 'Neuer Punkt'),
               detailedExplanation: act.detailedExplanation || rawText,
               quantityOrMeasure: act.quantityOrMeasure || '1x',
@@ -999,14 +1303,16 @@ REGELN:
         const resolvedFollowUp =
           typeof parsed.expectFollowUp === 'boolean'
             ? parsed.expectFollowUp
-            : resolvedMode !== 'quick' || Boolean(parsed.needsClarification);
+            : resolvedMode !== 'quick' || Boolean(parsed.needsClarification) || Boolean(parsed.requiresConfirmation);
 
         return {
           plan: {
             isQuestion: Boolean(parsed.isQuestion),
-            needsClarification: Boolean(parsed.needsClarification),
+            needsClarification: Boolean(parsed.needsClarification) || Boolean(parsed.requiresConfirmation),
+            requiresConfirmation: Boolean(parsed.requiresConfirmation),
             detectedMode: resolvedMode,
             expectFollowUp: resolvedFollowUp,
+            thinkingDepthUsed: thinkingDepth,
             spokenFeedback:
               parsed.spokenFeedback ||
               (sanitizedActions.length > 0 ? 'Ist erledigt.' : parsed.directAnswer || 'Verstanden.'),
@@ -1019,7 +1325,8 @@ REGELN:
               `${sanitizedActions.length} Aktion(en) ausgeführt.`,
             actions: sanitizedActions
           },
-          engine: result.usedModel,
+          engine: `${result.usedModel} (${thinkingDepth})`,
+          thinkingDepthUsed: thinkingDepth,
           autoUpscaledToPro,
           detectedMode: resolvedMode,
           expectFollowUp: resolvedFollowUp
@@ -1093,8 +1400,12 @@ REGELN:
     options?.previousMode
   );
   return {
-    plan: offlineFallback,
+    plan: {
+      ...offlineFallback,
+      thinkingDepthUsed: thinkingDepth
+    },
     engine: cleanKey ? 'Fallback (Verbindungsfehler)' : 'Lokaler Modus (Kein API-Key)',
+    thinkingDepthUsed: thinkingDepth,
     autoUpscaledToPro,
     detectedMode: offlineFallback.detectedMode,
     expectFollowUp: offlineFallback.expectFollowUp
@@ -1109,11 +1420,13 @@ export async function askQuickAssistantQuestion(
   options?: {
     allProjects?: Project[];
     settings?: AiVoiceSettings;
+    thinkingDepth?: ThinkingDepth;
   }
 ): Promise<string> {
+  const prefs = loadUserPrefs();
   const fallbackProjId =
     options?.allProjects?.find((p) => !p.archived)?.id ||
-    getActiveBrandMeta(loadUserPrefs().starterProfile).defaultProjectId;
+    getActiveBrandMeta(prefs.starterProfile).defaultProjectId;
   const { plan } = await routeVoiceCommand(
     question,
     apiKey,
@@ -1123,7 +1436,8 @@ export async function askQuickAssistantQuestion(
     attachment,
     options?.settings?.activeAiMode,
     {
-      settings: options?.settings
+      settings: options?.settings,
+      thinkingDepth: options?.thinkingDepth || prefs.defaultThinkingDepth || 'standard'
     }
   );
   return plan.directAnswer || plan.summary;

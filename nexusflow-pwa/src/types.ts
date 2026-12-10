@@ -8,6 +8,7 @@ export type AmbientLightMode = 'off' | 'static' | 'shimmer';
 export type VoiceProvider = 'azure-gisela' | 'browser';
 export type PreferredModelMode = 'SMART_PRO' | 'ALWAYS_PRO' | 'ALWAYS_FLASH' | string;
 export type QuickAiMode = 'flash' | 'research';
+export type ThinkingDepth = 'blitz' | 'standard' | 'deep';
 export type VoiceInteractionMode = 'quick' | 'collect' | 'dialog';
 export type UiDensityMode = 'compact' | 'standard' | 'large';
 export type CartOpenMode = 'floating' | 'tab';
@@ -60,6 +61,8 @@ export interface BanditUserPreferences {
   starterProfile?: 'bandit' | 'neutral';
   onboardingCompleted?: boolean;
   byokStarterToolsEnabled?: boolean;
+  // Paket 1: 3-Stufen-Denktiefe
+  defaultThinkingDepth?: ThinkingDepth;
   quickCommands: string[];
   activeFocusTaskId: string | null;
   activeFocusTaskTitle: string | null;
@@ -214,14 +217,20 @@ export type AiActionType =
   | 'ADD_KNOWLEDGE'
   | 'UPDATE_EXPLANATION'
   | 'ADD_INFO'
-  | 'CHECK_OFF_TASK';
+  | 'CHECK_OFF_TASK'
+  | 'DELETE_CART_ITEM'
+  | 'CLEAR_BOUGHT_CART_ITEMS'
+  | 'DELETE_TASK'
+  | 'MOVE_TASK'
+  | 'UPDATE_TASK'
+  | 'LOG_APP_FEEDBACK';
 
 export interface AiExecutedAction {
   actionId: string;
   actionType: AiActionType;
   targetProjectId: string;
   targetProjectName?: string;
-  targetSubTab: 'tasks' | 'cart' | 'knowledge' | 'explanations' | 'infos';
+  targetSubTab: 'tasks' | 'cart' | 'knowledge' | 'explanations' | 'infos' | 'feedback';
   targetItemId: string;
   shortCheckableTitle: string;
   detailedExplanation: string;
@@ -230,6 +239,25 @@ export interface AiExecutedAction {
   changeFooterNote: string;
   undone: boolean;
   assemblyGroup?: string;
+  destinationProjectId?: string;
+  confirmationPending?: boolean;
+  pendingConfirmCount?: number;
+  feedbackCategory?: AppFeedbackCategory;
+}
+
+export type AppFeedbackCategory = 'bug' | 'idea' | 'ux';
+export type AppFeedbackStatus = 'open' | 'done';
+
+export interface AppFeedbackEntry {
+  id: string;
+  createdAt: string;
+  category: AppFeedbackCategory;
+  title: string;
+  details: string;
+  screen: string;
+  projectName: string;
+  buildCommit: string;
+  status: AppFeedbackStatus;
 }
 
 export interface AiLogEntry {
@@ -390,6 +418,7 @@ export interface FullBackupV2 {
   offlineAudioMemos?: OfflineAudioMemo[];
   haccpLogs?: HaccpLogEntry[];
   smartHomeSwitches?: SmartHomeSwitchItem[];
+  appFeedbackLog?: AppFeedbackEntry[];
   pizzaCatalog: PizzaCatalogItem[];
   posSlots: PosPizzaSlot[];
   doughCalcDefaults: DoughCalcDefaults;

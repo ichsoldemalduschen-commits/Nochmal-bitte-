@@ -1,6 +1,20 @@
 import React, { useEffect, useRef } from 'react';
-import { Brain, Loader2, Mic, MicOff, Paperclip, Plus, Send, X, Zap } from 'lucide-react';
-import { Attachment, OfflineAudioMemo, THEME } from '../../types';
+import {
+  Brain,
+  Loader2,
+  Lock,
+  MessageSquare,
+  Mic,
+  MicOff,
+  Paperclip,
+  Plus,
+  Send,
+  Unlock,
+  X,
+  Zap
+} from 'lucide-react';
+import { DESIGN_TOKENS } from '../../config/designTokens';
+import { Attachment, OfflineAudioMemo, THEME, ThinkingDepth } from '../../types';
 import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
 
 export interface CompanionComposerProps {
@@ -15,18 +29,41 @@ export interface CompanionComposerProps {
   isListening: boolean;
   isProcessing: boolean;
   organicMotion: boolean;
-  aiMode: 'flash' | 'research';
+  thinkingDepth: ThinkingDepth;
+  listenLockEnabled: boolean;
   projectColor: string;
   progressPercent: number;
   silenceLineColor: string;
   speechNotice: string;
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   onClearAttachment: () => void;
-  onToggleAiMode: () => void;
+  onCycleThinkingDepth: () => void;
+  onToggleListenLock: () => void;
   onTranscriptChange: (value: string) => void;
   onSubmitTranscript: (overrideText?: string) => void;
   onManualMicToggle: () => void;
 }
+
+const DEPTH_CONFIG: Record<
+  ThinkingDepth,
+  { label: string; title: string; className: string }
+> = {
+  blitz: {
+    label: 'Blitz',
+    title: 'Aktuell: Blitz (maximales Tempo, kein Thinking) – Tippen für Standard',
+    className: 'bg-[#E5A93C]/15 border-[#E5A93C]/50 text-[#E5A93C]'
+  },
+  standard: {
+    label: 'Standard',
+    title: 'Aktuell: Standard (ausgewogener Dialog) – Tippen für Tief',
+    className: 'bg-[#111317] border-white/10 text-[#F1F5F9]'
+  },
+  deep: {
+    label: 'Tief',
+    title: 'Aktuell: Tief (Pro-Analyse & Planung) – Tippen für Blitz',
+    className: 'bg-purple-900/35 border-purple-400/70 text-purple-200'
+  }
+};
 
 export const CompanionComposer: React.FC<CompanionComposerProps> = ({
   offlineAudioBufferEnabled,
@@ -40,20 +77,23 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
   isListening,
   isProcessing,
   organicMotion,
-  aiMode,
+  thinkingDepth,
+  listenLockEnabled,
   projectColor,
   progressPercent,
   silenceLineColor,
   speechNotice,
   onFileUpload,
   onClearAttachment,
-  onToggleAiMode,
+  onCycleThinkingDepth,
+  onToggleListenLock,
   onTranscriptChange,
   onSubmitTranscript,
   onManualMicToggle
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const canSend = hasSpokenText || Boolean(attachment);
+  const depthInfo = DEPTH_CONFIG[thinkingDepth] || DEPTH_CONFIG.standard;
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -75,17 +115,23 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
         className="mx-3 mt-1 shrink-0"
       />
 
-      {isListening && hasSpokenText && !isProcessing && (
+      {isListening && (hasSpokenText || listenLockEnabled) && !isProcessing && (
         <div className="px-4 space-y-1">
           <div className="flex justify-between text-xs text-[#94A3B8]">
-            <span>Automatischer Versand nach Denkpause</span>
+            <span style={listenLockEnabled ? { color: DESIGN_TOKENS.accentHoney } : undefined}>
+              {listenLockEnabled
+                ? 'Dauer-Ohr aktiv – Pause pausiert Auto-Versand'
+                : 'Automatischer Versand nach Denkpause'}
+            </span>
           </div>
           <div className="w-full h-[2px] bg-white/10 rounded-full overflow-hidden">
             <div
               className="h-full transition-all duration-150 rounded-full"
               style={{
-                width: `${progressPercent}%`,
-                backgroundColor: silenceLineColor
+                width: listenLockEnabled ? '100%' : `${progressPercent}%`,
+                backgroundColor: listenLockEnabled
+                  ? DESIGN_TOKENS.accentHoney
+                  : silenceLineColor
               }}
             />
           </div>
@@ -146,8 +192,8 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
 
         {/* Untere Werkzeugzeile */}
         <div className="flex items-center justify-between gap-1.5 flex-wrap pt-0.5">
-          {/* Links: + Foto-Button & Modus-Umschalter-Pill */}
-          <div className="flex items-center gap-1.5 min-w-0">
+          {/* Links: + Foto-Button, 3-Stufen-Denktiefe-Pill & Zuhör-Lock */}
+          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
             <label
               className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#111317] border border-white/10 text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer shrink-0 flex items-center justify-center active:scale-95 transition"
               title="Foto oder Datei anhängen"
@@ -159,30 +205,45 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
 
             <button
               type="button"
-              onClick={onToggleAiMode}
-              className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 ${
-                aiMode === 'flash'
-                  ? 'bg-[#111317] border-white/10 text-[#F1F5F9]'
-                  : 'bg-purple-900/35 border-purple-400/70 text-purple-200'
-              }`}
-              title={
-                aiMode === 'flash'
-                  ? 'Aktuell: Sprech (Flash, schnell) – Tippen für Research (Pro)'
-                  : 'Aktuell: Research (Pro, tiefgründig) – Tippen für Sprech (Flash)'
-              }
+              data-testid="depth-toggle-btn"
+              onClick={onCycleThinkingDepth}
+              className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 ${depthInfo.className}`}
+              title={depthInfo.title}
               aria-label="KI-Modus umschalten"
             >
-              {aiMode === 'flash' ? (
-                <>
-                  <Zap className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
-                  <span>Sprech</span>
-                </>
+              {thinkingDepth === 'blitz' ? (
+                <Zap className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
+              ) : thinkingDepth === 'deep' ? (
+                <Brain className="w-3.5 h-3.5 text-purple-300 shrink-0" />
               ) : (
-                <>
-                  <Brain className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-                  <span>Research</span>
-                </>
+                <MessageSquare className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
               )}
+              <span>{depthInfo.label}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="listen-lock-btn"
+              onClick={onToggleListenLock}
+              aria-pressed={listenLockEnabled}
+              aria-label="Zuhör-Lock umschalten"
+              title={
+                listenLockEnabled
+                  ? 'Dauer-Ohr aktiv – Tippen zum Beenden'
+                  : 'Dauer-Ohr aktivieren (Pause ohne Auto-Send)'
+              }
+              className={`min-h-[44px] px-2.5 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 ${
+                listenLockEnabled
+                  ? 'bg-[#E5A93C]/20 border-[#E5A93C] text-[#E5A93C]'
+                  : 'bg-[#111317] border-white/10 text-[#94A3B8] hover:text-[#F1F5F9]'
+              }`}
+            >
+              {listenLockEnabled ? (
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Unlock className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>Dauer-Ohr</span>
             </button>
           </div>
 

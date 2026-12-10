@@ -1,6 +1,25 @@
 import React, { useState } from 'react';
-import { Brain, CheckCircle2, Key, Loader2, Plus, Trash2, Volume2, WifiOff, Zap } from 'lucide-react';
-import { AiVoiceSettings, BanditUserPreferences, THEME, VoiceProvider } from '../../types';
+import {
+  Brain,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Key,
+  Loader2,
+  MessageSquare,
+  Plus,
+  Trash2,
+  Volume2,
+  WifiOff,
+  Zap
+} from 'lucide-react';
+import {
+  AiVoiceSettings,
+  BanditUserPreferences,
+  THEME,
+  ThinkingDepth,
+  VoiceProvider
+} from '../../types';
 import {
   getPreferredModelMode,
   setPreferredModelMode,
@@ -94,6 +113,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
     message: string;
   } | null>(null);
   const [newQuickCmd, setNewQuickCmd] = useState('');
+  const [advancedFallbackOpen, setAdvancedFallbackOpen] = useState(false);
+  const currentDepth: ThinkingDepth = prefs.defaultThinkingDepth || 'standard';
 
   const handleTestKey = async () => {
     setApiTestStatus({ loading: true });
@@ -149,72 +170,126 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-white border border-white/10"
         />
 
-        <select
-          value={currentAiSettings.preferredModelMode}
-          onChange={(e) => {
-            const nextMode = e.target.value;
-            const patch: Partial<AiVoiceSettings> = { preferredModelMode: nextMode };
-            if (nextMode === 'ALWAYS_PRO') patch.activeAiMode = 'research';
-            else if (nextMode === 'ALWAYS_FLASH') patch.activeAiMode = 'flash';
-            onUpdateAiSettings(patch);
-          }}
-          aria-label="Intelligenz-Modus wählen"
-          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10"
-        >
-          <option value="SMART_PRO">
-            Smart-Mix (Flash für Sortierung + Höchstes Pro-Modell für Fragen/Fotos)
-          </option>
-          <option value="ALWAYS_PRO">
-            Immer höchstes Pro-Modell nutzen (Maximale Intelligenz)
-          </option>
-          <option value="ALWAYS_FLASH">
-            Immer Flash nutzen (Maximale Geschwindigkeit)
-          </option>
-          {availableModels.map((m) => (
-            <option key={m} value={m}>
-              Direktwahl: {m}
-            </option>
-          ))}
-        </select>
-
-        {/* Direkter Start-Modus (activeAiMode) */}
+        {/* Primäre Auswahl: 3-Stufen-Denktiefe */}
         <div className="space-y-1.5">
           <label className="text-xs text-[#94A3B8] block font-medium">
-            Direkter Start-Modus im Begleiter:
+            Standard-Denktiefe im Begleiter:
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { id: 'flash', label: 'Sprech (Flash)', icon: Zap },
-                { id: 'research', label: 'Research (Pro)', icon: Brain }
+                {
+                  id: 'blitz',
+                  label: 'Blitz',
+                  sub: 'Tempo · Listen',
+                  icon: Zap
+                },
+                {
+                  id: 'standard',
+                  label: 'Standard',
+                  sub: 'Alltags-Dialog',
+                  icon: MessageSquare
+                },
+                {
+                  id: 'deep',
+                  label: 'Tief',
+                  sub: 'Pro · Analyse',
+                  icon: Brain
+                }
               ] as const
-            ).map(({ id, label, icon: Icon }) => {
-              const isSelected = currentAiSettings.activeAiMode === id;
+            ).map(({ id, label, sub, icon: Icon }) => {
+              const isSelected = currentDepth === id;
               return (
                 <button
                   type="button"
                   key={id}
-                  data-testid={`active-ai-mode-${id}`}
+                  data-testid={`thinking-depth-${id}`}
                   onClick={() => {
-                    onUpdateAiSettings({ activeAiMode: id });
+                    onUpdatePrefs({ defaultThinkingDepth: id });
+                    onUpdateAiSettings({ activeAiMode: id === 'deep' ? 'research' : 'flash' });
                     onNotify(
-                      id === 'flash'
-                        ? 'Start-Modus auf ⚡ Sprech (Flash) gesetzt.'
-                        : 'Start-Modus auf 🧠 Research (Pro) gesetzt.'
+                      id === 'blitz'
+                        ? 'Denktiefe auf ⚡ Blitz gesetzt.'
+                        : id === 'deep'
+                          ? 'Denktiefe auf 🧠 Tief gesetzt.'
+                          : 'Denktiefe auf 💬 Standard gesetzt.'
                     );
                   }}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+                  className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold border flex flex-col items-center justify-center gap-0.5 transition active:scale-95 cursor-pointer ${
                     isSelected
-                      ? 'bg-[#0A9396] text-white border-[#14B8A6]'
+                      ? id === 'deep'
+                        ? 'bg-purple-900/40 text-purple-100 border-purple-400/70'
+                        : id === 'blitz'
+                          ? 'bg-[#E5A93C]/20 text-[#E5A93C] border-[#E5A93C]/70'
+                          : 'bg-[#0A9396] text-white border-[#14B8A6]'
                       : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="break-words">{label}</span>
+                  <div className="flex items-center gap-1.5">
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{label}</span>
+                  </div>
+                  <span className="text-xs font-normal opacity-80 leading-tight">{sub}</span>
                 </button>
               );
             })}
           </div>
+        </div>
+
+        {/* Standardmäßig zugeklappter Unterbereich: Erweitert: Modell-Fallback */}
+        <div className="rounded-2xl bg-[#181A1B] border border-white/10 overflow-hidden">
+          <button
+            type="button"
+            aria-expanded={advancedFallbackOpen}
+            data-testid="toggle-advanced-model-fallback"
+            onClick={() => setAdvancedFallbackOpen((v) => !v)}
+            className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-semibold text-[#94A3B8] hover:text-white transition cursor-pointer"
+          >
+            <span className="break-words">Erweitert: Modell-Fallback</span>
+            {advancedFallbackOpen ? (
+              <ChevronUp className="w-4 h-4 shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 shrink-0" />
+            )}
+          </button>
+
+          {advancedFallbackOpen && (
+            <div
+              data-testid="advanced-model-fallback-panel"
+              className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-2.5"
+            >
+              <select
+                value={currentAiSettings.preferredModelMode}
+                onChange={(e) => {
+                  const nextMode = e.target.value;
+                  const patch: Partial<AiVoiceSettings> = { preferredModelMode: nextMode };
+                  if (nextMode === 'ALWAYS_PRO') patch.activeAiMode = 'research';
+                  else if (nextMode === 'ALWAYS_FLASH') patch.activeAiMode = 'flash';
+                  onUpdateAiSettings(patch);
+                }}
+                aria-label="Intelligenz-Modus wählen"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#242930] text-white border border-white/10"
+              >
+                <option value="SMART_PRO">
+                  Smart-Mix (Flash für Sortierung + Höchstes Pro-Modell für Fragen/Fotos)
+                </option>
+                <option value="ALWAYS_PRO">
+                  Immer höchstes Pro-Modell nutzen (Maximale Intelligenz)
+                </option>
+                <option value="ALWAYS_FLASH">
+                  Immer Flash nutzen (Maximale Geschwindigkeit)
+                </option>
+                {availableModels.map((m) => (
+                  <option key={m} value={m}>
+                    Direktwahl: {m}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-[#94A3B8] leading-snug">
+                Die 3-Stufen-Denktiefe steuert Modellwahl und Kontextgröße direkt; hier nur Fallback- oder Direktmodell-Vorgabe anpassen.
+              </p>
+            </div>
+          )}
         </div>
 
         <button

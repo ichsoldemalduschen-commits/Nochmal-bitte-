@@ -315,15 +315,21 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const stage1Region = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
     await expect(stage1Region).toBeVisible();
 
-    // Mini-Sechseck, Quittungs-/Text-Bereich und genau 3 Icons (⌨, ⊞, ⤢) prüfen
-    const miniHex = stage1Region.locator('button[aria-label="Begleiter Status & Mikrofon"]');
-    await expect(miniHex).toBeVisible();
-    const keyboardBtn = stage1Region.locator('button[aria-label="Textfeld öffnen"]');
+    // Kein doppeltes Sechseck: schwebendes Daumen-Sechseck ist ausgeblendet, nur stage1-hex-action sichtbar
+    await expect(hexBtn).toBeHidden();
+    const stage1Hex = stage1Region.locator('[data-testid="stage1-hex-action"]');
+    await expect(stage1Hex).toBeVisible();
+
+    // Tastatur-Button entfernt; ⊞, ⤢ und ✕ sowie Denktiefe & Dauer-Ohr prüfen
+    await expect(stage1Region.locator('button[aria-label="Textfeld öffnen"]')).toHaveCount(0);
     const fanFromStage1Btn = stage1Region.locator('button[aria-label="Schnellauswahl öffnen"]');
     const expandToStage2Btn = stage1Region.locator('button[aria-label="Vergrößern zu Vollbild"]');
-    await expect(keyboardBtn).toBeVisible();
+    const closeStage1Btn = stage1Region.locator('button[aria-label="Begleiter schließen"]');
     await expect(fanFromStage1Btn).toBeVisible();
     await expect(expandToStage2Btn).toBeVisible();
+    await expect(closeStage1Btn).toBeVisible();
+    await expect(stage1Region.locator('[data-testid="depth-toggle-btn"]')).toBeVisible();
+    await expect(stage1Region.locator('[data-testid="listen-lock-btn"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 6 – Stufe 1 Kompakter Begleiter');
 
     // 3. Stufe 1 -> Stufe 2: Klick auf ⤢ vergrößert auf volles Gesprächs-Modal
@@ -412,16 +418,13 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await focusOverlay.locator('button[aria-label="Schließen"]').click();
     await expect(focusOverlay).toBeHidden();
 
-    // 6b. Organischer Fluss: Kurztipper schließt Stufe 1 wieder
-    // (der hexBtn ist nach dem 1-Fokus-Test noch verfügbar)
-    // Stufe 1 erneut öffnen
+    // 6b. Organischer Fluss: Stufe 1 erneut öffnen & über ✕ sauber schließen
     await hexBtn.click();
     await expect(stage1Region).toBeVisible();
-    // Erneuter Tipp auf das mittige Sechseck schließt Stufe 1
-    await hexBtn.click();
+    await stage1Region.locator('button[aria-label="Begleiter schließen"]').click();
     await expect(stage1Region).toBeHidden();
-    await expect(hexBtn).toBeVisible(); // Sechseck bleibt sichtbar (Stufe 0)
-    await assertNoHorizontalOverflow(page, 'Station 6 – Stufe 1 schließt per Hex-Tipp');
+    await expect(hexBtn).toBeVisible(); // Sechseck wieder sichtbar (Stufe 0)
+    await assertNoHorizontalOverflow(page, 'Station 6 – Stufe 1 schließt sauber zurück auf Stufe 0');
 
     // 8. Umschalten in der Zentrale auf die klassische Leiste
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -581,9 +584,19 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const apiKeyInput = page.locator('input[placeholder*="Gemini API-Key"]');
     await expect(apiKeyInput).toBeVisible();
 
-    // Modellwahl
+    // 3-Stufen-Denktiefe sichtbar & Experten-Modell-Fallback standardmäßig zugeklappt
+    await expect(page.locator('[data-testid="thinking-depth-blitz"]')).toBeVisible();
+    await expect(page.locator('[data-testid="thinking-depth-standard"]')).toBeVisible();
+    await expect(page.locator('[data-testid="thinking-depth-deep"]')).toBeVisible();
+
+    const fallbackAccordion = page.locator('[data-testid="toggle-advanced-model-fallback"]');
+    await expect(fallbackAccordion).toBeVisible();
+    await expect(fallbackAccordion).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('select:has(option[value="SMART_PRO"])')).toHaveCount(0);
+    await fallbackAccordion.click();
     const modelSelect = page.locator('select:has(option[value="SMART_PRO"])');
     await expect(modelSelect).toBeVisible();
+    await fallbackAccordion.click();
 
     // Stimme „Gisela“ (Azure Speech + Test-Button)
     await expect(page.locator('text=Stimme „Gisela" (Microsoft Azure Neural TTS)')).toBeVisible();
@@ -1131,15 +1144,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(stage1Region.locator('text=Notiere mal Aufgabe für')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 14 – Offener Satzanfang bleibt aktiv');
 
-    // 2. Textfeld in Stufe 1 öffnen (pausiert Auto-Send-Timer), Text vervollständigen & absenden
-    await stage1Region.locator('button[aria-label="Textfeld öffnen"]').click();
+    // 2. Textfeld in Stufe 1 direkt befüllen (pausiert Auto-Send-Timer) & per Sechseck sofort absenden
     const stage1Input = stage1Region.locator('input[placeholder*="Befehl oder Notiz"]');
     await expect(stage1Input).toBeVisible();
     await stage1Input.fill('Notiere mal Aufgabe für Pizzaofen prüfen');
 
-    const sendBtn = stage1Region.locator('button[aria-label="Befehl senden"]');
-    await expect(sendBtn).toBeEnabled();
-    await sendBtn.click();
+    const stage1HexSend = stage1Region.locator('[data-testid="stage1-hex-action"]');
+    await expect(stage1HexSend).toHaveAttribute('aria-label', 'Jetzt absenden');
+    await stage1HexSend.click();
 
     // Aufgabe wurde lokal angelegt und in TasksView eingetragen
     const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
@@ -1149,13 +1161,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 2b. Langer Grübel-/Sabbel-Text (ohne API-Key / im Offline-Fallback) legt KEINEN unerwünschten Task automatisch an
     const taskCountBefore = await tasksSection.locator('div[id^="item-card-"]').count();
-    await stage1Region.locator('button[aria-label="Textfeld öffnen"]').click();
     await expect(stage1Input).toBeVisible();
     await stage1Input.fill(
       'Ich überlege gerade ob wir beim nächsten Event vielleicht den Arbeitstisch etwas weiter nach links schieben sollten damit alle genug Platz haben'
     );
-    await expect(sendBtn).toBeEnabled();
-    await sendBtn.click();
+    await expect(stage1HexSend).toHaveAttribute('aria-label', 'Jetzt absenden');
+    await stage1HexSend.click();
 
     await expect(stage1Region.locator('text=/nichts automatisch|Offline|Gisela antwortet/i').first()).toBeVisible({
       timeout: 5000
@@ -1164,8 +1175,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(tasksSection).not.toContainText('Ich überlege gerade');
     await assertNoHorizontalOverflow(page, 'Station 14 – Langer Grübel-Text ohne blinde Task-Anlage');
 
-    // 3. Sauberes Schließen zurück auf Stufe 0 per erneutem Tipp auf das mittige Sechseck
-    await hexBtn.click();
+    // 3. Sauberes Schließen zurück auf Stufe 0 über ✕
+    await stage1Region.locator('button[aria-label="Begleiter schließen"]').click();
     await expect(stage1Region).toBeHidden();
     await expect(hexBtn).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 14 – Sauber geschlossen zurück auf Stufe 0');
@@ -1377,7 +1388,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 17 – Share-Target Übernahme');
 
     // Begleiter sauber schließen
-    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+    await stage1Region.locator('button[aria-label="Begleiter schließen"]').click();
     await expect(stage1Region).toBeHidden();
 
     // 3. Zentrale Bereich 2 öffnen -> alle 3 neuen Smartphone-Schalter prüfen
@@ -2045,7 +2056,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(stage1.locator('[data-testid="offline-audio-buffer-bar"]')).toHaveCount(0);
 
     // Begleiter schließen
-    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
     await expect(stage1).toBeHidden();
     await assertNoHorizontalOverflow(page, 'Station 20 – Abschluss');
   });
@@ -2854,5 +2865,143 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     } finally {
       await stdContext.close();
     }
+  });
+
+  test('Station 27 – Paket 1: Stufe-1-Sechseck rechts unten, 3-Stufen-Denktiefe, Zuhör-Lock, App-Werkstatt-Log & zugeklappte Zentrale-Schubladen (390px-Schutz)', async ({ page }) => {
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    // 1. Stufe 1 über HexThumbHub öffnen
+    const hexThumbBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
+    await expect(hexThumbBtn).toBeVisible();
+    await hexThumbBtn.click();
+
+    const stage1 = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
+    await expect(stage1).toBeVisible();
+
+    // Nur 1 Sechseck sichtbar: HexThumbHub ausgeblendet, stage1-hex-action rechts unten sichtbar
+    await expect(hexThumbBtn).toBeHidden();
+    const stage1Hex = stage1.locator('[data-testid="stage1-hex-action"]');
+    await expect(stage1Hex).toBeVisible();
+    await expect(stage1Hex).toHaveAttribute('aria-label', 'Spracheingabe starten');
+
+    // Tastatur-Button ist entfernt; ⤢ und ✕ sitzen oben über dem Sechseck
+    await expect(stage1.locator('button[aria-label="Textfeld öffnen"]')).toHaveCount(0);
+    const expandBtn = stage1.locator('button[aria-label="Vergrößern zu Vollbild"]');
+    const closeBtn = stage1.locator('button[aria-label="Begleiter schließen"]');
+    await expect(expandBtn).toBeVisible();
+    await expect(closeBtn).toBeVisible();
+
+    await expect.poll(async () => (await stage1Hex.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => (await expandBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => (await closeBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const hexBox = await stage1Hex.boundingBox();
+    const expandBox = await expandBtn.boundingBox();
+    const closeBox = await closeBtn.boundingBox();
+    expect(hexBox?.x ?? 0).toBeGreaterThan(200);
+    expect((expandBox?.y ?? 999) < (hexBox?.y ?? 0)).toBe(true);
+    expect((closeBox?.y ?? 999) < (hexBox?.y ?? 0)).toBe(true);
+    await assertNoHorizontalOverflow(page, 'Station 27 – Stufe 1 Layout');
+
+    // 2. Text eintippen -> Sechseck morpht sofort zum Absenden-Symbol (aria-label="Jetzt absenden")
+    const stage1Input = stage1.locator('input[placeholder*="Befehl oder Notiz"]');
+    await expect(stage1Input).toBeVisible();
+    await stage1Input.fill('App-Bug: Test-Schalter flackert im Einsatz');
+    await expect(stage1Hex).toHaveAttribute('aria-label', 'Jetzt absenden');
+
+    // 3. Denktiefe-Zyklus (Standard -> Tief -> Blitz -> Standard) & Zuhör-Lock testen
+    const depthBtn = stage1.locator('[data-testid="depth-toggle-btn"]');
+    const lockBtn = stage1.locator('[data-testid="listen-lock-btn"]');
+    await expect(depthBtn).toBeVisible();
+    await expect(lockBtn).toBeVisible();
+    expect((await depthBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await lockBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    await expect(depthBtn).toContainText('Standard');
+    await depthBtn.click();
+    await expect(depthBtn).toContainText('Tief');
+    await depthBtn.click();
+    await expect(depthBtn).toContainText('Blitz');
+    await depthBtn.click();
+    await expect(depthBtn).toContainText('Standard');
+
+    await expect(lockBtn).toHaveAttribute('aria-pressed', 'false');
+    await lockBtn.click();
+    await expect(lockBtn).toHaveAttribute('aria-pressed', 'true');
+    await lockBtn.click();
+    await expect(lockBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // 4. App-Bug per Sechseck absenden -> landet im App-Werkstatt-Log (ohne Task anzulegen)
+    const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
+    const taskCountBefore = await tasksSection.locator('div[id^="item-card-"]').count();
+    await stage1Hex.click();
+    await expect(stage1.locator('text=/Test-Schalter|App-Werkstatt|App-Feedback/i').first()).toBeVisible({
+      timeout: 5000
+    });
+    await expect(tasksSection.locator('div[id^="item-card-"]')).toHaveCount(taskCountBefore);
+    await assertNoHorizontalOverflow(page, 'Station 27 – App-Bug per Stufe 1 geloggt');
+
+    // 5. Stufe 2 prüfen: dieselbe Denktiefe & Zuhör-Lock harmonisiert
+    await expandBtn.click();
+    const dialog = page.locator('div[role="dialog"][aria-label="KI-Sprachassistent Dialog"]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('[data-testid="depth-toggle-btn"]')).toContainText('Standard');
+    await expect(dialog.locator('[data-testid="listen-lock-btn"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 27 – Stufe 2 harmonisiert');
+    await dialog.locator('button[aria-label="Schließen"]').click();
+    await expect(dialog).toBeHidden();
+
+    // 6. Zentrale Bereich 3: 3-Stufen-Denktiefe & zugeklappter Modell-Fallback
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("KI & Stimme")').click();
+
+    const blitzBtn = page.locator('[data-testid="thinking-depth-blitz"]');
+    const standardBtn = page.locator('[data-testid="thinking-depth-standard"]');
+    const deepBtn = page.locator('[data-testid="thinking-depth-deep"]');
+    for (const btn of [blitzBtn, standardBtn, deepBtn]) {
+      await expect(btn).toBeVisible();
+      expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    const fallbackAccordion = page.locator('[data-testid="toggle-advanced-model-fallback"]');
+    await expect(fallbackAccordion).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('[data-testid="advanced-model-fallback-panel"]')).toHaveCount(0);
+    await fallbackAccordion.click();
+    await expect(fallbackAccordion).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('[data-testid="advanced-model-fallback-panel"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 27 – Bereich 3 Denktiefe & Fallback');
+
+    // 7. Zentrale Bereich 5: Zugeklapptes App-Werkstatt & Bug-Log
+    await page.locator('button:has-text("Daten, Backup & System")').click();
+    const feedbackAccordion = page.locator('[data-testid="app-feedback-accordion"]');
+    await expect(feedbackAccordion).toBeVisible();
+    await expect(feedbackAccordion).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('[data-testid="app-feedback-panel"]')).toHaveCount(0);
+    await assertNoHorizontalOverflow(page, 'Station 27 – Bereich 5 App-Werkstatt zugeklappt');
+
+    await feedbackAccordion.click();
+    await expect(feedbackAccordion).toHaveAttribute('aria-expanded', 'true');
+    const feedbackPanel = page.locator('[data-testid="app-feedback-panel"]');
+    await expect(feedbackPanel).toBeVisible();
+    await expect(feedbackPanel).toContainText('Test-Schalter flackert im Einsatz');
+
+    // Manuellen Eintrag hinzufügen, Markdown-Export testen, als erledigt markieren & leeren
+    await page.locator('[data-testid="input-app-feedback-title"]').fill('Abstand im Menü prüfen');
+    await page.locator('[data-testid="btn-add-app-feedback"]').click();
+    await expect(feedbackPanel).toContainText('Abstand im Menü prüfen');
+
+    const copyMdBtn = page.locator('[data-testid="btn-copy-feedback-markdown"]');
+    await expect(copyMdBtn).toBeVisible();
+    expect((await copyMdBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await copyMdBtn.click();
+
+    await feedbackPanel.locator('button[aria-label="Als erledigt markieren"]').first().click();
+    await page.locator('[data-testid="btn-clear-done-feedback"]').click();
+    await assertNoHorizontalOverflow(page, 'Station 27 – Bereich 5 App-Werkstatt aufgeklappt');
+
+    await page.locator('button:has-text("Zurück")').click();
+    await assertNoHorizontalOverflow(page, 'Station 27 – Abschluss');
   });
 });

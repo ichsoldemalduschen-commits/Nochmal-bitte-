@@ -16,7 +16,7 @@ import {
   Zap
 } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
-import { AiExecutedAction, Attachment, OfflineAudioMemo, Project, THEME } from '../../types';
+import { AiExecutedAction, Attachment, OfflineAudioMemo, Project, THEME, ThinkingDepth } from '../../types';
 import { CompanionComposer } from './CompanionComposer';
 import { CompanionMessageItem } from './CompanionMessageItem';
 import { ConversationMessage } from './useVoiceSession';
@@ -39,7 +39,8 @@ export interface CompanionChatSheetProps {
   isSpeaking: boolean;
   showSlowThinkingNotice: boolean;
   wakeLockActive: boolean;
-  aiMode: 'flash' | 'research';
+  thinkingDepth: ThinkingDepth;
+  listenLockEnabled: boolean;
   ttsActive: boolean;
   upscaleNotice: string | null;
   shareIntakeNotice: string | null;
@@ -56,7 +57,8 @@ export interface CompanionChatSheetProps {
   onUpdateStage: (stage: 1 | 2 | 0) => void;
   onHeaderTouchStart: (clientY: number) => void;
   onHeaderTouchEnd: (clientY: number) => void;
-  onToggleAiMode: () => void;
+  onCycleThinkingDepth: () => void;
+  onToggleListenLock: () => void;
   onToggleTts: () => void;
   onClearMessages: () => void;
   onSubmitTranscript: (overrideText?: string) => void;
@@ -67,6 +69,7 @@ export interface CompanionChatSheetProps {
   onJumpToAction?: (act: AiExecutedAction) => void;
   onMoveAiAction?: (logId: string, actionId: string, newProjectId: string) => void;
   onUndoAction: (messageId: string, logId: string, actionId: string) => void;
+  onConfirmAction?: (messageId: string, logId: string, actionId: string) => void;
   hasUndoHandler: boolean;
   onRetryMessage: (msg: ConversationMessage) => void;
   onParkAsNote: (msg: ConversationMessage) => void;
@@ -95,7 +98,8 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   isSpeaking,
   showSlowThinkingNotice,
   wakeLockActive,
-  aiMode,
+  thinkingDepth,
+  listenLockEnabled,
   ttsActive,
   upscaleNotice,
   shareIntakeNotice,
@@ -112,7 +116,8 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   onUpdateStage,
   onHeaderTouchStart,
   onHeaderTouchEnd,
-  onToggleAiMode,
+  onCycleThinkingDepth,
+  onToggleListenLock,
   onToggleTts,
   onClearMessages,
   onSubmitTranscript,
@@ -123,6 +128,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   onJumpToAction,
   onMoveAiAction,
   onUndoAction,
+  onConfirmAction,
   hasUndoHandler,
   onRetryMessage,
   onParkAsNote,
@@ -507,6 +513,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                   onCloseAfterJump={() => onUpdateStage(0)}
                   onMoveAiAction={onMoveAiAction}
                   onUndoAction={onUndoAction}
+                  onConfirmAction={onConfirmAction}
                   hasUndoHandler={hasUndoHandler}
                   onRetryMessage={onRetryMessage}
                   onParkAsNote={onParkAsNote}
@@ -544,14 +551,16 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           isListening={isListening}
           isProcessing={isProcessing}
           organicMotion={Boolean(organicMotion)}
-          aiMode={aiMode}
+          thinkingDepth={thinkingDepth}
+          listenLockEnabled={listenLockEnabled}
           projectColor={projectColor}
           progressPercent={progressPercent}
           silenceLineColor={silenceLineColor}
           speechNotice={speechNotice}
           onFileUpload={onFileUpload}
           onClearAttachment={onClearAttachment}
-          onToggleAiMode={onToggleAiMode}
+          onCycleThinkingDepth={onCycleThinkingDepth}
+          onToggleListenLock={onToggleListenLock}
           onTranscriptChange={onTranscriptChange}
           onSubmitTranscript={onSubmitTranscript}
           onManualMicToggle={onManualMicToggle}

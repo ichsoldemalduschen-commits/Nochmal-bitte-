@@ -25,6 +25,7 @@ export interface CompanionMessageItemProps {
   onCloseAfterJump: () => void;
   onMoveAiAction?: (logId: string, actionId: string, newProjectId: string) => void;
   onUndoAction: (messageId: string, logId: string, actionId: string) => void;
+  onConfirmAction?: (messageId: string, logId: string, actionId: string) => void;
   hasUndoHandler: boolean;
   onRetryMessage: (msg: ConversationMessage) => void;
   onParkAsNote: (msg: ConversationMessage) => void;
@@ -45,6 +46,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
   onCloseAfterJump,
   onMoveAiAction,
   onUndoAction,
+  onConfirmAction,
   hasUndoHandler,
   onRetryMessage,
   onParkAsNote,
@@ -186,7 +188,13 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
 
                 {!act.undone && msg.logId && (
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/5 flex-wrap min-w-0">
-                    {onMoveAiAction && activeProjects.length > 0 && (
+                    {onMoveAiAction &&
+                      activeProjects.length > 0 &&
+                      act.targetSubTab !== 'feedback' &&
+                      !act.confirmationPending &&
+                      act.actionType !== 'DELETE_CART_ITEM' &&
+                      act.actionType !== 'DELETE_TASK' &&
+                      act.actionType !== 'CLEAR_BOUGHT_CART_ITEMS' && (
                       <select
                         value={act.targetProjectId}
                         onChange={(e) =>
@@ -201,7 +209,22 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                         ))}
                       </select>
                     )}
-                    {hasUndoHandler && (
+                    {act.confirmationPending && onConfirmAction && (
+                      <button
+                        type="button"
+                        data-testid={`btn-confirm-ai-action-${act.actionId}`}
+                        onClick={() => onConfirmAction(msg.id, msg.logId!, act.actionId)}
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>
+                          {act.pendingConfirmCount
+                            ? `Jetzt leeren (${act.pendingConfirmCount})`
+                            : 'Bestätigen'}
+                        </span>
+                      </button>
+                    )}
+                    {hasUndoHandler && !act.confirmationPending && (
                       <button
                         type="button"
                         onClick={() => onUndoAction(msg.id, msg.logId!, act.actionId)}

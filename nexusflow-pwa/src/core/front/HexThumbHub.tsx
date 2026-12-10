@@ -438,15 +438,14 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
         </div>
       )}
 
-      {/* ── Stufe 0 – Präsenter Sechseck-Anker (~72×72 px) mit doppelter Kontur ── */}
+      {/* ── Stufe 0 – Präsenter Sechseck-Anker (~72×72 px) mit doppelter Kontur (ausgeblendet sobald VoiceModal offen ist, damit immer genau 1 Sechseck sichtbar bleibt) ── */}
+      {(!isCompanionActive || isFanOpen) && (
       <div
-        className={`fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] ${positionClasses} pointer-events-auto transition-all duration-300 ${isCompanionActive && !isFanOpen
-          ? 'scale-100 opacity-100'
-          : isFloatingCartOpen
-            ? 'scale-90 opacity-40 pointer-events-none'
-            : isScrolledDown && !isFanOpen
-              ? 'scale-90 opacity-80'
-              : 'scale-100 opacity-100'
+        className={`fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] ${positionClasses} pointer-events-auto transition-all duration-300 ${isFloatingCartOpen
+          ? 'scale-90 opacity-40 pointer-events-none'
+          : isScrolledDown && !isFanOpen
+            ? 'scale-90 opacity-80'
+            : 'scale-100 opacity-100'
           }`}
       >
         <button
@@ -557,6 +556,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
           </div>
         </button>
       </div>
+      )}
     </>
   );
 };

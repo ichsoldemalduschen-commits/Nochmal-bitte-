@@ -35,11 +35,13 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
         isProcessing={session.isProcessing}
         isSpeaking={session.isSpeaking}
         isCooldown={session.isCooldown}
+        organicMotion={Boolean(session.prefs.organicMotion)}
+        thinkingDepth={session.thinkingDepth}
+        listenLockEnabled={session.listenLockEnabled}
         showSlowThinkingNotice={session.showSlowThinkingNotice}
         wakeLockActive={session.wakeLockActive}
         shareIntakeNotice={session.shareIntakeNotice}
         voiceStatusNotice={session.voiceStatusNotice}
-        showStage1TextInput={session.showStage1TextInput}
         lastAssistantMsg={session.lastAssistantMsg}
         lastAction={session.lastAction}
         canUndoLastAction={Boolean(
@@ -49,12 +51,22 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
             props.onUndoAiAction
         )}
         onUpdateStage={session.updateStage}
-        onManualMicToggle={session.handleManualMicToggle}
-        onToggleStage1TextInput={session.handleToggleStage1TextInput}
+        onStage1HexAction={session.handleStage1HexAction}
+        onCycleThinkingDepth={session.handleCycleThinkingDepth}
+        onToggleListenLock={session.handleToggleListenLock}
         onOpenQuickFan={props.onOpenQuickFan}
         onUndoLastAction={() => {
           if (session.lastAssistantMsg?.logId && session.lastAction) {
             session.handleUndoAction(
+              session.lastAssistantMsg.id,
+              session.lastAssistantMsg.logId,
+              session.lastAction.actionId
+            );
+          }
+        }}
+        onConfirmLastAction={() => {
+          if (session.lastAssistantMsg?.logId && session.lastAction) {
+            session.handleConfirmAction(
               session.lastAssistantMsg.id,
               session.lastAssistantMsg.logId,
               session.lastAction.actionId
@@ -87,7 +99,8 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       isSpeaking={session.isSpeaking}
       showSlowThinkingNotice={session.showSlowThinkingNotice}
       wakeLockActive={session.wakeLockActive}
-      aiMode={session.aiMode}
+      thinkingDepth={session.thinkingDepth}
+      listenLockEnabled={session.listenLockEnabled}
       ttsActive={session.ttsActive}
       upscaleNotice={session.upscaleNotice}
       shareIntakeNotice={session.shareIntakeNotice}
@@ -104,7 +117,8 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       onUpdateStage={session.updateStage}
       onHeaderTouchStart={session.handleHeaderTouchStart}
       onHeaderTouchEnd={session.handleHeaderTouchEnd}
-      onToggleAiMode={session.handleToggleAiMode}
+      onCycleThinkingDepth={session.handleCycleThinkingDepth}
+      onToggleListenLock={session.handleToggleListenLock}
       onToggleTts={session.handleToggleTts}
       onClearMessages={session.handleClearMessages}
       onSubmitTranscript={session.handleSubmitTranscript}
@@ -115,6 +129,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       onJumpToAction={props.onJumpToAction}
       onMoveAiAction={props.onMoveAiAction}
       onUndoAction={session.handleUndoAction}
+      onConfirmAction={session.handleConfirmAction}
       hasUndoHandler={Boolean(props.onUndoAiAction)}
       onRetryMessage={session.handleRetryMessage}
       onParkAsNote={session.handleParkMessageAsNote}

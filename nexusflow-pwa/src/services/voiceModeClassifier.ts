@@ -25,16 +25,29 @@ const STANDALONE_QUICK_REGEX =
   /^(?:erledigt|abgehakt|stopp|fertig|pause|danke(?:,?\s*reicht)?)[.!]*$/i;
 
 const PREFIX_QUICK_TRIGGER_REGEX =
-  /\b(?:erinnere\s+mich(?:\s+an)?|notiere(?:\s+mir)?(?:\s+mal)?(?:\s+aufgabe)?|aufgabe|lösche|zeig\s+mir|hake\s+ab)\b/i;
+  /\b(?:erinnere\s+mich(?:\s+an)?|notiere(?:\s+mir)?(?:\s+mal)?(?:\s+aufgabe)?|aufgabe|lösche|entferne|streiche|leere|zeig\s+mir|hake\s+ab|packe|kaufe|bestelle|besorge)\b/i;
+
+const SINGLE_OBJECT_QUICK_TRIGGER_REGEX =
+  /\b(?:lösche|entferne|streiche|leere|hake\s+ab)\b/i;
 
 const CART_TARGET_QUICK_REGEX =
-  /\b(?:auf|in)\s+(?:den\s+)?einkauf(?:swagen)?\b/i;
+  /\b(?:auf|in|von|aus)\s+(?:den\s+|dem\s+|die\s+)?einkauf(?:swagen|sliste)?\b/i;
 
 function isCompleteQuickCommand(trimmed: string, words: string[]): boolean {
   if (words.length === 0 || words.length > 8) return false;
   if (TRAILING_INCOMPLETE_WORD_REGEX.test(trimmed)) return false;
 
   if (STANDALONE_QUICK_REGEX.test(trimmed)) return true;
+
+  const singleObjMatch = trimmed.match(SINGLE_OBJECT_QUICK_TRIGGER_REGEX);
+  if (singleObjMatch && singleObjMatch.index !== undefined) {
+    const afterSingle = trimmed
+      .slice(singleObjMatch.index + singleObjMatch[0].length)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (afterSingle.length >= 1) return true;
+  }
 
   const prefixMatch = trimmed.match(PREFIX_QUICK_TRIGGER_REGEX);
   if (prefixMatch && prefixMatch.index !== undefined) {
@@ -61,8 +74,8 @@ function isCompleteQuickCommand(trimmed: string, words: string[]): boolean {
 }
 
 /**
- * Klassifiziert laufende Spracheingaben heuristisch in Quick (2800 ms),
- * Dialog (3800 ms) oder Sammel-Modus (5500 ms), ohne sichtbare Modus-Buttons.
+ * Klassifiziert laufende Spracheingaben heuristisch in Quick (2000 ms),
+ * Dialog (3500 ms) oder Sammel-Modus (5500 ms), ohne sichtbare Modus-Buttons.
  */
 export function classifyLiveSpeechIntent(
   transcript: string,
@@ -124,7 +137,7 @@ export function classifyLiveSpeechIntent(
     };
   }
 
-  // 4) Quick-Befehl (2800 ms): kurzes, abgeschlossenes Aktionskommando mit Ziel/Objekt
+  // 4) Quick-Befehl (2000 ms): kurzes, abgeschlossenes Aktionskommando mit Ziel/Objekt
   if (isHardQuickCommand) {
     return {
       mode: 'quick',
@@ -132,7 +145,7 @@ export function classifyLiveSpeechIntent(
     };
   }
 
-  // 5) Sicherer Fallback: lieber 3800 ms als zu frühes Abschneiden
+  // 5) Sicherer Fallback: lieber 3500 ms als zu frühes Abschneiden
   return {
     mode: 'dialog',
     silenceTimeoutMs: SILENCE_DIALOG_MS

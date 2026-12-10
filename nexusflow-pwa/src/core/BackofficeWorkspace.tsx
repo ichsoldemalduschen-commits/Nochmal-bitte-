@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import {
   AiVoiceSettings,
   AmbientLightMode,
+  AppFeedbackEntry,
   AppStateSnapshot,
   BanditUserPreferences,
   DayBlockId,
@@ -86,6 +87,8 @@ interface BackofficeWorkspaceProps {
   onOpenByokOnboarding?: () => void;
   onSwitchToNeutralStarter?: () => void;
   onExportNeutralStarterJson?: () => void;
+  appFeedbackLog?: AppFeedbackEntry[];
+  onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -142,6 +145,8 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onOpenByokOnboarding,
   onSwitchToNeutralStarter,
   onExportNeutralStarterJson,
+  appFeedbackLog,
+  onUpdateAppFeedbackLog,
   onNotify
 }) => {
   const [openSection, setOpenSection] = useState<ZentraleSectionId | null>(
@@ -294,6 +299,8 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onOpenByokOnboarding={onOpenByokOnboarding}
         onSwitchToNeutralStarter={onSwitchToNeutralStarter}
         onExportNeutralStarterJson={onExportNeutralStarterJson}
+        appFeedbackLog={appFeedbackLog}
+        onUpdateAppFeedbackLog={onUpdateAppFeedbackLog}
         onNotify={onNotify}
       />
 
