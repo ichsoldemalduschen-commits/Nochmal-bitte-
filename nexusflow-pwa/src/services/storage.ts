@@ -4,6 +4,9 @@ import {
   AiLogEntry,
   AiVoiceSettings,
   AmbientLightMode,
+  AppFeedbackCategory,
+  AppFeedbackEntry,
+  AppFeedbackStatus,
   AppStateSnapshot,
   Attachment,
   BanditUserPreferences,
@@ -24,6 +27,7 @@ import {
   DayBlockId,
   ReminderRecurrence,
   KnowledgeKind,
+  ThinkingDepth,
   VoiceProvider,
   ScannedReceipt,
   ScannedReceiptItem,
@@ -70,7 +74,8 @@ export const STORAGE_KEYS = {
   VISION_CAPTURES: 'banditos_vision_captures_v1',
   OFFLINE_AUDIO_MEMOS: 'banditos_offline_audio_memos_v1',
   HACCP_LOGS: 'banditos_haccp_logs_v1',
-  SMART_HOME_SWITCHES: 'banditos_smart_home_switches_v1'
+  SMART_HOME_SWITCHES: 'banditos_smart_home_switches_v1',
+  APP_FEEDBACK_LOG: 'banditos_app_feedback_log_v1'
 } as const;
 
 // In-Memory-Cache für verzögerungsfreie synchrone UI-Abfragen
@@ -523,7 +528,8 @@ export async function migrateLocalStorageToIndexedDB(): Promise<void> {
     STORAGE_KEYS.VISION_CAPTURES,
     STORAGE_KEYS.OFFLINE_AUDIO_MEMOS,
     STORAGE_KEYS.HACCP_LOGS,
-    STORAGE_KEYS.SMART_HOME_SWITCHES
+    STORAGE_KEYS.SMART_HOME_SWITCHES,
+    STORAGE_KEYS.APP_FEEDBACK_LOG
   ];
 
   for (const key of keysToMigrate) {
@@ -972,6 +978,7 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   starterProfile: 'bandit',
   onboardingCompleted: true,
   byokStarterToolsEnabled: true,
+  defaultThinkingDepth: 'standard',
   quickCommands: [
     'Gib mir ein kurzes 3-Punkte-Briefing für dieses Projekt',
     'Welche Materialien fehlen noch im Einkaufswagen?',
@@ -990,6 +997,10 @@ export function normalizeUserPrefs(
     src.uiDensity === 'compact' || src.uiDensity === 'large' ? src.uiDensity : 'standard';
   const aiTone: BanditUserPreferences['aiTone'] =
     src.aiTone === 'short' || src.aiTone === 'coach' ? src.aiTone : 'partner';
+  const defaultThinkingDepth: ThinkingDepth =
+    src.defaultThinkingDepth === 'blitz' || src.defaultThinkingDepth === 'deep'
+      ? src.defaultThinkingDepth
+      : 'standard';
 
   return {
     ...DEFAULT_USER_PREFS,
@@ -1135,6 +1146,7 @@ export function normalizeUserPrefs(
       typeof src.byokStarterToolsEnabled === 'boolean'
         ? src.byokStarterToolsEnabled
         : DEFAULT_USER_PREFS.byokStarterToolsEnabled,
+    defaultThinkingDepth,
     quickCommands: Array.isArray(src.quickCommands)
       ? src.quickCommands
       : DEFAULT_USER_PREFS.quickCommands,
@@ -1578,6 +1590,83 @@ export function saveSmartHomeSwitches(items: SmartHomeSwitchItem[]): Promise<voi
   return p;
 }
 
+// ── App-Werkstatt & Bug-Log (Paket 1) ────────────────────────────────────────
+
+export function normalizeAppFeedbackLog(raw: unknown): AppFeedbackEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const validCategories: AppFeedbackCategory[] = ['bug', 'idea', 'ux'];
+  return raw
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry: any, idx: number): AppFeedbackEntry => {
+      const category: AppFeedbackCategory = validCategories.includes(entry.category)
+        ? entry.category
+        : 'bug';
+      const status: AppFeedbackStatus = entry.status === 'done' ? 'done' : 'open';
+      return {
+        id: String(entry.id || `fb-${Date.now()}-${idx}`),
+        createdAt:
+          typeof entry.createdAt === 'string' && entry.createdAt.trim()
+            ? entry.createdAt
+            : formatNow(),
+        category,
+        title: String(entry.title || 'App-Hinweis').trim() || 'App-Hinweis',
+        details: String(entry.details || '').trim(),
+        screen: String(entry.screen || 'Unbekannt').trim() || 'Unbekannt',
+        projectName: String(entry.projectName || 'Allgemein').trim() || 'Allgemein',
+        buildCommit: String(entry.buildCommit || 'local').trim() || 'local',
+        status
+      };
+    });
+}
+
+export function loadAppFeedbackLog(): AppFeedbackEntry[] {
+  const raw = getIdbItemSync<AppFeedbackEntry[]>(STORAGE_KEYS.APP_FEEDBACK_LOG, []);
+  return normalizeAppFeedbackLog(raw);
+}
+
+export async function loadAppFeedbackLogAsync(): Promise<AppFeedbackEntry[]> {
+  const raw = await loadIdbItem<AppFeedbackEntry[]>(STORAGE_KEYS.APP_FEEDBACK_LOG, []);
+  return normalizeAppFeedbackLog(raw);
+}
+
+export function saveAppFeedbackLog(entries: AppFeedbackEntry[]): Promise<void> {
+  const normalized = normalizeAppFeedbackLog(entries);
+  const p = saveIdbItem(STORAGE_KEYS.APP_FEEDBACK_LOG, normalized);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('banditos:app-feedback-updated', { detail: normalized })
+    );
+  }
+  return p;
+}
+
+export function formatAppFeedbackReportMarkdown(entries: AppFeedbackEntry[]): string {
+  const openEntries = normalizeAppFeedbackLog(entries).filter((e) => e.status === 'open');
+  if (openEntries.length === 0) {
+    return '# App-Werkstatt & Bug-Report\n\nKeine offenen Einträge vorhanden.';
+  }
+  const catLabel: Record<AppFeedbackCategory, string> = {
+    bug: 'BUG',
+    idea: 'IDEE',
+    ux: 'UX'
+  };
+  const lines = [
+    `# App-Werkstatt & Bug-Report (${openEntries.length} offen)`,
+    ''
+  ];
+  for (const item of openEntries) {
+    lines.push(`## [${catLabel[item.category]}] ${item.title}`);
+    lines.push(
+      `- **Screen:** \`${item.screen}\` | **Projekt:** ${item.projectName} | **Commit:** \`${item.buildCommit}\` | **Erfasst:** ${item.createdAt}`
+    );
+    if (item.details && item.details !== item.title) {
+      lines.push(`- **Details:** ${item.details}`);
+    }
+    lines.push('');
+  }
+  return lines.join('\n').trim();
+}
+
 // ── Pizza-Katalog & POS-Slots (Paket 3) ─────────────────────────────────────
 
 export const PIZZA_CATALOG_KEY = 'banditos_pizza_catalog_v1';
@@ -1731,6 +1820,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     offlineAudioMemos,
     haccpLogs,
     smartHomeSwitches,
+    appFeedbackLog,
     pizzaCatalog,
     posSlots,
     doughCalcDefaults,
@@ -1754,6 +1844,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     loadIdbItem<OfflineAudioMemo[]>(STORAGE_KEYS.OFFLINE_AUDIO_MEMOS, []),
     loadIdbItem<HaccpLogEntry[]>(STORAGE_KEYS.HACCP_LOGS, []),
     loadIdbItem<SmartHomeSwitchItem[]>(STORAGE_KEYS.SMART_HOME_SWITCHES, []),
+    loadAppFeedbackLogAsync(),
     loadIdbItem<PizzaCatalogItem[]>(PIZZA_CATALOG_KEY, DEFAULT_PIZZA_CATALOG),
     loadIdbItem<PosPizzaSlot[]>(POS_SLOTS_KEY, []),
     loadIdbItem<DoughCalcDefaults>(DOUGH_CALC_DEFAULTS_KEY, DEFAULT_DOUGH_CALC_DEFAULTS),
@@ -1796,6 +1887,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     offlineAudioMemos: normalizeOfflineAudioMemos(offlineAudioMemos),
     haccpLogs: normalizeHaccpLogs(haccpLogs),
     smartHomeSwitches: normalizeSmartHomeSwitches(smartHomeSwitches),
+    appFeedbackLog: normalizeAppFeedbackLog(appFeedbackLog),
     pizzaCatalog,
     posSlots,
     doughCalcDefaults,
@@ -1842,6 +1934,7 @@ export function buildNeutralStarterBackupV2(): FullBackupV2 {
     offlineAudioMemos: [],
     haccpLogs: [],
     smartHomeSwitches: [],
+    appFeedbackLog: [],
     pizzaCatalog: [],
     posSlots: [],
     doughCalcDefaults: { ...DEFAULT_DOUGH_CALC_DEFAULTS }
@@ -1932,6 +2025,9 @@ export async function importFullBackupV2(
     }
     if (Array.isArray(raw.smartHomeSwitches)) {
       saves.push(saveSmartHomeSwitches(raw.smartHomeSwitches));
+    }
+    if (Array.isArray(raw.appFeedbackLog)) {
+      saves.push(saveAppFeedbackLog(raw.appFeedbackLog));
     }
     if (Array.isArray(raw.auditWatchlist)) {
       saves.push(saveIdbItem(STORAGE_KEYS.AUDIT_WATCHLIST, raw.auditWatchlist));

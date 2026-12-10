@@ -6,6 +6,7 @@ import {
   BanditUserPreferences,
   OfflineAudioMemo,
   Project,
+  ThinkingDepth,
   VoiceInteractionMode
 } from '../../types';
 import {
@@ -13,7 +14,6 @@ import {
   enforceMaxSixWords,
   getPreferredModelMode,
   getTtsEnabled,
-  resolveEffectiveAiMode,
   setTtsEnabled,
   speakText,
   stopAllSpeech,
@@ -36,6 +36,7 @@ import {
   saveOfflineAudioMemos
 } from '../../services/storage';
 import {
+  API_TIMEOUT_BLITZ_MS,
   API_TIMEOUT_EXTENDED_MS,
   API_TIMEOUT_FLASH_MS,
   API_TIMEOUT_PRO_MS,
@@ -89,6 +90,8 @@ export interface VoiceModalProps {
   projects?: Project[];
   aiVoiceSettings?: AiVoiceSettings;
   onUpdateAiVoiceSettings?: (patch: Partial<AiVoiceSettings>) => void;
+  defaultThinkingDepth?: ThinkingDepth;
+  onUpdateThinkingDepth?: (depth: ThinkingDepth) => void;
   themeColors?: {
     primary: string;
     highlight: string;
@@ -108,6 +111,7 @@ export interface VoiceModalProps {
       hintMode?: VoiceInteractionMode;
       previousMode?: VoiceInteractionMode | null;
       overrideAiMode?: 'flash' | 'research';
+      thinkingDepth?: ThinkingDepth;
     }
   ) => Promise<{
     replyText: string;
@@ -146,6 +150,7 @@ export interface VoiceModalProps {
   onSaveChatAsKnowledge?: (title: string, content: string) => void;
   onJumpToAction?: (act: AiExecutedAction) => void;
   onUndoAiAction?: (logId: string, actionId: string) => void;
+  onConfirmAiAction?: (logId: string, actionId: string) => void;
   onMoveAiAction?: (logId: string, actionId: string, newProjectId: string) => void;
   onListeningChange?: (listening: boolean) => void;
   onProcessingChange?: (processing: boolean) => void;
@@ -263,6 +268,8 @@ export interface UseVoiceSessionReturn {
   showStage1TextInput: boolean;
   ttsActive: boolean;
   aiMode: 'flash' | 'research';
+  thinkingDepth: ThinkingDepth;
+  listenLockEnabled: boolean;
   upscaleNotice: string | null;
   prefs: BanditUserPreferences;
   messageToolsEnabled: boolean;
@@ -287,16 +294,21 @@ export interface UseVoiceSessionReturn {
   // Aktionen & Handler
   updateStage: (newStage: 1 | 2 | 0) => void;
   handleManualMicToggle: () => void;
+  handleStage1HexAction: () => void;
   handleToggleStage1TextInput: () => void;
   handleTranscriptChange: (value: string) => void;
   handleSubmitTranscript: (overrideText?: string) => void;
   handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   clearAttachment: () => void;
   handleToggleAiMode: () => void;
+  handleCycleThinkingDepth: () => void;
+  handleSelectThinkingDepth: (depth: ThinkingDepth) => void;
+  handleToggleListenLock: () => void;
   handleToggleTts: () => void;
   handleClearMessages: () => void;
   handleSaveOfflineMemos: (next: OfflineAudioMemo[]) => void;
   handleUndoAction: (messageId: string, logId: string, actionId: string) => void;
+  handleConfirmAction: (messageId: string, logId: string, actionId: string) => void;
   handleRetryMessage: (msg: ConversationMessage) => void;
   handleParkMessageAsNote: (msg: ConversationMessage) => void;
   handleSaveMessageAsInfo: (msg: ConversationMessage) => void;
@@ -334,6 +346,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     projects = [],
     aiVoiceSettings,
     onUpdateAiVoiceSettings,
+    defaultThinkingDepth,
+    onUpdateThinkingDepth,
     themeColors,
     onClose,
     onStageChange,
@@ -341,6 +355,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     onSaveAnswerToInfos,
     onSaveChatAsKnowledge,
     onUndoAiAction,
+    onConfirmAiAction,
     onListeningChange,
     onProcessingChange,
     onSpeakingChange
@@ -391,6 +406,27 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   };
 
   const prefs = loadUserPrefs();
+
+  const initialDepth: ThinkingDepth =
+    defaultThinkingDepth || prefs.defaultThinkingDepth || 'standard';
+  const [thinkingDepth, setThinkingDepth] = useState<ThinkingDepth>(initialDepth);
+  const thinkingDepthRef = useRef<ThinkingDepth>(initialDepth);
+  const prevPropDepthRef = useRef<ThinkingDepth | undefined>(defaultThinkingDepth);
+
+  useEffect(() => {
+    if (defaultThinkingDepth && defaultThinkingDepth !== prevPropDepthRef.current) {
+      prevPropDepthRef.current = defaultThinkingDepth;
+      thinkingDepthRef.current = defaultThinkingDepth;
+      setThinkingDepth(defaultThinkingDepth);
+    }
+  }, [defaultThinkingDepth]);
+
+  const [listenLockEnabled, setListenLockEnabled] = useState(false);
+  const listenLockRef = useRef(false);
+  const setListenLock = (enabled: boolean) => {
+    listenLockRef.current = enabled;
+    setListenLockEnabled(enabled);
+  };
 
   const resolvedProjectId =
     (activeProjectId &&
@@ -544,6 +580,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       sessionActiveRef.current = false;
       accumulatedPrefixRef.current = '';
       isTypingPausedRef.current = false;
+      setListenLock(false);
       clearVoiceTimers();
       cancelPendingRequest();
       stopAllSpeech();
@@ -751,6 +788,32 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         }
 
         const currentCleanText = transcriptRef.current.trim();
+
+        // Im aktiven Zuhör-Lock (Dauer-Ohr): Android-onend startet sauber nach & erhält accumulatedPrefixRef
+        if (listenLockRef.current && openRef.current && !isTypingPausedRef.current) {
+          preserveCurrentTranscriptPrefix();
+          sessionActiveRef.current = true;
+          setPhase('COOLDOWN');
+          if (retryTimerRef.current !== null) {
+            window.clearTimeout(retryTimerRef.current);
+          }
+          retryTimerRef.current = window.setTimeout(() => {
+            retryTimerRef.current = null;
+            if (
+              openRef.current &&
+              listenLockRef.current &&
+              sessionActiveRef.current &&
+              !micLockedRef.current &&
+              voicePhaseRef.current !== 'PROCESSING' &&
+              voicePhaseRef.current !== 'SPEAKING' &&
+              !isTypingPausedRef.current
+            ) {
+              startMicrophoneImmediately({ bypassDebounce: true });
+            }
+          }, ABORT_RETRY_DELAY_MS);
+          return;
+        }
+
         if (currentCleanText.length > 0 && (voicePhaseRef.current === 'LISTENING' || sessionActiveRef.current)) {
           sessionActiveRef.current = true;
           const isIncompleteCollect =
@@ -958,6 +1021,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       }
     } else {
       setShareIntakeNotice(null);
+      setListenLock(false);
       sessionActiveRef.current = false;
       lastDetectedModeRef.current = null;
       accumulatedPrefixRef.current = '';
@@ -977,6 +1041,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       sessionActiveRef.current = false;
       accumulatedPrefixRef.current = '';
       isTypingPausedRef.current = false;
+      setListenLock(false);
       clearVoiceTimers();
       cancelPendingRequest();
       stopMicrophone();
@@ -999,7 +1064,11 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     if (!open || !isListening || isProcessing) return;
 
     const interval = window.setInterval(() => {
-      if (isTypingPausedRef.current) return;
+      if (isTypingPausedRef.current || listenLockRef.current) {
+        lastSpeechTimestampRef.current = Date.now();
+        setRemainingMs(silenceLimitRef.current || SILENCE_DIALOG_MS);
+        return;
+      }
       const currentText = transcriptRef.current.trim();
       const activeLimit = silenceLimitRef.current || SILENCE_DIALOG_MS;
       if (!currentText) {
@@ -1136,7 +1205,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   const triggerProcess = async (
     textToProcess: string,
     overrideAttachment?: Attachment | null,
-    overrideAiMode?: 'flash' | 'research'
+    overrideAiMode?: 'flash' | 'research',
+    overrideThinkingDepth?: ThinkingDepth
   ) => {
     const clean = textToProcess.trim();
     if (!clean || voicePhaseRef.current === 'PROCESSING' || isSendingRef.current) return;
@@ -1144,6 +1214,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     autoSendTriggeredRef.current = true;
 
     clearVoiceTimers();
+    setListenLock(false);
     accumulatedPrefixRef.current = '';
     isTypingPausedRef.current = false;
     micLockedRef.current = true;
@@ -1169,18 +1240,18 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     activeRequestControllerRef.current = controller;
     let settled = false;
 
+    const effectiveDepth: ThinkingDepth =
+      overrideThinkingDepth ||
+      (overrideAiMode === 'research' ? 'deep' : undefined) ||
+      thinkingDepthRef.current;
     const currentSettings = settingsRef.current;
-    const effectiveModeForRequest = overrideAiMode || currentSettings.activeAiMode;
-    const requestSettings: AiVoiceSettings = overrideAiMode
-      ? { ...currentSettings, activeAiMode: overrideAiMode }
-      : currentSettings;
+    const effectiveModeForRequest: 'flash' | 'research' =
+      overrideAiMode || (effectiveDepth === 'deep' ? 'research' : 'flash');
+    const requestSettings: AiVoiceSettings = {
+      ...currentSettings,
+      activeAiMode: effectiveModeForRequest
+    };
     const currentAtt = overrideAttachment !== undefined ? overrideAttachment : attachmentRef.current;
-    const { effectiveMode: resolvedTimeoutMode } = resolveEffectiveAiMode(
-      clean,
-      currentAtt,
-      effectiveModeForRequest,
-      requestSettings
-    );
     const hasPhotoAttachment = Boolean(
       currentAtt && (currentAtt.type === 'image' || currentAtt.dataUrl?.startsWith('data:image/'))
     );
@@ -1193,11 +1264,13 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     const requestHintMode = hintClassification.mode;
     const requestPrevMode = lastDetectedModeRef.current;
     const requestTimeoutMs =
-      resolvedTimeoutMode === 'research' || hasPhotoAttachment
+      effectiveDepth === 'deep' || hasPhotoAttachment
         ? API_TIMEOUT_PRO_MS
-        : wordCount > 30 || requestHintMode === 'collect' || requestHintMode === 'dialog'
-          ? Math.max(API_TIMEOUT_FLASH_MS, API_TIMEOUT_EXTENDED_MS)
-          : API_TIMEOUT_FLASH_MS;
+        : effectiveDepth === 'blitz'
+          ? API_TIMEOUT_BLITZ_MS
+          : wordCount > 30 || requestHintMode === 'collect' || requestHintMode === 'dialog'
+            ? API_TIMEOUT_EXTENDED_MS
+            : API_TIMEOUT_FLASH_MS;
     const timeoutSeconds = Math.round(requestTimeoutMs / 1000);
 
     triggerHapticFeedback([12, 30, 12]);
@@ -1270,14 +1343,17 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       }
 
       isSendingRef.current = false;
-      void speakAssistantReply(
-        result.spokenText,
-        result.needsClarification,
-        requestId,
-        clean,
-        resolvedMode,
-        isErr ? false : result.expectFollowUp
-      );
+      // Text-Quittung sofort anzeigen & Azure-Gisela parallel non-blocking nach Rendern starten
+      window.setTimeout(() => {
+        void speakAssistantReply(
+          result.spokenText,
+          result.needsClarification,
+          requestId,
+          clean,
+          resolvedMode,
+          isErr ? false : result.expectFollowUp
+        );
+      }, 0);
     };
 
     activeTimeoutRef.current = window.setTimeout(() => {
@@ -1316,7 +1392,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
           settings: requestSettings,
           hintMode: requestHintMode,
           previousMode: requestPrevMode,
-          overrideAiMode
+          overrideAiMode,
+          thinkingDepth: effectiveDepth
         }
       );
       if (settled || requestId !== activeRequestIdRef.current) return;
@@ -1424,7 +1501,12 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     if (!clean || voicePhaseRef.current === 'PROCESSING' || isSendingRef.current) return;
     unlockAudioPlayback();
     autoSendTriggeredRef.current = true;
-    void triggerProcess(clean, options?.attachment ?? null, options?.mode);
+    void triggerProcess(
+      clean,
+      options?.attachment ?? null,
+      options?.mode,
+      options?.mode === 'research' ? 'deep' : undefined
+    );
   };
 
   const loadPromptIntoComposer = (promptText: string) => {
@@ -1478,24 +1560,86 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     void speakText(text, undefined, undefined, settingsRef.current);
   };
 
-  const handleToggleAiMode = () => {
-    const current = settingsRef.current;
-    const next: 'flash' | 'research' = current.activeAiMode === 'flash' ? 'research' : 'flash';
-    const nextPreferred =
-      next === 'research'
-        ? current.preferredModelMode === 'ALWAYS_FLASH'
-          ? 'SMART_PRO'
-          : current.preferredModelMode
-        : current.preferredModelMode === 'ALWAYS_PRO'
-          ? 'SMART_PRO'
-          : current.preferredModelMode;
+  const handleSelectThinkingDepth = (next: ThinkingDepth) => {
+    thinkingDepthRef.current = next;
+    prevPropDepthRef.current = next;
+    setThinkingDepth(next);
+    const mappedMode: 'flash' | 'research' = next === 'deep' ? 'research' : 'flash';
     if (onUpdateAiVoiceSettings) {
-      onUpdateAiVoiceSettings({ activeAiMode: next, preferredModelMode: nextPreferred });
+      onUpdateAiVoiceSettings({ activeAiMode: mappedMode });
     } else {
-      setLocalAiMode(next);
-      saveActiveAiMode(next);
+      setLocalAiMode(mappedMode);
+      saveActiveAiMode(mappedMode);
     }
+    onUpdateThinkingDepth?.(next);
     triggerHapticFeedback(12);
+  };
+
+  const handleCycleThinkingDepth = () => {
+    const order: ThinkingDepth[] = ['blitz', 'standard', 'deep'];
+    const current = thinkingDepthRef.current;
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    handleSelectThinkingDepth(next);
+  };
+
+  const handleToggleAiMode = () => {
+    handleCycleThinkingDepth();
+  };
+
+  const handleToggleListenLock = () => {
+    const next = !listenLockRef.current;
+    setListenLock(next);
+    triggerHapticFeedback(14);
+
+    if (next) {
+      if (androidGraceTimerRef.current !== null) {
+        window.clearTimeout(androidGraceTimerRef.current);
+        androidGraceTimerRef.current = null;
+      }
+      autoSendTriggeredRef.current = false;
+      isTypingPausedRef.current = false;
+      if (
+        voicePhaseRef.current === 'IDLE' &&
+        ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)
+      ) {
+        unlockAudioPlayback();
+        sessionActiveRef.current = true;
+        micLockedRef.current = false;
+        if (transcriptRef.current.trim()) {
+          accumulatedPrefixRef.current = transcriptRef.current.trim();
+        }
+        startMicrophoneImmediately({ bypassDebounce: true });
+      }
+    } else {
+      lastSpeechTimestampRef.current = Date.now();
+      setRemainingMs(silenceLimitRef.current || SILENCE_DIALOG_MS);
+      if (voicePhaseRef.current === 'LISTENING' && !transcriptRef.current.trim()) {
+        sessionActiveRef.current = false;
+        clearVoiceTimers();
+        stopMicrophone();
+        setPhase('IDLE');
+      }
+    }
+  };
+
+  const handleStage1HexAction = () => {
+    unlockAudioPlayback();
+    if (voicePhaseRef.current === 'PROCESSING') return;
+    if (voicePhaseRef.current === 'SPEAKING') {
+      handleBargeIn();
+      return;
+    }
+    const cleanText = transcriptRef.current.trim();
+    if (cleanText) {
+      autoSendTriggeredRef.current = true;
+      void triggerProcess(cleanText);
+      return;
+    }
+    if (attachmentRef.current) {
+      handleSubmitTranscript();
+      return;
+    }
+    handleManualMicToggle();
   };
 
   const handleToggleTts = () => {
@@ -1534,6 +1678,23 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
               ...m,
               actions: m.actions?.map((a) =>
                 a.actionId === actionId ? { ...a, undone: true } : a
+              )
+            }
+      )
+    );
+  };
+
+  const handleConfirmAction = (messageId: string, logId: string, actionId: string) => {
+    if (!onConfirmAiAction) return;
+    onConfirmAiAction(logId, actionId);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id !== messageId
+          ? m
+          : {
+              ...m,
+              actions: m.actions?.map((a) =>
+                a.actionId === actionId ? { ...a, confirmationPending: false } : a
               )
             }
       )
@@ -1625,6 +1786,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     showStage1TextInput,
     ttsActive,
     aiMode,
+    thinkingDepth,
+    listenLockEnabled,
     upscaleNotice,
     prefs,
     messageToolsEnabled,
@@ -1643,16 +1806,21 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     scrollEndRef,
     updateStage,
     handleManualMicToggle,
+    handleStage1HexAction,
     handleToggleStage1TextInput,
     handleTranscriptChange,
     handleSubmitTranscript,
     handleFileUpload,
     clearAttachment,
     handleToggleAiMode,
+    handleCycleThinkingDepth,
+    handleSelectThinkingDepth,
+    handleToggleListenLock,
     handleToggleTts,
     handleClearMessages,
     handleSaveOfflineMemos,
     handleUndoAction,
+    handleConfirmAction,
     handleRetryMessage,
     handleParkMessageAsNote,
     handleSaveMessageAsInfo,

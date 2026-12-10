@@ -5,6 +5,7 @@ import {
   AiLogEntry,
   AiVoiceSettings,
   AmbientLightMode,
+  AppFeedbackEntry,
   AppStateSnapshot,
   Attachment,
   BanditUserPreferences,
@@ -23,6 +24,7 @@ import {
   SubTaskItem,
   TaskItem,
   THEME,
+  ThinkingDepth,
   VoiceInteractionMode
 } from './types';
 import { BRAND_CONFIG, NEUTRAL_BRAND_META, getActiveBrandMeta } from './config/brandConfig';
@@ -67,6 +69,9 @@ import {
   loadSmartHomeSwitches,
   loadSmartHomeSwitchesAsync,
   saveSmartHomeSwitches,
+  loadAppFeedbackLog,
+  loadAppFeedbackLogAsync,
+  saveAppFeedbackLog,
   STORAGE_KEYS
 } from './services/storage';
 import {
@@ -114,6 +119,150 @@ interface PhotoMeasurePin {
 }
 
 const PHOTO_PINS_STORAGE_KEY = STORAGE_KEYS.PHOTO_PINS;
+
+function normalizeMatchText(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-zäöüß0-9\s]/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const MATCH_STOP_WORDS = new Set([
+  'der',
+  'die',
+  'das',
+  'ein',
+  'eine',
+  'einen',
+  'und',
+  'oder',
+  'für',
+  'mit',
+  'von',
+  'aus',
+  'auf',
+  'in',
+  'im',
+  'dem',
+  'den',
+  'bitte',
+  'mal',
+  'noch',
+  'lösche',
+  'entferne',
+  'streiche',
+  'hake',
+  'ab',
+  'aufgabe',
+  'task',
+  'einkauf',
+  'einkaufswagen',
+  'einkaufsliste',
+  'artikel',
+  'gelöscht',
+  'abgehakt',
+  'verschiebe'
+]);
+
+function findBestItemMatch<T extends { id: string; title: string }>(
+  projects: Project[],
+  selectList: (p: Project) => T[],
+  preferredProjectId: string,
+  targetItemId?: string,
+  queryTitle?: string
+):
+  | { status: 'matched'; project: Project; item: T; index: number }
+  | { status: 'ambiguous'; candidates: Array<{ project: Project; item: T }> }
+  | { status: 'none' } {
+  const activeProjects = projects.filter((p) => !p.archived);
+  const orderedProjects = [
+    ...activeProjects.filter((p) => p.id === preferredProjectId),
+    ...activeProjects.filter((p) => p.id !== preferredProjectId)
+  ];
+
+  // 1. Exakter ID-Treffer hat höchste Priorität
+  if (targetItemId) {
+    for (const proj of orderedProjects) {
+      const list = selectList(proj);
+      const idx = list.findIndex((it) => it.id === targetItemId);
+      if (idx !== -1) {
+        return { status: 'matched', project: proj, item: list[idx], index: idx };
+      }
+    }
+  }
+
+  const cleanQuery = normalizeMatchText(queryTitle || '');
+  if (!cleanQuery) return { status: 'none' };
+
+  const queryTokens = cleanQuery
+    .split(' ')
+    .filter((tok) => tok.length >= 2 && !MATCH_STOP_WORDS.has(tok));
+  const cleanedCoreQuery = queryTokens.join(' ') || cleanQuery;
+
+  interface ScoredCandidate {
+    project: Project;
+    item: T;
+    index: number;
+    score: number;
+    isPreferredProject: boolean;
+  }
+
+  const candidates: ScoredCandidate[] = [];
+  for (const proj of orderedProjects) {
+    const list = selectList(proj);
+    const isPref = proj.id === preferredProjectId;
+    list.forEach((item, index) => {
+      const normTitle = normalizeMatchText(item.title);
+      if (!normTitle) return;
+      let score = 0;
+      if (normTitle === cleanQuery || normTitle === cleanedCoreQuery) {
+        score = 100;
+      } else if (cleanedCoreQuery.length >= 3 && normTitle.includes(cleanedCoreQuery)) {
+        score = 80;
+      } else if (normTitle.length >= 3 && cleanedCoreQuery.includes(normTitle)) {
+        score = 72;
+      } else if (queryTokens.length > 0) {
+        const titleTokens = normTitle.split(' ').filter((t) => t.length >= 2);
+        const hits = queryTokens.filter((qt) =>
+          titleTokens.some((tt) => tt === qt || tt.includes(qt) || qt.includes(tt))
+        );
+        if (hits.length > 0) {
+          score = Math.round((hits.length / Math.max(queryTokens.length, titleTokens.length)) * 65);
+          if (hits.length === queryTokens.length) score = Math.max(score, 62);
+        }
+      }
+      if (score >= 30) {
+        candidates.push({ project: proj, item, index, score, isPreferredProject: isPref });
+      }
+    });
+  }
+
+  if (candidates.length === 0) return { status: 'none' };
+
+  candidates.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.isPreferredProject !== b.isPreferredProject) return a.isPreferredProject ? -1 : 1;
+    return 0;
+  });
+
+  const best = candidates[0];
+  const closeCompetitors = candidates.filter(
+    (c, idx) =>
+      idx > 0 &&
+      c.score >= best.score - 5 &&
+      (c.isPreferredProject === best.isPreferredProject || best.score < 85)
+  );
+
+  if (closeCompetitors.length > 0 && best.score < 95) {
+    return {
+      status: 'ambiguous',
+      candidates: [best, ...closeCompetitors].map((c) => ({ project: c.project, item: c.item }))
+    };
+  }
+
+  return { status: 'matched', project: best.project, item: best.item, index: best.index };
+}
 
 function isCoverScreenEnvironment(): boolean {
   if (typeof window === 'undefined') return false;
@@ -178,6 +327,17 @@ export default function App() {
   const [smartHomeSwitches, setSmartHomeSwitches] = useState<SmartHomeSwitchItem[]>(
     loadSmartHomeSwitches
   );
+  const [appFeedbackLog, setAppFeedbackLog] = useState<AppFeedbackEntry[]>(loadAppFeedbackLog);
+  const stateRef = useRef<AppStateSnapshot>(state);
+  stateRef.current = state;
+  const appFeedbackLogRef = useRef<AppFeedbackEntry[]>(appFeedbackLog);
+  appFeedbackLogRef.current = appFeedbackLog;
+  const actionUndoRegistryRef = useRef<Map<string, () => void>>(new Map());
+  const pendingBulkClearRef = useRef<{
+    projectId?: string;
+    count: number;
+    createdAt: number;
+  } | null>(null);
   const [forceSingleViewSeq, setForceSingleViewSeq] = useState(0);
   const skipNextAutoSyncRef = useRef<boolean>(true);
   const autoSyncTimerRef = useRef<number | null>(null);
@@ -467,7 +627,8 @@ export default function App() {
         loadedProposals,
         loadedDismissedIds,
         loadedAudioMemos,
-        loadedSmartSwitches
+        loadedSmartSwitches,
+        loadedFeedbackLog
       ] = await Promise.all([
         loadIdbItem<Record<string, PhotoMeasurePin[]>>(STORAGE_KEYS.PHOTO_PINS, {}),
         loadUserPrefsAsync(),
@@ -475,6 +636,7 @@ export default function App() {
         loadDismissedThinkerIdsAsync(),
         loadOfflineAudioMemosAsync(),
         loadSmartHomeSwitchesAsync(),
+        loadAppFeedbackLogAsync(),
         loadIdbItem(STORAGE_KEYS.CLOUD_SYNC, DEFAULT_CLOUD_CONFIG),
         loadIdbItem(STORAGE_KEYS.AUDIT_SETTINGS, { weeklyAutoAuditEnabled: true, lastRunIso: null }),
         loadIdbItem(STORAGE_KEYS.BLUEPRINTS, [])
@@ -503,6 +665,7 @@ export default function App() {
         setDismissedThinkerIds(loadedDismissedIds);
         setOfflineAudioMemos(loadedAudioMemos);
         setSmartHomeSwitches(loadedSmartSwitches);
+        setAppFeedbackLog(loadedFeedbackLog);
       }
 
       // 2. Load persisted app state & unified AI/Voice settings
@@ -597,13 +760,21 @@ export default function App() {
         setOfflineAudioMemos(detail);
       }
     };
+    const onFeedbackUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (Array.isArray(detail)) {
+        setAppFeedbackLog(detail);
+      }
+    };
     window.addEventListener('banditos:foreman-proposals-updated', onProposalsUpdated);
     window.addEventListener('banditos:dismissed-thinker-updated', onDismissedUpdated);
     window.addEventListener('banditos:offline-audio-memos-updated', onOfflineAudioUpdated);
+    window.addEventListener('banditos:app-feedback-updated', onFeedbackUpdated);
     return () => {
       window.removeEventListener('banditos:foreman-proposals-updated', onProposalsUpdated);
       window.removeEventListener('banditos:dismissed-thinker-updated', onDismissedUpdated);
       window.removeEventListener('banditos:offline-audio-memos-updated', onOfflineAudioUpdated);
+      window.removeEventListener('banditos:app-feedback-updated', onFeedbackUpdated);
     };
   }, []);
 
@@ -1817,8 +1988,9 @@ export default function App() {
     attachment: Attachment | null,
     autoUpscaledToPro?: boolean
   ) => {
+    const currentSnapshot = stateRef.current;
     const defaultProjId =
-      state.projects.find((p) => !p.archived)?.id || activeBrandMeta.defaultProjectId;
+      currentSnapshot.projects.find((p) => !p.archived)?.id || activeBrandMeta.defaultProjectId;
     const timestamp = formatNow();
     const nowIso = new Date().toISOString();
     const executedActions: AiExecutedAction[] = [];
@@ -1828,219 +2000,842 @@ export default function App() {
       inspectAndQueueCriticalTopic(
         rawText,
         firstTargetProjectId,
-        activeProject?.name || state.projects[0]?.name || activeBrandMeta.defaultProjectName,
-        state.projects
+        activeProject?.name ||
+          currentSnapshot.projects[0]?.name ||
+          activeBrandMeta.defaultProjectName,
+        currentSnapshot.projects
       );
     }
     let firstTab: ProjectTabId = activeProjectTab;
+    let shouldSwitchProjectView = false;
+    let overrideReplyText: string | undefined;
+    let overrideSpokenText: string | undefined;
+    let overrideNeedsClarification = Boolean(plan.needsClarification);
+    let overrideExpectFollowUp = plan.expectFollowUp;
+
+    const currentScreenLabel = flip7CoverMode
+      ? 'Cover-Display'
+      : isBackoffice
+        ? 'Zentrale'
+        : floatingCartOpen
+          ? 'Einkauf (Schwebend)'
+          : singleFocusOpen
+            ? '1-Fokus'
+            : deepResearchModalOpen
+              ? 'Deep Research / Scanner'
+              : `Front: ${activeProjectTab}`;
+    const buildCommitStr =
+      typeof __BUILD_COMMIT__ !== 'undefined' ? __BUILD_COMMIT__ : 'local';
 
     if (plan.actions && plan.actions.length > 0) {
-      setState((prev) => {
-        const nextProjects = prev.projects.map((p) => ({
-          ...p,
-          tasks: [...p.tasks],
-          knowledge: [...(p.knowledge || [])],
-          cart: [...p.cart]
-        }));
+      const nextProjects = currentSnapshot.projects.map((p) => ({
+        ...p,
+        tasks: [...p.tasks],
+        knowledge: [...(p.knowledge || [])],
+        cart: [...p.cart]
+      }));
 
-        plan.actions.forEach((act, idx) => {
-          const target =
-            nextProjects.find((p) => p.id === act.targetProjectId) ||
-            nextProjects.find((p) => p.id === (activeProject?.id || defaultProjId)) ||
-            nextProjects[0];
+      let didMutateProjects = false;
+      let latestUndoToast: { message: string; undo: () => void } | null = null;
 
-          if (!target) return;
-          if (idx === 0) firstTargetProjectId = target.id;
+      plan.actions.forEach((act, idx) => {
+        const target =
+          nextProjects.find((p) => p.id === act.targetProjectId) ||
+          nextProjects.find((p) => p.id === (activeProject?.id || defaultProjId)) ||
+          nextProjects[0];
 
-          const itemId = `ai-${Date.now()}-${idx}`;
-          const safeTitle = enforceMaxSixWords(act.shortCheckableTitle, 'Neuer Eintrag');
-          const safeNote = enforceMaxSixWords(
-            act.changeFooterNote || 'Durch KI zugeordnet',
-            'Durch KI zugeordnet'
+        if (!target) return;
+
+        const itemId = `ai-${Date.now()}-${idx}`;
+        const actionId = `act-${itemId}`;
+        const registryKey = `${logId}:${actionId}`;
+        const actionType = String(act.actionType || 'ADD_TASK').trim().toUpperCase();
+        const safeTitle = enforceMaxSixWords(act.shortCheckableTitle, 'Neuer Eintrag');
+        const safeNote = enforceMaxSixWords(
+          act.changeFooterNote || 'Durch KI zugeordnet',
+          'Durch KI zugeordnet'
+        );
+
+        if (actionType === 'LOG_APP_FEEDBACK') {
+          const feedbackEntry: AppFeedbackEntry = {
+            id: `fb-${Date.now()}-${idx}`,
+            createdAt: timestamp,
+            category:
+              act.feedbackCategory === 'idea' || act.feedbackCategory === 'ux'
+                ? act.feedbackCategory
+                : 'bug',
+            title: safeTitle,
+            details: act.detailedExplanation || rawText,
+            screen: currentScreenLabel,
+            projectName: activeProject?.name || target.name,
+            buildCommit: buildCommitStr,
+            status: 'open'
+          };
+          const nextFeedback = [feedbackEntry, ...appFeedbackLogRef.current];
+          appFeedbackLogRef.current = nextFeedback;
+          setAppFeedbackLog(nextFeedback);
+          void saveAppFeedbackLog(nextFeedback);
+
+          const undoFn = () => {
+            const reverted = appFeedbackLogRef.current.filter((e) => e.id !== feedbackEntry.id);
+            appFeedbackLogRef.current = reverted;
+            setAppFeedbackLog(reverted);
+            void saveAppFeedbackLog(reverted);
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `App-Feedback „${feedbackEntry.title}“ notiert`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'LOG_APP_FEEDBACK',
+            targetProjectId: target.id,
+            targetProjectName: 'App-Werkstatt',
+            targetSubTab: 'feedback',
+            targetItemId: feedbackEntry.id,
+            shortCheckableTitle: feedbackEntry.title,
+            detailedExplanation: feedbackEntry.details,
+            changeFooterNote: safeNote,
+            feedbackCategory: feedbackEntry.category,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'DELETE_CART_ITEM') {
+          const match = findBestItemMatch(
+            nextProjects,
+            (p) => p.cart,
+            target.id,
+            act.targetItemId,
+            act.shortCheckableTitle || rawText
           );
+          if (match.status === 'ambiguous') {
+            const candNames = match.candidates
+              .slice(0, 3)
+              .map((c) => c.item.title)
+              .join(', ');
+            overrideNeedsClarification = true;
+            overrideExpectFollowUp = true;
+            overrideReplyText = `Mehrere Einkaufsartikel gefunden (${candNames}). Welchen genau soll ich löschen?`;
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          if (match.status === 'none') {
+            overrideReplyText = 'Diesen Artikel habe ich im Einkaufswagen nicht gefunden.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
 
-          if (act.actionType === 'ADD_KNOWLEDGE') {
-            if (idx === 0) firstTab = 'knowledge';
-            const kKind: KnowledgeKind = (act.knowledgeKind as KnowledgeKind) || 'info';
-            const kItem: KnowledgeItem = {
-              id: itemId,
-              title: safeTitle,
-              kind: kKind,
-              content: act.detailedExplanation || rawText,
-              stepsText: kKind === 'explanation' ? (act.detailedExplanation || rawText) : undefined,
-              attachments: attachment ? [attachment] : [],
-              lastModified: timestamp,
-              changeReason: safeNote,
-              source: 'KI-Zuordnung',
-              aiTouched: true,
-              updatedAt: nowIso,
-              changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
-              customMeta: {}
+          const { project: matchedProj, item: removedItem, index: removedIdx } = match;
+          matchedProj.cart = matchedProj.cart.filter((c) => c.id !== removedItem.id);
+          didMutateProjects = true;
+          if (idx === 0) {
+            firstTargetProjectId = matchedProj.id;
+            firstTab = 'cart';
+            shouldSwitchProjectView = true;
+          }
+
+          const undoFn = () => {
+            setState((prev) => ({
+              ...prev,
+              projects: prev.projects.map((p) => {
+                if (p.id !== matchedProj.id) return p;
+                const withoutDup = p.cart.filter((c) => c.id !== removedItem.id);
+                const insertAt = Math.min(removedIdx, withoutDup.length);
+                return {
+                  ...p,
+                  cart: [
+                    ...withoutDup.slice(0, insertAt),
+                    removedItem,
+                    ...withoutDup.slice(insertAt)
+                  ]
+                };
+              })
+            }));
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `„${removedItem.title}“ gelöscht`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'DELETE_CART_ITEM',
+            targetProjectId: matchedProj.id,
+            targetProjectName: matchedProj.name,
+            targetSubTab: 'cart',
+            targetItemId: removedItem.id,
+            shortCheckableTitle: enforceMaxSixWords(
+              `Gelöscht: ${removedItem.title}`,
+              'Artikel gelöscht'
+            ),
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'CLEAR_BOUGHT_CART_ITEMS') {
+          const targetBought = target.cart.filter((c) => c.completed);
+          const scopeProjects =
+            targetBought.length > 0
+              ? [target]
+              : nextProjects.filter((p) => !p.archived && p.cart.some((c) => c.completed));
+          const boughtTotal = scopeProjects.reduce(
+            (sum, p) => sum + p.cart.filter((c) => c.completed).length,
+            0
+          );
+          if (boughtTotal === 0) {
+            overrideReplyText = 'Es sind aktuell keine abgehakten Einkaufsartikel zum Leeren vorhanden.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+
+          const isConfirmed =
+            Boolean(act.confirmed) ||
+            Boolean(
+              pendingBulkClearRef.current &&
+                Date.now() - pendingBulkClearRef.current.createdAt < 60000 &&
+                /^(ja|ok|okay|bestätig|löschen|leeren|mach|weg\s*damit|bitte)/i.test(
+                  rawText.trim()
+                )
+            );
+
+          if (!isConfirmed) {
+            pendingBulkClearRef.current = {
+              projectId: targetBought.length > 0 ? target.id : undefined,
+              count: boughtTotal,
+              createdAt: Date.now()
             };
-            target.knowledge.unshift(kItem);
+            overrideNeedsClarification = true;
+            overrideExpectFollowUp = true;
+            overrideReplyText = `Soll ich ${boughtTotal} erledigte Einkaufsartikel wirklich entfernen?`;
+            overrideSpokenText = `Soll ich die ${boughtTotal} abgehakten Artikel wirklich entfernen?`;
             executedActions.push({
-              actionId: `act-${itemId}`,
-              actionType: act.actionType,
+              actionId,
+              actionType: 'CLEAR_BOUGHT_CART_ITEMS',
               targetProjectId: target.id,
-              targetProjectName: target.name,
-              targetSubTab: 'knowledge',
-              targetItemId: itemId,
-              shortCheckableTitle: safeTitle,
-              detailedExplanation: act.detailedExplanation,
-              changeFooterNote: safeNote,
+              targetProjectName:
+                scopeProjects.length === 1 ? scopeProjects[0].name : 'Alle Projekte',
+              targetSubTab: 'cart',
+              targetItemId: `pending-clear-${Date.now()}`,
+              shortCheckableTitle: `${boughtTotal} erledigte Artikel leeren?`,
+              detailedExplanation: 'Sammel-Löschung wartet auf Bestätigung.',
+              changeFooterNote: 'Bestätigung nötig',
+              confirmationPending: true,
+              pendingConfirmCount: boughtTotal,
               undone: false
-            } as any);
-          } else if (act.actionType === 'ADD_CART_ITEM') {
-            if (idx === 0) firstTab = 'cart';
-            target.cart.unshift({
-              id: itemId,
-              title: safeTitle,
-              quantity: act.quantityOrMeasure || '1x',
-              price: act.estimatedPrice || '',
-              completed: false,
+            });
+            return;
+          }
+
+          pendingBulkClearRef.current = null;
+          const removedByProject = new Map<string, CartItem[]>();
+          scopeProjects.forEach((p) => {
+            const removed = p.cart.filter((c) => c.completed);
+            if (removed.length > 0) {
+              removedByProject.set(p.id, removed);
+              p.cart = p.cart.filter((c) => !c.completed);
+            }
+          });
+          didMutateProjects = true;
+          if (idx === 0) {
+            firstTargetProjectId = scopeProjects[0].id;
+            firstTab = 'cart';
+            shouldSwitchProjectView = true;
+          }
+
+          const undoFn = () => {
+            setState((prev) => ({
+              ...prev,
+              projects: prev.projects.map((p) => {
+                const restore = removedByProject.get(p.id);
+                if (!restore || restore.length === 0) return p;
+                const existingIds = new Set(p.cart.map((c) => c.id));
+                return {
+                  ...p,
+                  cart: [...p.cart, ...restore.filter((r) => !existingIds.has(r.id))]
+                };
+              })
+            }));
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `${boughtTotal} abgehakte Artikel geleert`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'CLEAR_BOUGHT_CART_ITEMS',
+            targetProjectId: scopeProjects[0].id,
+            targetProjectName:
+              scopeProjects.length === 1 ? scopeProjects[0].name : 'Alle Projekte',
+            targetSubTab: 'cart',
+            targetItemId: `cleared-${Date.now()}`,
+            shortCheckableTitle: `${boughtTotal} Artikel geleert`,
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'DELETE_TASK') {
+          const match = findBestItemMatch(
+            nextProjects,
+            (p) => p.tasks,
+            target.id,
+            act.targetItemId,
+            act.shortCheckableTitle || rawText
+          );
+          if (match.status === 'ambiguous') {
+            const candNames = match.candidates
+              .slice(0, 3)
+              .map((c) => c.item.title)
+              .join(', ');
+            overrideNeedsClarification = true;
+            overrideExpectFollowUp = true;
+            overrideReplyText = `Mehrere passende Aufgaben gefunden (${candNames}). Welche genau soll ich löschen?`;
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          if (match.status === 'none') {
+            overrideReplyText = 'Ich habe keine passende Aufgabe zum Löschen gefunden.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+
+          const { project: matchedProj, item: removedTask, index: removedIdx } = match;
+          matchedProj.tasks = matchedProj.tasks.filter((t) => t.id !== removedTask.id);
+          didMutateProjects = true;
+          if (idx === 0) {
+            firstTargetProjectId = matchedProj.id;
+            firstTab = 'tasks';
+            shouldSwitchProjectView = true;
+          }
+
+          const undoFn = () => {
+            setState((prev) => ({
+              ...prev,
+              projects: prev.projects.map((p) => {
+                if (p.id !== matchedProj.id) return p;
+                const withoutDup = p.tasks.filter((t) => t.id !== removedTask.id);
+                const insertAt = Math.min(removedIdx, withoutDup.length);
+                return {
+                  ...p,
+                  tasks: [
+                    ...withoutDup.slice(0, insertAt),
+                    removedTask,
+                    ...withoutDup.slice(insertAt)
+                  ]
+                };
+              })
+            }));
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `Aufgabe „${removedTask.title}“ gelöscht`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'DELETE_TASK',
+            targetProjectId: matchedProj.id,
+            targetProjectName: matchedProj.name,
+            targetSubTab: 'tasks',
+            targetItemId: removedTask.id,
+            shortCheckableTitle: enforceMaxSixWords(
+              `Gelöscht: ${removedTask.title}`,
+              'Aufgabe gelöscht'
+            ),
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'MOVE_TASK') {
+          const match = findBestItemMatch(
+            nextProjects,
+            (p) => p.tasks,
+            target.id,
+            act.targetItemId,
+            act.shortCheckableTitle || rawText
+          );
+          if (match.status !== 'matched') {
+            overrideReplyText =
+              match.status === 'ambiguous'
+                ? 'Mehrere passende Aufgaben gefunden – welche soll verschoben werden?'
+                : 'Ich habe keine passende Aufgabe zum Verschieben gefunden.';
+            overrideSpokenText = overrideReplyText;
+            if (match.status === 'ambiguous') {
+              overrideNeedsClarification = true;
+              overrideExpectFollowUp = true;
+            }
+            return;
+          }
+          const { project: fromProj, item: taskToMove, index: fromIdx } = match;
+          const destProj =
+            (act.destinationProjectId &&
+              nextProjects.find((p) => !p.archived && p.id === act.destinationProjectId)) ||
+            (target.id !== fromProj.id ? target : undefined);
+          if (!destProj || destProj.id === fromProj.id) {
+            overrideNeedsClarification = true;
+            overrideExpectFollowUp = true;
+            overrideReplyText = 'In welches Zielprojekt soll ich diese Aufgabe verschieben?';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+
+          const movedTask: TaskItem = {
+            ...taskToMove,
+            lastModified: timestamp,
+            updatedAt: nowIso,
+            changeReason: `Verschoben nach ${destProj.name}`,
+            changeLog: appendChangeLogEntry(taskToMove.changeLog, {
+              at: nowIso,
+              actor: 'ai',
+              summary: `Verschoben nach ${destProj.name}`
+            })
+          };
+          fromProj.tasks = fromProj.tasks.filter((t) => t.id !== taskToMove.id);
+          destProj.tasks.unshift(movedTask);
+          didMutateProjects = true;
+          if (idx === 0) {
+            firstTargetProjectId = destProj.id;
+            firstTab = 'tasks';
+            shouldSwitchProjectView = true;
+          }
+
+          const undoFn = () => {
+            setState((prev) => ({
+              ...prev,
+              projects: prev.projects.map((p) => {
+                if (p.id === destProj.id) {
+                  return { ...p, tasks: p.tasks.filter((t) => t.id !== taskToMove.id) };
+                }
+                if (p.id === fromProj.id) {
+                  const withoutDup = p.tasks.filter((t) => t.id !== taskToMove.id);
+                  const insertAt = Math.min(fromIdx, withoutDup.length);
+                  return {
+                    ...p,
+                    tasks: [
+                      ...withoutDup.slice(0, insertAt),
+                      taskToMove,
+                      ...withoutDup.slice(insertAt)
+                    ]
+                  };
+                }
+                return p;
+              })
+            }));
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `„${taskToMove.title}“ → ${destProj.name}`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'MOVE_TASK',
+            targetProjectId: destProj.id,
+            targetProjectName: destProj.name,
+            targetSubTab: 'tasks',
+            targetItemId: taskToMove.id,
+            destinationProjectId: destProj.id,
+            shortCheckableTitle: enforceMaxSixWords(
+              `Verschoben: ${taskToMove.title}`,
+              taskToMove.title
+            ),
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'UPDATE_TASK' || actionType === 'CHECK_OFF_TASK') {
+          const match = findBestItemMatch(
+            nextProjects,
+            (p) => p.tasks,
+            target.id,
+            act.targetItemId,
+            act.shortCheckableTitle || rawText
+          );
+          if (match.status === 'ambiguous') {
+            const candNames = match.candidates
+              .slice(0, 3)
+              .map((c) => c.item.title)
+              .join(', ');
+            overrideNeedsClarification = true;
+            overrideExpectFollowUp = true;
+            overrideReplyText = `Mehrere Aufgaben passen (${candNames}). Welche genau meinst du?`;
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          if (match.status === 'matched') {
+            const { project: matchedProj, item: prevTask } = match;
+            const nextCompleted =
+              actionType === 'CHECK_OFF_TASK'
+                ? true
+                : typeof act.completed === 'boolean'
+                  ? act.completed
+                  : prevTask.completed;
+            const summaryNote =
+              actionType === 'CHECK_OFF_TASK'
+                ? 'Per Sprache abgehakt'
+                : safeNote || 'Per Sprache aktualisiert';
+            const updatedTask: TaskItem = {
+              ...prevTask,
+              ...(actionType === 'UPDATE_TASK' &&
+              act.shortCheckableTitle &&
+              safeTitle !== 'Neuer Punkt' &&
+              safeTitle !== 'Neuer Eintrag'
+                ? { title: safeTitle }
+                : {}),
+              ...(actionType === 'UPDATE_TASK' && act.priority ? { priority: act.priority } : {}),
+              ...(actionType === 'UPDATE_TASK' &&
+              typeof act.estimatedMinutes === 'number' &&
+              act.estimatedMinutes > 0
+                ? { estimatedMinutes: act.estimatedMinutes }
+                : {}),
+              ...(actionType === 'UPDATE_TASK' && act.assemblyGroup
+                ? { assemblyGroup: act.assemblyGroup }
+                : {}),
+              completed: nextCompleted,
               aiTouched: true,
               lastModified: timestamp,
-              changeReason: safeNote,
-              source: 'KI-Zuordnung',
-              procurementCheck: buildProcurementCheck(safeTitle),
-              customMeta: {}
-            });
+              updatedAt: nowIso,
+              changeReason: summaryNote,
+              changeLog: appendChangeLogEntry(prevTask.changeLog, {
+                at: nowIso,
+                actor: 'ai',
+                summary: summaryNote
+              })
+            };
+            matchedProj.tasks = matchedProj.tasks.map((t) =>
+              t.id === prevTask.id ? updatedTask : t
+            );
+            didMutateProjects = true;
+            if (idx === 0) {
+              firstTargetProjectId = matchedProj.id;
+              firstTab = 'tasks';
+              shouldSwitchProjectView = true;
+            }
+
+            const undoFn = () => {
+              setState((prev) => ({
+                ...prev,
+                projects: prev.projects.map((p) =>
+                  p.id !== matchedProj.id
+                    ? p
+                    : {
+                        ...p,
+                        tasks: p.tasks.map((t) => (t.id === prevTask.id ? prevTask : t))
+                      }
+                )
+              }));
+            };
+            actionUndoRegistryRef.current.set(registryKey, undoFn);
+            latestUndoToast = {
+              message:
+                actionType === 'CHECK_OFF_TASK'
+                  ? `„${prevTask.title}“ abgehakt`
+                  : `„${updatedTask.title}“ aktualisiert`,
+              undo: undoFn
+            };
+
             executedActions.push({
-              actionId: `act-${itemId}`,
-              actionType: act.actionType,
-              targetProjectId: target.id,
-              targetProjectName: target.name,
-              targetSubTab: 'cart',
-              targetItemId: itemId,
-              shortCheckableTitle: safeTitle,
+              actionId,
+              actionType: actionType === 'CHECK_OFF_TASK' ? 'CHECK_OFF_TASK' : 'UPDATE_TASK',
+              targetProjectId: matchedProj.id,
+              targetProjectName: matchedProj.name,
+              targetSubTab: 'tasks',
+              targetItemId: prevTask.id,
+              shortCheckableTitle:
+                actionType === 'CHECK_OFF_TASK'
+                  ? enforceMaxSixWords(`Abgehakt: ${prevTask.title}`, prevTask.title)
+                  : updatedTask.title,
               detailedExplanation: act.detailedExplanation,
               changeFooterNote: safeNote,
               undone: false
-            } as any);
-          } else if (act.actionType === 'UPDATE_EXPLANATION') {
-            if (idx === 0) firstTab = 'knowledge';
-            target.knowledge.unshift({
-              id: itemId,
-              title: safeTitle,
-              kind: 'explanation',
+            });
+            return;
+          }
+
+          if (actionType === 'UPDATE_TASK') {
+            overrideReplyText = 'Keine passende bestehende Aufgabe zum Aktualisieren gefunden.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          // Wenn CHECK_OFF_TASK ohne vorhandenen Treffer kommt, ehrlich melden statt Geister-Task anlegen
+          overrideReplyText = 'Keine passende offene Aufgabe zum Abhaken gefunden.';
+          overrideSpokenText = overrideReplyText;
+          return;
+        }
+
+        if (idx === 0) {
+          firstTargetProjectId = target.id;
+          shouldSwitchProjectView = true;
+        }
+        didMutateProjects = true;
+
+        if (actionType === 'ADD_KNOWLEDGE') {
+          if (idx === 0) firstTab = 'knowledge';
+          const kKind: KnowledgeKind = (act.knowledgeKind as KnowledgeKind) || 'info';
+          const kItem: KnowledgeItem = {
+            id: itemId,
+            title: safeTitle,
+            kind: kKind,
+            content: act.detailedExplanation || rawText,
+            stepsText: kKind === 'explanation' ? act.detailedExplanation || rawText : undefined,
+            attachments: attachment ? [attachment] : [],
+            lastModified: timestamp,
+            changeReason: safeNote,
+            source: 'KI-Zuordnung',
+            aiTouched: true,
+            updatedAt: nowIso,
+            changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
+            customMeta: {}
+          };
+          target.knowledge.unshift(kItem);
+          executedActions.push({
+            actionId,
+            actionType: 'ADD_KNOWLEDGE',
+            targetProjectId: target.id,
+            targetProjectName: target.name,
+            targetSubTab: 'knowledge',
+            targetItemId: itemId,
+            shortCheckableTitle: safeTitle,
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+        } else if (actionType === 'ADD_CART_ITEM') {
+          if (idx === 0) firstTab = 'cart';
+          target.cart.unshift({
+            id: itemId,
+            title: safeTitle,
+            quantity: act.quantityOrMeasure || '1x',
+            price: act.estimatedPrice || '',
+            completed: false,
+            aiTouched: true,
+            lastModified: timestamp,
+            changeReason: safeNote,
+            source: 'KI-Zuordnung',
+            procurementCheck: buildProcurementCheck(safeTitle),
+            customMeta: {}
+          });
+          executedActions.push({
+            actionId,
+            actionType: 'ADD_CART_ITEM',
+            targetProjectId: target.id,
+            targetProjectName: target.name,
+            targetSubTab: 'cart',
+            targetItemId: itemId,
+            shortCheckableTitle: safeTitle,
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+        } else if (actionType === 'UPDATE_EXPLANATION') {
+          if (idx === 0) firstTab = 'knowledge';
+          const existingExpMatch = findBestItemMatch(
+            [target],
+            (p) => (p.knowledge || []).filter((k) => k.kind === 'explanation'),
+            target.id,
+            act.targetItemId,
+            safeTitle
+          );
+          if (existingExpMatch.status === 'matched') {
+            const prevExp = existingExpMatch.item;
+            const updatedExp: KnowledgeItem = {
+              ...prevExp,
               content: act.detailedExplanation || rawText,
               stepsText: act.detailedExplanation || rawText,
-              attachments: [],
               lastModified: timestamp,
               changeReason: safeNote,
-              source: 'KI-Zuordnung',
               aiTouched: true,
               updatedAt: nowIso,
-              changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
-              customMeta: {}
-            });
+              changeLog: appendChangeLogEntry(prevExp.changeLog, {
+                at: nowIso,
+                actor: 'ai',
+                summary: safeNote
+              })
+            };
+            target.knowledge = target.knowledge.map((k) =>
+              k.id === prevExp.id ? updatedExp : k
+            );
+            const undoFn = () => {
+              setState((prev) => ({
+                ...prev,
+                projects: prev.projects.map((p) =>
+                  p.id !== target.id
+                    ? p
+                    : {
+                        ...p,
+                        knowledge: (p.knowledge || []).map((k) =>
+                          k.id === prevExp.id ? prevExp : k
+                        )
+                      }
+                )
+              }));
+            };
+            actionUndoRegistryRef.current.set(registryKey, undoFn);
+            latestUndoToast = {
+              message: `Ablauf „${prevExp.title}“ aktualisiert`,
+              undo: undoFn
+            };
             executedActions.push({
-              actionId: `act-${itemId}`,
-              actionType: act.actionType,
+              actionId,
+              actionType: 'UPDATE_EXPLANATION',
               targetProjectId: target.id,
               targetProjectName: target.name,
               targetSubTab: 'knowledge',
-              targetItemId: itemId,
-              shortCheckableTitle: safeTitle,
+              targetItemId: prevExp.id,
+              shortCheckableTitle: prevExp.title,
               detailedExplanation: act.detailedExplanation,
               changeFooterNote: safeNote,
               undone: false
-            } as any);
-          } else if (act.actionType === 'ADD_INFO') {
-            if (idx === 0) firstTab = 'knowledge';
-            target.knowledge.unshift({
-              id: itemId,
-              title: safeTitle,
-              kind: 'info',
-              content: act.detailedExplanation || rawText,
-              attachments: attachment ? [attachment] : [],
-              lastModified: timestamp,
-              changeReason: safeNote,
-              source: 'KI-Zuordnung',
-              aiTouched: true,
-              updatedAt: nowIso,
-              changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
-              customMeta: {}
             });
-            executedActions.push({
-              actionId: `act-${itemId}`,
-              actionType: act.actionType,
-              targetProjectId: target.id,
-              targetProjectName: target.name,
-              targetSubTab: 'knowledge',
-              targetItemId: itemId,
-              shortCheckableTitle: safeTitle,
-              detailedExplanation: act.detailedExplanation,
-              changeFooterNote: safeNote,
-              undone: false
-            } as any);
-          } else {
-            if (idx === 0) firstTab = 'tasks';
-            target.tasks.unshift({
-              id: itemId,
-              title: safeTitle,
-              completed: act.actionType === 'CHECK_OFF_TASK',
-              priority: act.priority || 'Mittel',
-              estimatedMinutes: act.estimatedMinutes || 25,
-              dayBlock: null,
-              reminderAt: '',
-              aiTouched: true,
-              lastModified: timestamp,
-              changeReason: safeNote,
-              source: 'KI-Zuordnung',
-              assemblyGroup: act.assemblyGroup,
-              updatedAt: nowIso,
-              changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
-              customMeta: {}
-            });
-            executedActions.push({
-              actionId: `act-${itemId}`,
-              actionType: act.actionType,
-              targetProjectId: target.id,
-              targetProjectName: target.name,
-              targetSubTab: 'tasks',
-              targetItemId: itemId,
-              shortCheckableTitle: safeTitle,
-              detailedExplanation: act.detailedExplanation,
-              changeFooterNote: safeNote,
-              undone: false
-            } as any);
+            return;
           }
-        });
-
-        const newLog: AiLogEntry = {
-          id: logId,
-          timestamp,
-          rawTranscript: rawText,
-          rawInput: rawText,
-          summary: plan.summary,
-          engineUsed: engine,
-          engine: engine,
-          undone: false,
-          actions: executedActions
-        } as any;
-
-        return {
-          ...prev,
-          projects: nextProjects,
-          aiLogs: [newLog, ...prev.aiLogs]
-        };
+          target.knowledge.unshift({
+            id: itemId,
+            title: safeTitle,
+            kind: 'explanation',
+            content: act.detailedExplanation || rawText,
+            stepsText: act.detailedExplanation || rawText,
+            attachments: [],
+            lastModified: timestamp,
+            changeReason: safeNote,
+            source: 'KI-Zuordnung',
+            aiTouched: true,
+            updatedAt: nowIso,
+            changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
+            customMeta: {}
+          });
+          executedActions.push({
+            actionId,
+            actionType: 'UPDATE_EXPLANATION',
+            targetProjectId: target.id,
+            targetProjectName: target.name,
+            targetSubTab: 'knowledge',
+            targetItemId: itemId,
+            shortCheckableTitle: safeTitle,
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+        } else if (actionType === 'ADD_INFO') {
+          if (idx === 0) firstTab = 'knowledge';
+          target.knowledge.unshift({
+            id: itemId,
+            title: safeTitle,
+            kind: 'info',
+            content: act.detailedExplanation || rawText,
+            attachments: attachment ? [attachment] : [],
+            lastModified: timestamp,
+            changeReason: safeNote,
+            source: 'KI-Zuordnung',
+            aiTouched: true,
+            updatedAt: nowIso,
+            changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
+            customMeta: {}
+          });
+          executedActions.push({
+            actionId,
+            actionType: 'ADD_INFO',
+            targetProjectId: target.id,
+            targetProjectName: target.name,
+            targetSubTab: 'knowledge',
+            targetItemId: itemId,
+            shortCheckableTitle: safeTitle,
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+        } else {
+          if (idx === 0) firstTab = 'tasks';
+          target.tasks.unshift({
+            id: itemId,
+            title: safeTitle,
+            completed: false,
+            priority: act.priority || 'Mittel',
+            estimatedMinutes: act.estimatedMinutes || 25,
+            dayBlock: null,
+            reminderAt: '',
+            aiTouched: true,
+            lastModified: timestamp,
+            changeReason: safeNote,
+            source: 'KI-Zuordnung',
+            assemblyGroup: act.assemblyGroup,
+            updatedAt: nowIso,
+            changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
+            customMeta: {}
+          });
+          executedActions.push({
+            actionId,
+            actionType: 'ADD_TASK',
+            targetProjectId: target.id,
+            targetProjectName: target.name,
+            targetSubTab: 'tasks',
+            targetItemId: itemId,
+            shortCheckableTitle: safeTitle,
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+        }
       });
 
-      const targetProj = state.projects.find((p) => p.id === firstTargetProjectId);
-      if (targetProj && !targetProj.archived) {
-        setActiveDomain(targetProj.domain);
-        setSelectedProjectId(targetProj.id);
-        setActiveProjectTab(firstTab);
+      const newLog: AiLogEntry = {
+        id: logId,
+        timestamp,
+        rawTranscript: rawText,
+        rawInput: rawText,
+        summary: overrideReplyText || plan.summary,
+        engineUsed: engine,
+        engine: engine,
+        undone: false,
+        actions: executedActions
+      };
+
+      setState((prev) => ({
+        ...prev,
+        ...(didMutateProjects ? { projects: nextProjects } : {}),
+        aiLogs: [newLog, ...prev.aiLogs]
+      }));
+
+      if (latestUndoToast) {
+        registerExternalUndo(latestUndoToast);
+      }
+
+      if (shouldSwitchProjectView) {
+        const targetProj = nextProjects.find((p) => p.id === firstTargetProjectId);
+        if (targetProj && !targetProj.archived) {
+          setActiveDomain(targetProj.domain);
+          setSelectedProjectId(targetProj.id);
+          setActiveProjectTab(firstTab);
+        }
       }
     }
 
     return {
-      replyText: plan.directAnswer || plan.summary,
-      spokenText: plan.spokenFeedback || plan.summary,
-      needsClarification: Boolean(plan.needsClarification),
+      replyText: overrideReplyText || plan.directAnswer || plan.summary,
+      spokenText: overrideSpokenText || plan.spokenFeedback || plan.summary,
+      needsClarification: overrideNeedsClarification,
       detectedMode: plan.detectedMode,
-      expectFollowUp: plan.expectFollowUp,
+      expectFollowUp: overrideExpectFollowUp,
       engine,
       logId,
       actions: executedActions,
@@ -2051,7 +2846,7 @@ export default function App() {
   };
 
   const getEffectiveDefaultProjectId = () => {
-    const activeProjects = state.projects.filter((p) => !p.archived);
+    const activeProjects = stateRef.current.projects.filter((p) => !p.archived);
     const defaultProjId = activeBrandMeta.defaultProjectId;
     return (!activeProject || activeProject.archived)
       ? (activeProjects.find((p) => p.id === defaultProjId)?.id || activeProjects[0]?.id || defaultProjId)
@@ -2069,9 +2864,10 @@ export default function App() {
       hintMode?: VoiceInteractionMode;
       previousMode?: VoiceInteractionMode | null;
       overrideAiMode?: 'flash' | 'research';
+      thinkingDepth?: ThinkingDepth;
     }
   ) => {
-    const activeProjects = state.projects.filter((p) => !p.archived);
+    const activeProjects = stateRef.current.projects.filter((p) => !p.archived);
     const effectiveDefaultProjId = getEffectiveDefaultProjectId();
     const baseSettings = options?.settings || aiVoiceSettingsRef.current;
     const effectiveRequestSettings: AiVoiceSettings = options?.overrideAiMode
@@ -2079,7 +2875,7 @@ export default function App() {
       : baseSettings;
     const { plan, engine, autoUpscaledToPro, aborted } = await routeVoiceCommand(
       rawText,
-      state.userApiKey,
+      stateRef.current.userApiKey,
       effectiveDefaultProjId,
       activeProjects,
       chatHistory,
@@ -2089,7 +2885,8 @@ export default function App() {
         signal: options?.signal,
         settings: effectiveRequestSettings,
         hintMode: options?.hintMode,
-        previousMode: options?.previousMode
+        previousMode: options?.previousMode,
+        thinkingDepth: options?.thinkingDepth
       }
     );
 
@@ -2128,10 +2925,31 @@ export default function App() {
   };
 
   const handleUndoAiAction = (logId: string, actionId: string) => {
+    const customUndo = actionUndoRegistryRef.current.get(`${logId}:${actionId}`);
+    if (customUndo) {
+      customUndo();
+      actionUndoRegistryRef.current.delete(`${logId}:${actionId}`);
+      setState((prev) => ({
+        ...prev,
+        aiLogs: prev.aiLogs.map((l) =>
+          l.id !== logId
+            ? l
+            : {
+                ...l,
+                actions: l.actions.map((a) =>
+                  a.actionId === actionId ? { ...a, undone: true } : a
+                )
+              }
+        )
+      }));
+      notify('Aktion rückgängig gemacht.');
+      return;
+    }
+
     setState((prev) => {
       const log = prev.aiLogs.find((l) => l.id === logId);
       const act = log?.actions.find((a) => a.actionId === actionId);
-      if (!act || act.undone) return prev;
+      if (!act || act.undone || act.targetSubTab === 'feedback') return prev;
       const subTab = (
         act.targetSubTab === 'explanations' || act.targetSubTab === 'infos'
           ? 'knowledge'
@@ -2162,6 +2980,75 @@ export default function App() {
       };
     });
     notify('Aktion rückgängig gemacht.');
+  };
+
+  const handleConfirmAiAction = (logId: string, actionId: string) => {
+    const currentSnapshot = stateRef.current;
+    const log = currentSnapshot.aiLogs.find((l) => l.id === logId);
+    const act = log?.actions.find((a) => a.actionId === actionId);
+    if (!act || act.undone || !act.confirmationPending) return;
+
+    if (act.actionType === 'CLEAR_BOUGHT_CART_ITEMS') {
+      const scopeProj =
+        act.targetProjectName === 'Alle Projekte'
+          ? currentSnapshot.projects.filter((p) => !p.archived)
+          : currentSnapshot.projects.filter((p) => !p.archived && p.id === act.targetProjectId);
+      const removedByProject = new Map<string, CartItem[]>();
+      let removedCount = 0;
+      const nextProjects = currentSnapshot.projects.map((p) => {
+        if (!scopeProj.some((sp) => sp.id === p.id)) return p;
+        const removed = p.cart.filter((c) => c.completed);
+        if (removed.length > 0) {
+          removedByProject.set(p.id, removed);
+          removedCount += removed.length;
+        }
+        return { ...p, cart: p.cart.filter((c) => !c.completed) };
+      });
+      pendingBulkClearRef.current = null;
+
+      const undoFn = () => {
+        setState((prev) => ({
+          ...prev,
+          projects: prev.projects.map((p) => {
+            const restore = removedByProject.get(p.id);
+            if (!restore || restore.length === 0) return p;
+            const existingIds = new Set(p.cart.map((c) => c.id));
+            return {
+              ...p,
+              cart: [...p.cart, ...restore.filter((r) => !existingIds.has(r.id))]
+            };
+          })
+        }));
+      };
+      actionUndoRegistryRef.current.set(`${logId}:${actionId}`, undoFn);
+      if (removedCount > 0) {
+        registerExternalUndo({
+          message: `${removedCount} abgehakte Artikel geleert`,
+          undo: undoFn
+        });
+      }
+      setState((prev) => ({
+        ...prev,
+        projects: nextProjects,
+        aiLogs: prev.aiLogs.map((l) =>
+          l.id !== logId
+            ? l
+            : {
+                ...l,
+                actions: l.actions.map((a) =>
+                  a.actionId === actionId
+                    ? {
+                        ...a,
+                        confirmationPending: false,
+                        shortCheckableTitle: `${removedCount} Artikel geleert`
+                      }
+                    : a
+                )
+              }
+        )
+      }));
+      notify(`${removedCount} abgehakte Artikel geleert ✓`);
+    }
   };
 
   const handleMoveAiAction = (logId: string, actionId: string, newProjId: string) => {
@@ -2222,6 +3109,11 @@ export default function App() {
   };
 
   const handleJumpToAction = (act: AiExecutedAction) => {
+    if (act.targetSubTab === 'feedback') {
+      setZentraleSection('system');
+      setIsBackoffice(true);
+      return;
+    }
     const targetProj = state.projects.find((p) => p.id === act.targetProjectId);
     if (!targetProj) return;
     setIsBackoffice(false);
@@ -2301,6 +3193,9 @@ export default function App() {
           projects={state.projects}
           aiVoiceSettings={aiVoiceSettings}
           onUpdateAiVoiceSettings={handleUpdateAiVoiceSettings}
+          defaultThinkingDepth={prefs.defaultThinkingDepth || 'standard'}
+          onUpdateThinkingDepth={(depth) => handleUpdatePrefs({ defaultThinkingDepth: depth })}
+          onConfirmAiAction={handleConfirmAiAction}
           onClose={() => {
             setVoiceModalOpen(false);
             setVoicePrefillText('');
@@ -2632,7 +3527,13 @@ export default function App() {
                 void loadDismissedThinkerIdsAsync().then(setDismissedThinkerIds);
                 void loadOfflineAudioMemosAsync().then(setOfflineAudioMemos);
                 void loadSmartHomeSwitchesAsync().then(setSmartHomeSwitches);
+                void loadAppFeedbackLogAsync().then(setAppFeedbackLog);
                 notify('Backup geladen.');
+              }}
+              appFeedbackLog={appFeedbackLog}
+              onUpdateAppFeedbackLog={(entries) => {
+                setAppFeedbackLog(entries);
+                void saveAppFeedbackLog(entries);
               }}
               onUploadProjectLogo={async (projId, file) => {
                 const { dataUrl } = await compressImageFile(file);
@@ -2879,6 +3780,9 @@ export default function App() {
         projects={state.projects}
         aiVoiceSettings={aiVoiceSettings}
         onUpdateAiVoiceSettings={handleUpdateAiVoiceSettings}
+        defaultThinkingDepth={prefs.defaultThinkingDepth || 'standard'}
+        onUpdateThinkingDepth={(depth) => handleUpdatePrefs({ defaultThinkingDepth: depth })}
+        onConfirmAiAction={handleConfirmAiAction}
         onClose={() => {
           setVoiceModalOpen(false);
           setVoicePrefillText('');
