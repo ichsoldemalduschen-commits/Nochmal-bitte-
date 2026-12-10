@@ -150,7 +150,7 @@ export function normalizeCartTitleForDedupe(title: string): string {
   let cleaned = String(title || '').trim().toLowerCase();
   // Wiederholte führende Mengen-Präfixe entfernen (z. B. "2x ", "10 Stk. ", "1 Set - ")
   cleaned = cleaned.replace(
-    /^(?:\d+(?:[.,]\d+)?\s*(?:x|stk\.?|stück|st\.?|sets?|paar|packung(?:en)?|pkg\.?|liter|l|kg|g|ml|m|cm|mm)?(?:\s+|[-:/]+))+/i,
+    /^(?:\d+(?:[.,]\d+)?\s*(?:x|stk\.?|stück|st\.?|sets?|paar|packung(?:en)?|pkg\.?|liter|l|kg|g|ml|m|cm|mm)?(?:\s+|-|:|\/)+)+/i,
     ''
   );
   // Nachgestellte Klammer-Mengen wie "(2x)" entfernen
