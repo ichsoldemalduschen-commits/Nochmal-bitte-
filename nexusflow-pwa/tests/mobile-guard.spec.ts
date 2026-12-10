@@ -3353,4 +3353,201 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button:has-text("Zurück")').click();
     await assertNoHorizontalOverflow(page, 'Station 30 – Abschluss');
   });
+
+  test('Station 31 – Paket 4.2: 2-Wege-Google-Kalender (Browser-OAuth2), Zentrale-Schublade, Wochenplan-Sync & Gisela-Termineintrag (390px-Schutz)', async ({ page }) => {
+    const postedEvents: Array<{ id: string; summary?: string; extendedProperties?: any }> = [];
+    const now = new Date();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+    const yyyy = tomorrow.getFullYear();
+    const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+    const dd = String(tomorrow.getDate()).padStart(2, '0');
+    const tomorrowStart = `${yyyy}-${mm}-${dd}T10:00:00Z`;
+    const tomorrowEnd = `${yyyy}-${mm}-${dd}T11:00:00Z`;
+
+    await page.addInitScript(() => {
+      (window as any).google = {
+        accounts: {
+          oauth2: {
+            initTokenClient: (config: { callback: (resp: any) => void }) => ({
+              requestAccessToken: () => {
+                config.callback({
+                  access_token: 'mock-gcal-access-token',
+                  expires_in: 3600
+                });
+              }
+            }),
+            revoke: (_token: string, done?: () => void) => {
+              done?.();
+            }
+          }
+        }
+      };
+    });
+
+    await page.route('https://www.googleapis.com/calendar/v3/**', async (route) => {
+      const req = route.request();
+      const method = req.method();
+      if (method === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            summary: 'werkstatt@example.com',
+            items: [
+              {
+                id: 'gcal-ev-1',
+                summary: 'TÜV Termin Werkstatt',
+                location: 'Prüfstelle Nord',
+                start: { dateTime: tomorrowStart },
+                end: { dateTime: tomorrowEnd }
+              },
+              ...postedEvents
+            ]
+          })
+        });
+        return;
+      }
+
+      if (method === 'POST') {
+        const body = req.postDataJSON() as Record<string, any>;
+        const createdId = `gcal-posted-${postedEvents.length + 1}`;
+        const created = { id: createdId, ...body };
+        postedEvents.push(created);
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(created)
+        });
+        return;
+      }
+
+      if (method === 'PATCH') {
+        const body = req.postDataJSON() as Record<string, any>;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'gcal-patched-1', ...body })
+        });
+        return;
+      }
+
+      await route.fulfill({ status: 204, body: '' });
+    });
+
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    // 1. Zentrale Bereich 4 -> toggle-google-calendar-sync ab Werk false (geschlossene Schublade)
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+
+    const gcalToggle = page.locator('[data-testid="toggle-google-calendar-sync"]');
+    await expect(gcalToggle).toBeVisible();
+    await expect(gcalToggle).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('[data-testid="google-calendar-client-id-input"]')).toHaveCount(0);
+
+    // 2. Aktivieren, Client-ID eintragen, Touch-Ziele & 390px prüfen
+    await gcalToggle.click();
+    await expect(gcalToggle).toHaveAttribute('aria-checked', 'true');
+
+    const clientIdInput = page.locator('[data-testid="google-calendar-client-id-input"]');
+    await expect(clientIdInput).toBeVisible();
+    expect((await clientIdInput.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await clientIdInput.fill('123456789-test.apps.googleusercontent.com');
+
+    const connectBtn = page.locator('[data-testid="google-calendar-connect-btn"]');
+    const syncBtn = page.locator('[data-testid="google-calendar-sync-btn"]');
+    const disconnectBtn = page.locator('[data-testid="google-calendar-disconnect-btn"]');
+    for (const btn of [connectBtn, syncBtn, disconnectBtn]) {
+      await expect(btn).toBeVisible();
+      expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    await assertNoHorizontalOverflow(page, 'Station 31 – Zentrale Google Kalender offen');
+
+    // 3. Verbinden & Termine abrufen (gemocktes OAuth2 + Calendar v3)
+    await connectBtn.click();
+    await expect(page.locator('[data-testid="google-calendar-status-box"]')).toContainText('Verbunden');
+    await expect(page.locator('[data-testid="google-calendar-status-box"]')).toContainText('1 Termine');
+    await syncBtn.click();
+    await expect(page.locator('[data-testid="google-calendar-status-box"]')).toContainText('1 Termine');
+
+    await page.locator('button:has-text("Zurück")').click();
+
+    // 4. Apps -> Wochenplan: Test-Block anlegen, Google-Kalender-Termine aufklappen & zurückschreiben
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="appdeck-tile-weekly-plan"]').click();
+    await expect(page.locator('[data-testid="weekly-plan-view"]')).toBeVisible();
+
+    await page.locator('[data-testid="weekly-plan-add-btn"]').click();
+    await page.locator('[data-testid="weekly-form-weekday"]').selectOption('fri');
+    await page.locator('[data-testid="weekly-form-start"]').fill('14:00');
+    await page.locator('[data-testid="weekly-form-end"]').fill('16:00');
+    await page.locator('[data-testid="weekly-form-title"]').fill('GCal Sync Block');
+    await page.locator('[data-testid="weekly-form-save-btn"]').click();
+    await expect(
+      page.locator('[data-testid="weekly-plan-card"]:has-text("GCal Sync Block")')
+    ).toBeVisible();
+
+    const gcalAccordion = page.locator('[data-testid="weekly-plan-gcal-events-accordion"]');
+    await expect(gcalAccordion).toBeVisible();
+    await expect(gcalAccordion).toHaveAttribute('aria-expanded', 'false');
+    expect((await gcalAccordion.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await gcalAccordion.click();
+    await expect(gcalAccordion).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('[data-testid="weekly-plan-gcal-events-panel"]')).toContainText(
+      'TÜV Termin Werkstatt'
+    );
+    await assertNoHorizontalOverflow(page, 'Station 31 – Wochenplan mit Google-Terminen');
+
+    const pushGcalBtn = page.locator('[data-testid="weekly-plan-push-gcal-btn"]');
+    await expect(pushGcalBtn).toBeVisible();
+    expect((await pushGcalBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await pushGcalBtn.click();
+    await expect(page.locator('[data-testid="weekly-plan-gcal-receipt"]')).toContainText(
+      '0 aktualisiert, 1 neu eingetragen'
+    );
+    expect(postedEvents.some((ev) => String(ev.summary || '').includes('GCal Sync Block'))).toBe(
+      true
+    );
+
+    // 5. Sprachbegleiter: Termin direkt per Sprache/Text in Google Kalender eintragen
+    const hexBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
+    await expect(hexBtn).toBeVisible();
+    await hexBtn.click();
+    const stage1 = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
+    await expect(stage1).toBeVisible();
+    const stage1Input = stage1.locator('input[placeholder*="Befehl oder Notiz"]');
+    await stage1Input.fill('Trag morgen 10 bis 11 Uhr Reifencheck in meinen Google Kalender ein');
+    await stage1.locator('[data-testid="stage1-hex-action"]').click();
+
+    await expect.poll(
+      () => postedEvents.some((ev) => String(ev.summary || '').toLowerCase().includes('reifencheck')),
+      { timeout: 5000 }
+    ).toBe(true);
+    await expect(stage1).toContainText(/Reifencheck|Google Kalender/i);
+    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+
+    // 6. Sauber aufräumen & Schublade wieder schließen
+    await page
+      .locator('[data-testid="weekly-plan-card"]:has-text("GCal Sync Block") [data-testid="weekly-block-delete-btn"]')
+      .click();
+    await expect(
+      page.locator('[data-testid="weekly-plan-card"]:has-text("GCal Sync Block")')
+    ).toHaveCount(0);
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.locator('[data-testid="google-calendar-disconnect-btn"]').click();
+    await page.locator('[data-testid="toggle-google-calendar-sync"]').click();
+    await expect(page.locator('[data-testid="toggle-google-calendar-sync"]')).toHaveAttribute(
+      'aria-checked',
+      'false'
+    );
+    await page.locator('button:has-text("Zurück")').click();
+    await assertNoHorizontalOverflow(page, 'Station 31 – Abschluss');
+  });
 });

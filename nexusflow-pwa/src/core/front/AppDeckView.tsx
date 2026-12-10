@@ -18,6 +18,7 @@ import {
   CartItem,
   DayBlockId,
   ForemanProposal,
+  GoogleCalendarCacheState,
   InventoryItem,
   KnowledgeKind,
   PriorityType,
@@ -123,6 +124,11 @@ interface AppDeckViewProps {
   onUpdateInventoryItems?: (items: InventoryItem[]) => void;
   weeklyPlanBlocks?: WeeklyPlanBlock[];
   onUpdateWeeklyPlanBlocks?: (blocks: WeeklyPlanBlock[]) => void;
+  googleCalendarCache?: GoogleCalendarCacheState;
+  googleCalendarTokenValid?: boolean;
+  onPushWeeklyPlanToGoogle?: () => Promise<{ created: number; updated: number } | null>;
+  onSyncGoogleEvents?: () => Promise<boolean | void>;
+  onConnectGoogleCalendar?: () => Promise<boolean | void>;
   foremanProposals: ForemanProposal[];
   onAcceptForemanProposal?: (proposal: ForemanProposal) => void;
   onSnoozeForemanProposal?: (proposal: ForemanProposal) => void;
@@ -182,6 +188,11 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onUpdateInventoryItems,
   weeklyPlanBlocks = [],
   onUpdateWeeklyPlanBlocks,
+  googleCalendarCache,
+  googleCalendarTokenValid = false,
+  onPushWeeklyPlanToGoogle,
+  onSyncGoogleEvents,
+  onConnectGoogleCalendar,
   foremanProposals,
   onAcceptForemanProposal,
   onSnoozeForemanProposal,
@@ -303,6 +314,13 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             themeColors={themeColors}
             blocks={weeklyPlanBlocks}
             onUpdateBlocks={onUpdateWeeklyPlanBlocks || (() => {})}
+            googleCalendarSyncEnabled={prefs.googleCalendarSyncEnabled === true}
+            googleCalendarCache={googleCalendarCache}
+            googleCalendarTokenValid={googleCalendarTokenValid}
+            onPushWeeklyPlanToGoogle={onPushWeeklyPlanToGoogle}
+            onSyncGoogleEvents={onSyncGoogleEvents}
+            onConnectGoogleCalendar={onConnectGoogleCalendar}
+            onOpenGoogleCalendarSettings={() => onOpenSettings('automation')}
             onRegisterUndo={onRegisterUndo}
             onNotify={onNotify}
           />

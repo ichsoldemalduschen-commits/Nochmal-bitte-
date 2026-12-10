@@ -2,14 +2,20 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BellOff,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Download,
   Edit3,
   Plus,
+  RefreshCw,
   Sparkles,
-  Trash2
+  Trash2,
+  Upload
 } from 'lucide-react';
 import {
   CompanionOperatingMode,
+  GoogleCalendarCacheState,
+  GoogleCalendarEventItem,
   Project,
   WeekdayId,
   WeeklyPlanBlock
@@ -26,6 +32,7 @@ import {
   getWeekdayLabel,
   upsertWeeklyBlock
 } from '../../services/weeklyPlanManager';
+import { getGoogleEventsNextSevenDays } from '../../services/googleCalendarBridge';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import { ThemeColors } from './FrontHeader';
 
@@ -35,6 +42,13 @@ export interface WeeklyPlanViewProps {
   themeColors: ThemeColors;
   blocks: WeeklyPlanBlock[];
   onUpdateBlocks: (blocks: WeeklyPlanBlock[]) => void;
+  googleCalendarSyncEnabled?: boolean;
+  googleCalendarCache?: GoogleCalendarCacheState;
+  googleCalendarTokenValid?: boolean;
+  onPushWeeklyPlanToGoogle?: () => Promise<{ created: number; updated: number } | null>;
+  onSyncGoogleEvents?: () => Promise<boolean | void>;
+  onConnectGoogleCalendar?: () => Promise<boolean | void>;
+  onOpenGoogleCalendarSettings?: () => void;
   onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
   onNotify: (msg: string) => void;
 }
@@ -50,6 +64,13 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   themeColors,
   blocks,
   onUpdateBlocks,
+  googleCalendarSyncEnabled = false,
+  googleCalendarCache = { events: [] },
+  googleCalendarTokenValid = false,
+  onPushWeeklyPlanToGoogle,
+  onSyncGoogleEvents,
+  onConnectGoogleCalendar,
+  onOpenGoogleCalendarSettings,
   onRegisterUndo,
   onNotify
 }) => {
@@ -71,6 +92,13 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   const [formAutoQuiet, setFormAutoQuiet] = useState(false);
   const [formNotes, setFormNotes] = useState('');
   const [icsExportNotice, setIcsExportNotice] = useState<string | null>(null);
+  const [gcalAccordionOpen, setGcalAccordionOpen] = useState(false);
+  const [gcalBusy, setGcalBusy] = useState<'push' | 'sync' | 'connect' | null>(null);
+  const [gcalReceipt, setGcalReceipt] = useState<{
+    text: string;
+    tone: 'petrol' | 'honey';
+    needsConnect?: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(new Date()), 60000);
@@ -97,6 +125,136 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
     () => blocks.filter((b) => b.enabled !== false).length,
     [blocks]
   );
+
+  const nextSevenGoogleEvents = useMemo(
+    () =>
+      googleCalendarSyncEnabled
+        ? getGoogleEventsNextSevenDays(googleCalendarCache?.events || [], nowTick)
+        : [],
+    [googleCalendarSyncEnabled, googleCalendarCache, nowTick]
+  );
+
+  const formatGoogleEventWindow = (ev: GoogleCalendarEventItem): string => {
+    let startDt: Date;
+    if (ev.allDay && /^\d{4}-\d{2}-\d{2}$/.test(ev.startIso)) {
+      const [y, m, d] = ev.startIso.split('-').map(Number);
+      startDt = new Date(y, m - 1, d, 0, 0, 0, 0);
+    } else {
+      startDt = new Date(ev.startIso);
+    }
+    if (Number.isNaN(startDt.getTime())) return ev.startIso;
+    const wd = WEEKDAY_SHORT_LABELS[dateToWeekdayId(startDt)] || 'Mo';
+    const ddMm = `${String(startDt.getDate()).padStart(2, '0')}.${String(
+      startDt.getMonth() + 1
+    ).padStart(2, '0')}.`;
+    if (ev.allDay) return `${wd}, ${ddMm} · Ganztägig`;
+    const startClock = startDt.toLocaleTimeString('de-DE', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    const endDt = new Date(ev.endIso);
+    const endClock = !Number.isNaN(endDt.getTime())
+      ? endDt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+      : '';
+    return `${wd}, ${ddMm} · ${endClock ? `${startClock}–${endClock}` : startClock}`;
+  };
+
+  const handlePushToGoogle = async () => {
+    if (enabledCount === 0) {
+      onNotify('Keine aktiven Wochenblöcke zum Übertragen vorhanden.');
+      return;
+    }
+    if (!googleCalendarTokenValid) {
+      setGcalReceipt({
+        text: 'Google Kalender ist noch nicht verbunden – bitte kurz verbinden.',
+        tone: 'honey',
+        needsConnect: true
+      });
+      onNotify('Bitte Google Kalender zuerst kurz verbinden.');
+      return;
+    }
+    if (!onPushWeeklyPlanToGoogle) return;
+    setGcalBusy('push');
+    setGcalReceipt(null);
+    try {
+      const res = await onPushWeeklyPlanToGoogle();
+      if (!res) {
+        setGcalReceipt({
+          text: 'Google-Verbindung abgelaufen – bitte kurz neu verbinden.',
+          tone: 'honey',
+          needsConnect: true
+        });
+        return;
+      }
+      const msg = `${res.updated} aktualisiert, ${res.created} neu eingetragen`;
+      setGcalReceipt({ text: msg, tone: 'petrol' });
+      onNotify(`Google Kalender: ${msg}.`);
+    } catch (err: any) {
+      setGcalReceipt({
+        text: err?.message || 'Übertragung in Google Kalender fehlgeschlagen.',
+        tone: 'honey',
+        needsConnect: true
+      });
+    } finally {
+      setGcalBusy(null);
+    }
+  };
+
+  const handleRefreshGoogleEvents = async () => {
+    if (!onSyncGoogleEvents) return;
+    if (!googleCalendarTokenValid) {
+      setGcalReceipt({
+        text: 'Bitte Google Kalender zuerst verbinden.',
+        tone: 'honey',
+        needsConnect: true
+      });
+      return;
+    }
+    setGcalBusy('sync');
+    try {
+      const ok = await onSyncGoogleEvents();
+      if (ok === false) {
+        setGcalReceipt({
+          text: 'Google-Verbindung abgelaufen – bitte kurz neu verbinden.',
+          tone: 'honey',
+          needsConnect: true
+        });
+      }
+    } catch (err: any) {
+      setGcalReceipt({
+        text: err?.message || 'Termine konnten nicht aktualisiert werden.',
+        tone: 'honey',
+        needsConnect: true
+      });
+    } finally {
+      setGcalBusy(null);
+    }
+  };
+
+  const handleQuickConnectGoogle = async () => {
+    if (!onConnectGoogleCalendar) {
+      onOpenGoogleCalendarSettings?.();
+      return;
+    }
+    setGcalBusy('connect');
+    try {
+      const ok = await onConnectGoogleCalendar();
+      if (ok !== false) {
+        setGcalReceipt({
+          text: 'Mit Google Kalender verbunden. Jetzt erneut übertragen.',
+          tone: 'petrol'
+        });
+      }
+    } catch (err: any) {
+      setGcalReceipt({
+        text: err?.message || 'Verbindung fehlgeschlagen.',
+        tone: 'honey',
+        needsConnect: true
+      });
+    } finally {
+      setGcalBusy(null);
+    }
+  };
 
   const openAddForm = () => {
     setEditingId(null);
@@ -246,8 +404,55 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               <Plus className="w-4 h-4 shrink-0" />
               <span>+ Block</span>
             </button>
+            {googleCalendarSyncEnabled && (
+              <button
+                type="button"
+                data-testid="weekly-plan-push-gcal-btn"
+                disabled={gcalBusy !== null}
+                onClick={() => void handlePushToGoogle()}
+                className="min-h-[44px] px-3 py-2 rounded-2xl text-xs font-bold bg-[#111317] hover:bg-[#22262F] text-[#14B8A6] border border-[#14B8A6]/40 disabled:opacity-50 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+              >
+                <Upload className="w-4 h-4 shrink-0" />
+                <span>
+                  {gcalBusy === 'push'
+                    ? 'Überträgt...'
+                    : 'In Google Kalender schreiben'}
+                </span>
+              </button>
+            )}
           </div>
         </div>
+
+        {gcalReceipt && (
+          <div
+            data-testid="weekly-plan-gcal-receipt"
+            className={`px-3 py-2 rounded-2xl border text-xs flex items-center justify-between gap-2 flex-wrap ${
+              gcalReceipt.tone === 'petrol'
+                ? 'bg-[#0D9488]/12 border-[#14B8A6]/35 text-[#14B8A6]'
+                : 'bg-[#E5A93C]/12 border-[#E5A93C]/35 text-[#E5A93C]'
+            }`}
+          >
+            <span className="min-w-0 flex-1 break-words">{gcalReceipt.text}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {gcalReceipt.needsConnect && (
+                <button
+                  type="button"
+                  onClick={() => void handleQuickConnectGoogle()}
+                  className="min-h-[44px] px-3 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] cursor-pointer"
+                >
+                  Verbinden
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setGcalReceipt(null)}
+                className="min-h-[44px] px-2 text-xs font-bold underline cursor-pointer"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        )}
 
         {icsExportNotice && (
           <div
@@ -502,6 +707,94 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
             </button>
           </div>
         </form>
+      )}
+
+      {/* Zugeklappte Google-Kalender-Termine (nächste 7 Tage) */}
+      {googleCalendarSyncEnabled && (
+        <div className="rounded-3xl bg-[#191C22] border border-white/5 overflow-hidden shadow-md">
+          <button
+            type="button"
+            data-testid="weekly-plan-gcal-events-accordion"
+            aria-expanded={gcalAccordionOpen}
+            onClick={() => setGcalAccordionOpen((prev) => !prev)}
+            className="w-full min-h-[44px] p-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition cursor-pointer"
+          >
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Calendar className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              <span className="text-xs font-bold text-[#F1F5F9] break-words">
+                Google-Kalender-Termine (nächste 7 Tage)
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[#111317] text-[#14B8A6] border border-[#14B8A6]/30">
+                {nextSevenGoogleEvents.length}
+              </span>
+              {gcalAccordionOpen ? (
+                <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
+              )}
+            </div>
+          </button>
+
+          {gcalAccordionOpen && (
+            <div
+              data-testid="weekly-plan-gcal-events-panel"
+              className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-mono text-[#94A3B8]">
+                  {googleCalendarCache?.lastSyncedAt
+                    ? `Stand: ${new Date(googleCalendarCache.lastSyncedAt).toLocaleTimeString(
+                        'de-DE',
+                        { hour: '2-digit', minute: '2-digit' }
+                      )}`
+                    : 'Noch nicht synchronisiert'}
+                </span>
+                <button
+                  type="button"
+                  data-testid="weekly-plan-gcal-refresh-btn"
+                  disabled={gcalBusy !== null}
+                  onClick={() => void handleRefreshGoogleEvents()}
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#111317] hover:bg-[#22262F] text-[#14B8A6] border border-white/10 disabled:opacity-50 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 shrink-0 ${gcalBusy === 'sync' ? 'animate-spin' : ''}`}
+                  />
+                  <span>Aktualisieren</span>
+                </button>
+              </div>
+
+              {nextSevenGoogleEvents.length === 0 ? (
+                <div className="p-3 rounded-2xl bg-[#111317] border border-white/5 text-xs text-[#94A3B8] leading-relaxed">
+                  Keine anstehenden Google-Kalender-Termine in den nächsten 7 Tagen im Cache.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {nextSevenGoogleEvents.map((ev) => (
+                    <div
+                      key={ev.id}
+                      data-testid="weekly-plan-gcal-event-item"
+                      className="p-3 rounded-2xl bg-[#111317] border border-white/10 space-y-1"
+                    >
+                      <div className="text-xs font-mono font-bold text-[#14B8A6]">
+                        {formatGoogleEventWindow(ev)}
+                      </div>
+                      <div className="text-sm font-semibold text-[#F1F5F9] leading-snug break-words">
+                        {ev.summary}
+                      </div>
+                      {ev.location && (
+                        <div className="text-xs text-[#94A3B8] break-words">
+                          Ort: {ev.location}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Wochentags-Streifen */}

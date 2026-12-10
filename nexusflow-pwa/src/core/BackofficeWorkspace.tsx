@@ -10,6 +10,7 @@ import {
   DayBlockId,
   DomainType,
   EventSalesLog,
+  GoogleCalendarCacheState,
   Project,
   SelfCheckEntry,
   SmartHomeSwitchItem,
@@ -92,6 +93,11 @@ interface BackofficeWorkspaceProps {
   onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
   companionRules?: CompanionRule[];
   onUpdateCompanionRules?: (rules: CompanionRule[]) => void;
+  googleCalendarCache?: GoogleCalendarCacheState;
+  googleCalendarTokenValid?: boolean;
+  onConnectGoogleCalendar?: () => Promise<boolean | void> | void;
+  onSyncGoogleCalendar?: () => Promise<boolean | void> | void;
+  onDisconnectGoogleCalendar?: () => Promise<void> | void;
   onNotify: (msg: string) => void;
 }
 
@@ -152,6 +158,11 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onUpdateAppFeedbackLog,
   companionRules,
   onUpdateCompanionRules,
+  googleCalendarCache,
+  googleCalendarTokenValid,
+  onConnectGoogleCalendar,
+  onSyncGoogleCalendar,
+  onDisconnectGoogleCalendar,
   onNotify
 }) => {
   const [openSection, setOpenSection] = useState<ZentraleSectionId | null>(
@@ -285,6 +296,11 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onChangeHaEmbed={onChangeHaEmbed}
         smartHomeSwitches={smartHomeSwitches}
         onUpdateSmartHomeSwitches={onUpdateSmartHomeSwitches}
+        googleCalendarCache={googleCalendarCache}
+        googleCalendarTokenValid={googleCalendarTokenValid}
+        onConnectGoogleCalendar={onConnectGoogleCalendar}
+        onSyncGoogleCalendar={onSyncGoogleCalendar}
+        onDisconnectGoogleCalendar={onDisconnectGoogleCalendar}
         onNotify={onNotify}
       />
 

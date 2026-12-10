@@ -31,6 +31,25 @@ export interface WeeklyPlanBlock {
   updatedAt: string;
 }
 
+export interface GoogleCalendarEventItem {
+  id: string;
+  summary: string;
+  startIso: string;
+  endIso: string;
+  allDay: boolean;
+  location?: string;
+  description?: string;
+  htmlLink?: string;
+  banditBlockId?: string;
+  recurringEventId?: string;
+}
+
+export interface GoogleCalendarCacheState {
+  events: GoogleCalendarEventItem[];
+  lastSyncedAt?: string;
+  accountEmail?: string;
+}
+
 export interface InventoryItem {
   id: string;
   name: string;
@@ -105,6 +124,10 @@ export interface BanditUserPreferences {
   feierabendQuickChipEnabled?: boolean;
   // Paket 4.1: Wochenplan steuert Betriebs-Modus & Ruhezeit
   weeklyPlanAutoModeEnabled?: boolean;
+  // Paket 4.2: 2-Wege-Google-Kalender-Anbindung (Browser-OAuth2)
+  googleCalendarSyncEnabled?: boolean;
+  googleCalendarClientId?: string;
+  googleCalendarId?: string;
   quickCommands: string[];
   activeFocusTaskId: string | null;
   activeFocusTaskTitle: string | null;
@@ -272,7 +295,8 @@ export type AiActionType =
   | 'SAVE_COMPANION_RULE'
   | 'DELETE_COMPANION_RULE'
   | 'UPSERT_WEEKLY_BLOCK'
-  | 'DELETE_WEEKLY_BLOCK';
+  | 'DELETE_WEEKLY_BLOCK'
+  | 'CREATE_GOOGLE_CALENDAR_EVENT';
 
 export interface AiExecutedAction {
   actionId: string;
@@ -480,6 +504,7 @@ export interface FullBackupV2 {
   inventoryItems?: InventoryItem[];
   companionRules?: CompanionRule[];
   weeklyPlanBlocks?: WeeklyPlanBlock[];
+  googleCalendarCache?: GoogleCalendarCacheState;
   pizzaCatalog: PizzaCatalogItem[];
   posSlots: PosPizzaSlot[];
   doughCalcDefaults: DoughCalcDefaults;

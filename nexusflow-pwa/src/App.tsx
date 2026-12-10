@@ -15,6 +15,7 @@ import {
   DayBlockId,
   DomainType,
   ForemanProposal,
+  GoogleCalendarCacheState,
   InventoryItem,
   KnowledgeItem,
   KnowledgeKind,
@@ -85,6 +86,9 @@ import {
   loadWeeklyPlanBlocks,
   loadWeeklyPlanBlocksAsync,
   saveWeeklyPlanBlocks,
+  loadGoogleCalendarCache,
+  loadGoogleCalendarCacheAsync,
+  saveGoogleCalendarCache,
   STORAGE_KEYS
 } from './services/storage';
 import {
@@ -107,6 +111,17 @@ import {
   parseWeekdayToken,
   upsertWeeklyBlock
 } from './services/weeklyPlanManager';
+import {
+  GoogleCalendarAuthError,
+  buildGoogleEventPayloadFromDateAndTime,
+  createOrUpdateGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
+  fetchUpcomingGoogleEvents,
+  hasValidGoogleCalendarToken,
+  requestGoogleCalendarToken,
+  revokeGoogleCalendarToken,
+  syncWeeklyPlanToGoogleCalendar
+} from './services/googleCalendarBridge';
 import { buildProcurementCheck } from './plugins/procurementCheck';
 import { RealityCheckModal, SelfCheckModal } from './plugins/mindfulChecks';
 import { Flip7CoverView } from './core/Flip7CoverView';
@@ -360,6 +375,12 @@ export default function App() {
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(loadInventoryItems);
   const [companionRules, setCompanionRules] = useState<CompanionRule[]>(loadCompanionRules);
   const [weeklyPlanBlocks, setWeeklyPlanBlocks] = useState<WeeklyPlanBlock[]>(loadWeeklyPlanBlocks);
+  const [googleCalendarCache, setGoogleCalendarCache] = useState<GoogleCalendarCacheState>(
+    loadGoogleCalendarCache
+  );
+  const [googleCalendarTokenValid, setGoogleCalendarTokenValid] = useState<boolean>(
+    hasValidGoogleCalendarToken
+  );
   const stateRef = useRef<AppStateSnapshot>(state);
   stateRef.current = state;
   const prefsRef = useRef<BanditUserPreferences>(prefs);
@@ -372,6 +393,8 @@ export default function App() {
   companionRulesRef.current = companionRules;
   const weeklyPlanBlocksRef = useRef<WeeklyPlanBlock[]>(weeklyPlanBlocks);
   weeklyPlanBlocksRef.current = weeklyPlanBlocks;
+  const googleCalendarCacheRef = useRef<GoogleCalendarCacheState>(googleCalendarCache);
+  googleCalendarCacheRef.current = googleCalendarCache;
   const feierabendAutoTriggeredDateRef = useRef<string>('');
   const lastAppliedBlockKeyRef = useRef<string>('');
   const actionUndoRegistryRef = useRef<Map<string, () => void>>(new Map());
@@ -409,6 +432,103 @@ export default function App() {
     weeklyPlanBlocksRef.current = next;
     setWeeklyPlanBlocks(next);
     void saveWeeklyPlanBlocks(next);
+  };
+
+  const handleUpdateGoogleCalendarCache = (next: GoogleCalendarCacheState) => {
+    googleCalendarCacheRef.current = next;
+    setGoogleCalendarCache(next);
+    void saveGoogleCalendarCache(next);
+  };
+
+  const handleSyncGoogleCalendar = async (): Promise<boolean> => {
+    if (!hasValidGoogleCalendarToken()) {
+      setGoogleCalendarTokenValid(false);
+      notify('Google Kalender ist noch nicht verbunden.');
+      return false;
+    }
+    try {
+      const calId = (prefsRef.current.googleCalendarId || 'primary').trim() || 'primary';
+      const res = await fetchUpcomingGoogleEvents(calId);
+      handleUpdateGoogleCalendarCache({
+        events: res.events,
+        lastSyncedAt: res.syncedAt,
+        accountEmail: res.accountEmail || googleCalendarCacheRef.current.accountEmail
+      });
+      setGoogleCalendarTokenValid(true);
+      notify(`${res.events.length} Google-Kalender-Termin(e) abgerufen.`);
+      return true;
+    } catch (err: any) {
+      if (err instanceof GoogleCalendarAuthError || err?.needsReauth) {
+        setGoogleCalendarTokenValid(false);
+      }
+      notify(err?.message || 'Google Kalender konnte nicht abgerufen werden.');
+      throw err;
+    }
+  };
+
+  const handleConnectGoogleCalendar = async (): Promise<boolean> => {
+    const clientId = (prefsRef.current.googleCalendarClientId || '').trim();
+    if (!clientId) {
+      const msg = 'Bitte zuerst eine Google OAuth Client-ID in der Zentrale eintragen.';
+      notify(msg);
+      throw new Error(msg);
+    }
+    await requestGoogleCalendarToken(clientId);
+    setGoogleCalendarTokenValid(true);
+    try {
+      await handleSyncGoogleCalendar();
+    } catch {
+      // Token ist gültig; eventueller Abruf-Fehler wurde bereits gemeldet
+    }
+    return true;
+  };
+
+  const handleDisconnectGoogleCalendar = async (): Promise<void> => {
+    await revokeGoogleCalendarToken();
+    setGoogleCalendarTokenValid(false);
+    handleUpdateGoogleCalendarCache({ events: [] });
+    notify('Google Kalender-Verbindung getrennt.');
+  };
+
+  const handlePushWeeklyPlanToGoogle = async (): Promise<{
+    created: number;
+    updated: number;
+  } | null> => {
+    if (!hasValidGoogleCalendarToken()) {
+      setGoogleCalendarTokenValid(false);
+      return null;
+    }
+    try {
+      const calId = (prefsRef.current.googleCalendarId || 'primary').trim() || 'primary';
+      const res = await syncWeeklyPlanToGoogleCalendar(
+        calId,
+        weeklyPlanBlocksRef.current,
+        stateRef.current.projects,
+        googleCalendarCacheRef.current.events
+      );
+      const mergedEvents = [...googleCalendarCacheRef.current.events];
+      for (const synced of res.syncedEvents) {
+        const existingIdx = mergedEvents.findIndex(
+          (ev) =>
+            ev.id === synced.id ||
+            (synced.banditBlockId && ev.banditBlockId === synced.banditBlockId)
+        );
+        if (existingIdx >= 0) mergedEvents[existingIdx] = synced;
+        else mergedEvents.push(synced);
+      }
+      handleUpdateGoogleCalendarCache({
+        ...googleCalendarCacheRef.current,
+        events: mergedEvents,
+        lastSyncedAt: new Date().toISOString()
+      });
+      setGoogleCalendarTokenValid(true);
+      return { created: res.created, updated: res.updated };
+    } catch (err: any) {
+      if (err instanceof GoogleCalendarAuthError || err?.needsReauth) {
+        setGoogleCalendarTokenValid(false);
+      }
+      throw err;
+    }
   };
 
   const handleChangeCompanionMode = (mode: CompanionOperatingMode) => {
@@ -790,7 +910,8 @@ export default function App() {
         loadedFeedbackLog,
         loadedInventoryItems,
         loadedCompanionRules,
-        loadedWeeklyPlanBlocks
+        loadedWeeklyPlanBlocks,
+        loadedGoogleCalendarCache
       ] = await Promise.all([
         loadIdbItem<Record<string, PhotoMeasurePin[]>>(STORAGE_KEYS.PHOTO_PINS, {}),
         loadUserPrefsAsync(),
@@ -802,6 +923,7 @@ export default function App() {
         loadInventoryItemsAsync(),
         loadCompanionRulesAsync(),
         loadWeeklyPlanBlocksAsync(),
+        loadGoogleCalendarCacheAsync(),
         loadIdbItem(STORAGE_KEYS.CLOUD_SYNC, DEFAULT_CLOUD_CONFIG),
         loadIdbItem(STORAGE_KEYS.AUDIT_SETTINGS, { weeklyAutoAuditEnabled: true, lastRunIso: null }),
         loadIdbItem(STORAGE_KEYS.BLUEPRINTS, [])
@@ -837,6 +959,9 @@ export default function App() {
         setCompanionRules(loadedCompanionRules);
         weeklyPlanBlocksRef.current = loadedWeeklyPlanBlocks;
         setWeeklyPlanBlocks(loadedWeeklyPlanBlocks);
+        googleCalendarCacheRef.current = loadedGoogleCalendarCache;
+        setGoogleCalendarCache(loadedGoogleCalendarCache);
+        setGoogleCalendarTokenValid(hasValidGoogleCalendarToken());
       }
 
       // 2. Load persisted app state & unified AI/Voice settings
@@ -958,6 +1083,13 @@ export default function App() {
         setWeeklyPlanBlocks(detail);
       }
     };
+    const onGoogleCalendarCacheUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail && typeof detail === 'object' && Array.isArray(detail.events)) {
+        googleCalendarCacheRef.current = detail;
+        setGoogleCalendarCache(detail);
+      }
+    };
     window.addEventListener('banditos:foreman-proposals-updated', onProposalsUpdated);
     window.addEventListener('banditos:dismissed-thinker-updated', onDismissedUpdated);
     window.addEventListener('banditos:offline-audio-memos-updated', onOfflineAudioUpdated);
@@ -965,6 +1097,10 @@ export default function App() {
     window.addEventListener('banditos:inventory-items-updated', onInventoryUpdated);
     window.addEventListener('banditos:companion-rules-updated', onRulesUpdated);
     window.addEventListener('banditos:weekly-plan-updated', onWeeklyPlanUpdated);
+    window.addEventListener(
+      'banditos:google-calendar-cache-updated',
+      onGoogleCalendarCacheUpdated
+    );
     return () => {
       window.removeEventListener('banditos:foreman-proposals-updated', onProposalsUpdated);
       window.removeEventListener('banditos:dismissed-thinker-updated', onDismissedUpdated);
@@ -973,6 +1109,10 @@ export default function App() {
       window.removeEventListener('banditos:inventory-items-updated', onInventoryUpdated);
       window.removeEventListener('banditos:companion-rules-updated', onRulesUpdated);
       window.removeEventListener('banditos:weekly-plan-updated', onWeeklyPlanUpdated);
+      window.removeEventListener(
+        'banditos:google-calendar-cache-updated',
+        onGoogleCalendarCacheUpdated
+      );
     };
   }, []);
 
@@ -3589,7 +3729,9 @@ export default function App() {
         inventoryItems: inventoryItemsRef.current,
         companionRules: companionRulesRef.current,
         companionMode: prefs.companionMode || 'workshop',
-        weeklyPlanBlocks: weeklyPlanBlocksRef.current
+        weeklyPlanBlocks: weeklyPlanBlocksRef.current,
+        googleCalendarSyncEnabled: prefsRef.current.googleCalendarSyncEnabled === true,
+        googleCalendarEvents: googleCalendarCacheRef.current.events
       }
     );
 
@@ -3597,7 +3739,178 @@ export default function App() {
       return;
     }
 
-    return applyAiPlanToAppState(rawText, plan, engine, attachment, autoUpscaledToPro);
+    const gcalActions = (plan.actions || []).filter(
+      (a) => String(a.actionType || '').trim().toUpperCase() === 'CREATE_GOOGLE_CALENDAR_EVENT'
+    );
+    const nonGcalActions = (plan.actions || []).filter(
+      (a) => String(a.actionType || '').trim().toUpperCase() !== 'CREATE_GOOGLE_CALENDAR_EVENT'
+    );
+
+    const baseResult = applyAiPlanToAppState(
+      rawText,
+      { ...plan, actions: nonGcalActions },
+      engine,
+      attachment,
+      autoUpscaledToPro
+    );
+
+    if (gcalActions.length === 0) {
+      return baseResult;
+    }
+
+    if (prefsRef.current.googleCalendarSyncEnabled !== true) {
+      const disabledMsg =
+        'Google Kalender-Anbindung ist aktuell ausgeschaltet. Aktiviere sie in der Zentrale (Bereich 4).';
+      notify(disabledMsg);
+      return {
+        ...baseResult,
+        replyText: disabledMsg,
+        spokenText: 'Google Kalender-Anbindung ist ausgeschaltet.',
+        needsClarification: false
+      };
+    }
+
+    if (!hasValidGoogleCalendarToken()) {
+      setGoogleCalendarTokenValid(false);
+      const authMsg =
+        'Google Kalender ist noch nicht verbunden oder die Sitzung ist abgelaufen. Bitte kurz in der Zentrale (Bereich 4) oder im Wochenplan neu verbinden.';
+      notify('Google Kalender bitte kurz neu verbinden.');
+      return {
+        ...baseResult,
+        replyText: authMsg,
+        spokenText: 'Bitte verbinde Google Kalender zuerst kurz neu.',
+        needsClarification: false
+      };
+    }
+
+    const calId = (prefsRef.current.googleCalendarId || 'primary').trim() || 'primary';
+    const createdActions: AiExecutedAction[] = [];
+    const createdSummaries: string[] = [];
+    const gcalLogId = baseResult.logId || `log-gcal-${Date.now()}`;
+
+    try {
+      for (let i = 0; i < gcalActions.length; i += 1) {
+        const act = gcalActions[i];
+        const payload = buildGoogleEventPayloadFromDateAndTime({
+          title: act.title || act.shortCheckableTitle || 'Termin',
+          dateIso: act.dateIso,
+          startTime: act.startTime,
+          endTime: act.endTime,
+          description: act.description || act.detailedExplanation || rawText
+        });
+        const res = await createOrUpdateGoogleCalendarEvent(calId, payload, {
+          existingEvents: googleCalendarCacheRef.current.events
+        });
+        const nextEvents = [
+          res.item,
+          ...googleCalendarCacheRef.current.events.filter((ev) => ev.id !== res.item.id)
+        ];
+        handleUpdateGoogleCalendarCache({
+          ...googleCalendarCacheRef.current,
+          events: nextEvents,
+          lastSyncedAt: new Date().toISOString()
+        });
+
+        const actionId = `act-gcal-${Date.now()}-${i}`;
+        const undoFn = () => {
+          handleUpdateGoogleCalendarCache({
+            ...googleCalendarCacheRef.current,
+            events: googleCalendarCacheRef.current.events.filter((ev) => ev.id !== res.item.id)
+          });
+          void deleteGoogleCalendarEvent(calId, res.item.id).catch(() => {});
+        };
+        actionUndoRegistryRef.current.set(`${gcalLogId}:${actionId}`, undoFn);
+        registerExternalUndo({
+          message: `Termin „${res.item.summary}“ im Google Kalender`,
+          undo: undoFn
+        });
+
+        createdActions.push({
+          actionId,
+          actionType: 'CREATE_GOOGLE_CALENDAR_EVENT',
+          targetProjectId: act.targetProjectId || effectiveDefaultProjId,
+          targetProjectName: 'Google Kalender',
+          targetSubTab: 'weekly-plan',
+          targetItemId: res.item.id,
+          shortCheckableTitle: enforceMaxSixWords(res.item.summary, 'Kalender-Termin'),
+          detailedExplanation: act.detailedExplanation || rawText,
+          quantityOrMeasure:
+            act.startTime && act.endTime ? `${act.startTime}–${act.endTime}` : act.dateIso,
+          changeFooterNote: enforceMaxSixWords(
+            act.changeFooterNote || 'Google Kalender',
+            'Google Kalender'
+          ),
+          undone: false
+        });
+        createdSummaries.push(res.item.summary);
+      }
+
+      setGoogleCalendarTokenValid(true);
+      setState((prev) => {
+        const hasLog = prev.aiLogs.some((l) => l.id === gcalLogId);
+        if (hasLog) {
+          return {
+            ...prev,
+            aiLogs: prev.aiLogs.map((l) =>
+              l.id === gcalLogId
+                ? { ...l, actions: [...l.actions, ...createdActions] }
+                : l
+            )
+          };
+        }
+        const gcalLogEntry: AiLogEntry = {
+          id: gcalLogId,
+          timestamp: formatNow(),
+          rawTranscript: rawText,
+          rawInput: rawText,
+          summary: `Google Kalender: ${createdSummaries.join(', ')}`,
+          engineUsed: engine,
+          engine,
+          undone: false,
+          actions: createdActions
+        };
+        return {
+          ...prev,
+          aiLogs: [gcalLogEntry, ...prev.aiLogs]
+        };
+      });
+
+      const okMsg = `Im Google Kalender eingetragen: ${createdSummaries.join(', ')}.`;
+      notify(okMsg);
+      return {
+        ...baseResult,
+        logId: gcalLogId,
+        replyText:
+          nonGcalActions.length > 0 ? `${baseResult.replyText}\n${okMsg}` : okMsg,
+        spokenText:
+          nonGcalActions.length > 0
+            ? baseResult.spokenText
+            : `Ich habe „${createdSummaries[0] || 'den Termin'}“ in deinen Google Kalender eingetragen.`,
+        actions: [...baseResult.actions, ...createdActions]
+      };
+    } catch (err: any) {
+      if (err instanceof GoogleCalendarAuthError || err?.needsReauth) {
+        setGoogleCalendarTokenValid(false);
+        const reauthMsg =
+          'Google-Kalender-Sitzung abgelaufen – bitte kurz in der Zentrale (Bereich 4) neu verbinden.';
+        notify(reauthMsg);
+        return {
+          ...baseResult,
+          replyText: reauthMsg,
+          spokenText: 'Google Kalender-Sitzung ist abgelaufen. Bitte kurz neu verbinden.',
+          needsClarification: false
+        };
+      }
+      const errMsg =
+        err?.message || 'Termin konnte nicht in Google Kalender gespeichert werden.';
+      notify(errMsg);
+      return {
+        ...baseResult,
+        replyText: errMsg,
+        spokenText: 'Der Termin konnte gerade nicht in Google Kalender eingetragen werden.',
+        needsClarification: false
+      };
+    }
   };
 
   const handleExecuteOfflineFallback = (
@@ -3952,7 +4265,9 @@ export default function App() {
               att,
               {
                 allProjects: state.projects.filter((p) => !p.archived),
-                settings: aiVoiceSettingsRef.current
+                settings: aiVoiceSettingsRef.current,
+                googleCalendarSyncEnabled: prefsRef.current.googleCalendarSyncEnabled === true,
+                googleCalendarEvents: googleCalendarCacheRef.current.events
               }
             )
           }
@@ -4163,6 +4478,11 @@ export default function App() {
               onUpdateInventoryItems={handleUpdateInventoryItems}
               weeklyPlanBlocks={weeklyPlanBlocks}
               onUpdateWeeklyPlanBlocks={handleUpdateWeeklyPlanBlocks}
+              googleCalendarCache={googleCalendarCache}
+              googleCalendarTokenValid={googleCalendarTokenValid}
+              onPushWeeklyPlanToGoogle={handlePushWeeklyPlanToGoogle}
+              onSyncGoogleEvents={handleSyncGoogleCalendar}
+              onConnectGoogleCalendar={handleConnectGoogleCalendar}
               onChangeCompanionMode={handleChangeCompanionMode}
               onSetQuietUntilIso={handleSetQuietUntilIso}
               onUpdateProject={handleUpdateProject}
@@ -4318,6 +4638,10 @@ export default function App() {
                   weeklyPlanBlocksRef.current = rows;
                   setWeeklyPlanBlocks(rows);
                 });
+                void loadGoogleCalendarCacheAsync().then((cache) => {
+                  googleCalendarCacheRef.current = cache;
+                  setGoogleCalendarCache(cache);
+                });
                 notify('Backup geladen.');
               }}
               appFeedbackLog={appFeedbackLog}
@@ -4327,6 +4651,11 @@ export default function App() {
               }}
               companionRules={companionRules}
               onUpdateCompanionRules={handleUpdateCompanionRules}
+              googleCalendarCache={googleCalendarCache}
+              googleCalendarTokenValid={googleCalendarTokenValid}
+              onConnectGoogleCalendar={handleConnectGoogleCalendar}
+              onSyncGoogleCalendar={handleSyncGoogleCalendar}
+              onDisconnectGoogleCalendar={handleDisconnectGoogleCalendar}
               onUploadProjectLogo={async (projId, file) => {
                 const { dataUrl } = await compressImageFile(file);
                 updateProject(projId, (p) => ({
@@ -4596,7 +4925,9 @@ export default function App() {
               att,
               {
                 allProjects: state.projects.filter((p) => !p.archived),
-                settings: aiVoiceSettingsRef.current
+                settings: aiVoiceSettingsRef.current,
+                googleCalendarSyncEnabled: prefsRef.current.googleCalendarSyncEnabled === true,
+                googleCalendarEvents: googleCalendarCacheRef.current.events
               }
             )
           }
