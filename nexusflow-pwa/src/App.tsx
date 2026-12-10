@@ -2596,8 +2596,8 @@ export default function App() {
               : undefined;
           const resolvedMode: CompanionOperatingMode | undefined =
             act.weeklyTargetMode === 'workshop' ||
-            act.weeklyTargetMode === 'drive' ||
-            act.weeklyTargetMode === 'feierabend'
+              act.weeklyTargetMode === 'drive' ||
+              act.weeklyTargetMode === 'feierabend'
               ? act.weeklyTargetMode
               : undefined;
           const res = upsertWeeklyBlock(prevBlocksSnapshot, {
@@ -4598,48 +4598,6 @@ export default function App() {
                 allProjects: state.projects.filter((p) => !p.archived),
                 settings: aiVoiceSettingsRef.current
               }
-            )
-          }
-          onSaveAnswerToInfos={(q, ans, att) => {
-            if (!activeProject) return;
-            const nowIso = new Date().toISOString();
-            const newAtts = att ? [att] : [];
-            const newK: KnowledgeItem = {
-              id: `k-qa-${Date.now()}`,
-              title: enforceMaxSixWords(q, 'KI-Notiz'),
-              kind: 'info',
-              content: ans,
-              attachments: newAtts,
-              lastModified: formatNow(),
-              changeReason: 'Aus KI-Verlauf gespeichert',
-              source: 'KI-Zuordnung',
-              aiTouched: true,
-              updatedAt: nowIso,
-              changeLog: [{ at: nowIso, actor: 'ai', summary: 'Aus KI-Verlauf gespeichert' }],
-              customMeta: {}
-            };
-            updateProject(activeProject.id, (p) => ({
-              ...p,
-              knowledge: [newK, ...(p.knowledge || [])]
-            }));
-            notify('Unter Wissen & Infos gespeichert.');
-          }}
-          onJumpToAction={handleJumpToAction}
-          onUndoAiAction={handleUndoAiAction}
-          onMoveAiAction={handleMoveAiAction}
-          onSaveChatAsKnowledge={(title, content) => {
-            if (!activeProject) return;
-            handleAddKnowledge(activeProject.id, 'info', title, content);
-          }}
-          onAddVisionTask={(projId, title) => {
-            const ts = formatNow();
-            updateProject(projId, (p) => ({
-              ...p,
-              tasks: [
-                {
-                  allProjects: state.projects.filter((p) => !p.archived),
-                  settings: aiVoiceSettingsRef.current
-                }
             )
           }
           onSaveAnswerToInfos={(q, ans, att) => {
