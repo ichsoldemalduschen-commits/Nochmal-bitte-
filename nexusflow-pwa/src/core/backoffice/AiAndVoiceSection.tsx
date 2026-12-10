@@ -784,6 +784,28 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           />
         </div>
 
+        <div className="pt-2 border-t border-white/5">
+          <ZentraleToggleRow
+            title="Wochenplan steuert Betriebs-Modus & Ruhezeit"
+            description="Aktiviert hinterlegte Blöcke (Werkstatt, Antrieb, Feierabend & Ruhezeit) automatisch zum passenden Zeitfenster."
+            checked={prefs.weeklyPlanAutoModeEnabled === true}
+            onToggle={() => {
+              const next = !(prefs.weeklyPlanAutoModeEnabled === true);
+              onUpdatePrefs({ weeklyPlanAutoModeEnabled: next });
+              onNotify(
+                next
+                  ? 'Wochenplan-Automatik für Betriebs-Modus & Ruhezeit aktiviert.'
+                  : 'Wochenplan-Automatik deaktiviert.'
+              );
+            }}
+            onLabel="An"
+            offLabel="Aus"
+            tone="honey"
+            testId="toggle-weekly-plan-auto-mode"
+            containerClassName="py-1"
+          />
+        </div>
+
         <div className="pt-2 border-t border-white/5 space-y-2">
           <label
             htmlFor="feierabend-auto-time-input"

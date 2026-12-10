@@ -15,6 +15,21 @@ export type CartOpenMode = 'floating' | 'tab';
 export type EnergyLevel = 'low' | 'medium' | 'high';
 export type ShoulderTapTone = 'calm' | 'direct';
 export type CompanionOperatingMode = 'workshop' | 'drive' | 'feierabend';
+export type WeekdayId = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface WeeklyPlanBlock {
+  id: string;
+  weekday: WeekdayId;
+  startTime: string;
+  endTime: string;
+  title: string;
+  projectId?: string;
+  targetMode?: CompanionOperatingMode;
+  autoQuiet?: boolean;
+  notes?: string;
+  enabled: boolean;
+  updatedAt: string;
+}
 
 export interface InventoryItem {
   id: string;
@@ -88,6 +103,8 @@ export interface BanditUserPreferences {
   quietUntilIso?: string;
   feierabendAutoTime?: string;
   feierabendQuickChipEnabled?: boolean;
+  // Paket 4.1: Wochenplan steuert Betriebs-Modus & Ruhezeit
+  weeklyPlanAutoModeEnabled?: boolean;
   quickCommands: string[];
   activeFocusTaskId: string | null;
   activeFocusTaskTitle: string | null;
@@ -253,7 +270,9 @@ export type AiActionType =
   | 'DELETE_INVENTORY_ITEM'
   | 'SET_COMPANION_MODE'
   | 'SAVE_COMPANION_RULE'
-  | 'DELETE_COMPANION_RULE';
+  | 'DELETE_COMPANION_RULE'
+  | 'UPSERT_WEEKLY_BLOCK'
+  | 'DELETE_WEEKLY_BLOCK';
 
 export interface AiExecutedAction {
   actionId: string;
@@ -268,7 +287,8 @@ export interface AiExecutedAction {
     | 'infos'
     | 'feedback'
     | 'inventory'
-    | 'companion';
+    | 'companion'
+    | 'weekly-plan';
   targetItemId: string;
   shortCheckableTitle: string;
   detailedExplanation: string;
@@ -459,6 +479,7 @@ export interface FullBackupV2 {
   appFeedbackLog?: AppFeedbackEntry[];
   inventoryItems?: InventoryItem[];
   companionRules?: CompanionRule[];
+  weeklyPlanBlocks?: WeeklyPlanBlock[];
   pizzaCatalog: PizzaCatalogItem[];
   posSlots: PosPizzaSlot[];
   doughCalcDefaults: DoughCalcDefaults;

@@ -27,7 +27,9 @@ import {
   TaskItem,
   THEME,
   ThinkingDepth,
-  VoiceInteractionMode
+  VoiceInteractionMode,
+  WeekdayId,
+  WeeklyPlanBlock
 } from './types';
 import { BRAND_CONFIG, NEUTRAL_BRAND_META, getActiveBrandMeta } from './config/brandConfig';
 import { DESIGN_TOKENS } from './config/designTokens';
@@ -80,6 +82,9 @@ import {
   loadCompanionRules,
   loadCompanionRulesAsync,
   saveCompanionRules,
+  loadWeeklyPlanBlocks,
+  loadWeeklyPlanBlocksAsync,
+  saveWeeklyPlanBlocks,
   STORAGE_KEYS
 } from './services/storage';
 import {
@@ -95,6 +100,13 @@ import {
   findBestInventoryMatch,
   upsertInventoryByName
 } from './services/inventoryManager';
+import {
+  deleteWeeklyBlock,
+  getActiveWeeklyBlock,
+  getWeekdayLabel,
+  parseWeekdayToken,
+  upsertWeeklyBlock
+} from './services/weeklyPlanManager';
 import { buildProcurementCheck } from './plugins/procurementCheck';
 import { RealityCheckModal, SelfCheckModal } from './plugins/mindfulChecks';
 import { Flip7CoverView } from './core/Flip7CoverView';
@@ -347,15 +359,21 @@ export default function App() {
   const [appFeedbackLog, setAppFeedbackLog] = useState<AppFeedbackEntry[]>(loadAppFeedbackLog);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(loadInventoryItems);
   const [companionRules, setCompanionRules] = useState<CompanionRule[]>(loadCompanionRules);
+  const [weeklyPlanBlocks, setWeeklyPlanBlocks] = useState<WeeklyPlanBlock[]>(loadWeeklyPlanBlocks);
   const stateRef = useRef<AppStateSnapshot>(state);
   stateRef.current = state;
+  const prefsRef = useRef<BanditUserPreferences>(prefs);
+  prefsRef.current = prefs;
   const appFeedbackLogRef = useRef<AppFeedbackEntry[]>(appFeedbackLog);
   appFeedbackLogRef.current = appFeedbackLog;
   const inventoryItemsRef = useRef<InventoryItem[]>(inventoryItems);
   inventoryItemsRef.current = inventoryItems;
   const companionRulesRef = useRef<CompanionRule[]>(companionRules);
   companionRulesRef.current = companionRules;
+  const weeklyPlanBlocksRef = useRef<WeeklyPlanBlock[]>(weeklyPlanBlocks);
+  weeklyPlanBlocksRef.current = weeklyPlanBlocks;
   const feierabendAutoTriggeredDateRef = useRef<string>('');
+  const lastAppliedBlockKeyRef = useRef<string>('');
   const actionUndoRegistryRef = useRef<Map<string, () => void>>(new Map());
   const pendingBulkClearRef = useRef<{
     projectId?: string;
@@ -385,6 +403,12 @@ export default function App() {
     companionRulesRef.current = next;
     setCompanionRules(next);
     void saveCompanionRules(next);
+  };
+
+  const handleUpdateWeeklyPlanBlocks = (next: WeeklyPlanBlock[]) => {
+    weeklyPlanBlocksRef.current = next;
+    setWeeklyPlanBlocks(next);
+    void saveWeeklyPlanBlocks(next);
   };
 
   const handleChangeCompanionMode = (mode: CompanionOperatingMode) => {
@@ -631,6 +655,51 @@ export default function App() {
   }, [hydrated, prefs.feierabendAutoTime, prefs.companionMode]);
 
   useEffect(() => {
+    if (!hydrated) return;
+    if (prefs.weeklyPlanAutoModeEnabled !== true) {
+      lastAppliedBlockKeyRef.current = '';
+      return;
+    }
+
+    const applyActiveWeeklyBlock = () => {
+      const match = getActiveWeeklyBlock(weeklyPlanBlocksRef.current, new Date());
+      if (!match) {
+        lastAppliedBlockKeyRef.current = '';
+        return;
+      }
+      if (match.blockKey === lastAppliedBlockKeyRef.current) {
+        return;
+      }
+      lastAppliedBlockKeyRef.current = match.blockKey;
+
+      const patch: Partial<BanditUserPreferences> = {};
+      if (match.block.targetMode && match.block.targetMode !== prefsRef.current.companionMode) {
+        patch.companionMode = match.block.targetMode;
+      }
+      if (match.block.autoQuiet) {
+        patch.quietUntilIso = match.endsAtIso;
+      }
+      if (Object.keys(patch).length > 0) {
+        handleUpdatePrefs(patch);
+        notify(`Wochenplan „${match.block.title}“ aktiv.`);
+      }
+    };
+
+    applyActiveWeeklyBlock();
+    const timer = window.setInterval(applyActiveWeeklyBlock, 60000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        applyActiveWeeklyBlock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [hydrated, prefs.weeklyPlanAutoModeEnabled, weeklyPlanBlocks]);
+
+  useEffect(() => {
     document.documentElement.dataset.density = prefs.uiDensity || 'standard';
   }, [prefs.uiDensity]);
 
@@ -720,7 +789,8 @@ export default function App() {
         loadedSmartSwitches,
         loadedFeedbackLog,
         loadedInventoryItems,
-        loadedCompanionRules
+        loadedCompanionRules,
+        loadedWeeklyPlanBlocks
       ] = await Promise.all([
         loadIdbItem<Record<string, PhotoMeasurePin[]>>(STORAGE_KEYS.PHOTO_PINS, {}),
         loadUserPrefsAsync(),
@@ -731,6 +801,7 @@ export default function App() {
         loadAppFeedbackLogAsync(),
         loadInventoryItemsAsync(),
         loadCompanionRulesAsync(),
+        loadWeeklyPlanBlocksAsync(),
         loadIdbItem(STORAGE_KEYS.CLOUD_SYNC, DEFAULT_CLOUD_CONFIG),
         loadIdbItem(STORAGE_KEYS.AUDIT_SETTINGS, { weeklyAutoAuditEnabled: true, lastRunIso: null }),
         loadIdbItem(STORAGE_KEYS.BLUEPRINTS, [])
@@ -764,6 +835,8 @@ export default function App() {
         setInventoryItems(loadedInventoryItems);
         companionRulesRef.current = loadedCompanionRules;
         setCompanionRules(loadedCompanionRules);
+        weeklyPlanBlocksRef.current = loadedWeeklyPlanBlocks;
+        setWeeklyPlanBlocks(loadedWeeklyPlanBlocks);
       }
 
       // 2. Load persisted app state & unified AI/Voice settings
@@ -878,12 +951,20 @@ export default function App() {
         setCompanionRules(detail);
       }
     };
+    const onWeeklyPlanUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (Array.isArray(detail)) {
+        weeklyPlanBlocksRef.current = detail;
+        setWeeklyPlanBlocks(detail);
+      }
+    };
     window.addEventListener('banditos:foreman-proposals-updated', onProposalsUpdated);
     window.addEventListener('banditos:dismissed-thinker-updated', onDismissedUpdated);
     window.addEventListener('banditos:offline-audio-memos-updated', onOfflineAudioUpdated);
     window.addEventListener('banditos:app-feedback-updated', onFeedbackUpdated);
     window.addEventListener('banditos:inventory-items-updated', onInventoryUpdated);
     window.addEventListener('banditos:companion-rules-updated', onRulesUpdated);
+    window.addEventListener('banditos:weekly-plan-updated', onWeeklyPlanUpdated);
     return () => {
       window.removeEventListener('banditos:foreman-proposals-updated', onProposalsUpdated);
       window.removeEventListener('banditos:dismissed-thinker-updated', onDismissedUpdated);
@@ -891,6 +972,7 @@ export default function App() {
       window.removeEventListener('banditos:app-feedback-updated', onFeedbackUpdated);
       window.removeEventListener('banditos:inventory-items-updated', onInventoryUpdated);
       window.removeEventListener('banditos:companion-rules-updated', onRulesUpdated);
+      window.removeEventListener('banditos:weekly-plan-updated', onWeeklyPlanUpdated);
     };
   }, []);
 
@@ -2421,8 +2503,8 @@ export default function App() {
           ).trim();
           const ruleScope: CompanionRule['scope'] =
             act.ruleScope === 'workshop' ||
-            act.ruleScope === 'drive' ||
-            act.ruleScope === 'feierabend'
+              act.ruleScope === 'drive' ||
+              act.ruleScope === 'feierabend'
               ? act.ruleScope
               : 'always';
           const newRule: CompanionRule = {
@@ -2493,6 +2575,122 @@ export default function App() {
               'Regel gelöscht'
             ),
             detailedExplanation: matchedRule.text,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'UPSERT_WEEKLY_BLOCK') {
+          const prevBlocksSnapshot = [...weeklyPlanBlocksRef.current];
+          const weekdayId: WeekdayId =
+            parseWeekdayToken(String(act.weeklyWeekday || '')) || 'mon';
+          const blockTitle = (
+            act.weeklyTitle ||
+            act.shortCheckableTitle ||
+            'Wochenblock'
+          ).trim();
+          const resolvedProjId =
+            act.weeklyProjectId && nextProjects.some((p) => p.id === act.weeklyProjectId)
+              ? act.weeklyProjectId
+              : undefined;
+          const resolvedMode: CompanionOperatingMode | undefined =
+            act.weeklyTargetMode === 'workshop' ||
+            act.weeklyTargetMode === 'drive' ||
+            act.weeklyTargetMode === 'feierabend'
+              ? act.weeklyTargetMode
+              : undefined;
+          const res = upsertWeeklyBlock(prevBlocksSnapshot, {
+            id: act.targetItemId,
+            weekday: weekdayId,
+            startTime: act.weeklyStartTime || '09:00',
+            endTime: act.weeklyEndTime || '17:00',
+            title: blockTitle,
+            projectId: resolvedProjId,
+            targetMode: resolvedMode,
+            autoQuiet: Boolean(act.weeklyAutoQuiet),
+            notes: act.weeklyNotes
+          });
+          handleUpdateWeeklyPlanBlocks(res.nextBlocks);
+
+          const savedBlockId = res.block.id;
+          const prevBlockCopy = res.previousBlock;
+          const undoFn = () => {
+            const cur = weeklyPlanBlocksRef.current;
+            if (res.action === 'updated' && prevBlockCopy) {
+              handleUpdateWeeklyPlanBlocks(
+                cur.map((b) => (b.id === savedBlockId ? prevBlockCopy : b))
+              );
+            } else {
+              handleUpdateWeeklyPlanBlocks(cur.filter((b) => b.id !== savedBlockId));
+            }
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `Wochenplan: ${getWeekdayLabel(res.block.weekday)} ${res.block.startTime}–${res.block.endTime}`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'UPSERT_WEEKLY_BLOCK',
+            targetProjectId: resolvedProjId || target.id,
+            targetProjectName: 'Wochenplan',
+            targetSubTab: 'weekly-plan',
+            targetItemId: res.block.id,
+            shortCheckableTitle: enforceMaxSixWords(
+              `${getWeekdayLabel(res.block.weekday)} ${res.block.startTime}: ${res.block.title}`,
+              res.block.title
+            ),
+            detailedExplanation: act.detailedExplanation || rawText,
+            quantityOrMeasure: `${res.block.startTime}–${res.block.endTime}`,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'DELETE_WEEKLY_BLOCK') {
+          const prevBlocksSnapshot = [...weeklyPlanBlocksRef.current];
+          const weekdayFilter = act.weeklyWeekday
+            ? parseWeekdayToken(String(act.weeklyWeekday)) || undefined
+            : undefined;
+          const delRes = deleteWeeklyBlock(prevBlocksSnapshot, {
+            id: act.targetItemId,
+            weekday: weekdayFilter,
+            query: act.weeklyQuery || act.weeklyTitle || act.shortCheckableTitle || ''
+          });
+          if (!delRes.removed) {
+            overrideReplyText = 'Keinen passenden Wochenblock zum Löschen gefunden.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          handleUpdateWeeklyPlanBlocks(delRes.nextBlocks);
+          const removedBlock = delRes.removed;
+          const undoFn = () => {
+            const cur = weeklyPlanBlocksRef.current;
+            if (!cur.some((b) => b.id === removedBlock.id)) {
+              handleUpdateWeeklyPlanBlocks([...cur, removedBlock]);
+            }
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = {
+            message: `Wochenblock „${removedBlock.title}“ gelöscht`,
+            undo: undoFn
+          };
+
+          executedActions.push({
+            actionId,
+            actionType: 'DELETE_WEEKLY_BLOCK',
+            targetProjectId: removedBlock.projectId || target.id,
+            targetProjectName: 'Wochenplan',
+            targetSubTab: 'weekly-plan',
+            targetItemId: removedBlock.id,
+            shortCheckableTitle: enforceMaxSixWords(
+              `Gelöscht: ${removedBlock.title}`,
+              'Block gelöscht'
+            ),
+            detailedExplanation: removedBlock.title,
             changeFooterNote: safeNote,
             undone: false
           });
@@ -3258,10 +3456,26 @@ export default function App() {
       /^(?:bitte\s+)?(?:öffne|oeffne|zeige?|mach(?:e)?(?:\s+mal)?\s+auf|gehe?\s+zu|starte)\s+/.test(
         normalizedNav
       ) ||
-      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
+      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager|wochenplan)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
         normalizedNav
       );
     if (!isExplicitOpen) return null;
+
+    if (/\bwochenplan\b/.test(normalizedNav)) {
+      setIsBackoffice(false);
+      setFloatingCartOpen(false);
+      setAppDeckState('weekly-plan');
+      setVoiceModalOpen(false);
+      notify('Wochenplan geöffnet.');
+      return {
+        replyText: 'Ich habe den Wochenplan geöffnet.',
+        spokenText: 'Wochenplan ist geöffnet.',
+        needsClarification: false,
+        expectFollowUp: false,
+        engine: 'Lokal (Navigation)',
+        actions: []
+      };
+    }
 
     if (/\b(?:bestandsverwaltung|bestand|lager)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
@@ -3374,7 +3588,8 @@ export default function App() {
         thinkingDepth: options?.thinkingDepth,
         inventoryItems: inventoryItemsRef.current,
         companionRules: companionRulesRef.current,
-        companionMode: prefs.companionMode || 'workshop'
+        companionMode: prefs.companionMode || 'workshop',
+        weeklyPlanBlocks: weeklyPlanBlocksRef.current
       }
     );
 
@@ -3412,7 +3627,14 @@ export default function App() {
     }
     const activeProjects = state.projects.filter((p) => !p.archived);
     const effectiveDefaultProjId = getEffectiveDefaultProjectId();
-    const plan = buildLocalFallbackPlan(rawText, effectiveDefaultProjId, activeProjects, hintMode, previousMode);
+    const plan = buildLocalFallbackPlan(
+      rawText,
+      effectiveDefaultProjId,
+      activeProjects,
+      hintMode,
+      previousMode,
+      weeklyPlanBlocksRef.current
+    );
     return applyAiPlanToAppState(rawText, plan, reason, attachment, false);
   };
 
@@ -3446,7 +3668,8 @@ export default function App() {
         act.undone ||
         act.targetSubTab === 'feedback' ||
         act.targetSubTab === 'inventory' ||
-        act.targetSubTab === 'companion'
+        act.targetSubTab === 'companion' ||
+        act.targetSubTab === 'weekly-plan'
       ) {
         return prev;
       }
@@ -3618,6 +3841,12 @@ export default function App() {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
       setAppDeckState('inventory');
+      return;
+    }
+    if (act.targetSubTab === 'weekly-plan') {
+      setIsBackoffice(false);
+      setFloatingCartOpen(false);
+      setAppDeckState('weekly-plan');
       return;
     }
     if (act.targetSubTab === 'companion') {
@@ -3932,6 +4161,8 @@ export default function App() {
               }}
               inventoryItems={inventoryItems}
               onUpdateInventoryItems={handleUpdateInventoryItems}
+              weeklyPlanBlocks={weeklyPlanBlocks}
+              onUpdateWeeklyPlanBlocks={handleUpdateWeeklyPlanBlocks}
               onChangeCompanionMode={handleChangeCompanionMode}
               onSetQuietUntilIso={handleSetQuietUntilIso}
               onUpdateProject={handleUpdateProject}
@@ -4082,6 +4313,10 @@ export default function App() {
                 void loadCompanionRulesAsync().then((rows) => {
                   companionRulesRef.current = rows;
                   setCompanionRules(rows);
+                });
+                void loadWeeklyPlanBlocksAsync().then((rows) => {
+                  weeklyPlanBlocksRef.current = rows;
+                  setWeeklyPlanBlocks(rows);
                 });
                 notify('Backup geladen.');
               }}
@@ -4318,123 +4553,165 @@ export default function App() {
             glow: activeVisualTheme.glow
           }}
           onOpenQuickFan={() => {
-          setVoiceModalOpen(false);
-          setQuickFanOpen(true);
-        }}
-        autoStartMic={autoStartMicOnOpen}
-        wakeLockEnabled={prefs.wakeLockEnabled !== false}
-        offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
-        companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
-        companionQuickChipsEnabled={prefs.companionQuickChipsEnabled !== false}
-        feierabendQuickChipEnabled={prefs.feierabendQuickChipEnabled !== false}
-        onTriggerFeierabend={() => handleUpdatePrefs({ companionMode: 'feierabend' })}
-        activeProjectId={
-          activeProject?.id || state.projects[0]?.id || activeBrandMeta.defaultProjectId
-        }
-        userApiKey={state.userApiKey}
-        offlineAudioMemos={offlineAudioMemos}
-        onUpdateOfflineAudioMemos={(next) => {
-          setOfflineAudioMemos(next);
-          void saveOfflineAudioMemos(next);
-        }}
-        initialPrefillText={voicePrefillText}
-        activeProjectName={
-          activeProject?.name || state.projects[0]?.name || activeBrandMeta.defaultProjectName
-        }
-        projects={state.projects}
-        aiVoiceSettings={aiVoiceSettings}
-        onUpdateAiVoiceSettings={handleUpdateAiVoiceSettings}
-        defaultThinkingDepth={prefs.defaultThinkingDepth || 'standard'}
-        onUpdateThinkingDepth={(depth) => handleUpdatePrefs({ defaultThinkingDepth: depth })}
-        onConfirmAiAction={handleConfirmAiAction}
-        onClose={() => {
-          setVoiceModalOpen(false);
-          setVoicePrefillText('');
-        }}
-        onExecuteCommand={handleDistributeVoiceCommand}
-        onExecuteOfflineFallback={handleExecuteOfflineFallback}
-        onAskQuestion={(q, att) =>
-          askQuickAssistantQuestion(
-            q,
-            getEffectiveDefaultProjectId(),
-            state.userApiKey,
-            att,
-            {
-              allProjects: state.projects.filter((p) => !p.archived),
-              settings: aiVoiceSettingsRef.current
-            }
-          )
-        }
-        onSaveAnswerToInfos={(q, ans, att) => {
-          if (!activeProject) return;
-          const nowIso = new Date().toISOString();
-          const newAtts = att ? [att] : [];
-          const newK: KnowledgeItem = {
-            id: `k-qa-${Date.now()}`,
-            title: enforceMaxSixWords(q, 'KI-Notiz'),
-            kind: 'info',
-            content: ans,
-            attachments: newAtts,
-            lastModified: formatNow(),
-            changeReason: 'Aus KI-Verlauf gespeichert',
-            source: 'KI-Zuordnung',
-            aiTouched: true,
-            updatedAt: nowIso,
-            changeLog: [{ at: nowIso, actor: 'ai', summary: 'Aus KI-Verlauf gespeichert' }],
-            customMeta: {}
-          };
-          updateProject(activeProject.id, (p) => ({
-            ...p,
-            knowledge: [newK, ...(p.knowledge || [])]
-          }));
-          notify('Unter Wissen & Infos gespeichert.');
-        }}
-        onJumpToAction={handleJumpToAction}
-        onUndoAiAction={handleUndoAiAction}
-        onMoveAiAction={handleMoveAiAction}
-        onSaveChatAsKnowledge={(title, content) => {
-          if (!activeProject) return;
-          handleAddKnowledge(activeProject.id, 'info', title, content);
-        }}
-        onAddVisionTask={(projId, title) => {
-          const ts = formatNow();
-          updateProject(projId, (p) => ({
-            ...p,
-            tasks: [
+            setVoiceModalOpen(false);
+            setQuickFanOpen(true);
+          }}
+          autoStartMic={autoStartMicOnOpen}
+          wakeLockEnabled={prefs.wakeLockEnabled !== false}
+          offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
+          companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
+          companionQuickChipsEnabled={prefs.companionQuickChipsEnabled !== false}
+          feierabendQuickChipEnabled={prefs.feierabendQuickChipEnabled !== false}
+          onTriggerFeierabend={() => handleUpdatePrefs({ companionMode: 'feierabend' })}
+          activeProjectId={
+            activeProject?.id || state.projects[0]?.id || activeBrandMeta.defaultProjectId
+          }
+          userApiKey={state.userApiKey}
+          offlineAudioMemos={offlineAudioMemos}
+          onUpdateOfflineAudioMemos={(next) => {
+            setOfflineAudioMemos(next);
+            void saveOfflineAudioMemos(next);
+          }}
+          initialPrefillText={voicePrefillText}
+          activeProjectName={
+            activeProject?.name || state.projects[0]?.name || activeBrandMeta.defaultProjectName
+          }
+          projects={state.projects}
+          aiVoiceSettings={aiVoiceSettings}
+          onUpdateAiVoiceSettings={handleUpdateAiVoiceSettings}
+          defaultThinkingDepth={prefs.defaultThinkingDepth || 'standard'}
+          onUpdateThinkingDepth={(depth) => handleUpdatePrefs({ defaultThinkingDepth: depth })}
+          onConfirmAiAction={handleConfirmAiAction}
+          onClose={() => {
+            setVoiceModalOpen(false);
+            setVoicePrefillText('');
+          }}
+          onExecuteCommand={handleDistributeVoiceCommand}
+          onExecuteOfflineFallback={handleExecuteOfflineFallback}
+          onAskQuestion={(q, att) =>
+            askQuickAssistantQuestion(
+              q,
+              getEffectiveDefaultProjectId(),
+              state.userApiKey,
+              att,
               {
-                id: `t-vis-${Date.now()}`,
+                allProjects: state.projects.filter((p) => !p.archived),
+                settings: aiVoiceSettingsRef.current
+              }
+            )
+          }
+          onSaveAnswerToInfos={(q, ans, att) => {
+            if (!activeProject) return;
+            const nowIso = new Date().toISOString();
+            const newAtts = att ? [att] : [];
+            const newK: KnowledgeItem = {
+              id: `k-qa-${Date.now()}`,
+              title: enforceMaxSixWords(q, 'KI-Notiz'),
+              kind: 'info',
+              content: ans,
+              attachments: newAtts,
+              lastModified: formatNow(),
+              changeReason: 'Aus KI-Verlauf gespeichert',
+              source: 'KI-Zuordnung',
+              aiTouched: true,
+              updatedAt: nowIso,
+              changeLog: [{ at: nowIso, actor: 'ai', summary: 'Aus KI-Verlauf gespeichert' }],
+              customMeta: {}
+            };
+            updateProject(activeProject.id, (p) => ({
+              ...p,
+              knowledge: [newK, ...(p.knowledge || [])]
+            }));
+            notify('Unter Wissen & Infos gespeichert.');
+          }}
+          onJumpToAction={handleJumpToAction}
+          onUndoAiAction={handleUndoAiAction}
+          onMoveAiAction={handleMoveAiAction}
+          onSaveChatAsKnowledge={(title, content) => {
+            if (!activeProject) return;
+            handleAddKnowledge(activeProject.id, 'info', title, content);
+          }}
+          onAddVisionTask={(projId, title) => {
+            const ts = formatNow();
+            updateProject(projId, (p) => ({
+              ...p,
+              tasks: [
+                {
+                  allProjects: state.projects.filter((p) => !p.archived),
+                  settings: aiVoiceSettingsRef.current
+                }
+            )
+          }
+          onSaveAnswerToInfos={(q, ans, att) => {
+            if (!activeProject) return;
+            const nowIso = new Date().toISOString();
+            const newAtts = att ? [att] : [];
+            const newK: KnowledgeItem = {
+              id: `k-qa-${Date.now()}`,
+              title: enforceMaxSixWords(q, 'KI-Notiz'),
+              kind: 'info',
+              content: ans,
+              attachments: newAtts,
+              lastModified: formatNow(),
+              changeReason: 'Aus KI-Verlauf gespeichert',
+              source: 'KI-Zuordnung',
+              aiTouched: true,
+              updatedAt: nowIso,
+              changeLog: [{ at: nowIso, actor: 'ai', summary: 'Aus KI-Verlauf gespeichert' }],
+              customMeta: {}
+            };
+            updateProject(activeProject.id, (p) => ({
+              ...p,
+              knowledge: [newK, ...(p.knowledge || [])]
+            }));
+            notify('Unter Wissen & Infos gespeichert.');
+          }}
+          onJumpToAction={handleJumpToAction}
+          onUndoAiAction={handleUndoAiAction}
+          onMoveAiAction={handleMoveAiAction}
+          onSaveChatAsKnowledge={(title, content) => {
+            if (!activeProject) return;
+            handleAddKnowledge(activeProject.id, 'info', title, content);
+          }}
+          onAddVisionTask={(projId, title) => {
+            const ts = formatNow();
+            updateProject(projId, (p) => ({
+              ...p,
+              tasks: [
+                {
+                  id: `t-vis-${Date.now()}`,
+                  title,
+                  completed: false,
+                  priority: 'Mittel',
+                  estimatedMinutes: 25,
+                  dayBlock: null,
+                  reminderAt: '',
+                  aiTouched: true,
+                  lastModified: ts,
+                  changeReason: 'Aus Chat-Foto erstellt',
+                  source: 'KI-Zuordnung',
+                  customMeta: {}
+                },
+                ...p.tasks
+              ]
+            }));
+            notify(`Aufgabe „${title}“ angelegt.`);
+          }}
+          onAddVisionCartItems={(projId, titles) => {
+            handleAddCartItems(
+              projId,
+              titles.map((title) => ({
                 title,
-                completed: false,
-                priority: 'Mittel',
-                estimatedMinutes: 25,
-                dayBlock: null,
-                reminderAt: '',
-                aiTouched: true,
-                lastModified: ts,
-                changeReason: 'Aus Chat-Foto erstellt',
-                source: 'KI-Zuordnung',
-                customMeta: {}
-              },
-              ...p.tasks
-            ]
-          }));
-          notify(`Aufgabe „${title}“ angelegt.`);
-        }}
-        onAddVisionCartItems={(projId, titles) => {
-          handleAddCartItems(
-            projId,
-            titles.map((title) => ({
-              title,
-              quantity: '1x',
-              reason: 'Aus Chat-Foto'
-            }))
-          );
-        }}
-        onNotifyMessage={notify}
-        onListeningChange={setCompanionIsListening}
-        onProcessingChange={setCompanionIsProcessing}
-        onSpeakingChange={setCompanionIsSpeaking}
-      />
+                quantity: '1x',
+                reason: 'Aus Chat-Foto'
+              }))
+            );
+          }}
+          onNotifyMessage={notify}
+          onListeningChange={setCompanionIsListening}
+          onProcessingChange={setCompanionIsProcessing}
+          onSpeakingChange={setCompanionIsSpeaking}
+        />
 
         <DeepResearchAndAuditModal
           open={deepResearchModalOpen}

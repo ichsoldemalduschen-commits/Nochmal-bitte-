@@ -11,7 +11,9 @@ import {
   PriorityType,
   Project,
   ThinkingDepth,
-  VoiceInteractionMode
+  VoiceInteractionMode,
+  WeekdayId,
+  WeeklyPlanBlock
 } from '../types';
 import {
   BRAND_CONFIG,
@@ -25,9 +27,17 @@ import {
   loadCompanionRules,
   loadInventoryItems,
   loadUserPrefs,
+  loadWeeklyPlanBlocks,
   saveIdbItem,
   triggerHapticFeedback
 } from './storage';
+import {
+  WEEKDAY_ORDER,
+  dateToWeekdayId,
+  formatWeeklyPlanCompactSummary,
+  getWeekdayLabel,
+  parseWeekdayToken
+} from './weeklyPlanManager';
 import { speakText, stopAllSpeech, stopSpeaking, testGiselaVoice, unlockAudioPlayback } from './azureSpeech';
 import { classifyLiveSpeechIntent } from './voiceModeClassifier';
 
@@ -217,6 +227,15 @@ export interface StructuredAiActionPlan {
   ruleText?: string;
   ruleScope?: 'always' | CompanionOperatingMode;
   ruleQuery?: string;
+  weeklyWeekday?: WeekdayId;
+  weeklyStartTime?: string;
+  weeklyEndTime?: string;
+  weeklyTitle?: string;
+  weeklyProjectId?: string;
+  weeklyTargetMode?: CompanionOperatingMode;
+  weeklyAutoQuiet?: boolean;
+  weeklyNotes?: string;
+  weeklyQuery?: string;
 }
 
 export interface StructuredAiResponse {
@@ -674,7 +693,9 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
               'DELETE_INVENTORY_ITEM',
               'SET_COMPANION_MODE',
               'SAVE_COMPANION_RULE',
-              'DELETE_COMPANION_RULE'
+              'DELETE_COMPANION_RULE',
+              'UPSERT_WEEKLY_BLOCK',
+              'DELETE_WEEKLY_BLOCK'
             ]
           },
           targetProjectId: {
@@ -781,6 +802,44 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           ruleQuery: {
             type: 'STRING',
             description: 'Suchbegriff bei DELETE_COMPANION_RULE.'
+          },
+          weeklyWeekday: {
+            type: 'STRING',
+            enum: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+            description: 'Wochentag bei UPSERT_WEEKLY_BLOCK oder DELETE_WEEKLY_BLOCK.'
+          },
+          weeklyStartTime: {
+            type: 'STRING',
+            description: 'Startzeit HH:mm bei UPSERT_WEEKLY_BLOCK.'
+          },
+          weeklyEndTime: {
+            type: 'STRING',
+            description: 'Endzeit HH:mm bei UPSERT_WEEKLY_BLOCK.'
+          },
+          weeklyTitle: {
+            type: 'STRING',
+            description: 'Titel des Wochenblocks bei UPSERT_WEEKLY_BLOCK.'
+          },
+          weeklyProjectId: {
+            type: 'STRING',
+            description: 'Optionale Projekt-ID für UPSERT_WEEKLY_BLOCK.'
+          },
+          weeklyTargetMode: {
+            type: 'STRING',
+            enum: ['workshop', 'drive', 'feierabend'],
+            description: 'Optionaler Betriebs-Modus während des Blocks.'
+          },
+          weeklyAutoQuiet: {
+            type: 'BOOLEAN',
+            description: 'TRUE wenn Erinnerungen während des Blocks stummgeschaltet werden sollen.'
+          },
+          weeklyNotes: {
+            type: 'STRING',
+            description: 'Optionale Notiz für UPSERT_WEEKLY_BLOCK.'
+          },
+          weeklyQuery: {
+            type: 'STRING',
+            description: 'Suchbegriff bei DELETE_WEEKLY_BLOCK.'
           }
         },
         required: [
@@ -802,7 +861,8 @@ function buildWorkspaceContextSummary(
   activeProjectId?: string,
   thinkingDepth: ThinkingDepth = 'standard',
   inventoryItems: InventoryItem[] = [],
-  companionMode: CompanionOperatingMode = 'workshop'
+  companionMode: CompanionOperatingMode = 'workshop',
+  weeklyPlanBlocks: WeeklyPlanBlock[] = []
 ): string {
   if (!Array.isArray(projects) || projects.length === 0) return 'Keine Projekte geladen.';
   const activeProjects = projects.filter((p) => !p.archived);
@@ -926,7 +986,11 @@ function buildWorkspaceContextSummary(
     })
     .join('\n\n');
 
-  return `${projectLines}${inventorySummaryLine}`;
+  // blitz returns early above; standard | deep include compact weekly plan summary
+  const weeklySummaryText = formatWeeklyPlanCompactSummary(weeklyPlanBlocks, activeProjects);
+  const weeklySummaryBlock = weeklySummaryText ? `\n\nWOCHENPLAN:\n${weeklySummaryText}` : '';
+
+  return `${projectLines}${inventorySummaryLine}${weeklySummaryBlock}`;
 }
 
 const APP_FEEDBACK_OFFLINE_REGEX =
@@ -949,6 +1013,9 @@ const COMPANION_RULE_DELETE_REGEX =
 
 const INVENTORY_TRIGGER_REGEX =
   /(?:^\s*bestand\s*[:\-]|verbraucht\b|aufgebraucht\b|im\s+bestand\b|bestand\s+aktualisieren|bestand\s+löschen)/i;
+
+const WEEKLY_PLAN_TRIGGER_REGEX =
+  /(?:wochenplan|wochenblock|\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b.*\b(?:\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?)\b)/i;
 
 const GERMAN_NUMBER_WORDS: Record<string, number> = {
   ein: 1,
@@ -978,7 +1045,7 @@ function parseOfflineNumberToken(token: string): number | null {
 }
 
 const EXPLICIT_OFFLINE_COMMAND_REGEX =
-  /^(?:notiere|erstelle|füge|lege|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|bestand|feierabend|tagesabschluss|mach\s+\d+\s+stunden\s+feierabend|app[- ]?bug|app[- ]?feedback)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|verbraucht|aufgebraucht|feierabend|tagesabschluss|antriebs?[-\s]?modus|werkstatt[-\s]?modus|merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|löschen|entfernen)|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
+  /^(?:notiere|erstelle|füge|lege|leg|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|bestand|feierabend|tagesabschluss|mach\s+\d+\s+stunden\s+feierabend|app[- ]?bug|app[- ]?feedback|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|verbraucht|aufgebraucht|feierabend|tagesabschluss|antriebs?[-\s]?modus|werkstatt[-\s]?modus|merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|löschen|entfernen)|wochenplan|wochenblock|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
 
 const PROJECT_STOP_WORDS = new Set([
   'und',
@@ -1021,11 +1088,13 @@ export function buildLocalFallbackPlan(
   defaultProjectId: string,
   allProjects?: Project[],
   hintMode?: VoiceInteractionMode,
-  previousMode?: VoiceInteractionMode | null
+  previousMode?: VoiceInteractionMode | null,
+  weeklyPlanBlocks?: WeeklyPlanBlock[]
 ): StructuredAiResponse {
   const prefs: BanditUserPreferences = loadUserPrefs();
   const brandMeta = getActiveBrandMeta(prefs.starterProfile);
   const activeProjects = Array.isArray(allProjects) ? allProjects.filter((p) => !p.archived) : [];
+  const effectiveWeekly = weeklyPlanBlocks ?? loadWeeklyPlanBlocks();
   const trimmed = rawText.trim();
   const lowerTrimmed = trimmed.toLowerCase();
   const words = trimmed.split(/\s+/).filter(Boolean);
@@ -1037,6 +1106,26 @@ export function buildLocalFallbackPlan(
     );
 
   if (isQuestion) {
+    if (
+      /\b(?:wochenplan|wochenblock|luft|frei|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|morgen|heute)\b/i.test(
+        trimmed
+      ) &&
+      effectiveWeekly.length > 0
+    ) {
+      const compactPlan = formatWeeklyPlanCompactSummary(effectiveWeekly, activeProjects);
+      if (compactPlan) {
+        return {
+          isQuestion: true,
+          needsClarification: false,
+          detectedMode: 'dialog',
+          expectFollowUp: true,
+          spokenFeedback: 'Hier ist dein aktueller Wochenplan.',
+          directAnswer: `Aktueller Wochenplan (lokal):\n${compactPlan}`,
+          summary: 'Wochenplan-Auskunft',
+          actions: []
+        };
+      }
+    }
     return {
       isQuestion: true,
       needsClarification: false,
@@ -1372,6 +1461,163 @@ export function buildLocalFallbackPlan(
     }
   }
 
+  // Offline-Sprachparser für den Wochenplan (Mo–So, z. B. "Leg Donnerstag 14 bis 18 Uhr ... fest" / "Montag bis Freitag ab 19:30 Uhr Feierabend mit Ruhezeit")
+  if (WEEKLY_PLAN_TRIGGER_REGEX.test(trimmed)) {
+    const resolvedBaseProjId =
+      (activeProjects.some((p) => p.id === defaultProjectId) ? defaultProjectId : undefined) ||
+      activeProjects[0]?.id ||
+      brandMeta.defaultProjectId;
+
+    const rangeMatch = trimmed.match(
+      /\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\s*(?:bis|[-–])\s*(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b/i
+    );
+    let targetDays: WeekdayId[] = [];
+    if (rangeMatch) {
+      const startDay = parseWeekdayToken(rangeMatch[1]);
+      const endDay = parseWeekdayToken(rangeMatch[2]);
+      if (startDay && endDay) {
+        const sIdx = WEEKDAY_ORDER.indexOf(startDay);
+        const eIdx = WEEKDAY_ORDER.indexOf(endDay);
+        if (sIdx >= 0 && eIdx >= 0) {
+          let i = sIdx;
+          for (let step = 0; step < 7; step += 1) {
+            targetDays.push(WEEKDAY_ORDER[i]);
+            if (i === eIdx) break;
+            i = (i + 1) % 7;
+          }
+        }
+      }
+    } else {
+      const dayTokens = trimmed.match(
+        /\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b/gi
+      );
+      if (dayTokens) {
+        for (const tok of dayTokens) {
+          const parsedDay = parseWeekdayToken(tok);
+          if (parsedDay && !targetDays.includes(parsedDay)) {
+            targetDays.push(parsedDay);
+          }
+        }
+      }
+    }
+
+    if (/^(?:bitte\s+)?(?:lösche|entferne|streiche)\b|\b(?:aus\s+dem\s+wochenplan|wochenblock\s+(?:löschen|entfernen))\b/i.test(trimmed)) {
+      const cleanedQuery = trimmed
+        .replace(/^(?:bitte\s+)?(?:lösche|entferne|streiche)\s+(?:den\s+)?(?:wochenblock|termin|block)?\s*/i, '')
+        .replace(/\b(?:aus\s+dem\s+wochenplan|im\s+wochenplan|löschen|entfernen|streichen)\b/gi, '')
+        .replace(/\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        isQuestion: false,
+        needsClarification: false,
+        detectedMode: 'quick',
+        expectFollowUp: false,
+        spokenFeedback: 'Wochenblock entfernt.',
+        directAnswer: `Wochenblock entfernt${cleanedQuery ? `: ${cleanedQuery}` : ''}.`,
+        summary: 'Wochenblock gelöscht.',
+        actions: [
+          {
+            actionType: 'DELETE_WEEKLY_BLOCK',
+            targetProjectId: resolvedBaseProjId,
+            ...(targetDays[0] ? { weeklyWeekday: targetDays[0] } : {}),
+            ...(cleanedQuery ? { weeklyQuery: cleanedQuery } : {}),
+            shortCheckableTitle: enforceMaxSixWords(cleanedQuery || 'Wochenblock löschen', 'Wochenblock löschen'),
+            detailedExplanation: trimmed,
+            changeFooterNote: 'Wochenplan gelöscht',
+            priority: 'Mittel'
+          }
+        ]
+      };
+    }
+
+    if (targetDays.length === 0) {
+      targetDays = [dateToWeekdayId(new Date())];
+    }
+
+    const fmtHhMm = (hStr: string, mStr?: string) =>
+      `${String(Math.min(23, Math.max(0, Number(hStr)))).padStart(2, '0')}:${String(
+        mStr ? Math.min(59, Math.max(0, Number(mStr))) : 0
+      ).padStart(2, '0')}`;
+
+    const timeSpanMatch = trimmed.match(
+      /\b(\d{1,2})(?::([0-5]\d))?\s*(?:uhr)?\s*(?:bis|[-–])\s*(\d{1,2})(?::([0-5]\d))?\s*(?:uhr)?\b/i
+    );
+    const abTimeMatch = trimmed.match(/\bab\s+(\d{1,2})(?::([0-5]\d))?\s*(?:uhr)?\b/i);
+    const singleTimeMatch = trimmed.match(/\b(\d{1,2})(?::([0-5]\d))\s*(?:uhr)?\b/i);
+
+    let startTime = '09:00';
+    let endTime = '17:00';
+    if (timeSpanMatch) {
+      startTime = fmtHhMm(timeSpanMatch[1], timeSpanMatch[2]);
+      endTime = fmtHhMm(timeSpanMatch[3], timeSpanMatch[4]);
+    } else if (abTimeMatch) {
+      startTime = fmtHhMm(abTimeMatch[1], abTimeMatch[2]);
+      endTime = /\bfeierabend\b/i.test(trimmed) ? '07:00' : '23:00';
+    } else if (singleTimeMatch) {
+      startTime = fmtHhMm(singleTimeMatch[1], singleTimeMatch[2]);
+      endTime = /\bfeierabend\b/i.test(trimmed) ? '07:00' : '22:00';
+    }
+
+    const weeklyTargetMode: CompanionOperatingMode | undefined = /\bfeierabend\b/i.test(trimmed)
+      ? 'feierabend'
+      : /\bantrieb\b/i.test(trimmed)
+        ? 'drive'
+        : /\bwerkstatt\b/i.test(trimmed)
+          ? 'workshop'
+          : undefined;
+    const weeklyAutoQuiet = /\b(?:ruhezeit|ruhe|stumm(?:schalten)?|leise)\b/i.test(trimmed);
+    const matchedProj = activeProjects.find((p) => doesTextMatchProject(lowerTrimmed, p));
+
+    let cleanTitle = trimmed
+      .replace(/^(?:bitte\s+)?(?:lege?|stelle|trage|plane|setze)\s+(?:mir\s+)?(?:für\s+)?/i, '')
+      .replace(
+        /\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)(?:\s*(?:bis|[-–])\s*(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag))?\b/gi,
+        ' '
+      )
+      .replace(/\b(?:ab\s+)?\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?\s*(?:bis|[-–])\s*\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?\b/gi, ' ')
+      .replace(/\bab\s+\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?\b/gi, ' ')
+      .replace(/\b(?:mit\s+)?ruhezeit\b|\bfestlegen\b|\bfest\b|\beintragen\b|\bin\s+(?:den|meinen)\s+wochenplan\b|\bals\s+wochenblock\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleanTitle) {
+      cleanTitle = weeklyTargetMode === 'feierabend' ? 'Feierabend' : 'Wochenblock';
+    }
+
+    const actions: StructuredAiActionPlan[] = targetDays.map((dayId) => ({
+      actionType: 'UPSERT_WEEKLY_BLOCK',
+      targetProjectId: matchedProj?.id || resolvedBaseProjId,
+      weeklyWeekday: dayId,
+      weeklyStartTime: startTime,
+      weeklyEndTime: endTime,
+      weeklyTitle: cleanTitle,
+      ...(matchedProj ? { weeklyProjectId: matchedProj.id } : {}),
+      ...(weeklyTargetMode ? { weeklyTargetMode } : {}),
+      weeklyAutoQuiet,
+      shortCheckableTitle: enforceMaxSixWords(
+        `${getWeekdayLabel(dayId)} ${startTime}: ${cleanTitle}`,
+        cleanTitle
+      ),
+      detailedExplanation: trimmed,
+      changeFooterNote: `${startTime}–${endTime}`,
+      priority: 'Mittel'
+    }));
+
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: actions.length > 1 ? 'collect' : 'quick',
+      expectFollowUp: false,
+      spokenFeedback:
+        actions.length > 1
+          ? `${actions.length} Wochenblöcke gespeichert.`
+          : 'Wochenblock gespeichert.',
+      directAnswer: `${actions.length} Wochenblock/-blöcke für „${cleanTitle}“ (${startTime}–${endTime}) eingetragen.`,
+      summary: `${actions.length} Wochenplan-Aktion(en).`,
+      actions
+    };
+  }
+
   // Rückfrage-Schutz bei neutralen / mehrdeutigen Begriffen ohne Projektkontext
   const hasKnownProjectMatch =
     activeProjects.length > 0
@@ -1542,6 +1788,7 @@ export async function routeVoiceCommand(
     inventoryItems?: InventoryItem[];
     companionRules?: CompanionRule[];
     companionMode?: CompanionOperatingMode;
+    weeklyPlanBlocks?: WeeklyPlanBlock[];
   }
 ): Promise<{
   plan: StructuredAiResponse;
@@ -1660,6 +1907,9 @@ REGELN:
   • "SET_COMPANION_MODE": Schaltet zwischen "workshop" (Werkstatt), "drive" (Antrieb) und "feierabend" (Feierabend) über "companionMode". Bei Sätzen wie "Mach 10 Stunden Feierabend" setze zusätzlich "quietHours": 10; bei "Feierabend bis morgen früh" setze "quietUntilHour": 7. Bei Feierabend/Tagesabschluss gib direkt im selben Zug die warme A/B/C-Tagesabschluss-Antwort!
   • "SAVE_COMPANION_RULE": Speichert eine selbst-anpassbare Regel für dich ("ruleText" und "ruleScope": "always" | "workshop" | "drive" | "feierabend"), wenn der Nutzer z. B. sagt "Merk dir als Regel: ...".
   • "DELETE_COMPANION_RULE": Löscht eine gemerkte Regel über "targetItemId" oder "ruleQuery".
+- WOCHENPLAN ("UPSERT_WEEKLY_BLOCK" / "DELETE_WEEKLY_BLOCK"):
+  • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTargetMode": "workshop" | "drive" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
+  • "DELETE_WEEKLY_BLOCK": Entfernt einen Block über "targetItemId", "weeklyWeekday" und/oder "weeklyQuery".
 - APP-WERKSTATT & BUG-LOG ("LOG_APP_FEEDBACK"):
   • Sobald der Nutzer sagt "App-Bug...", "App-Feedback...", "Fehler in der App...", "Für die App-Werkstatt..." oder "App-Idee...", lege NIEMALS eine normale Aufgabe ("ADD_TASK") in Smart Home oder anderen Projekten an!
   • Nutze stattdessen STRIKT "actionType": "LOG_APP_FEEDBACK" mit "feedbackCategory" ("bug" | "idea" | "ux"), kurzem "shortCheckableTitle" und genauer Beschreibung in "detailedExplanation" und quittiere kurz.
@@ -1671,6 +1921,7 @@ REGELN:
   • "collect": Zerlege längeren Redefluss sauber in gebündelte Tasks-, Einkaufs- oder Wissenskarten; fasse kurz die Anzahl zusammen ("4 Punkte geparkt – noch was?"). "expectFollowUp": true.
   • "dialog": Natürliches Gespräch auf Augenhöhe mit gezielter Rückfrage; lege erst dann Karten an, wenn etwas konkret spruchreif oder ausdrücklich gewünscht ist. "expectFollowUp": true.`;
 
+  const effectiveWeeklyBlocks = options?.weeklyPlanBlocks ?? loadWeeklyPlanBlocks();
   if (cleanKey) {
     try {
       const effectiveInventory = options?.inventoryItems ?? loadInventoryItems();
@@ -1680,7 +1931,8 @@ REGELN:
             defaultProjectId,
             thinkingDepth,
             effectiveInventory,
-            activeOperatingMode
+            activeOperatingMode,
+            effectiveWeeklyBlocks
           )
         : '';
       const historyLimit = thinkingDepth === 'blitz' ? 3 : thinkingDepth === 'deep' ? 8 : 6;
@@ -1970,7 +2222,8 @@ REGELN:
     defaultProjectId,
     allProjects,
     autoHint,
-    options?.previousMode
+    options?.previousMode,
+    effectiveWeeklyBlocks
   );
   return {
     plan: {

@@ -3236,4 +3236,121 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button:has-text("Zurück")').click();
     await assertNoHorizontalOverflow(page, 'Station 29 – Abschluss');
   });
+
+  test('Station 30 – Paket 4.1: Wochenplan (Mo–So) im App-Deck, .ics-Kalender-Export, Reload-Persistenz & Zentrale Auto-Modus-Kopplung (390px-Schutz)', async ({ page }) => {
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    // 1. Im Seitenmenü das App-Deck öffnen -> Kachel Wochenplan antippen
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+
+    const weeklyTile = page.locator('[data-testid="appdeck-tile-weekly-plan"]');
+    await expect(weeklyTile).toBeVisible();
+    await weeklyTile.click();
+
+    const weeklyView = page.locator('[data-testid="weekly-plan-view"]');
+    await expect(weeklyView).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 30 – Wochenplan leer');
+
+    // 2. Test-Block anlegen: Donnerstag 14:00–18:00, Modus Feierabend, Ruhezeit an
+    const addBtn = page.locator('[data-testid="weekly-plan-add-btn"]');
+    expect((await addBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await addBtn.click();
+
+    await page.locator('[data-testid="weekly-form-weekday"]').selectOption('thu');
+    await page.locator('[data-testid="weekly-form-start"]').fill('14:00');
+    await page.locator('[data-testid="weekly-form-end"]').fill('18:00');
+    await page.locator('[data-testid="weekly-form-title"]').fill('Donnerstag Werkstatt-Block');
+    await page.locator('[data-testid="weekly-form-mode"]').selectOption('feierabend');
+    const quietToggle = page.locator('[data-testid="weekly-form-auto-quiet"]');
+    expect((await quietToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await quietToggle.click();
+    await expect(quietToggle).toHaveAttribute('aria-checked', 'true');
+
+    const saveBtn = page.locator('[data-testid="weekly-form-save-btn"]');
+    expect((await saveBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await saveBtn.click();
+
+    const card = weeklyView.locator('[data-testid="weekly-plan-card"]:has-text("Donnerstag Werkstatt-Block")');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('14:00–18:00');
+    await expect(card).toContainText('Feierabend');
+    await expect(card).toContainText('Ruhezeit');
+    await assertNoHorizontalOverflow(page, 'Station 30 – Wochenblock angelegt');
+
+    // 3. Tag-Filter testen (Do / Mo / Alle)
+    const thuFilter = page.locator('[data-testid="weekly-day-filter-thu"]');
+    expect((await thuFilter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await thuFilter.click();
+    await expect(card).toBeVisible();
+
+    await page.locator('[data-testid="weekly-day-filter-mon"]').click();
+    await expect(card).toHaveCount(0);
+
+    await page.locator('[data-testid="weekly-day-filter-ALL"]').click();
+    await expect(card).toBeVisible();
+
+    // 4. .ics-Kalenderexport prüfen
+    const icsBtn = page.locator('[data-testid="weekly-plan-ics-btn"]');
+    expect((await icsBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const [icsDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      icsBtn.click()
+    ]);
+    expect(icsDownload.suggestedFilename()).toBe('banditos-wochenplan.ics');
+    await expect(page.locator('[data-testid="weekly-plan-ics-receipt"]')).toContainText('banditos-wochenplan.ics');
+
+    // 5. Reload -> IDB-Persistenz des Wochenblocks prüfen
+    await page.waitForTimeout(250);
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="appdeck-tile-weekly-plan"]').click();
+    await expect(
+      page.locator('[data-testid="weekly-plan-card"]:has-text("Donnerstag Werkstatt-Block")')
+    ).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 30 – Wochenblock nach Reload');
+
+    // Test-Block sauber wieder löschen
+    await page
+      .locator('[data-testid="weekly-plan-card"]:has-text("Donnerstag Werkstatt-Block") [data-testid="weekly-block-delete-btn"]')
+      .click();
+    await expect(
+      page.locator('[data-testid="weekly-plan-card"]:has-text("Donnerstag Werkstatt-Block")')
+    ).toHaveCount(0);
+
+    // 6. Zentrale Bereich 3 -> toggle-weekly-plan-auto-mode prüfen + Reload-Persistenz
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("KI & Stimme")').click();
+
+    const autoModeToggle = page.locator('[data-testid="toggle-weekly-plan-auto-mode"]');
+    await expect(autoModeToggle).toBeVisible();
+    await expect(autoModeToggle).toHaveAttribute('aria-checked', 'false');
+    await autoModeToggle.click();
+    await expect(autoModeToggle).toHaveAttribute('aria-checked', 'true');
+    await assertNoHorizontalOverflow(page, 'Station 30 – Zentrale Auto-Modus aktiv');
+
+    await page.waitForTimeout(250);
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("KI & Stimme")').click();
+    const persistedToggle = page.locator('[data-testid="toggle-weekly-plan-auto-mode"]');
+    await expect(persistedToggle).toHaveAttribute('aria-checked', 'true');
+
+    // Clean reset auf Default false
+    await persistedToggle.click();
+    await expect(persistedToggle).toHaveAttribute('aria-checked', 'false');
+    await page.locator('button:has-text("Zurück")').click();
+    await assertNoHorizontalOverflow(page, 'Station 30 – Abschluss');
+  });
 });

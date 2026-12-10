@@ -41,7 +41,9 @@ import {
   SmartHomeSwitchItem,
   InventoryItem,
   CompanionOperatingMode,
-  CompanionRule
+  CompanionRule,
+  WeekdayId,
+  WeeklyPlanBlock
 } from '../types';
 
 export type { FullBackupV2, BackupImportResult, ProjectImportResult };
@@ -80,7 +82,8 @@ export const STORAGE_KEYS = {
   SMART_HOME_SWITCHES: 'banditos_smart_home_switches_v1',
   APP_FEEDBACK_LOG: 'banditos_app_feedback_log_v1',
   INVENTORY_ITEMS: 'banditos_inventory_items_v1',
-  COMPANION_RULES: 'banditos_companion_rules_v1'
+  COMPANION_RULES: 'banditos_companion_rules_v1',
+  WEEKLY_PLAN_BLOCKS: 'banditos_weekly_plan_blocks_v1'
 } as const;
 
 // In-Memory-Cache für verzögerungsfreie synchrone UI-Abfragen
@@ -536,7 +539,8 @@ export async function migrateLocalStorageToIndexedDB(): Promise<void> {
     STORAGE_KEYS.SMART_HOME_SWITCHES,
     STORAGE_KEYS.APP_FEEDBACK_LOG,
     STORAGE_KEYS.INVENTORY_ITEMS,
-    STORAGE_KEYS.COMPANION_RULES
+    STORAGE_KEYS.COMPANION_RULES,
+    STORAGE_KEYS.WEEKLY_PLAN_BLOCKS
   ];
 
   for (const key of keysToMigrate) {
@@ -989,6 +993,7 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   quietUntilIso: '',
   feierabendAutoTime: '',
   feierabendQuickChipEnabled: true,
+  weeklyPlanAutoModeEnabled: false,
   quickCommands: [
     'Gib mir ein kurzes 3-Punkte-Briefing für dieses Projekt',
     'Welche Materialien fehlen noch im Einkaufswagen?',
@@ -1027,6 +1032,10 @@ export function normalizeUserPrefs(
     typeof src.feierabendQuickChipEnabled === 'boolean'
       ? src.feierabendQuickChipEnabled
       : DEFAULT_USER_PREFS.feierabendQuickChipEnabled;
+  const weeklyPlanAutoModeEnabled =
+    typeof src.weeklyPlanAutoModeEnabled === 'boolean'
+      ? src.weeklyPlanAutoModeEnabled
+      : DEFAULT_USER_PREFS.weeklyPlanAutoModeEnabled;
 
   return {
     ...DEFAULT_USER_PREFS,
@@ -1173,6 +1182,7 @@ export function normalizeUserPrefs(
     quietUntilIso,
     feierabendAutoTime,
     feierabendQuickChipEnabled,
+    weeklyPlanAutoModeEnabled,
     quickCommands: Array.isArray(src.quickCommands)
       ? src.quickCommands
       : DEFAULT_USER_PREFS.quickCommands,
@@ -1799,6 +1809,77 @@ export function saveCompanionRules(rules: CompanionRule[]): Promise<void> {
   return p;
 }
 
+// ── Offline-Wochenplan (Paket 4.1) ────────────────────────────────────────────
+
+const VALID_WEEKDAYS = new Set<WeekdayId>(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+const VALID_MODES = new Set<CompanionOperatingMode>(['workshop', 'drive', 'feierabend']);
+
+function normalizeHhMmTime(raw: unknown, fallback: string): string {
+  const txt = String(raw || '').trim();
+  const match = txt.match(/^(\d{1,2}):([0-5]\d)$/);
+  if (!match) return fallback;
+  const hh = Number(match[1]);
+  if (!Number.isInteger(hh) || hh < 0 || hh > 23) return fallback;
+  return `${String(hh).padStart(2, '0')}:${match[2]}`;
+}
+
+export function normalizeWeeklyPlanBlocks(raw: unknown): WeeklyPlanBlock[] {
+  if (!Array.isArray(raw)) return [];
+  const nowIso = new Date().toISOString();
+  return raw
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry: any, idx: number): WeeklyPlanBlock => {
+      const weekday: WeekdayId = VALID_WEEKDAYS.has(entry.weekday) ? entry.weekday : 'mon';
+      const targetMode: CompanionOperatingMode | undefined = VALID_MODES.has(entry.targetMode)
+        ? entry.targetMode
+        : undefined;
+      const projectId =
+        typeof entry.projectId === 'string' && entry.projectId.trim()
+          ? entry.projectId.trim()
+          : undefined;
+      const notes =
+        typeof entry.notes === 'string' && entry.notes.trim() ? entry.notes.trim() : undefined;
+      return {
+        id: String(entry.id || `wblock-${Date.now()}-${idx}`),
+        weekday,
+        startTime: normalizeHhMmTime(entry.startTime, '09:00'),
+        endTime: normalizeHhMmTime(entry.endTime, '17:00'),
+        title: String(entry.title || '').trim(),
+        ...(projectId ? { projectId } : {}),
+        ...(targetMode ? { targetMode } : {}),
+        autoQuiet: Boolean(entry.autoQuiet),
+        ...(notes ? { notes } : {}),
+        enabled: typeof entry.enabled === 'boolean' ? entry.enabled : true,
+        updatedAt:
+          typeof entry.updatedAt === 'string' && entry.updatedAt.trim()
+            ? entry.updatedAt.trim()
+            : nowIso
+      };
+    })
+    .filter((b) => b.title.length > 0);
+}
+
+export function loadWeeklyPlanBlocks(): WeeklyPlanBlock[] {
+  const raw = getIdbItemSync<WeeklyPlanBlock[]>(STORAGE_KEYS.WEEKLY_PLAN_BLOCKS, []);
+  return normalizeWeeklyPlanBlocks(raw);
+}
+
+export async function loadWeeklyPlanBlocksAsync(): Promise<WeeklyPlanBlock[]> {
+  const raw = await loadIdbItem<WeeklyPlanBlock[]>(STORAGE_KEYS.WEEKLY_PLAN_BLOCKS, []);
+  return normalizeWeeklyPlanBlocks(raw);
+}
+
+export function saveWeeklyPlanBlocks(blocks: WeeklyPlanBlock[]): Promise<void> {
+  const normalized = normalizeWeeklyPlanBlocks(blocks);
+  const p = saveIdbItem(STORAGE_KEYS.WEEKLY_PLAN_BLOCKS, normalized);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('banditos:weekly-plan-updated', { detail: normalized })
+    );
+  }
+  return p;
+}
+
 // ── Pizza-Katalog & POS-Slots (Paket 3) ─────────────────────────────────────
 
 export const PIZZA_CATALOG_KEY = 'banditos_pizza_catalog_v1';
@@ -1955,6 +2036,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     appFeedbackLog,
     inventoryItems,
     companionRules,
+    weeklyPlanBlocks,
     pizzaCatalog,
     posSlots,
     doughCalcDefaults,
@@ -1981,6 +2063,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     loadAppFeedbackLogAsync(),
     loadInventoryItemsAsync(),
     loadCompanionRulesAsync(),
+    loadWeeklyPlanBlocksAsync(),
     loadIdbItem<PizzaCatalogItem[]>(PIZZA_CATALOG_KEY, DEFAULT_PIZZA_CATALOG),
     loadIdbItem<PosPizzaSlot[]>(POS_SLOTS_KEY, []),
     loadIdbItem<DoughCalcDefaults>(DOUGH_CALC_DEFAULTS_KEY, DEFAULT_DOUGH_CALC_DEFAULTS),
@@ -2026,6 +2109,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     appFeedbackLog: normalizeAppFeedbackLog(appFeedbackLog),
     inventoryItems: normalizeInventoryItems(inventoryItems),
     companionRules: normalizeCompanionRules(companionRules),
+    weeklyPlanBlocks: normalizeWeeklyPlanBlocks(weeklyPlanBlocks),
     pizzaCatalog,
     posSlots,
     doughCalcDefaults,
@@ -2075,6 +2159,7 @@ export function buildNeutralStarterBackupV2(): FullBackupV2 {
     appFeedbackLog: [],
     inventoryItems: [],
     companionRules: [],
+    weeklyPlanBlocks: [],
     pizzaCatalog: [],
     posSlots: [],
     doughCalcDefaults: { ...DEFAULT_DOUGH_CALC_DEFAULTS }
@@ -2174,6 +2259,9 @@ export async function importFullBackupV2(
     }
     if (Array.isArray(raw.companionRules)) {
       saves.push(saveCompanionRules(raw.companionRules));
+    }
+    if (Array.isArray(raw.weeklyPlanBlocks)) {
+      saves.push(saveWeeklyPlanBlocks(raw.weeklyPlanBlocks));
     }
     if (Array.isArray(raw.auditWatchlist)) {
       saves.push(saveIdbItem(STORAGE_KEYS.AUDIT_WATCHLIST, raw.auditWatchlist));
