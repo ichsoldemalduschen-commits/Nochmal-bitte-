@@ -6,6 +6,7 @@ import {
   BanditUserPreferences,
   CompanionOperatingMode,
   CompanionRule,
+  GoogleCalendarEventItem,
   InventoryItem,
   KnowledgeKind,
   PriorityType,
@@ -25,6 +26,7 @@ import {
   getActiveAiMode,
   getIdbItemSync,
   loadCompanionRules,
+  loadGoogleCalendarCache,
   loadInventoryItems,
   loadUserPrefs,
   loadWeeklyPlanBlocks,
@@ -38,6 +40,7 @@ import {
   getWeekdayLabel,
   parseWeekdayToken
 } from './weeklyPlanManager';
+import { formatGoogleEventsCompactSummary } from './googleCalendarBridge';
 import { speakText, stopAllSpeech, stopSpeaking, testGiselaVoice, unlockAudioPlayback } from './azureSpeech';
 import { classifyLiveSpeechIntent } from './voiceModeClassifier';
 
@@ -236,6 +239,11 @@ export interface StructuredAiActionPlan {
   weeklyAutoQuiet?: boolean;
   weeklyNotes?: string;
   weeklyQuery?: string;
+  title?: string;
+  dateIso?: string;
+  startTime?: string;
+  endTime?: string;
+  description?: string;
 }
 
 export interface StructuredAiResponse {
@@ -695,7 +703,8 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
               'SAVE_COMPANION_RULE',
               'DELETE_COMPANION_RULE',
               'UPSERT_WEEKLY_BLOCK',
-              'DELETE_WEEKLY_BLOCK'
+              'DELETE_WEEKLY_BLOCK',
+              'CREATE_GOOGLE_CALENDAR_EVENT'
             ]
           },
           targetProjectId: {
@@ -840,6 +849,26 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           weeklyQuery: {
             type: 'STRING',
             description: 'Suchbegriff bei DELETE_WEEKLY_BLOCK.'
+          },
+          title: {
+            type: 'STRING',
+            description: 'Titel des Termins bei CREATE_GOOGLE_CALENDAR_EVENT.'
+          },
+          dateIso: {
+            type: 'STRING',
+            description: 'Datum YYYY-MM-DD bei CREATE_GOOGLE_CALENDAR_EVENT (aus HEUTIGES DATUM ableiten).'
+          },
+          startTime: {
+            type: 'STRING',
+            description: 'Startzeit HH:mm bei CREATE_GOOGLE_CALENDAR_EVENT.'
+          },
+          endTime: {
+            type: 'STRING',
+            description: 'Endzeit HH:mm bei CREATE_GOOGLE_CALENDAR_EVENT.'
+          },
+          description: {
+            type: 'STRING',
+            description: 'Optionale Beschreibung bei CREATE_GOOGLE_CALENDAR_EVENT.'
           }
         },
         required: [
@@ -862,7 +891,9 @@ function buildWorkspaceContextSummary(
   thinkingDepth: ThinkingDepth = 'standard',
   inventoryItems: InventoryItem[] = [],
   companionMode: CompanionOperatingMode = 'workshop',
-  weeklyPlanBlocks: WeeklyPlanBlock[] = []
+  weeklyPlanBlocks: WeeklyPlanBlock[] = [],
+  googleCalendarSyncEnabled = false,
+  googleCalendarEvents: GoogleCalendarEventItem[] = []
 ): string {
   if (!Array.isArray(projects) || projects.length === 0) return 'Keine Projekte geladen.';
   const activeProjects = projects.filter((p) => !p.archived);
@@ -986,11 +1017,18 @@ function buildWorkspaceContextSummary(
     })
     .join('\n\n');
 
-  // blitz returns early above; standard | deep include compact weekly plan summary
+  // blitz returns early above; standard | deep include compact weekly plan & Google Calendar summary
   const weeklySummaryText = formatWeeklyPlanCompactSummary(weeklyPlanBlocks, activeProjects);
   const weeklySummaryBlock = weeklySummaryText ? `\n\nWOCHENPLAN:\n${weeklySummaryText}` : '';
+  const gcalSummaryText =
+    googleCalendarSyncEnabled && googleCalendarEvents.length > 0
+      ? formatGoogleEventsCompactSummary(googleCalendarEvents)
+      : '';
+  const gcalSummaryBlock = gcalSummaryText
+    ? `\n\nGOOGLE KALENDER (NÄCHSTE 7 TAGE):\n${gcalSummaryText}`
+    : '';
 
-  return `${projectLines}${inventorySummaryLine}${weeklySummaryBlock}`;
+  return `${projectLines}${inventorySummaryLine}${weeklySummaryBlock}${gcalSummaryBlock}`;
 }
 
 const APP_FEEDBACK_OFFLINE_REGEX =
@@ -1045,7 +1083,7 @@ function parseOfflineNumberToken(token: string): number | null {
 }
 
 const EXPLICIT_OFFLINE_COMMAND_REGEX =
-  /^(?:notiere|erstelle|füge|lege|leg|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|bestand|feierabend|tagesabschluss|mach\s+\d+\s+stunden\s+feierabend|app[- ]?bug|app[- ]?feedback|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|verbraucht|aufgebraucht|feierabend|tagesabschluss|antriebs?[-\s]?modus|werkstatt[-\s]?modus|merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|löschen|entfernen)|wochenplan|wochenblock|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
+  /^(?:notiere|erstelle|füge|lege|leg|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|bestand|feierabend|tagesabschluss|mach\s+\d+\s+stunden\s+feierabend|app[- ]?bug|app[- ]?feedback|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|trag(?:e)?)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|verbraucht|aufgebraucht|feierabend|tagesabschluss|antriebs?[-\s]?modus|werkstatt[-\s]?modus|merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|löschen|entfernen)|wochenplan|wochenblock|google[\s-]?kalender|in\s+(?:den|meinen)\s+(?:google[\s-]?)?kalender|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
 
 const PROJECT_STOP_WORDS = new Set([
   'und',
@@ -1089,12 +1127,17 @@ export function buildLocalFallbackPlan(
   allProjects?: Project[],
   hintMode?: VoiceInteractionMode,
   previousMode?: VoiceInteractionMode | null,
-  weeklyPlanBlocks?: WeeklyPlanBlock[]
+  weeklyPlanBlocks?: WeeklyPlanBlock[],
+  googleCalendarContext?: { enabled?: boolean; events?: GoogleCalendarEventItem[] }
 ): StructuredAiResponse {
   const prefs: BanditUserPreferences = loadUserPrefs();
   const brandMeta = getActiveBrandMeta(prefs.starterProfile);
   const activeProjects = Array.isArray(allProjects) ? allProjects.filter((p) => !p.archived) : [];
   const effectiveWeekly = weeklyPlanBlocks ?? loadWeeklyPlanBlocks();
+  const effectiveGcalEnabled = googleCalendarContext?.enabled ?? (prefs.googleCalendarSyncEnabled === true);
+  const effectiveGcalEvents =
+    googleCalendarContext?.events ??
+    (effectiveGcalEnabled ? loadGoogleCalendarCache().events : []);
   const trimmed = rawText.trim();
   const lowerTrimmed = trimmed.toLowerCase();
   const words = trimmed.split(/\s+/).filter(Boolean);
@@ -1107,21 +1150,30 @@ export function buildLocalFallbackPlan(
 
   if (isQuestion) {
     if (
-      /\b(?:wochenplan|wochenblock|luft|frei|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|morgen|heute)\b/i.test(
+      /\b(?:wochenplan|wochenblock|kalender|termin|termine|luft|frei|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|morgen|heute)\b/i.test(
         trimmed
       ) &&
-      effectiveWeekly.length > 0
+      (effectiveWeekly.length > 0 || (effectiveGcalEnabled && effectiveGcalEvents.length > 0))
     ) {
       const compactPlan = formatWeeklyPlanCompactSummary(effectiveWeekly, activeProjects);
-      if (compactPlan) {
+      const compactGcal =
+        effectiveGcalEnabled && effectiveGcalEvents.length > 0
+          ? formatGoogleEventsCompactSummary(effectiveGcalEvents)
+          : '';
+      const answerParts: string[] = [];
+      if (compactGcal) answerParts.push(`Google Kalender (nächste 7 Tage):\n${compactGcal}`);
+      if (compactPlan) answerParts.push(`Aktueller Wochenplan (lokal):\n${compactPlan}`);
+      if (answerParts.length > 0) {
         return {
           isQuestion: true,
           needsClarification: false,
           detectedMode: 'dialog',
           expectFollowUp: true,
-          spokenFeedback: 'Hier ist dein aktueller Wochenplan.',
-          directAnswer: `Aktueller Wochenplan (lokal):\n${compactPlan}`,
-          summary: 'Wochenplan-Auskunft',
+          spokenFeedback: compactGcal
+            ? 'Hier sind deine nächsten Kalender-Termine.'
+            : 'Hier ist dein aktueller Wochenplan.',
+          directAnswer: answerParts.join('\n\n'),
+          summary: compactGcal ? 'Kalender- & Wochenplan-Auskunft' : 'Wochenplan-Auskunft',
           actions: []
         };
       }
@@ -1461,6 +1513,115 @@ export function buildLocalFallbackPlan(
     }
   }
 
+  // Lokaler Parser für Google-Kalender-Einzeltermine ("Trag Freitag 10 bis 11:30 Uhr TÜV-Termin in meinen Google Kalender ein")
+  if (
+    /\bgoogle[\s-]?kalender\b/i.test(trimmed) &&
+    !/^(?:wie|was|wann|welche|welche[rs]?|hab(?:e)?\s+ich)\b/i.test(trimmed)
+  ) {
+    const now = new Date();
+    let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const explicitDateMatch = trimmed.match(/\b(\d{1,2})\.(\d{1,2})\.(?:(\d{2,4}))?/);
+    if (explicitDateMatch) {
+      const dayNum = Math.min(31, Math.max(1, Number(explicitDateMatch[1])));
+      const monthNum = Math.min(12, Math.max(1, Number(explicitDateMatch[2])));
+      const rawYear = explicitDateMatch[3];
+      const yearNum = rawYear
+        ? rawYear.length === 2
+          ? 2000 + Number(rawYear)
+          : Number(rawYear)
+        : now.getFullYear();
+      targetDate = new Date(yearNum, monthNum - 1, dayNum, 0, 0, 0, 0);
+    } else if (/\bübermorgen\b/i.test(trimmed)) {
+      targetDate.setDate(targetDate.getDate() + 2);
+    } else if (/\bmorgen\b/i.test(trimmed)) {
+      targetDate.setDate(targetDate.getDate() + 1);
+    } else {
+      const wdMatch = trimmed.match(
+        /\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b/i
+      );
+      if (wdMatch) {
+        const wd = parseWeekdayToken(wdMatch[1]);
+        if (wd) {
+          const wdJsMap: Record<WeekdayId, number> = {
+            sun: 0,
+            mon: 1,
+            tue: 2,
+            wed: 3,
+            thu: 4,
+            fri: 5,
+            sat: 6
+          };
+          const offset = (wdJsMap[wd] - now.getDay() + 7) % 7;
+          targetDate.setDate(targetDate.getDate() + offset);
+        }
+      }
+    }
+
+    const fmtHhMm = (hStr: string, mStr?: string) =>
+      `${String(Math.min(23, Math.max(0, Number(hStr)))).padStart(2, '0')}:${String(
+        mStr ? Math.min(59, Math.max(0, Number(mStr))) : 0
+      ).padStart(2, '0')}`;
+    const spanMatch = trimmed.match(
+      /\b(\d{1,2})(?::([0-5]\d))?\s*(?:uhr)?\s*(?:bis|[-–])\s*(\d{1,2})(?::([0-5]\d))?\s*(?:uhr)?\b/i
+    );
+    const singleMatch = trimmed.match(/\b(?:um|ab)?\s*(\d{1,2})(?::([0-5]\d))?\s*uhr\b/i);
+
+    let startTime = '09:00';
+    let endTime = '10:00';
+    if (spanMatch) {
+      startTime = fmtHhMm(spanMatch[1], spanMatch[2]);
+      endTime = fmtHhMm(spanMatch[3], spanMatch[4]);
+    } else if (singleMatch) {
+      startTime = fmtHhMm(singleMatch[1], singleMatch[2]);
+      const startTotal = Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3, 5));
+      const endTotal = (startTotal + 60) % (24 * 60);
+      endTime = `${String(Math.floor(endTotal / 60)).padStart(2, '0')}:${String(
+        endTotal % 60
+      ).padStart(2, '0')}`;
+    }
+
+    const dateIso = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(targetDate.getDate()).padStart(2, '0')}`;
+
+    const cleanEventTitle = trimmed
+      .replace(/^(?:bitte\s+)?(?:trag(?:e)?|schreib(?:e)?|setz(?:e)?|lege?|plane|erstelle)\s+(?:mir\s+)?(?:am\s+)?/i, '')
+      .replace(/\b(?:heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b/gi, ' ')
+      .replace(/\b\d{1,2}\.\d{1,2}\.(?:\d{2,4})?\b/g, ' ')
+      .replace(/\b(?:von\s+)?\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?\s*(?:bis|[-–])\s*\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?\b/gi, ' ')
+      .replace(/\b(?:um|ab)\s+\d{1,2}(?::[0-5]\d)?\s*uhr\b/gi, ' ')
+      .replace(/\b(?:in\s+(?:den|meinen)\s+)?google[\s-]?kalender(?:\s+ein)?\b/gi, ' ')
+      .replace(/\b(?:eintragen|ein|anlegen|termin)\b(?=\s*$)/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Kalender-Termin';
+
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: 'quick',
+      expectFollowUp: false,
+      spokenFeedback: `Ich trage „${cleanEventTitle}“ in deinen Google Kalender ein.`,
+      directAnswer: `Google-Kalender-Termin wird angelegt: ${cleanEventTitle} (${dateIso}, ${startTime}–${endTime})`,
+      summary: `Google-Kalender: ${cleanEventTitle}`,
+      actions: [
+        {
+          actionType: 'CREATE_GOOGLE_CALENDAR_EVENT',
+          targetProjectId: resolvedBaseProjId,
+          title: cleanEventTitle,
+          dateIso,
+          startTime,
+          endTime,
+          description: trimmed,
+          shortCheckableTitle: enforceMaxSixWords(cleanEventTitle, 'Kalender-Termin'),
+          detailedExplanation: trimmed,
+          changeFooterNote: `${dateIso} ${startTime}–${endTime}`,
+          priority: 'Mittel'
+        }
+      ]
+    };
+  }
+
   // Offline-Sprachparser für den Wochenplan (Mo–So, z. B. "Leg Donnerstag 14 bis 18 Uhr ... fest" / "Montag bis Freitag ab 19:30 Uhr Feierabend mit Ruhezeit")
   if (WEEKLY_PLAN_TRIGGER_REGEX.test(trimmed)) {
     const resolvedBaseProjId =
@@ -1789,6 +1950,8 @@ export async function routeVoiceCommand(
     companionRules?: CompanionRule[];
     companionMode?: CompanionOperatingMode;
     weeklyPlanBlocks?: WeeklyPlanBlock[];
+    googleCalendarSyncEnabled?: boolean;
+    googleCalendarEvents?: GoogleCalendarEventItem[];
   }
 ): Promise<{
   plan: StructuredAiResponse;
@@ -1910,6 +2073,9 @@ REGELN:
 - WOCHENPLAN ("UPSERT_WEEKLY_BLOCK" / "DELETE_WEEKLY_BLOCK"):
   • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTargetMode": "workshop" | "drive" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
   • "DELETE_WEEKLY_BLOCK": Entfernt einen Block über "targetItemId", "weeklyWeekday" und/oder "weeklyQuery".
+- GOOGLE KALENDER ("CREATE_GOOGLE_CALENDAR_EVENT"):
+  • Wenn der Nutzer ausdrücklich einen konkreten Termin in seinen Google Kalender eintragen möchte (z. B. "Trag Freitag 10 bis 11:30 Uhr TÜV-Termin in meinen Google Kalender ein"), nutze "actionType": "CREATE_GOOGLE_CALENDAR_EVENT" mit "title", "dateIso" (YYYY-MM-DD aus HEUTIGES DATUM abgeleitet), "startTime" ("HH:mm"), "endTime" ("HH:mm", bei fehlender Endzeit +60 Min) und optional "description".
+  • Wenn im DATENBESTAND "GOOGLE KALENDER (NÄCHSTE 7 TAGE)" steht, prüfe bei Termin- oder Verfügbarkeitsfragen direkt freie Zeitfenster und echte Termine daraus.
 - APP-WERKSTATT & BUG-LOG ("LOG_APP_FEEDBACK"):
   • Sobald der Nutzer sagt "App-Bug...", "App-Feedback...", "Fehler in der App...", "Für die App-Werkstatt..." oder "App-Idee...", lege NIEMALS eine normale Aufgabe ("ADD_TASK") in Smart Home oder anderen Projekten an!
   • Nutze stattdessen STRIKT "actionType": "LOG_APP_FEEDBACK" mit "feedbackCategory" ("bug" | "idea" | "ux"), kurzem "shortCheckableTitle" und genauer Beschreibung in "detailedExplanation" und quittiere kurz.
@@ -1922,6 +2088,11 @@ REGELN:
   • "dialog": Natürliches Gespräch auf Augenhöhe mit gezielter Rückfrage; lege erst dann Karten an, wenn etwas konkret spruchreif oder ausdrücklich gewünscht ist. "expectFollowUp": true.`;
 
   const effectiveWeeklyBlocks = options?.weeklyPlanBlocks ?? loadWeeklyPlanBlocks();
+  const effectiveGcalEnabled =
+    options?.googleCalendarSyncEnabled ?? (prefs.googleCalendarSyncEnabled === true);
+  const effectiveGcalEvents =
+    options?.googleCalendarEvents ??
+    (effectiveGcalEnabled ? loadGoogleCalendarCache().events : []);
   if (cleanKey) {
     try {
       const effectiveInventory = options?.inventoryItems ?? loadInventoryItems();
@@ -1932,7 +2103,9 @@ REGELN:
             thinkingDepth,
             effectiveInventory,
             activeOperatingMode,
-            effectiveWeeklyBlocks
+            effectiveWeeklyBlocks,
+            effectiveGcalEnabled,
+            effectiveGcalEvents
           )
         : '';
       const historyLimit = thinkingDepth === 'blitz' ? 3 : thinkingDepth === 'deep' ? 8 : 6;
@@ -1952,9 +2125,16 @@ REGELN:
               .join('\n')
           : 'Kein vorheriger Gesprächsverlauf.';
 
+      const nowDate = new Date();
+      const todayIsoStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(
+        2,
+        '0'
+      )}-${String(nowDate.getDate()).padStart(2, '0')}`;
+      const todayWeekdayLabel = getWeekdayLabel(dateToWeekdayId(nowDate), true);
       const userParts: any[] = [
         {
           text: [
+            `HEUTIGES DATUM: ${todayIsoStr} (${todayWeekdayLabel})`,
             `AKTUELLES PROJEKT: "${defaultProjectId}"`,
             `DENKTIEFE: "${thinkingDepth}" | MODUS-KONTEXT: vorläufiger Hinweis="${autoHint}"${options?.previousMode ? `, vorheriger Modus="${options.previousMode}"` : ''}`,
             `GESPRÄCHSVERLAUF:\n${historyText}`,
@@ -2223,7 +2403,8 @@ REGELN:
     allProjects,
     autoHint,
     options?.previousMode,
-    effectiveWeeklyBlocks
+    effectiveWeeklyBlocks,
+    { enabled: effectiveGcalEnabled, events: effectiveGcalEvents }
   );
   return {
     plan: {
@@ -2247,6 +2428,8 @@ export async function askQuickAssistantQuestion(
     allProjects?: Project[];
     settings?: AiVoiceSettings;
     thinkingDepth?: ThinkingDepth;
+    googleCalendarSyncEnabled?: boolean;
+    googleCalendarEvents?: GoogleCalendarEventItem[];
   }
 ): Promise<string> {
   const prefs = loadUserPrefs();
@@ -2263,7 +2446,9 @@ export async function askQuickAssistantQuestion(
     options?.settings?.activeAiMode,
     {
       settings: options?.settings,
-      thinkingDepth: options?.thinkingDepth || prefs.defaultThinkingDepth || 'standard'
+      thinkingDepth: options?.thinkingDepth || prefs.defaultThinkingDepth || 'standard',
+      googleCalendarSyncEnabled: options?.googleCalendarSyncEnabled,
+      googleCalendarEvents: options?.googleCalendarEvents
     }
   );
   return plan.directAnswer || plan.summary;

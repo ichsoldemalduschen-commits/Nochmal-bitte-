@@ -15,6 +15,7 @@ import {
   DomainType,
   EventSalesLog,
   ForemanProposal,
+  GoogleCalendarCacheState,
   InventoryItem,
   KnowledgeItem,
   KnowledgeKind,
@@ -175,6 +176,11 @@ interface FrontWorkspaceProps {
   onUpdateInventoryItems?: (items: InventoryItem[]) => void;
   weeklyPlanBlocks?: WeeklyPlanBlock[];
   onUpdateWeeklyPlanBlocks?: (blocks: WeeklyPlanBlock[]) => void;
+  googleCalendarCache?: GoogleCalendarCacheState;
+  googleCalendarTokenValid?: boolean;
+  onPushWeeklyPlanToGoogle?: () => Promise<{ created: number; updated: number } | null>;
+  onSyncGoogleEvents?: () => Promise<boolean | void>;
+  onConnectGoogleCalendar?: () => Promise<boolean | void>;
   onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
   onSetQuietUntilIso?: (iso: string) => void;
   onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
@@ -261,6 +267,11 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onUpdateInventoryItems,
   weeklyPlanBlocks = [],
   onUpdateWeeklyPlanBlocks,
+  googleCalendarCache,
+  googleCalendarTokenValid = false,
+  onPushWeeklyPlanToGoogle,
+  onSyncGoogleEvents,
+  onConnectGoogleCalendar,
   onChangeCompanionMode,
   onSetQuietUntilIso,
   onUpdateProject,
@@ -801,6 +812,11 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onUpdateInventoryItems={onUpdateInventoryItems}
           weeklyPlanBlocks={weeklyPlanBlocks}
           onUpdateWeeklyPlanBlocks={onUpdateWeeklyPlanBlocks}
+          googleCalendarCache={googleCalendarCache}
+          googleCalendarTokenValid={googleCalendarTokenValid}
+          onPushWeeklyPlanToGoogle={onPushWeeklyPlanToGoogle}
+          onSyncGoogleEvents={onSyncGoogleEvents}
+          onConnectGoogleCalendar={onConnectGoogleCalendar}
           foremanProposals={allVisibleForemanProposals}
           onAcceptForemanProposal={onAcceptForemanProposal}
           onSnoozeForemanProposal={onSnoozeForemanProposal}

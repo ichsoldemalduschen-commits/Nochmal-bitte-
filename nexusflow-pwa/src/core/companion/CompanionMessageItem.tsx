@@ -219,6 +219,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                       act.actionType !== 'DELETE_INVENTORY_ITEM' &&
                       act.actionType !== 'UPSERT_WEEKLY_BLOCK' &&
                       act.actionType !== 'DELETE_WEEKLY_BLOCK' &&
+                      act.actionType !== 'CREATE_GOOGLE_CALENDAR_EVENT' &&
                       act.actionType !== 'SET_COMPANION_MODE' &&
                       act.actionType !== 'SAVE_COMPANION_RULE' &&
                       act.actionType !== 'DELETE_COMPANION_RULE' && (

@@ -43,7 +43,9 @@ import {
   CompanionOperatingMode,
   CompanionRule,
   WeekdayId,
-  WeeklyPlanBlock
+  WeeklyPlanBlock,
+  GoogleCalendarEventItem,
+  GoogleCalendarCacheState
 } from '../types';
 
 export type { FullBackupV2, BackupImportResult, ProjectImportResult };
@@ -83,7 +85,8 @@ export const STORAGE_KEYS = {
   APP_FEEDBACK_LOG: 'banditos_app_feedback_log_v1',
   INVENTORY_ITEMS: 'banditos_inventory_items_v1',
   COMPANION_RULES: 'banditos_companion_rules_v1',
-  WEEKLY_PLAN_BLOCKS: 'banditos_weekly_plan_blocks_v1'
+  WEEKLY_PLAN_BLOCKS: 'banditos_weekly_plan_blocks_v1',
+  GOOGLE_CALENDAR_CACHE: 'banditos_google_calendar_cache_v1'
 } as const;
 
 // In-Memory-Cache für verzögerungsfreie synchrone UI-Abfragen
@@ -540,7 +543,8 @@ export async function migrateLocalStorageToIndexedDB(): Promise<void> {
     STORAGE_KEYS.APP_FEEDBACK_LOG,
     STORAGE_KEYS.INVENTORY_ITEMS,
     STORAGE_KEYS.COMPANION_RULES,
-    STORAGE_KEYS.WEEKLY_PLAN_BLOCKS
+    STORAGE_KEYS.WEEKLY_PLAN_BLOCKS,
+    STORAGE_KEYS.GOOGLE_CALENDAR_CACHE
   ];
 
   for (const key of keysToMigrate) {
@@ -994,6 +998,9 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   feierabendAutoTime: '',
   feierabendQuickChipEnabled: true,
   weeklyPlanAutoModeEnabled: false,
+  googleCalendarSyncEnabled: false,
+  googleCalendarClientId: '',
+  googleCalendarId: 'primary',
   quickCommands: [
     'Gib mir ein kurzes 3-Punkte-Briefing für dieses Projekt',
     'Welche Materialien fehlen noch im Einkaufswagen?',
@@ -1036,6 +1043,16 @@ export function normalizeUserPrefs(
     typeof src.weeklyPlanAutoModeEnabled === 'boolean'
       ? src.weeklyPlanAutoModeEnabled
       : DEFAULT_USER_PREFS.weeklyPlanAutoModeEnabled;
+  const googleCalendarSyncEnabled =
+    typeof src.googleCalendarSyncEnabled === 'boolean'
+      ? src.googleCalendarSyncEnabled
+      : DEFAULT_USER_PREFS.googleCalendarSyncEnabled;
+  const googleCalendarClientId =
+    typeof src.googleCalendarClientId === 'string' ? src.googleCalendarClientId.trim() : '';
+  const googleCalendarId =
+    typeof src.googleCalendarId === 'string' && src.googleCalendarId.trim()
+      ? src.googleCalendarId.trim()
+      : 'primary';
 
   return {
     ...DEFAULT_USER_PREFS,
@@ -1183,6 +1200,9 @@ export function normalizeUserPrefs(
     feierabendAutoTime,
     feierabendQuickChipEnabled,
     weeklyPlanAutoModeEnabled,
+    googleCalendarSyncEnabled,
+    googleCalendarClientId,
+    googleCalendarId,
     quickCommands: Array.isArray(src.quickCommands)
       ? src.quickCommands
       : DEFAULT_USER_PREFS.quickCommands,
@@ -1880,6 +1900,81 @@ export function saveWeeklyPlanBlocks(blocks: WeeklyPlanBlock[]): Promise<void> {
   return p;
 }
 
+// ── 2-Wege-Google-Kalender-Cache (Paket 4.2) ─────────────────────────────────
+
+export function normalizeGoogleCalendarCache(raw: unknown): GoogleCalendarCacheState {
+  if (!raw || typeof raw !== 'object') {
+    return { events: [] };
+  }
+  const src = raw as Record<string, any>;
+  const events: GoogleCalendarEventItem[] = Array.isArray(src.events)
+    ? src.events
+        .filter((ev) => ev && typeof ev === 'object')
+        .map((ev: any, idx: number): GoogleCalendarEventItem => {
+          const startIso = typeof ev.startIso === 'string' ? ev.startIso.trim() : '';
+          const endIso = typeof ev.endIso === 'string' && ev.endIso.trim() ? ev.endIso.trim() : startIso;
+          return {
+            id: String(ev.id || `gcal-${Date.now()}-${idx}`),
+            summary: String(ev.summary || 'Termin').trim() || 'Termin',
+            startIso,
+            endIso,
+            allDay: Boolean(ev.allDay),
+            ...(typeof ev.location === 'string' && ev.location.trim()
+              ? { location: ev.location.trim() }
+              : {}),
+            ...(typeof ev.description === 'string' && ev.description.trim()
+              ? { description: ev.description.trim() }
+              : {}),
+            ...(typeof ev.htmlLink === 'string' && ev.htmlLink.trim()
+              ? { htmlLink: ev.htmlLink.trim() }
+              : {}),
+            ...(typeof ev.banditBlockId === 'string' && ev.banditBlockId.trim()
+              ? { banditBlockId: ev.banditBlockId.trim() }
+              : {}),
+            ...(typeof ev.recurringEventId === 'string' && ev.recurringEventId.trim()
+              ? { recurringEventId: ev.recurringEventId.trim() }
+              : {})
+          };
+        })
+        .filter((ev) => ev.startIso.length > 0)
+    : [];
+
+  return {
+    events,
+    ...(typeof src.lastSyncedAt === 'string' && src.lastSyncedAt.trim()
+      ? { lastSyncedAt: src.lastSyncedAt.trim() }
+      : {}),
+    ...(typeof src.accountEmail === 'string' && src.accountEmail.trim()
+      ? { accountEmail: src.accountEmail.trim() }
+      : {})
+  };
+}
+
+export function loadGoogleCalendarCache(): GoogleCalendarCacheState {
+  const raw = getIdbItemSync<GoogleCalendarCacheState>(STORAGE_KEYS.GOOGLE_CALENDAR_CACHE, {
+    events: []
+  });
+  return normalizeGoogleCalendarCache(raw);
+}
+
+export async function loadGoogleCalendarCacheAsync(): Promise<GoogleCalendarCacheState> {
+  const raw = await loadIdbItem<GoogleCalendarCacheState>(STORAGE_KEYS.GOOGLE_CALENDAR_CACHE, {
+    events: []
+  });
+  return normalizeGoogleCalendarCache(raw);
+}
+
+export function saveGoogleCalendarCache(cache: GoogleCalendarCacheState): Promise<void> {
+  const normalized = normalizeGoogleCalendarCache(cache);
+  const p = saveIdbItem(STORAGE_KEYS.GOOGLE_CALENDAR_CACHE, normalized);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('banditos:google-calendar-cache-updated', { detail: normalized })
+    );
+  }
+  return p;
+}
+
 // ── Pizza-Katalog & POS-Slots (Paket 3) ─────────────────────────────────────
 
 export const PIZZA_CATALOG_KEY = 'banditos_pizza_catalog_v1';
@@ -2037,6 +2132,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     inventoryItems,
     companionRules,
     weeklyPlanBlocks,
+    googleCalendarCache,
     pizzaCatalog,
     posSlots,
     doughCalcDefaults,
@@ -2064,6 +2160,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     loadInventoryItemsAsync(),
     loadCompanionRulesAsync(),
     loadWeeklyPlanBlocksAsync(),
+    loadGoogleCalendarCacheAsync(),
     loadIdbItem<PizzaCatalogItem[]>(PIZZA_CATALOG_KEY, DEFAULT_PIZZA_CATALOG),
     loadIdbItem<PosPizzaSlot[]>(POS_SLOTS_KEY, []),
     loadIdbItem<DoughCalcDefaults>(DOUGH_CALC_DEFAULTS_KEY, DEFAULT_DOUGH_CALC_DEFAULTS),
@@ -2110,6 +2207,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     inventoryItems: normalizeInventoryItems(inventoryItems),
     companionRules: normalizeCompanionRules(companionRules),
     weeklyPlanBlocks: normalizeWeeklyPlanBlocks(weeklyPlanBlocks),
+    googleCalendarCache: normalizeGoogleCalendarCache(googleCalendarCache),
     pizzaCatalog,
     posSlots,
     doughCalcDefaults,
@@ -2160,6 +2258,7 @@ export function buildNeutralStarterBackupV2(): FullBackupV2 {
     inventoryItems: [],
     companionRules: [],
     weeklyPlanBlocks: [],
+    googleCalendarCache: { events: [] },
     pizzaCatalog: [],
     posSlots: [],
     doughCalcDefaults: { ...DEFAULT_DOUGH_CALC_DEFAULTS }
@@ -2262,6 +2361,9 @@ export async function importFullBackupV2(
     }
     if (Array.isArray(raw.weeklyPlanBlocks)) {
       saves.push(saveWeeklyPlanBlocks(raw.weeklyPlanBlocks));
+    }
+    if (raw.googleCalendarCache && typeof raw.googleCalendarCache === 'object') {
+      saves.push(saveGoogleCalendarCache(raw.googleCalendarCache));
     }
     if (Array.isArray(raw.auditWatchlist)) {
       saves.push(saveIdbItem(STORAGE_KEYS.AUDIT_WATCHLIST, raw.auditWatchlist));

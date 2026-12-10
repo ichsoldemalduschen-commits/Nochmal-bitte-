@@ -2,17 +2,29 @@ import React, { useState } from 'react';
 import {
   Bell,
   BrainCircuit,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Copy,
   Plus,
   Receipt,
+  RefreshCw,
   Scale,
   ShoppingCart,
   Sparkles,
   Trash2,
+  Unlink,
   Webhook,
   Zap
 } from 'lucide-react';
-import { BanditUserPreferences, SmartHomeSwitchItem, THEME } from '../../types';
+import {
+  BanditUserPreferences,
+  GoogleCalendarCacheState,
+  SmartHomeSwitchItem,
+  THEME
+} from '../../types';
 import { requestPushNotificationPermission } from '../../services/cloudSyncAndPush';
 import {
   AutoAuditSettings,
@@ -38,6 +50,11 @@ interface AutomationSectionProps {
   onChangeHaEmbed?: (url: string) => void;
   smartHomeSwitches?: SmartHomeSwitchItem[];
   onUpdateSmartHomeSwitches?: (items: SmartHomeSwitchItem[]) => void;
+  googleCalendarCache?: GoogleCalendarCacheState;
+  googleCalendarTokenValid?: boolean;
+  onConnectGoogleCalendar?: () => Promise<boolean | void> | void;
+  onSyncGoogleCalendar?: () => Promise<boolean | void> | void;
+  onDisconnectGoogleCalendar?: () => Promise<void> | void;
   onNotify: (msg: string) => void;
 }
 
@@ -57,6 +74,11 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
   onChangeHaEmbed,
   smartHomeSwitches = [],
   onUpdateSmartHomeSwitches,
+  googleCalendarCache = { events: [] },
+  googleCalendarTokenValid = false,
+  onConnectGoogleCalendar,
+  onSyncGoogleCalendar,
+  onDisconnectGoogleCalendar,
   onNotify
 }) => {
   const [pushGranted, setPushGranted] = useState<boolean>(
@@ -69,6 +91,101 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
   const [newSwitchUrl, setNewSwitchUrl] = useState('');
   const [newSwitchMethod, setNewSwitchMethod] = useState<'POST' | 'GET'>('POST');
   const [switchStatusMsg, setSwitchStatusMsg] = useState<string | null>(null);
+  const [gcalHelpOpen, setGcalHelpOpen] = useState(false);
+  const [gcalOriginCopied, setGcalOriginCopied] = useState(false);
+  const [gcalBusy, setGcalBusy] = useState<'connect' | 'sync' | 'disconnect' | null>(null);
+  const [gcalStatusMsg, setGcalStatusMsg] = useState<{
+    text: string;
+    tone: 'petrol' | 'honey';
+  } | null>(null);
+
+  const currentOriginUrl =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://localhost';
+
+  const handleCopyOrigin = async () => {
+    try {
+      await navigator.clipboard?.writeText(currentOriginUrl);
+      setGcalOriginCopied(true);
+      onNotify('Herkunfts-URL (Origin) kopiert.');
+      window.setTimeout(() => setGcalOriginCopied(false), 2200);
+    } catch {
+      onNotify('Bitte Herkunfts-URL manuell markieren und kopieren.');
+    }
+  };
+
+  const handleGcalConnect = async () => {
+    if (!onConnectGoogleCalendar) return;
+    setGcalBusy('connect');
+    setGcalStatusMsg(null);
+    try {
+      const ok = await onConnectGoogleCalendar();
+      if (ok !== false) {
+        setGcalStatusMsg({
+          text: 'Mit Google Kalender verbunden und Termine abgerufen.',
+          tone: 'petrol'
+        });
+      }
+    } catch (err: any) {
+      setGcalStatusMsg({
+        text: err?.message || 'Google-Verbindung fehlgeschlagen.',
+        tone: 'honey'
+      });
+    } finally {
+      setGcalBusy(null);
+    }
+  };
+
+  const handleGcalSync = async () => {
+    if (!onSyncGoogleCalendar) return;
+    setGcalBusy('sync');
+    setGcalStatusMsg(null);
+    try {
+      const ok = await onSyncGoogleCalendar();
+      if (ok !== false) {
+        setGcalStatusMsg({
+          text: 'Google-Kalender-Termine aktualisiert.',
+          tone: 'petrol'
+        });
+      }
+    } catch (err: any) {
+      setGcalStatusMsg({
+        text: err?.message || 'Termine konnten nicht abgerufen werden.',
+        tone: 'honey'
+      });
+    } finally {
+      setGcalBusy(null);
+    }
+  };
+
+  const handleGcalDisconnect = async () => {
+    if (!onDisconnectGoogleCalendar) return;
+    setGcalBusy('disconnect');
+    try {
+      await onDisconnectGoogleCalendar();
+      setGcalStatusMsg({
+        text: 'Google-Kalender-Verbindung getrennt.',
+        tone: 'honey'
+      });
+    } finally {
+      setGcalBusy(null);
+    }
+  };
+
+  const formattedLastSync = googleCalendarCache?.lastSyncedAt
+    ? (() => {
+        const dt = new Date(googleCalendarCache.lastSyncedAt);
+        return Number.isNaN(dt.getTime())
+          ? googleCalendarCache.lastSyncedAt
+          : dt.toLocaleString('de-DE', {
+              day: '2-digit',
+              month: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit'
+            });
+      })()
+    : null;
 
   const handleAddSmartSwitch = () => {
     const cleanLabel = newSwitchLabel.trim();
@@ -405,6 +522,211 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         ariaLabel="Gastro-Einkaufswagen-Brücke umschalten"
         testId="toggle-gastro-cart-bridge"
       />
+
+      {/* Google Kalender (2-Wege-Sync, geschlossene Schublade) */}
+      <div className="space-y-2.5">
+        <ZentraleToggleRow
+          title="Google Kalender 2-Wege-Anbindung"
+          description={
+            prefs.googleCalendarSyncEnabled === true
+              ? 'Browser-OAuth2 aktiv: Gisela liest Termine & Wochenplan kann zurückschreiben'
+              : 'Geschlossene Schublade – Google Kalender (OAuth2 ohne Server) bei Bedarf aktivieren'
+          }
+          checked={prefs.googleCalendarSyncEnabled === true}
+          onToggle={() => {
+            const next = !(prefs.googleCalendarSyncEnabled === true);
+            onUpdatePrefs({ googleCalendarSyncEnabled: next });
+            onNotify(
+              next
+                ? 'Google Kalender 2-Wege-Anbindung eingeblendet.'
+                : 'Google Kalender-Schublade geschlossen.'
+            );
+          }}
+          onLabel="An"
+          offLabel="Aus"
+          tone="honey"
+          icon={<Calendar className="w-4 h-4 text-[#E5A93C] shrink-0" />}
+          ariaLabel="Google Kalender 2-Wege-Anbindung umschalten"
+          testId="toggle-google-calendar-sync"
+        />
+
+        {prefs.googleCalendarSyncEnabled === true && (
+          <div
+            data-testid="google-calendar-settings-drawer"
+            className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-3 animate-fadeIn"
+          >
+            <div className="space-y-1">
+              <label
+                htmlFor="google-calendar-client-id-input"
+                className="text-xs text-[#94A3B8] block font-medium"
+              >
+                Google OAuth Client-ID
+              </label>
+              <input
+                id="google-calendar-client-id-input"
+                type="text"
+                data-testid="google-calendar-client-id-input"
+                value={prefs.googleCalendarClientId || ''}
+                onChange={(e) => onUpdatePrefs({ googleCalendarClientId: e.target.value })}
+                placeholder="123456789-xxxx.apps.googleusercontent.com"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#E5A93C]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="google-calendar-id-input"
+                className="text-xs text-[#94A3B8] block font-medium"
+              >
+                Kalender-ID (Standard: primary)
+              </label>
+              <input
+                id="google-calendar-id-input"
+                type="text"
+                data-testid="google-calendar-id-input"
+                value={prefs.googleCalendarId ?? 'primary'}
+                onChange={(e) => onUpdatePrefs({ googleCalendarId: e.target.value })}
+                onBlur={() => {
+                  if (!(prefs.googleCalendarId || '').trim()) {
+                    onUpdatePrefs({ googleCalendarId: 'primary' });
+                  }
+                }}
+                placeholder="primary"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+              />
+            </div>
+
+            {/* Aufklappbare 3-Schritte-Kurzhilfe & Origin */}
+            <div className="rounded-xl bg-[#181A1B] border border-white/10 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={gcalHelpOpen}
+                data-testid="google-calendar-help-toggle"
+                onClick={() => setGcalHelpOpen((prev) => !prev)}
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-semibold text-[#F1F5F9] hover:bg-white/5 transition cursor-pointer"
+              >
+                <span className="min-w-0 break-words">Einrichtungs-Hilfe &amp; Herkunfts-URL</span>
+                {gcalHelpOpen ? (
+                  <ChevronUp className="w-4 h-4 text-[#94A3B8] shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-[#94A3B8] shrink-0" />
+                )}
+              </button>
+
+              {gcalHelpOpen && (
+                <div className="px-3 pb-3 pt-1 border-t border-white/10 space-y-2.5 text-xs text-[#94A3B8]">
+                  <ol className="list-decimal pl-4 space-y-1 leading-relaxed">
+                    <li>In der Google Cloud Console die Google Calendar API aktivieren.</li>
+                    <li>Unter Anmeldedaten eine OAuth-Client-ID vom Typ „Webanwendung“ anlegen.</li>
+                    <li>Unten stehende Herkunfts-URL unter „Autorisierte JavaScript-Quellen“ eintragen.</li>
+                  </ol>
+                  <div className="p-2.5 rounded-xl bg-[#111317] border border-white/10 space-y-2">
+                    <div className="text-xs font-mono text-[#F1F5F9] break-all">
+                      {currentOriginUrl}
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="google-calendar-copy-origin-btn"
+                      onClick={() => void handleCopyOrigin()}
+                      className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#242930] hover:bg-[#2A3038] text-[#E5A93C] border border-[#E5A93C]/30 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                    >
+                      {gcalOriginCopied ? (
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{gcalOriginCopied ? 'Origin kopiert ✓' : 'Origin kopieren'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Verbindungs-Status */}
+            <div
+              data-testid="google-calendar-status-box"
+              className={`p-3 rounded-xl border space-y-1 ${
+                googleCalendarTokenValid
+                  ? 'bg-[#0D9488]/12 border-[#14B8A6]/40'
+                  : 'bg-[#E5A93C]/10 border-[#E5A93C]/35'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span
+                  className={`text-xs font-bold ${
+                    googleCalendarTokenValid ? 'text-[#14B8A6]' : 'text-[#E5A93C]'
+                  }`}
+                >
+                  {googleCalendarTokenValid
+                    ? 'Verbunden (Browser-OAuth2 aktiv)'
+                    : 'Nicht verbunden oder Token abgelaufen'}
+                </span>
+                <span className="text-xs font-mono text-[#F1F5F9]">
+                  {googleCalendarCache?.events?.length || 0} Termine
+                </span>
+              </div>
+              {(formattedLastSync || googleCalendarCache?.accountEmail) && (
+                <div className="text-xs font-mono text-[#94A3B8] break-all">
+                  {googleCalendarCache?.accountEmail
+                    ? `${googleCalendarCache.accountEmail} · `
+                    : ''}
+                  {formattedLastSync ? `Letzter Sync: ${formattedLastSync}` : ''}
+                </div>
+              )}
+            </div>
+
+            {/* Aktions-Buttons */}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="google-calendar-connect-btn"
+                disabled={gcalBusy !== null}
+                onClick={() => void handleGcalConnect()}
+                className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#111317] bg-[#E5A93C] disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              >
+                <Calendar className="w-4 h-4 shrink-0" />
+                <span>{gcalBusy === 'connect' ? 'Verbindet...' : 'Mit Google verbinden'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="google-calendar-sync-btn"
+                disabled={gcalBusy !== null}
+                onClick={() => void handleGcalSync()}
+                className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                style={{ backgroundColor: THEME.accentPrimary }}
+              >
+                <RefreshCw
+                  className={`w-4 h-4 shrink-0 ${gcalBusy === 'sync' ? 'animate-spin' : ''}`}
+                />
+                <span>{gcalBusy === 'sync' ? 'Lädt...' : 'Termine jetzt abrufen'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="google-calendar-disconnect-btn"
+                disabled={gcalBusy !== null}
+                onClick={() => void handleGcalDisconnect()}
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#181A1B] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              >
+                <Unlink className="w-4 h-4 shrink-0" />
+                <span>Verbindung trennen</span>
+              </button>
+            </div>
+
+            {gcalStatusMsg && (
+              <div
+                data-testid="google-calendar-feedback-msg"
+                className={`text-xs font-medium leading-snug break-words ${
+                  gcalStatusMsg.tone === 'petrol' ? 'text-[#14B8A6]' : 'text-[#E5A93C]'
+                }`}
+              >
+                {gcalStatusMsg.text}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Smart Home / Home Assistant (Prinzip der geschlossenen Schublade) */}
       <div className="space-y-2.5">
