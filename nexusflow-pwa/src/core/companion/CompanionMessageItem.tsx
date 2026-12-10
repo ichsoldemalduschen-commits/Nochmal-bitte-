@@ -211,11 +211,14 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                       act.targetSubTab !== 'feedback' &&
                       act.targetSubTab !== 'companion' &&
                       act.targetSubTab !== 'inventory' &&
+                      act.targetSubTab !== 'weekly-plan' &&
                       !act.confirmationPending &&
                       act.actionType !== 'DELETE_CART_ITEM' &&
                       act.actionType !== 'DELETE_TASK' &&
                       act.actionType !== 'CLEAR_BOUGHT_CART_ITEMS' &&
                       act.actionType !== 'DELETE_INVENTORY_ITEM' &&
+                      act.actionType !== 'UPSERT_WEEKLY_BLOCK' &&
+                      act.actionType !== 'DELETE_WEEKLY_BLOCK' &&
                       act.actionType !== 'SET_COMPANION_MODE' &&
                       act.actionType !== 'SAVE_COMPANION_RULE' &&
                       act.actionType !== 'DELETE_COMPANION_RULE' && (

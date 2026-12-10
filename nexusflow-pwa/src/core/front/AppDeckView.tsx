@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bug,
+  Calendar,
   Camera,
   Home,
   Inbox,
@@ -22,10 +23,12 @@ import {
   PriorityType,
   Project,
   ReminderRecurrence,
-  SmartHomeSwitchItem
+  SmartHomeSwitchItem,
+  WeeklyPlanBlock
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { countLowStockInventoryItems } from '../../services/inventoryManager';
+import { getActiveWeeklyBlock } from '../../services/weeklyPlanManager';
 import type { CartReconcileMatch } from '../../services/receiptForeman';
 import {
   type SavedScannedReceipt,
@@ -42,10 +45,12 @@ import { ForemanInboxCard } from './ForemanInboxCard';
 import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
 import { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
 import { InventoryView } from './InventoryView';
+import { WeeklyPlanView } from './WeeklyPlanView';
 
 export type AppDeckMiniAppId =
   | 'cart'
   | 'inventory'
+  | 'weekly-plan'
   | 'receipt'
   | 'research'
   | 'workshop'
@@ -116,6 +121,8 @@ interface AppDeckViewProps {
   onUpdateAppFeedbackLog: (entries: AppFeedbackEntry[]) => void;
   inventoryItems?: InventoryItem[];
   onUpdateInventoryItems?: (items: InventoryItem[]) => void;
+  weeklyPlanBlocks?: WeeklyPlanBlock[];
+  onUpdateWeeklyPlanBlocks?: (blocks: WeeklyPlanBlock[]) => void;
   foremanProposals: ForemanProposal[];
   onAcceptForemanProposal?: (proposal: ForemanProposal) => void;
   onSnoozeForemanProposal?: (proposal: ForemanProposal) => void;
@@ -132,6 +139,7 @@ interface AppDeckViewProps {
 const APP_TITLES: Record<AppDeckMiniAppId, string> = {
   cart: 'Einkaufswagen',
   inventory: 'Bestandsverwaltung',
+  'weekly-plan': 'Wochenplan',
   receipt: 'Beleg- & Rechnungsscanner',
   research: 'Deep Research',
   workshop: 'App-Werkstatt',
@@ -172,6 +180,8 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onUpdateAppFeedbackLog,
   inventoryItems = [],
   onUpdateInventoryItems,
+  weeklyPlanBlocks = [],
+  onUpdateWeeklyPlanBlocks,
   foremanProposals,
   onAcceptForemanProposal,
   onSnoozeForemanProposal,
@@ -209,6 +219,8 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   const openFeedbackCount = appFeedbackLog.filter((e) => e.status === 'open').length;
   const openForemanCount = foremanProposals.length;
   const lowStockCount = countLowStockInventoryItems(inventoryItems);
+  const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date());
+  const enabledWeeklyCount = weeklyPlanBlocks.filter((b) => b.enabled !== false).length;
   const showForemanCard =
     openForemanCount > 0 ||
     prefs.silentThinkerEnabled !== false ||
@@ -279,6 +291,18 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             items={inventoryItems}
             onUpdateItems={onUpdateInventoryItems || (() => {})}
             onAddCartItems={onAddCartItems}
+            onRegisterUndo={onRegisterUndo}
+            onNotify={onNotify}
+          />
+        )}
+
+        {activeAppId === 'weekly-plan' && (
+          <WeeklyPlanView
+            activeProject={activeProject}
+            allProjects={allProjects}
+            themeColors={themeColors}
+            blocks={weeklyPlanBlocks}
+            onUpdateBlocks={onUpdateWeeklyPlanBlocks || (() => {})}
             onRegisterUndo={onRegisterUndo}
             onNotify={onNotify}
           />
@@ -427,6 +451,19 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
       subtitle: lowStockCount > 0 ? `${lowStockCount} niedrig` : 'Lager & Excel-CSV',
       highlightHoney: lowStockCount > 0,
       icon: <Package className="w-5 h-5 text-[#E5A93C]" />
+    },
+    {
+      id: 'weekly-plan',
+      testId: 'appdeck-tile-weekly-plan',
+      title: 'Wochenplan',
+      counter: activeWeeklyMatch
+        ? `${activeWeeklyMatch.block.startTime}–${activeWeeklyMatch.block.endTime}`
+        : `${enabledWeeklyCount} Blöcke`,
+      subtitle: activeWeeklyMatch
+        ? `Aktiv: ${activeWeeklyMatch.block.title}`
+        : 'Mo–So & Kalender (.ics)',
+      highlightHoney: Boolean(activeWeeklyMatch),
+      icon: <Calendar className="w-5 h-5 text-[#E5A93C]" />
     },
     {
       id: 'receipt',

@@ -8,10 +8,17 @@ import {
   Settings,
   X
 } from 'lucide-react';
-import { CompanionOperatingMode, DomainType, Project, ProjectTabId } from '../../types';
+import {
+  CompanionOperatingMode,
+  DomainType,
+  Project,
+  ProjectTabId,
+  WeeklyPlanBlock
+} from '../../types';
 import { BRAND_CONFIG, getActiveBrandMeta } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { loadUserPrefs } from '../../services/storage';
+import { getActiveWeeklyBlock } from '../../services/weeklyPlanManager';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 import { ZentraleSectionId } from '../BackofficeWorkspace';
 import { ThemeColors } from './FrontHeader';
@@ -29,6 +36,7 @@ interface NavigationDrawerProps {
   starterProfile?: 'bandit' | 'neutral';
   companionMode?: CompanionOperatingMode;
   quietUntilIso?: string;
+  weeklyPlanBlocks?: WeeklyPlanBlock[];
   onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
   onSetQuietUntilIso?: (iso: string) => void;
   onSelectProjectAndSection: (proj: Project, tab: ProjectTabId | 'ALL') => void;
@@ -52,6 +60,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   starterProfile,
   companionMode = 'workshop',
   quietUntilIso = '',
+  weeklyPlanBlocks = [],
   onChangeCompanionMode,
   onSetQuietUntilIso,
   onSelectProjectAndSection,
@@ -301,6 +310,23 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   );
                 })}
               </div>
+
+              {(() => {
+                const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date());
+                if (!activeWeeklyMatch) return null;
+                return (
+                  <div
+                    data-testid="drawer-active-weekly-block"
+                    className="px-2.5 py-1 text-xs text-[#94A3B8] truncate"
+                  >
+                    Wochenplan:{' '}
+                    <span className="font-mono text-[#E5A93C]">
+                      {activeWeeklyMatch.block.startTime}–{activeWeeklyMatch.block.endTime}
+                    </span>{' '}
+                    · {activeWeeklyMatch.block.title}
+                  </div>
+                );
+              })()}
 
               {companionMode === 'feierabend' && onSetQuietUntilIso && (
                 <div

@@ -485,6 +485,11 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
   - `useReminderEngine.ts` unterdrückt während `Date.now() < Date.parse(quietUntilIso)` konsequent alle Erinnerungen, Push-Meldungen und Schultertipp-Eskalationen und setzt abgelaufene Ruhezeiten sauber zurück.
   - Lockerer, warmherziger Feierabend-Charakterwechsel mit A/B/C-Tagesabschluss (inkl. `feierabend-quick-chip` im Begleiter und optionaler `feierabendAutoTime`), Antriebs-Modus mit konkreten Aufgaben-Anstößen sowie persistente `STORAGE_KEYS.COMPANION_RULES` (inkl. Voll-Backup v2, Prompt-Injektion `PERSÖNLICHE BEGLEITER-REGELN DES NUTZERS`, Sprach-Aktionen `SET_COMPANION_MODE` / `SAVE_COMPANION_RULE` / `DELETE_COMPANION_RULE` und zugeklapptem Akkordeon `companion-rules-accordion` in Zentrale Bereich 3; `Station 29`).
 
+- **25e. Paket 4.1 – Offline-Wochenplan (Mo–So), Auto-Modus/Ruhezeit & `.ics`-Serienexport:**
+  - **Datenmodell & IDB-Persistenz (`types.ts`, `storage.ts`):** `WeekdayId` (`mon`–`sun`), `WeeklyPlanBlock` in `STORAGE_KEYS.WEEKLY_PLAN_BLOCKS` (`loadWeeklyPlanBlocks()` / `saveWeeklyPlanBlocks()`), lückenlos in `downloadFullBackupV2` und `importFullBackupV2`, sowie abwärtskompatibles `BanditUserPreferences.weeklyPlanAutoModeEnabled` (Default: `false`).
+  - **Reines Logikmodul (`services/weeklyPlanManager.ts`):** Wochentags-Mapping (`Mo`–`So`), Über-Mitternacht-fähige Erkennung `getActiveWeeklyBlock()`, Tagesfilterung, kompakte Kontext-Zusammenfassung sowie RFC-5545-`.ics`-Generator (`exportWeeklyPlanToIcs` / `downloadWeeklyPlanIcs` mit `RRULE:FREQ=WEEKLY;BYDAY=...`).
+  - **App-Deck & Seitenmenü (`WeeklyPlanView.tsx`, `AppDeckView.tsx`, `NavigationDrawer.tsx`, `AiAndVoiceSection.tsx`, `App.tsx`):** Neue App-Deck-Kachel (`appdeck-tile-weekly-plan`), Tag-Filter (`Mo`–`So` / `Alle`), progressives Block-Formular mit optionaler Projekt-, Modus- und Ruhezeit-Kopplung; optionaler Schalter `toggle-weekly-plan-auto-mode` in Zentrale Bereich 3 (respektiert manuelle Nutzerwechsel innerhalb desselben Blocks über `lastAppliedBlockKeyRef`); dezenter 1-Zeiler im Drawer (`drawer-active-weekly-block`) sowie Sprachaktionen `UPSERT_WEEKLY_BLOCK` / `DELETE_WEEKLY_BLOCK` und Navigation *„Öffne Wochenplan“* (`Station 30`).
+
 ---
 
 ## 26  Verpflichtendes Selbst-Check-Protokoll vor jedem Commit

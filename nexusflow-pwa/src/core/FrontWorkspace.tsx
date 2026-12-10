@@ -24,7 +24,8 @@ import {
   ReminderRecurrence,
   SmartHomeSwitchItem,
   TaskItem,
-  AmbientLightMode
+  AmbientLightMode,
+  WeeklyPlanBlock
 } from '../types';
 import { BRAND_CONFIG } from '../config/brandConfig';
 import { StepByStepAudioGuide } from '../components/StepByStepAudioGuide';
@@ -172,6 +173,8 @@ interface FrontWorkspaceProps {
   onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
   inventoryItems?: InventoryItem[];
   onUpdateInventoryItems?: (items: InventoryItem[]) => void;
+  weeklyPlanBlocks?: WeeklyPlanBlock[];
+  onUpdateWeeklyPlanBlocks?: (blocks: WeeklyPlanBlock[]) => void;
   onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
   onSetQuietUntilIso?: (iso: string) => void;
   onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
@@ -256,6 +259,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onUpdateAppFeedbackLog,
   inventoryItems = [],
   onUpdateInventoryItems,
+  weeklyPlanBlocks = [],
+  onUpdateWeeklyPlanBlocks,
   onChangeCompanionMode,
   onSetQuietUntilIso,
   onUpdateProject,
@@ -733,6 +738,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         starterProfile={prefs.starterProfile}
         companionMode={prefs.companionMode || 'workshop'}
         quietUntilIso={prefs.quietUntilIso || ''}
+        weeklyPlanBlocks={weeklyPlanBlocks}
         onChangeCompanionMode={(mode) => {
           if (onChangeCompanionMode) onChangeCompanionMode(mode);
           else updatePrefs({ companionMode: mode });
@@ -793,6 +799,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onUpdateAppFeedbackLog={onUpdateAppFeedbackLog || (() => {})}
           inventoryItems={inventoryItems}
           onUpdateInventoryItems={onUpdateInventoryItems}
+          weeklyPlanBlocks={weeklyPlanBlocks}
+          onUpdateWeeklyPlanBlocks={onUpdateWeeklyPlanBlocks}
           foremanProposals={allVisibleForemanProposals}
           onAcceptForemanProposal={onAcceptForemanProposal}
           onSnoozeForemanProposal={onSnoozeForemanProposal}
