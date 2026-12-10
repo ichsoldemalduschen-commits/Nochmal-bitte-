@@ -6,6 +6,7 @@ export { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
 export { TasksView } from './TasksView';
 export { TasksNowStage, type TasksNowStageProps } from './TasksNowStage';
 export { CartView } from './CartView';
+export { InventoryView, type InventoryViewProps } from './InventoryView';
 export { KnowledgeView } from './KnowledgeView';
 export { ExtrasView } from './ExtrasView';
 export { ReceiptScanView } from './ReceiptScanView';

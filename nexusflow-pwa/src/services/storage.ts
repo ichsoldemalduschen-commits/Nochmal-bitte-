@@ -38,7 +38,10 @@ import {
   OfflineAudioMemo,
   EnergyLevel,
   HaccpLogEntry,
-  SmartHomeSwitchItem
+  SmartHomeSwitchItem,
+  InventoryItem,
+  CompanionOperatingMode,
+  CompanionRule
 } from '../types';
 
 export type { FullBackupV2, BackupImportResult, ProjectImportResult };
@@ -75,7 +78,9 @@ export const STORAGE_KEYS = {
   OFFLINE_AUDIO_MEMOS: 'banditos_offline_audio_memos_v1',
   HACCP_LOGS: 'banditos_haccp_logs_v1',
   SMART_HOME_SWITCHES: 'banditos_smart_home_switches_v1',
-  APP_FEEDBACK_LOG: 'banditos_app_feedback_log_v1'
+  APP_FEEDBACK_LOG: 'banditos_app_feedback_log_v1',
+  INVENTORY_ITEMS: 'banditos_inventory_items_v1',
+  COMPANION_RULES: 'banditos_companion_rules_v1'
 } as const;
 
 // In-Memory-Cache für verzögerungsfreie synchrone UI-Abfragen
@@ -529,7 +534,9 @@ export async function migrateLocalStorageToIndexedDB(): Promise<void> {
     STORAGE_KEYS.OFFLINE_AUDIO_MEMOS,
     STORAGE_KEYS.HACCP_LOGS,
     STORAGE_KEYS.SMART_HOME_SWITCHES,
-    STORAGE_KEYS.APP_FEEDBACK_LOG
+    STORAGE_KEYS.APP_FEEDBACK_LOG,
+    STORAGE_KEYS.INVENTORY_ITEMS,
+    STORAGE_KEYS.COMPANION_RULES
   ];
 
   for (const key of keysToMigrate) {
@@ -978,6 +985,10 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   onboardingCompleted: true,
   byokStarterToolsEnabled: true,
   defaultThinkingDepth: 'standard',
+  companionMode: 'workshop',
+  quietUntilIso: '',
+  feierabendAutoTime: '',
+  feierabendQuickChipEnabled: true,
   quickCommands: [
     'Gib mir ein kurzes 3-Punkte-Briefing für dieses Projekt',
     'Welche Materialien fehlen noch im Einkaufswagen?',
@@ -1000,6 +1011,22 @@ export function normalizeUserPrefs(
     src.defaultThinkingDepth === 'blitz' || src.defaultThinkingDepth === 'deep'
       ? src.defaultThinkingDepth
       : 'standard';
+  const companionMode: CompanionOperatingMode =
+    src.companionMode === 'drive' || src.companionMode === 'feierabend'
+      ? src.companionMode
+      : 'workshop';
+  const rawQuietUntil = typeof src.quietUntilIso === 'string' ? src.quietUntilIso.trim() : '';
+  const quietUntilIso =
+    rawQuietUntil && Number.isFinite(Date.parse(rawQuietUntil)) ? rawQuietUntil : '';
+  const rawFeierabendTime =
+    typeof src.feierabendAutoTime === 'string' ? src.feierabendAutoTime.trim() : '';
+  const feierabendAutoTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawFeierabendTime)
+    ? rawFeierabendTime
+    : '';
+  const feierabendQuickChipEnabled =
+    typeof src.feierabendQuickChipEnabled === 'boolean'
+      ? src.feierabendQuickChipEnabled
+      : DEFAULT_USER_PREFS.feierabendQuickChipEnabled;
 
   return {
     ...DEFAULT_USER_PREFS,
@@ -1142,6 +1169,10 @@ export function normalizeUserPrefs(
         ? src.byokStarterToolsEnabled
         : DEFAULT_USER_PREFS.byokStarterToolsEnabled,
     defaultThinkingDepth,
+    companionMode,
+    quietUntilIso,
+    feierabendAutoTime,
+    feierabendQuickChipEnabled,
     quickCommands: Array.isArray(src.quickCommands)
       ? src.quickCommands
       : DEFAULT_USER_PREFS.quickCommands,
@@ -1662,6 +1693,112 @@ export function formatAppFeedbackReportMarkdown(entries: AppFeedbackEntry[]): st
   return lines.join('\n').trim();
 }
 
+// ── Bestandsverwaltung & selbst-anpassbare Begleiter-Regeln (Paket 3) ────────
+
+export function normalizeInventoryItems(raw: unknown): InventoryItem[] {
+  if (!Array.isArray(raw)) return [];
+  const nowIso = new Date().toISOString();
+  return raw
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry: any, idx: number): InventoryItem => {
+      const parsedQty = Number(String(entry.quantity ?? 0).replace(',', '.'));
+      const quantity =
+        Number.isFinite(parsedQty) && parsedQty >= 0 ? Number(parsedQty.toFixed(3)) : 0;
+      const parsedMin =
+        entry.minQuantity === undefined || entry.minQuantity === null || entry.minQuantity === ''
+          ? undefined
+          : Number(String(entry.minQuantity).replace(',', '.'));
+      const minQuantity =
+        parsedMin !== undefined && Number.isFinite(parsedMin) && parsedMin >= 0
+          ? Number(parsedMin.toFixed(3))
+          : undefined;
+      return {
+        id: String(entry.id || `inv-${Date.now()}-${idx}`),
+        name: String(entry.name || 'Artikel').trim() || 'Artikel',
+        quantity,
+        unit: String(entry.unit || 'Stk.').trim() || 'Stk.',
+        ...(minQuantity !== undefined ? { minQuantity } : {}),
+        projectId: String(entry.projectId || ''),
+        ...(typeof entry.category === 'string' && entry.category.trim()
+          ? { category: entry.category.trim() }
+          : {}),
+        ...(typeof entry.notes === 'string' && entry.notes.trim()
+          ? { notes: entry.notes.trim() }
+          : {}),
+        updatedAt:
+          typeof entry.updatedAt === 'string' && entry.updatedAt.trim()
+            ? entry.updatedAt.trim()
+            : nowIso
+      };
+    });
+}
+
+export function loadInventoryItems(): InventoryItem[] {
+  const raw = getIdbItemSync<InventoryItem[]>(STORAGE_KEYS.INVENTORY_ITEMS, []);
+  return normalizeInventoryItems(raw);
+}
+
+export async function loadInventoryItemsAsync(): Promise<InventoryItem[]> {
+  const raw = await loadIdbItem<InventoryItem[]>(STORAGE_KEYS.INVENTORY_ITEMS, []);
+  return normalizeInventoryItems(raw);
+}
+
+export function saveInventoryItems(items: InventoryItem[]): Promise<void> {
+  const normalized = normalizeInventoryItems(items);
+  const p = saveIdbItem(STORAGE_KEYS.INVENTORY_ITEMS, normalized);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('banditos:inventory-items-updated', { detail: normalized })
+    );
+  }
+  return p;
+}
+
+export function normalizeCompanionRules(raw: unknown): CompanionRule[] {
+  if (!Array.isArray(raw)) return [];
+  const validScopes = new Set(['always', 'workshop', 'drive', 'feierabend']);
+  const nowIso = new Date().toISOString();
+  return raw
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry: any, idx: number): CompanionRule => {
+      const scope = validScopes.has(entry.scope)
+        ? (entry.scope as CompanionRule['scope'])
+        : 'always';
+      return {
+        id: String(entry.id || `rule-${Date.now()}-${idx}`),
+        text: String(entry.text || '').trim(),
+        scope,
+        enabled: typeof entry.enabled === 'boolean' ? entry.enabled : true,
+        createdAt:
+          typeof entry.createdAt === 'string' && entry.createdAt.trim()
+            ? entry.createdAt.trim()
+            : nowIso
+      };
+    })
+    .filter((r) => r.text.length > 0);
+}
+
+export function loadCompanionRules(): CompanionRule[] {
+  const raw = getIdbItemSync<CompanionRule[]>(STORAGE_KEYS.COMPANION_RULES, []);
+  return normalizeCompanionRules(raw);
+}
+
+export async function loadCompanionRulesAsync(): Promise<CompanionRule[]> {
+  const raw = await loadIdbItem<CompanionRule[]>(STORAGE_KEYS.COMPANION_RULES, []);
+  return normalizeCompanionRules(raw);
+}
+
+export function saveCompanionRules(rules: CompanionRule[]): Promise<void> {
+  const normalized = normalizeCompanionRules(rules);
+  const p = saveIdbItem(STORAGE_KEYS.COMPANION_RULES, normalized);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('banditos:companion-rules-updated', { detail: normalized })
+    );
+  }
+  return p;
+}
+
 // ── Pizza-Katalog & POS-Slots (Paket 3) ─────────────────────────────────────
 
 export const PIZZA_CATALOG_KEY = 'banditos_pizza_catalog_v1';
@@ -1816,6 +1953,8 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     haccpLogs,
     smartHomeSwitches,
     appFeedbackLog,
+    inventoryItems,
+    companionRules,
     pizzaCatalog,
     posSlots,
     doughCalcDefaults,
@@ -1840,6 +1979,8 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     loadIdbItem<HaccpLogEntry[]>(STORAGE_KEYS.HACCP_LOGS, []),
     loadIdbItem<SmartHomeSwitchItem[]>(STORAGE_KEYS.SMART_HOME_SWITCHES, []),
     loadAppFeedbackLogAsync(),
+    loadInventoryItemsAsync(),
+    loadCompanionRulesAsync(),
     loadIdbItem<PizzaCatalogItem[]>(PIZZA_CATALOG_KEY, DEFAULT_PIZZA_CATALOG),
     loadIdbItem<PosPizzaSlot[]>(POS_SLOTS_KEY, []),
     loadIdbItem<DoughCalcDefaults>(DOUGH_CALC_DEFAULTS_KEY, DEFAULT_DOUGH_CALC_DEFAULTS),
@@ -1883,6 +2024,8 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     haccpLogs: normalizeHaccpLogs(haccpLogs),
     smartHomeSwitches: normalizeSmartHomeSwitches(smartHomeSwitches),
     appFeedbackLog: normalizeAppFeedbackLog(appFeedbackLog),
+    inventoryItems: normalizeInventoryItems(inventoryItems),
+    companionRules: normalizeCompanionRules(companionRules),
     pizzaCatalog,
     posSlots,
     doughCalcDefaults,
@@ -1930,6 +2073,8 @@ export function buildNeutralStarterBackupV2(): FullBackupV2 {
     haccpLogs: [],
     smartHomeSwitches: [],
     appFeedbackLog: [],
+    inventoryItems: [],
+    companionRules: [],
     pizzaCatalog: [],
     posSlots: [],
     doughCalcDefaults: { ...DEFAULT_DOUGH_CALC_DEFAULTS }
@@ -2023,6 +2168,12 @@ export async function importFullBackupV2(
     }
     if (Array.isArray(raw.appFeedbackLog)) {
       saves.push(saveAppFeedbackLog(raw.appFeedbackLog));
+    }
+    if (Array.isArray(raw.inventoryItems)) {
+      saves.push(saveInventoryItems(raw.inventoryItems));
+    }
+    if (Array.isArray(raw.companionRules)) {
+      saves.push(saveCompanionRules(raw.companionRules));
     }
     if (Array.isArray(raw.auditWatchlist)) {
       saves.push(saveIdbItem(STORAGE_KEYS.AUDIT_WATCHLIST, raw.auditWatchlist));

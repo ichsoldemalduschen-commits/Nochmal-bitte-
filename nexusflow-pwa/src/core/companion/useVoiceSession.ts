@@ -103,6 +103,9 @@ export interface VoiceModalProps {
   offlineAudioBufferEnabled?: boolean;
   companionMessageToolsEnabled?: boolean;
   companionQuickChipsEnabled?: boolean;
+  feierabendQuickChipEnabled?: boolean;
+  companionMode?: import('../../types').CompanionOperatingMode;
+  onTriggerFeierabend?: () => void;
   activeProjectId?: string;
   userApiKey?: string;
   offlineAudioMemos?: OfflineAudioMemo[];
@@ -299,6 +302,7 @@ export interface UseVoiceSessionReturn {
   prefs: BanditUserPreferences;
   messageToolsEnabled: boolean;
   quickChipsEnabled: boolean;
+  feierabendQuickChipEnabled: boolean;
 
   // Abgeleitete UI-Werte
   hasSpokenText: boolean;
@@ -350,6 +354,7 @@ export interface UseVoiceSessionReturn {
     options?: { attachment?: Attachment | null; mode?: 'flash' | 'research' }
   ) => void;
   loadPromptIntoComposer: (promptText: string) => void;
+  handleTriggerFeierabend: () => void;
   exportChatTranscript: (format: 'clipboard' | 'markdown' | 'text') => Promise<boolean>;
   saveChatAsProjectKnowledge: () => boolean;
   speakAssistantMessage: (text: string) => void;
@@ -367,6 +372,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     wakeLockEnabled = true,
     companionMessageToolsEnabled,
     companionQuickChipsEnabled,
+    feierabendQuickChipEnabled: feierabendQuickChipEnabledProp,
+    onTriggerFeierabend,
     activeProjectId,
     offlineAudioMemos: offlineAudioMemosProp,
     onUpdateOfflineAudioMemos,
@@ -525,6 +532,10 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     companionQuickChipsEnabled !== undefined
       ? companionQuickChipsEnabled
       : prefs.companionQuickChipsEnabled !== false;
+  const feierabendQuickChipEnabled =
+    feierabendQuickChipEnabledProp !== undefined
+      ? feierabendQuickChipEnabledProp
+      : prefs.feierabendQuickChipEnabled !== false;
 
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef('');
@@ -1595,6 +1606,11 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     void triggerProcess(rawCandidate);
   };
 
+  const handleTriggerFeierabend = () => {
+    onTriggerFeierabend?.();
+    handleSubmitTranscript('Feierabend – lass uns meinen A/B/C-Tagesabschluss machen.');
+  };
+
   const reprocessPrompt = (
     promptText: string,
     options?: { attachment?: Attachment | null; mode?: 'flash' | 'research' }
@@ -2000,6 +2016,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     prefs,
     messageToolsEnabled,
     quickChipsEnabled,
+    feierabendQuickChipEnabled,
     hasSpokenText,
     progressPercent,
     activeProjects,
@@ -2042,6 +2059,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     handleHeaderTouchEnd,
     reprocessPrompt,
     loadPromptIntoComposer,
+    handleTriggerFeierabend,
     exportChatTranscript,
     saveChatAsProjectKnowledge,
     speakAssistantMessage

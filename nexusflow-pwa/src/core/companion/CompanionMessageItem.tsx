@@ -209,10 +209,16 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                     {onMoveAiAction &&
                       activeProjects.length > 0 &&
                       act.targetSubTab !== 'feedback' &&
+                      act.targetSubTab !== 'companion' &&
+                      act.targetSubTab !== 'inventory' &&
                       !act.confirmationPending &&
                       act.actionType !== 'DELETE_CART_ITEM' &&
                       act.actionType !== 'DELETE_TASK' &&
-                      act.actionType !== 'CLEAR_BOUGHT_CART_ITEMS' && (
+                      act.actionType !== 'CLEAR_BOUGHT_CART_ITEMS' &&
+                      act.actionType !== 'DELETE_INVENTORY_ITEM' &&
+                      act.actionType !== 'SET_COMPANION_MODE' &&
+                      act.actionType !== 'SAVE_COMPANION_RULE' &&
+                      act.actionType !== 'DELETE_COMPANION_RULE' && (
                       <select
                         value={act.targetProjectId}
                         onChange={(e) =>

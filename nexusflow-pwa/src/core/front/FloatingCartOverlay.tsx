@@ -14,6 +14,8 @@ export interface FloatingCartOverlayProps {
   highlightedItemId?: string | null;
   onToggleCartItem: (projectId: string, cartId: string) => void;
   onDeleteCartItem: (projectId: string, cartId: string) => void;
+  onClearBoughtCartItems?: (items: Array<{ projectId: string; cartId: string }>) => void;
+  onRestoreCartItems?: (projectId: string, items: CartItem[]) => void;
   onAddCartItems: (
     projectId: string,
     items: Array<{ title: string; quantity: string; price?: string; reason?: string }>
@@ -41,6 +43,8 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
   highlightedItemId,
   onToggleCartItem,
   onDeleteCartItem,
+  onClearBoughtCartItems,
+  onRestoreCartItems,
   onAddCartItems,
   onUpdateCartItem,
   onMoveCartItem,
@@ -173,8 +177,11 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
             themeColors={themeColors}
             searchQuery=""
             highlightedItemId={highlightedItemId || null}
+            compact
             onToggleCartItem={onToggleCartItem}
             onDeleteCartItem={onDeleteCartItem}
+            onClearBoughtCartItems={onClearBoughtCartItems}
+            onRestoreCartItems={onRestoreCartItems}
             onAddCartItems={onAddCartItems}
             onUpdateCartItem={onUpdateCartItem}
             onMoveCartItem={onMoveCartItem}

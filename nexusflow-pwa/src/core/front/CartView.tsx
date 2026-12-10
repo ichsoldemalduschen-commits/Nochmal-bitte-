@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Edit3,
@@ -20,8 +20,11 @@ interface CartViewProps {
   themeColors: ThemeColors;
   searchQuery: string;
   highlightedItemId: string | null;
+  compact?: boolean;
   onToggleCartItem: (projectId: string, cartId: string) => void;
   onDeleteCartItem: (projectId: string, cartId: string) => void;
+  onClearBoughtCartItems?: (items: Array<{ projectId: string; cartId: string }>) => void;
+  onRestoreCartItems?: (projectId: string, items: CartItem[]) => void;
   onAddCartItems: (
     projectId: string,
     items: Array<{ title: string; quantity: string; price?: string; reason?: string }>
@@ -45,8 +48,11 @@ export const CartView: React.FC<CartViewProps> = ({
   themeColors,
   searchQuery,
   highlightedItemId: _highlightedItemId,
+  compact = false,
   onToggleCartItem,
   onDeleteCartItem,
+  onClearBoughtCartItems,
+  onRestoreCartItems,
   onAddCartItems,
   onUpdateCartItem,
   onMoveCartItem,
@@ -69,6 +75,7 @@ export const CartView: React.FC<CartViewProps> = ({
   const [openProcurements, setOpenProcurements] = useState<Record<string, boolean>>({});
   const [expandedActionCards, setExpandedActionCards] = useState<Record<string, boolean>>({});
   const [glowItemId, setGlowItemId] = useState<string | null>(null);
+  const [confirmClearBoughtOpen, setConfirmClearBoughtOpen] = useState(false);
 
   const toggleActionCard = (id: string) => {
     triggerHapticFeedback(10);
@@ -111,6 +118,17 @@ export const CartView: React.FC<CartViewProps> = ({
       });
   }, [activeProject, allProjects, cartProjectFilter, cartCategoryFilter, searchQuery, glowItemId]);
 
+  const boughtItemsInView = useMemo(
+    () => displayedCart.filter((c) => c.completed),
+    [displayedCart]
+  );
+
+  useEffect(() => {
+    if (boughtItemsInView.length === 0 && confirmClearBoughtOpen) {
+      setConfirmClearBoughtOpen(false);
+    }
+  }, [boughtItemsInView.length, confirmClearBoughtOpen]);
+
   const handleSoftToggle = (e: React.MouseEvent, item: CartItem & { originProjectId: string }) => {
     e.stopPropagation();
     triggerHapticFeedback(15);
@@ -135,24 +153,81 @@ export const CartView: React.FC<CartViewProps> = ({
     }
   };
 
-  const handleDeleteWithUndo = (item: CartItem & { originProjectId: string }) => {
-    const backupItem = { ...item };
-    onDeleteCartItem(item.originProjectId, item.id);
+  const handleDeleteWithUndo = (
+    item: CartItem & { originProjectId: string; originProjectName?: string }
+  ) => {
+    const { originProjectId, originProjectName: _opn, ...rawCartItem } = item;
+    triggerHapticFeedback(12);
+    onDeleteCartItem(originProjectId, item.id);
     onRegisterUndo?.({
-      message: 'Artikel gelöscht',
+      message: `„${item.title}“ gelöscht`,
       undo: () => {
-        onAddCartItems(backupItem.originProjectId, [
-          {
-            title: backupItem.title,
-            quantity: backupItem.quantity,
-            price: backupItem.price,
-            reason: backupItem.changeReason
-          }
-        ]);
+        if (onRestoreCartItems) {
+          onRestoreCartItems(originProjectId, [rawCartItem]);
+        } else {
+          onAddCartItems(originProjectId, [
+            {
+              title: rawCartItem.title,
+              quantity: rawCartItem.quantity,
+              price: rawCartItem.price,
+              reason: rawCartItem.changeReason
+            }
+          ]);
+        }
         onNotify('Artikel wiederhergestellt.');
       }
     });
     onNotify('Artikel entfernt.');
+  };
+
+  const handleConfirmClearBought = () => {
+    if (boughtItemsInView.length === 0) {
+      setConfirmClearBoughtOpen(false);
+      return;
+    }
+    const snapshotByProject = new Map<string, CartItem[]>();
+    const targets: Array<{ projectId: string; cartId: string }> = [];
+    for (const item of boughtItemsInView) {
+      const { originProjectId, originProjectName: _opn, ...rawCartItem } = item;
+      const list = snapshotByProject.get(originProjectId) || [];
+      list.push(rawCartItem);
+      snapshotByProject.set(originProjectId, list);
+      targets.push({ projectId: originProjectId, cartId: item.id });
+    }
+
+    if (onClearBoughtCartItems) {
+      onClearBoughtCartItems(targets);
+    } else {
+      for (const t of targets) {
+        onDeleteCartItem(t.projectId, t.cartId);
+      }
+    }
+    setConfirmClearBoughtOpen(false);
+    triggerHapticFeedback(15);
+
+    const removedCount = targets.length;
+    onRegisterUndo?.({
+      message: `${removedCount} erledigte Artikel entfernt`,
+      undo: () => {
+        snapshotByProject.forEach((itemsToRestore, projId) => {
+          if (onRestoreCartItems) {
+            onRestoreCartItems(projId, itemsToRestore);
+          } else {
+            onAddCartItems(
+              projId,
+              itemsToRestore.map((it) => ({
+                title: it.title,
+                quantity: it.quantity,
+                price: it.price,
+                reason: it.changeReason
+              }))
+            );
+          }
+        });
+        onNotify(`${removedCount} Artikel wiederhergestellt.`);
+      }
+    });
+    onNotify(`${removedCount} erledigte Artikel entfernt.`);
   };
 
   return (
@@ -246,7 +321,7 @@ export const CartView: React.FC<CartViewProps> = ({
         </div>
 
         {/* Status-Umschalter: sauber und kompakt ohne doppelte Labels */}
-        <div className="flex items-center gap-2 pt-1 border-t border-white/5">
+        <div className="flex items-center gap-2 pt-1 border-t border-white/5 flex-wrap">
           {(['ALL', 'open', 'completed'] as const).map((status) => {
             const isSelected = cartCategoryFilter === status;
             const label =
@@ -272,6 +347,55 @@ export const CartView: React.FC<CartViewProps> = ({
           })}
         </div>
       </div>
+
+      {/* Sammel-Aktion: Erledigte entfernen (nur sichtbar bei >= 1 abgehaktem Artikel) */}
+      {boughtItemsInView.length > 0 && (
+        <div className="space-y-2">
+          {!confirmClearBoughtOpen ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                data-testid="cart-clear-bought-btn"
+                onClick={() => {
+                  triggerHapticFeedback(10);
+                  setConfirmClearBoughtOpen(true);
+                }}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 flex items-center gap-2 active:scale-95 transition cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <span>Erledigte entfernen ({boughtItemsInView.length})</span>
+              </button>
+            </div>
+          ) : (
+            <div
+              data-testid="cart-clear-bought-confirm"
+              className="p-3 rounded-2xl bg-[#191C22] border border-[#E5A93C]/30 flex flex-wrap items-center justify-between gap-2 animate-fadeIn"
+            >
+              <span className="text-xs font-semibold text-[#F1F5F9] min-w-0 flex-1 break-words">
+                {boughtItemsInView.length} erledigte Artikel endgültig entfernen?
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="cart-clear-bought-cancel-btn"
+                  onClick={() => setConfirmClearBoughtOpen(false)}
+                  className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#94A3B8] hover:text-white border border-white/10 active:scale-95 transition cursor-pointer"
+                >
+                  Abbrechen
+                </button>
+                <button
+                  type="button"
+                  data-testid="cart-clear-bought-confirm-btn"
+                  onClick={handleConfirmClearBought}
+                  className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] active:scale-95 transition cursor-pointer"
+                >
+                  Ja, entfernen
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* PROGRESSIVE DISCLOSURE: Eingabeformular für Einkaufswagen */}
       {isAddingCart && (
@@ -378,8 +502,8 @@ export const CartView: React.FC<CartViewProps> = ({
                 boxShadow: isGlowing ? `0 0 16px ${themeColors.primary}44` : undefined
               }}
             >
-              {/* Karten-Ruhezustand: ZWEI ZONEN OHNE ••• BUTTON */}
-              <div className="p-3.5 flex items-start gap-1">
+              {/* Karten-Ruhezustand: Abhaken + Titel + direkter ruhiger Löschen-Button */}
+              <div className={`${compact ? 'p-2.5' : 'p-3.5'} flex items-start gap-1`}>
                 {/* ZONE 1 (LINKS): Striktes Abhaken (mind. 44x44 Touch-Fläche mit stopPropagation) */}
                 <button
                   type="button"
@@ -407,7 +531,7 @@ export const CartView: React.FC<CartViewProps> = ({
                   </div>
                 </button>
 
-                {/* ZONE 2 (REST DER KARTE): Volle Breite für Titel & In-Place Aufklappen */}
+                {/* ZONE 2 (MITTE): Volle Breite für Titel & In-Place Aufklappen */}
                 <div
                   onClick={() => toggleActionCard(item.id)}
                   className="flex-1 min-w-0 pt-2.5 pb-1 pr-1 cursor-pointer select-none"
@@ -445,6 +569,21 @@ export const CartView: React.FC<CartViewProps> = ({
                     )}
                   </div>
                 </div>
+
+                {/* ZONE 3 (RECHTS): Ruhiger Einzel-Löschen-Button (44×44 px) */}
+                <button
+                  type="button"
+                  data-testid="cart-delete-item-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteWithUndo(item);
+                  }}
+                  aria-label={`„${item.title}“ löschen`}
+                  title="Löschen"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl text-[#94A3B8] hover:text-[#E5A93C] hover:bg-[#E5A93C]/10 flex items-center justify-center shrink-0 active:scale-95 transition cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
 
               {/* In-Place aufgeklappter Bereich (Kontext-Infos + Kompakte Aktionsleiste) */}
@@ -560,7 +699,7 @@ export const CartView: React.FC<CartViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteWithUndo(item)}
-                      className="min-h-[44px] px-4 rounded-xl text-xs font-semibold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-4 rounded-xl text-xs font-semibold bg-[#E5A93C]/10 hover:bg-[#E5A93C]/20 text-[#E5A93C] border border-[#E5A93C]/25 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                       <span>Löschen</span>

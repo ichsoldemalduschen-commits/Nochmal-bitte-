@@ -30,6 +30,8 @@ interface UseReminderEngineOptions {
   shoulderTapQuietStart?: string;
   shoulderTapQuietEnd?: string;
   shoulderTapTone?: ShoulderTapTone;
+  quietUntilIso?: string;
+  onQuietExpired?: () => void;
   hydrated: boolean;
   onMarkReminderFired: (
     projectId: string,
@@ -47,6 +49,8 @@ export function useReminderEngine({
   shoulderTapQuietStart = '22:00',
   shoulderTapQuietEnd = '08:00',
   shoulderTapTone = 'calm',
+  quietUntilIso = '',
+  onQuietExpired,
   hydrated,
   onMarkReminderFired
 }: UseReminderEngineOptions) {
@@ -72,12 +76,30 @@ export function useReminderEngine({
   const toneRef = useRef(shoulderTapTone);
   toneRef.current = shoulderTapTone;
 
+  const quietUntilIsoRef = useRef(quietUntilIso);
+  quietUntilIsoRef.current = quietUntilIso;
+
+  const onQuietExpiredRef = useRef(onQuietExpired);
+  onQuietExpiredRef.current = onQuietExpired;
+
   const notifiedKeysRef = useRef<Set<string>>(new Set());
 
   const scanNow = useCallback(() => {
     if (!hydrated || !enabled) return;
 
     const now = new Date();
+    const rawQuietUntil = (quietUntilIsoRef.current || '').trim();
+    if (rawQuietUntil) {
+      const quietUntilMs = Date.parse(rawQuietUntil);
+      if (Number.isFinite(quietUntilMs)) {
+        if (now.getTime() < quietUntilMs) {
+          setQueue([]);
+          return;
+        }
+        onQuietExpiredRef.current?.();
+      }
+    }
+
     const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
       now.getDate()
     ).padStart(2, '0')}`;
@@ -211,6 +233,7 @@ export function useReminderEngine({
     shoulderTapQuietStart,
     shoulderTapQuietEnd,
     shoulderTapTone,
+    quietUntilIso,
     scanNow
   ]);
 

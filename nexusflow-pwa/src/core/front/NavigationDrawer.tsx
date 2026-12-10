@@ -3,12 +3,14 @@ import {
   ChevronRight,
   FolderPlus,
   LayoutGrid,
+  Moon,
   Puzzle,
   Settings,
   X
 } from 'lucide-react';
-import { DomainType, Project, ProjectTabId } from '../../types';
+import { CompanionOperatingMode, DomainType, Project, ProjectTabId } from '../../types';
 import { BRAND_CONFIG, getActiveBrandMeta } from '../../config/brandConfig';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import { loadUserPrefs } from '../../services/storage';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 import { ZentraleSectionId } from '../BackofficeWorkspace';
@@ -25,6 +27,10 @@ interface NavigationDrawerProps {
   activeTab: ProjectTabId;
   isAppDeckOpen?: boolean;
   starterProfile?: 'bandit' | 'neutral';
+  companionMode?: CompanionOperatingMode;
+  quietUntilIso?: string;
+  onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
+  onSetQuietUntilIso?: (iso: string) => void;
   onSelectProjectAndSection: (proj: Project, tab: ProjectTabId | 'ALL') => void;
   onOpenAppDeck?: () => void;
   onClose: () => void;
@@ -44,6 +50,10 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   activeTab,
   isAppDeckOpen = false,
   starterProfile,
+  companionMode = 'workshop',
+  quietUntilIso = '',
+  onChangeCompanionMode,
+  onSetQuietUntilIso,
   onSelectProjectAndSection,
   onOpenAppDeck,
   onClose,
@@ -183,6 +193,29 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
     .flatMap((p) => p.cart || [])
     .filter((c) => !c.completed).length;
 
+  const parsedQuietMs = quietUntilIso ? Date.parse(quietUntilIso) : NaN;
+  const isQuietActive = Number.isFinite(parsedQuietMs) && Date.now() < parsedQuietMs;
+  const quietTimeLabel = isQuietActive
+    ? new Date(parsedQuietMs).toLocaleTimeString('de-DE', {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    : '';
+
+  const handleSetQuiet10h = () => {
+    const nextIso = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+    onSetQuietUntilIso?.(nextIso);
+  };
+
+  const handleSetQuietTomorrow7 = () => {
+    const target = new Date();
+    if (target.getHours() >= 7) {
+      target.setDate(target.getDate() + 1);
+    }
+    target.setHours(7, 0, 0, 0);
+    onSetQuietUntilIso?.(target.toISOString());
+  };
+
   return (
     <div
       className={`fixed inset-0 z-[55] flex transition-opacity duration-300 ${drawerOpen ? 'opacity-100 pointer-events-auto' : drawerDragX > 0 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
@@ -222,6 +255,103 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               <X className="w-5 h-5" />
             </button>
           </div>
+
+          {/* UNAUFFÄLLIGE BETRIEBS-MODUS-PILLE (Werkstatt · Antrieb · Feierabend) */}
+          {onChangeCompanionMode && (
+            <div className="space-y-2">
+              <div
+                data-testid="drawer-mode-switcher"
+                role="group"
+                aria-label="Betriebs-Modus"
+                className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#191C22] border border-white/10"
+              >
+                {(
+                  [
+                    { id: 'workshop', label: 'Werkstatt' },
+                    { id: 'drive', label: 'Antrieb' },
+                    { id: 'feierabend', label: 'Feierabend' }
+                  ] as Array<{ id: CompanionOperatingMode; label: string }>
+                ).map((modeOpt) => {
+                  const isSelected = companionMode === modeOpt.id;
+                  const isFeierabendSelected = isSelected && modeOpt.id === 'feierabend';
+                  return (
+                    <button
+                      key={modeOpt.id}
+                      type="button"
+                      data-testid={`drawer-mode-${modeOpt.id}`}
+                      aria-pressed={isSelected}
+                      onClick={() => onChangeCompanionMode(modeOpt.id)}
+                      className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 cursor-pointer ${
+                        isFeierabendSelected
+                          ? 'text-[#111317] shadow-sm'
+                          : isSelected
+                            ? 'text-white shadow-sm'
+                            : 'text-[#94A3B8] hover:text-white'
+                      }`}
+                      style={
+                        isFeierabendSelected
+                          ? { backgroundColor: DESIGN_TOKENS.accentHoney }
+                          : isSelected
+                            ? { backgroundColor: themeColors.primary }
+                            : undefined
+                      }
+                    >
+                      {modeOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {companionMode === 'feierabend' && onSetQuietUntilIso && (
+                <div
+                  data-testid="drawer-quiet-controls"
+                  className="p-2.5 rounded-2xl bg-[#191C22] border border-[#E5A93C]/25 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#94A3B8] flex items-center gap-1.5">
+                      <Moon className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
+                      <span>Ruhezeit</span>
+                    </span>
+                    {isQuietActive && (
+                      <span
+                        data-testid="quiet-status-label"
+                        className="text-xs font-mono font-bold text-[#E5A93C]"
+                      >
+                        Ruhe bis {quietTimeLabel}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="quiet-10h-btn"
+                      onClick={handleSetQuiet10h}
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+                    >
+                      10 Std. Ruhe
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="quiet-tomorrow-btn"
+                      onClick={handleSetQuietTomorrow7}
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+                    >
+                      Bis morgen 07:00
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="quiet-end-btn"
+                      disabled={!isQuietActive}
+                      onClick={() => onSetQuietUntilIso('')}
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#E5A93C] border border-[#E5A93C]/30 disabled:opacity-40 active:scale-95 transition cursor-pointer"
+                    >
+                      Ruhe beenden
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* PROJEKTÜBERGREIFENDES APP-DECK */}
           {onOpenAppDeck && (

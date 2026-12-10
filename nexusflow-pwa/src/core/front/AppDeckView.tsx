@@ -7,6 +7,7 @@ import {
   Inbox,
   LayoutGrid,
   Menu,
+  Package,
   ShoppingCart,
   Sparkles
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import {
   CartItem,
   DayBlockId,
   ForemanProposal,
+  InventoryItem,
   KnowledgeKind,
   PriorityType,
   Project,
@@ -23,6 +25,7 @@ import {
   SmartHomeSwitchItem
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { countLowStockInventoryItems } from '../../services/inventoryManager';
 import type { CartReconcileMatch } from '../../services/receiptForeman';
 import {
   type SavedScannedReceipt,
@@ -38,9 +41,11 @@ import { DeepResearchView } from './DeepResearchView';
 import { ForemanInboxCard } from './ForemanInboxCard';
 import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
 import { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
+import { InventoryView } from './InventoryView';
 
 export type AppDeckMiniAppId =
   | 'cart'
+  | 'inventory'
   | 'receipt'
   | 'research'
   | 'workshop'
@@ -60,6 +65,8 @@ interface AppDeckViewProps {
   userApiKey?: string;
   onToggleCartItem: (projectId: string, cartId: string) => void;
   onDeleteCartItem: (projectId: string, cartId: string) => void;
+  onClearBoughtCartItems?: (items: Array<{ projectId: string; cartId: string }>) => void;
+  onRestoreCartItems?: (projectId: string, items: CartItem[]) => void;
   onAddCartItems: (
     projectId: string,
     items: Array<{ title: string; quantity: string; price?: string; reason?: string }>
@@ -107,6 +114,8 @@ interface AppDeckViewProps {
   onParkForemanProposal?: (proposal: ForemanProposal) => void;
   appFeedbackLog: AppFeedbackEntry[];
   onUpdateAppFeedbackLog: (entries: AppFeedbackEntry[]) => void;
+  inventoryItems?: InventoryItem[];
+  onUpdateInventoryItems?: (items: InventoryItem[]) => void;
   foremanProposals: ForemanProposal[];
   onAcceptForemanProposal?: (proposal: ForemanProposal) => void;
   onSnoozeForemanProposal?: (proposal: ForemanProposal) => void;
@@ -122,6 +131,7 @@ interface AppDeckViewProps {
 
 const APP_TITLES: Record<AppDeckMiniAppId, string> = {
   cart: 'Einkaufswagen',
+  inventory: 'Bestandsverwaltung',
   receipt: 'Beleg- & Rechnungsscanner',
   research: 'Deep Research',
   workshop: 'App-Werkstatt',
@@ -146,6 +156,8 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   userApiKey,
   onToggleCartItem,
   onDeleteCartItem,
+  onClearBoughtCartItems,
+  onRestoreCartItems,
   onAddCartItems,
   onUpdateCartItem,
   onMoveCartItem,
@@ -158,6 +170,8 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onParkForemanProposal,
   appFeedbackLog,
   onUpdateAppFeedbackLog,
+  inventoryItems = [],
+  onUpdateInventoryItems,
   foremanProposals,
   onAcceptForemanProposal,
   onSnoozeForemanProposal,
@@ -194,6 +208,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
     .filter((c) => !c.completed).length;
   const openFeedbackCount = appFeedbackLog.filter((e) => e.status === 'open').length;
   const openForemanCount = foremanProposals.length;
+  const lowStockCount = countLowStockInventoryItems(inventoryItems);
   const showForemanCard =
     openForemanCount > 0 ||
     prefs.silentThinkerEnabled !== false ||
@@ -243,6 +258,8 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             highlightedItemId={highlightedItemId}
             onToggleCartItem={onToggleCartItem}
             onDeleteCartItem={onDeleteCartItem}
+            onClearBoughtCartItems={onClearBoughtCartItems}
+            onRestoreCartItems={onRestoreCartItems}
             onAddCartItems={onAddCartItems}
             onUpdateCartItem={onUpdateCartItem}
             onMoveCartItem={onMoveCartItem}
@@ -251,6 +268,19 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             onNotify={onNotify}
             onRegisterUndo={onRegisterUndo}
             onConfigMissing={onConfigMissing}
+          />
+        )}
+
+        {activeAppId === 'inventory' && (
+          <InventoryView
+            activeProject={activeProject}
+            allProjects={allProjects}
+            themeColors={themeColors}
+            items={inventoryItems}
+            onUpdateItems={onUpdateInventoryItems || (() => {})}
+            onAddCartItems={onAddCartItems}
+            onRegisterUndo={onRegisterUndo}
+            onNotify={onNotify}
           />
         )}
 
@@ -374,20 +404,33 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
 
   const cards: Array<{
     id: AppDeckMiniAppId;
+    testId: string;
     title: string;
     counter: string;
     subtitle: string;
+    highlightHoney?: boolean;
     icon: React.ReactNode;
   }> = [
     {
       id: 'cart',
+      testId: 'app-deck-card-cart',
       title: 'Einkaufswagen',
       counter: `${openCartCount} offen`,
       subtitle: 'Alle Projekte',
       icon: <ShoppingCart className="w-5 h-5 text-[#14B8A6]" />
     },
     {
+      id: 'inventory',
+      testId: 'appdeck-tile-inventory',
+      title: 'Bestandsverwaltung',
+      counter: `${inventoryItems.length} Artikel`,
+      subtitle: lowStockCount > 0 ? `${lowStockCount} niedrig` : 'Lager & Excel-CSV',
+      highlightHoney: lowStockCount > 0,
+      icon: <Package className="w-5 h-5 text-[#E5A93C]" />
+    },
+    {
       id: 'receipt',
+      testId: 'app-deck-card-receipt',
       title: 'Beleg- & Rechnungsscanner',
       counter: `${receiptCount} Belege`,
       subtitle: 'Kassenbon & CSV',
@@ -395,6 +438,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
     },
     {
       id: 'research',
+      testId: 'app-deck-card-research',
       title: 'Deep Research',
       counter: `${dossierCount} Dossiers`,
       subtitle: 'Quellen & Technik',
@@ -402,6 +446,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
     },
     {
       id: 'workshop',
+      testId: 'app-deck-card-workshop',
       title: 'App-Werkstatt',
       counter: `${openFeedbackCount} offen`,
       subtitle: 'Bugs & Ideen',
@@ -412,6 +457,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   if (showForemanCard) {
     cards.push({
       id: 'foreman',
+      testId: 'app-deck-card-foreman',
       title: 'Vorarbeiter-Posteingang',
       counter: `${openForemanCount} offen`,
       subtitle: 'Mitdenker & Tipps',
@@ -422,6 +468,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   if (showSmartHomeCard) {
     cards.push({
       id: 'smarthome',
+      testId: 'app-deck-card-smarthome',
       title: 'Smart Home',
       counter: `${smartHomeSwitches.length} Schalter`,
       subtitle: 'Direktsteuerung',
@@ -467,7 +514,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
           <button
             key={card.id}
             type="button"
-            data-testid={`app-deck-card-${card.id}`}
+            data-testid={card.testId}
             onClick={() => onSelectApp(card.id)}
             className="min-h-[88px] p-3.5 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/10 flex flex-col justify-between gap-2.5 text-left active:scale-95 transition shadow-md cursor-pointer"
           >
@@ -475,7 +522,13 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               <span className="w-9 h-9 rounded-xl bg-[#111317] border border-white/5 flex items-center justify-center shrink-0">
                 {card.icon}
               </span>
-              <span className="text-xs font-mono font-semibold text-[#94A3B8] bg-[#111317] px-2 py-0.5 rounded-lg border border-white/5">
+              <span
+                className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-lg border ${
+                  card.highlightHoney
+                    ? 'bg-[#E5A93C]/12 text-[#E5A93C] border-[#E5A93C]/30'
+                    : 'bg-[#111317] text-[#94A3B8] border-white/5'
+                }`}
+              >
                 {card.counter}
               </span>
             </div>
@@ -483,7 +536,13 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               <div className="text-xs font-bold text-[#F1F5F9] leading-snug break-words">
                 {card.title}
               </div>
-              <div className="text-xs text-[#94A3B8] truncate mt-0.5">{card.subtitle}</div>
+              <div
+                className={`text-xs truncate mt-0.5 ${
+                  card.highlightHoney ? 'text-[#E5A93C] font-semibold' : 'text-[#94A3B8]'
+                }`}
+              >
+                {card.subtitle}
+              </div>
             </div>
           </button>
         ))}

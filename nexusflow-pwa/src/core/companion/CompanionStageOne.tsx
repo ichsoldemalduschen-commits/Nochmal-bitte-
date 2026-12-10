@@ -8,6 +8,7 @@ import {
   Maximize2,
   MessageSquare,
   Mic,
+  Moon,
   Send,
   Square,
   Unlock,
@@ -42,6 +43,8 @@ export interface CompanionStageOneProps {
   organicMotion?: boolean;
   thinkingDepth: ThinkingDepth;
   listenLockEnabled: boolean;
+  feierabendQuickChipEnabled?: boolean;
+  onTriggerFeierabend?: () => void;
   showSlowThinkingNotice: boolean;
   wakeLockActive: boolean;
   shareIntakeNotice: string | null;
@@ -104,6 +107,8 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
   organicMotion = true,
   thinkingDepth,
   listenLockEnabled,
+  feierabendQuickChipEnabled = true,
+  onTriggerFeierabend,
   showSlowThinkingNotice,
   wakeLockActive,
   shareIntakeNotice,
@@ -464,6 +469,20 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               )}
               <span>Dauer-Ohr</span>
             </button>
+
+            {feierabendQuickChipEnabled && onTriggerFeierabend && (
+              <button
+                type="button"
+                data-testid="feierabend-quick-chip"
+                disabled={isProcessing}
+                onClick={onTriggerFeierabend}
+                className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[#E5A93C]/35 bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 text-[#E5A93C] flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 disabled:opacity-50"
+                title="Feierabend-Modus aktivieren & Tagesabschluss starten"
+              >
+                <Moon className="w-3.5 h-3.5 shrink-0" />
+                <span>Feierabend</span>
+              </button>
+            )}
           </div>
 
           {/* Unten rechts (Daumen-Zone): Einziges interaktives Sechseck */}

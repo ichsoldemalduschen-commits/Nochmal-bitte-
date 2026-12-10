@@ -38,6 +38,8 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
         organicMotion={Boolean(session.prefs.organicMotion)}
         thinkingDepth={session.thinkingDepth}
         listenLockEnabled={session.listenLockEnabled}
+        feierabendQuickChipEnabled={session.feierabendQuickChipEnabled}
+        onTriggerFeierabend={session.handleTriggerFeierabend}
         showSlowThinkingNotice={session.showSlowThinkingNotice}
         wakeLockActive={session.wakeLockActive}
         shareIntakeNotice={session.shareIntakeNotice}
@@ -110,6 +112,8 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       organicMotion={Boolean(session.prefs.organicMotion)}
       messageToolsEnabled={session.messageToolsEnabled}
       quickChipsEnabled={session.quickChipsEnabled}
+      feierabendQuickChipEnabled={session.feierabendQuickChipEnabled}
+      onTriggerFeierabend={session.handleTriggerFeierabend}
       projectColor={session.projectColor}
       progressPercent={session.progressPercent}
       silenceLineColor={session.silenceLineColor}

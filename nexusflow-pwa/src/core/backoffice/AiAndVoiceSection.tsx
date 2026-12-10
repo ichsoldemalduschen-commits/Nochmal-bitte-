@@ -7,19 +7,25 @@ import {
   Key,
   Loader2,
   MessageSquare,
+  Moon,
   Plus,
+  Sparkles,
   Trash2,
   Volume2,
   WifiOff,
+  Wrench,
   Zap
 } from 'lucide-react';
 import {
   AiVoiceSettings,
   BanditUserPreferences,
+  CompanionOperatingMode,
+  CompanionRule,
   THEME,
   ThinkingDepth,
   VoiceProvider
 } from '../../types';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import {
   getPreferredModelMode,
   setPreferredModelMode,
@@ -35,10 +41,12 @@ import {
   getContinuousListening,
   getTtsEnabled,
   getVoiceProvider,
+  loadCompanionRules,
   saveActiveAiMode,
   saveAutoModeDetection,
   saveAzureSpeechKey,
   saveAzureSpeechRegion,
+  saveCompanionRules,
   saveContinuousListening,
   saveTtsEnabled,
   saveVoiceProvider
@@ -54,6 +62,8 @@ interface AiAndVoiceSectionProps {
   onUpdateAiVoiceSettings?: (patch: Partial<AiVoiceSettings>) => void;
   prefs: BanditUserPreferences;
   onUpdatePrefs: (patch: Partial<BanditUserPreferences>) => void;
+  companionRules?: CompanionRule[];
+  onUpdateCompanionRules?: (rules: CompanionRule[]) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -69,6 +79,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
   onUpdateAiVoiceSettings,
   prefs,
   onUpdatePrefs,
+  companionRules: companionRulesProp,
+  onUpdateCompanionRules,
   onNotify
 }) => {
   const currentAiSettings: AiVoiceSettings = aiVoiceSettings || {
@@ -114,7 +126,37 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
   } | null>(null);
   const [newQuickCmd, setNewQuickCmd] = useState('');
   const [advancedFallbackOpen, setAdvancedFallbackOpen] = useState(false);
+  const [companionRulesOpen, setCompanionRulesOpen] = useState(false);
+  const [localRules, setLocalRules] = useState<CompanionRule[]>(loadCompanionRules);
+  const [newRuleText, setNewRuleText] = useState('');
+  const [newRuleScope, setNewRuleScope] = useState<CompanionRule['scope']>('always');
   const currentDepth: ThinkingDepth = prefs.defaultThinkingDepth || 'standard';
+  const currentOperatingMode: CompanionOperatingMode = prefs.companionMode || 'workshop';
+  const companionRules = companionRulesProp ?? localRules;
+  const updateRules = (next: CompanionRule[]) => {
+    if (onUpdateCompanionRules) {
+      onUpdateCompanionRules(next);
+    } else {
+      setLocalRules(next);
+      void saveCompanionRules(next);
+    }
+  };
+
+  const parsedQuietMs = prefs.quietUntilIso ? Date.parse(prefs.quietUntilIso) : NaN;
+  const isQuietActive = Number.isFinite(parsedQuietMs) && Date.now() < parsedQuietMs;
+  const quietTimeLabel = isQuietActive
+    ? new Date(parsedQuietMs).toLocaleTimeString('de-DE', {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    : '';
+
+  const SCOPE_LABELS: Record<CompanionRule['scope'], string> = {
+    always: 'Immer',
+    workshop: 'Werkstatt',
+    drive: 'Antrieb',
+    feierabend: 'Feierabend'
+  };
 
   const handleTestKey = async () => {
     setApiTestStatus({ loading: true });
@@ -643,7 +685,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           />
         </div>
 
-        <div className="pt-2 border-t border-white/5">
+          <div className="pt-2 border-t border-white/5">
           <ZentraleToggleRow
             title="Direkt im vollen Kontext-Chat (Stufe 2) starten"
             description="Öffnet beim Tipp auf das Sechseck direkt das volle Kontextfenster statt Stufe 1."
@@ -663,6 +705,301 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             containerClassName="py-1"
           />
         </div>
+      </div>
+
+      {/* BETRIEBS-MODUS & FEIERABEND */}
+      <div
+        data-testid="zentrale-operating-mode-section"
+        className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="text-xs font-bold text-[#F1F5F9] flex items-center gap-2">
+            <Moon className="w-4 h-4 text-[#E5A93C] shrink-0" />
+            <span>Betriebs-Modus &amp; Feierabend</span>
+          </div>
+          {isQuietActive && (
+            <span
+              data-testid="zentrale-quiet-status"
+              className="text-xs font-mono font-semibold text-[#E5A93C] px-2 py-0.5 rounded-md bg-[#E5A93C]/12 border border-[#E5A93C]/30"
+            >
+              Ruhe bis {quietTimeLabel}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              { id: 'workshop', label: 'Werkstatt', icon: Wrench },
+              { id: 'drive', label: 'Antrieb', icon: Sparkles },
+              { id: 'feierabend', label: 'Feierabend', icon: Moon }
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const isSelected = currentOperatingMode === id;
+            const isFeierabend = isSelected && id === 'feierabend';
+            return (
+              <button
+                key={id}
+                type="button"
+                data-testid={`zentrale-mode-${id}`}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  onUpdatePrefs({ companionMode: id });
+                  onNotify(`Betriebs-Modus auf ${label} gesetzt.`);
+                }}
+                className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+                  isFeierabend
+                    ? 'bg-[#E5A93C] text-[#111317] border-[#E5A93C]'
+                    : isSelected
+                      ? 'bg-[#0A9396] text-white border-[#14B8A6]'
+                      : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="pt-2 border-t border-white/5">
+          <ZentraleToggleRow
+            title="Feierabend-Schnellchip im Begleiter"
+            description="Zeigt im Begleiter einen 1-Tipp-Button für den entspannten A/B/C-Tagesabschluss."
+            checked={prefs.feierabendQuickChipEnabled !== false}
+            onToggle={() => {
+              const next = !(prefs.feierabendQuickChipEnabled !== false);
+              onUpdatePrefs({ feierabendQuickChipEnabled: next });
+              onNotify(
+                next
+                  ? 'Feierabend-Quick-Chip eingeblendet.'
+                  : 'Feierabend-Quick-Chip ausgeblendet.'
+              );
+            }}
+            onLabel="An"
+            offLabel="Aus"
+            tone="honey"
+            testId="toggle-feierabend-quick-chip"
+            containerClassName="py-1"
+          />
+        </div>
+
+        <div className="pt-2 border-t border-white/5 space-y-2">
+          <label
+            htmlFor="feierabend-auto-time-input"
+            className="text-xs text-[#94A3B8] block font-medium"
+          >
+            Automatische Feierabend-Uhrzeit (optional, z. B. 19:30):
+          </label>
+          <div className="flex items-center gap-2 flex-wrap">
+            <input
+              id="feierabend-auto-time-input"
+              type="time"
+              data-testid="input-feierabend-auto-time"
+              value={prefs.feierabendAutoTime || ''}
+              onChange={(e) => onUpdatePrefs({ feierabendAutoTime: e.target.value })}
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-white border border-white/10"
+            />
+            {prefs.feierabendAutoTime && (
+              <button
+                type="button"
+                data-testid="clear-feierabend-auto-time"
+                onClick={() => {
+                  onUpdatePrefs({ feierabendAutoTime: '' });
+                  onNotify('Automatische Feierabend-Zeit ausgeschaltet.');
+                }}
+                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#94A3B8] hover:text-white border border-white/10 cursor-pointer"
+              >
+                Aus
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-xs text-[#94A3B8]">
+            {isQuietActive
+              ? `Ruhezeit aktiv bis ${quietTimeLabel} Uhr`
+              : 'Keine Ruhezeit aktiv'}
+          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              data-testid="zentrale-quiet-10h-btn"
+              onClick={() => {
+                const iso = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+                onUpdatePrefs({ companionMode: 'feierabend', quietUntilIso: iso });
+                onNotify('10 Stunden Ruhezeit aktiviert.');
+              }}
+              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#181A1B] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 cursor-pointer"
+            >
+              10 Std. Ruhe
+            </button>
+            {isQuietActive && (
+              <button
+                type="button"
+                data-testid="zentrale-quiet-reset-btn"
+                onClick={() => {
+                  onUpdatePrefs({ quietUntilIso: '' });
+                  onNotify('Ruhezeit beendet.');
+                }}
+                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#E5A93C]/15 text-[#E5A93C] border border-[#E5A93C]/35 cursor-pointer"
+              >
+                Ruhe beenden
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ZUGEKLAPPTER UNTERBEREICH: GISELAS GEMERKTE REGELN */}
+      <div className="rounded-2xl bg-[#181A1B] border border-white/10 overflow-hidden">
+        <button
+          type="button"
+          aria-expanded={companionRulesOpen}
+          data-testid="companion-rules-accordion"
+          onClick={() => setCompanionRulesOpen((v) => !v)}
+          className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-[#F1F5F9] hover:text-white transition cursor-pointer"
+        >
+          <span className="break-words">
+            Giselas gemerkte Regeln ({companionRules.filter((r) => r.enabled).length}/
+            {companionRules.length})
+          </span>
+          {companionRulesOpen ? (
+            <ChevronUp className="w-4 h-4 text-[#94A3B8] shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-[#94A3B8] shrink-0" />
+          )}
+        </button>
+
+        {companionRulesOpen && (
+          <div
+            data-testid="companion-rules-panel"
+            className="px-3.5 pb-3.5 pt-2.5 border-t border-white/5 space-y-3"
+          >
+            <p className="text-xs text-[#94A3B8] leading-snug">
+              Persönliche Regeln werden automatisch in Giselas System-Prompt berücksichtigt (per Sprache oder hier pflegbar).
+            </p>
+
+            {/* Neue Regel hinzufügen */}
+            <div className="space-y-2">
+              <input
+                type="text"
+                data-testid="input-companion-rule-text"
+                value={newRuleText}
+                onChange={(e) => setNewRuleText(e.target.value)}
+                placeholder="Neue Regel (z. B. Nach 19 Uhr lockerer Ton)..."
+                className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#242930] text-white placeholder-[#94A3B8] border border-white/10"
+              />
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  data-testid="select-companion-rule-scope"
+                  value={newRuleScope}
+                  onChange={(e) =>
+                    setNewRuleScope(e.target.value as CompanionRule['scope'])
+                  }
+                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#242930] text-white border border-white/10"
+                >
+                  <option value="always">Immer</option>
+                  <option value="workshop">Werkstatt</option>
+                  <option value="drive">Antrieb</option>
+                  <option value="feierabend">Feierabend</option>
+                </select>
+                <button
+                  type="button"
+                  data-testid="btn-add-companion-rule"
+                  disabled={!newRuleText.trim()}
+                  onClick={() => {
+                    const clean = newRuleText.trim();
+                    if (!clean) return;
+                    const created: CompanionRule = {
+                      id: `rule-${Date.now()}`,
+                      text: clean,
+                      scope: newRuleScope,
+                      enabled: true,
+                      createdAt: new Date().toISOString()
+                    };
+                    updateRules([created, ...companionRules]);
+                    setNewRuleText('');
+                    onNotify('Begleiter-Regel gespeichert.');
+                  }}
+                  className="flex-1 min-w-[140px] min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 cursor-pointer"
+                  style={{ backgroundColor: DESIGN_TOKENS.projectPresets.pizzaBandit }}
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>+ Regel hinzufügen</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Liste gemerkter Regeln */}
+            {companionRules.length === 0 ? (
+              <div className="p-3 rounded-xl bg-[#242930] border border-white/5 text-xs text-[#94A3B8]">
+                Noch keine persönlichen Regeln hinterlegt.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {companionRules.map((rule) => (
+                  <div
+                    key={rule.id}
+                    data-testid="companion-rule-item"
+                    className="p-2.5 rounded-xl bg-[#242930] border border-white/5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded-md bg-[#E5A93C]/12 text-[#E5A93C] border border-[#E5A93C]/25">
+                          {SCOPE_LABELS[rule.scope] || 'Immer'}
+                        </span>
+                        <div
+                          className={`text-xs break-words leading-snug ${
+                            rule.enabled ? 'text-[#F1F5F9]' : 'text-[#94A3B8] line-through'
+                          }`}
+                        >
+                          {rule.text}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-white/5">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={rule.enabled}
+                        data-testid="companion-rule-toggle-btn"
+                        onClick={() => {
+                          updateRules(
+                            companionRules.map((r) =>
+                              r.id === rule.id ? { ...r, enabled: !r.enabled } : r
+                            )
+                          );
+                        }}
+                        className={`min-h-[44px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+                          rule.enabled
+                            ? 'bg-[#0A9396] text-white border-[#14B8A6]'
+                            : 'bg-[#181A1B] text-[#94A3B8] border-white/10'
+                        }`}
+                      >
+                        {rule.enabled ? 'An' : 'Aus'}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="companion-rule-delete-btn"
+                        aria-label="Regel löschen"
+                        onClick={() => {
+                          updateRules(companionRules.filter((r) => r.id !== rule.id));
+                          onNotify('Regel gelöscht.');
+                        }}
+                        className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Löschen</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </ZentraleAccordion>
   );
