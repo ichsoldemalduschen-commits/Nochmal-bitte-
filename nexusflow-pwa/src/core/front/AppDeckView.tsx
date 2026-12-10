@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bug,
@@ -37,16 +37,31 @@ import {
   loadScannedReceipts,
   loadScannedReceiptsAsync
 } from '../../services/storage';
-import { ZentraleSectionId } from '../BackofficeWorkspace';
+import type { ZentraleSectionId } from '../BackofficeWorkspace';
 import { ThemeColors } from './FrontHeader';
 import { CartView } from './CartView';
-import { ReceiptScanView } from './ReceiptScanView';
-import { DeepResearchView } from './DeepResearchView';
 import { ForemanInboxCard } from './ForemanInboxCard';
 import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
 import { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
-import { InventoryView } from './InventoryView';
-import { WeeklyPlanView } from './WeeklyPlanView';
+
+const ReceiptScanView = React.lazy(() =>
+  import('./ReceiptScanView').then((m) => ({ default: m.ReceiptScanView }))
+);
+const DeepResearchView = React.lazy(() =>
+  import('./DeepResearchView').then((m) => ({ default: m.DeepResearchView }))
+);
+const InventoryView = React.lazy(() =>
+  import('./InventoryView').then((m) => ({ default: m.InventoryView }))
+);
+const WeeklyPlanView = React.lazy(() =>
+  import('./WeeklyPlanView').then((m) => ({ default: m.WeeklyPlanView }))
+);
+
+const LazyDeckPanelFallback = (
+  <div className="min-h-[220px] rounded-3xl bg-[#111317] flex items-center justify-center text-xs text-[#94A3B8]">
+    Ansicht wird geladen…
+  </div>
+);
 
 export type AppDeckMiniAppId =
   | 'cart'
@@ -295,68 +310,76 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
         )}
 
         {activeAppId === 'inventory' && (
-          <InventoryView
-            activeProject={activeProject}
-            allProjects={allProjects}
-            themeColors={themeColors}
-            items={inventoryItems}
-            onUpdateItems={onUpdateInventoryItems || (() => {})}
-            onAddCartItems={onAddCartItems}
-            onRegisterUndo={onRegisterUndo}
-            onNotify={onNotify}
-          />
+          <Suspense fallback={LazyDeckPanelFallback}>
+            <InventoryView
+              activeProject={activeProject}
+              allProjects={allProjects}
+              themeColors={themeColors}
+              items={inventoryItems}
+              onUpdateItems={onUpdateInventoryItems || (() => {})}
+              onAddCartItems={onAddCartItems}
+              onRegisterUndo={onRegisterUndo}
+              onNotify={onNotify}
+            />
+          </Suspense>
         )}
 
         {activeAppId === 'weekly-plan' && (
-          <WeeklyPlanView
-            activeProject={activeProject}
-            allProjects={allProjects}
-            themeColors={themeColors}
-            blocks={weeklyPlanBlocks}
-            onUpdateBlocks={onUpdateWeeklyPlanBlocks || (() => {})}
-            googleCalendarSyncEnabled={prefs.googleCalendarSyncEnabled === true}
-            googleCalendarCache={googleCalendarCache}
-            googleCalendarTokenValid={googleCalendarTokenValid}
-            onPushWeeklyPlanToGoogle={onPushWeeklyPlanToGoogle}
-            onSyncGoogleEvents={onSyncGoogleEvents}
-            onConnectGoogleCalendar={onConnectGoogleCalendar}
-            onOpenGoogleCalendarSettings={() => onOpenSettings('automation')}
-            onRegisterUndo={onRegisterUndo}
-            onNotify={onNotify}
-          />
+          <Suspense fallback={LazyDeckPanelFallback}>
+            <WeeklyPlanView
+              activeProject={activeProject}
+              allProjects={allProjects}
+              themeColors={themeColors}
+              blocks={weeklyPlanBlocks}
+              onUpdateBlocks={onUpdateWeeklyPlanBlocks || (() => {})}
+              googleCalendarSyncEnabled={prefs.googleCalendarSyncEnabled === true}
+              googleCalendarCache={googleCalendarCache}
+              googleCalendarTokenValid={googleCalendarTokenValid}
+              onPushWeeklyPlanToGoogle={onPushWeeklyPlanToGoogle}
+              onSyncGoogleEvents={onSyncGoogleEvents}
+              onConnectGoogleCalendar={onConnectGoogleCalendar}
+              onOpenGoogleCalendarSettings={() => onOpenSettings('automation')}
+              onRegisterUndo={onRegisterUndo}
+              onNotify={onNotify}
+            />
+          </Suspense>
         )}
 
         {activeAppId === 'receipt' && (
-          <ReceiptScanView
-            activeProject={activeProject}
-            allProjects={allProjects}
-            themeColors={themeColors}
-            userApiKey={userApiKey}
-            receiptForemanEnabled={prefs.receiptForemanEnabled !== false}
-            onReconcileReceiptWithCart={onReconcileReceiptWithCart}
-            onReconcileCartItems={onReconcileCartItems}
-            onAddKnowledge={onAddKnowledge}
-            onAddTask={onAddTask}
-            onAddCartItems={onAddCartItems}
-            onOpenSettings={(sec) => onOpenSettings(sec || 'ai')}
-            onNotify={onNotify}
-          />
+          <Suspense fallback={LazyDeckPanelFallback}>
+            <ReceiptScanView
+              activeProject={activeProject}
+              allProjects={allProjects}
+              themeColors={themeColors}
+              userApiKey={userApiKey}
+              receiptForemanEnabled={prefs.receiptForemanEnabled !== false}
+              onReconcileReceiptWithCart={onReconcileReceiptWithCart}
+              onReconcileCartItems={onReconcileCartItems}
+              onAddKnowledge={onAddKnowledge}
+              onAddTask={onAddTask}
+              onAddCartItems={onAddCartItems}
+              onOpenSettings={(sec) => onOpenSettings(sec || 'ai')}
+              onNotify={onNotify}
+            />
+          </Suspense>
         )}
 
         {activeAppId === 'research' && (
-          <DeepResearchView
-            activeProject={activeProject}
-            allProjects={allProjects}
-            themeColors={themeColors}
-            userApiKey={userApiKey}
-            murmurAutopilotEnabled={prefs.murmurAutopilotEnabled !== false}
-            onParkForemanProposal={onParkForemanProposal}
-            onSaveDossierToProject={onSaveDossierToProject}
-            onAddTask={onAddTask || (() => {})}
-            onAddKnowledge={onAddKnowledge}
-            onOpenSettings={(sec) => onOpenSettings(sec || 'ai')}
-            onNotify={onNotify}
-          />
+          <Suspense fallback={LazyDeckPanelFallback}>
+            <DeepResearchView
+              activeProject={activeProject}
+              allProjects={allProjects}
+              themeColors={themeColors}
+              userApiKey={userApiKey}
+              murmurAutopilotEnabled={prefs.murmurAutopilotEnabled !== false}
+              onParkForemanProposal={onParkForemanProposal}
+              onSaveDossierToProject={onSaveDossierToProject}
+              onAddTask={onAddTask || (() => {})}
+              onAddKnowledge={onAddKnowledge}
+              onOpenSettings={(sec) => onOpenSettings(sec || 'ai')}
+              onNotify={onNotify}
+            />
+          </Suspense>
         )}
 
         {activeAppId === 'workshop' && (

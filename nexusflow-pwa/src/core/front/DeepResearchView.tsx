@@ -36,7 +36,7 @@ import {
 import { buildProposalFromResearchResult } from '../../services/silentThinker';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import { ThemeColors } from './FrontHeader';
-import { ZentraleSectionId } from '../BackofficeWorkspace';
+import type { ZentraleSectionId } from '../BackofficeWorkspace';
 
 interface DeepResearchViewProps {
   activeProject: Project;

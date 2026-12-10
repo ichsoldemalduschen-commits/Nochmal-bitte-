@@ -4,16 +4,17 @@
  * Keine externen Abhängigkeiten – läuft plattformunabhängig mit Node.js (Windows & Linux).
  *
  * Pre-Build (Standard: `node scripts/self-check.mjs`):
- *   1. Kein doppeltes `BanditUserPreferences`-Interface außerhalb `src/types.ts`
+ *   1. Kein doppeltes `BanditUserPreferences`-Interface außerhalb `src/types.ts` + Prefs-Schema-Sync (`DEFAULT_USER_PREFS` & `normalizeUserPrefs`)
  *   2. Voll-Backup-v2-Vollständigkeit (alle STORAGE_KEYS in Export & Import)
  *   3. Keine hardcoded Projekt-IDs (`proj-foodtruck`, `proj-baeckerei`) außerhalb BrandConfig/Seeds/Migration
- *   4. Keine BYOK-Marken-Leaks (`Pizza Bandit`, `BANDIT.OS`) in Core-UI oder Services
+ *   4. Keine BYOK-Marken-Leaks (`pizza-bandit`, `BANDIT.OS`, `Brotopie`, `Wakenitz`, `Bäckerei`) + kein Akku-Filter-Rückfall
  *   5. Design-DNA-Wächter: Keine Mini-Schriften `< 12px` (`text-[8px]`..`text-[11px]`)
  *   6. Alarm-Rot-Wächter: Keine unerwarteten `red-400/500/600` / `#EF4444` außerhalb Lösch-Aktionen
  *   7. Repo-Hygiene: Keine versehentlichen Hilfsdateien (`commit*.txt`, `merge*.txt`, `output.txt`)
+ *   8. Lazy-Loading (`BackofficeWorkspace`) & `ObjectURL`-Hygiene (`createObjectURL` + `revokeObjectURL`)
  *
  * Post-Build (`node scripts/self-check.mjs --dist`):
- *   8. Chunk-Größen-Wächter: Alle `.js`-Dateien in `dist/assets/` unter 900 KB
+ *   9. Chunk-Größen-Wächter: Entry-Chunk `index-*.js` <= 450 KB, alle `.js`-Chunks < 900 KB
  */
 
 import fs from 'node:fs';
@@ -409,18 +410,75 @@ function runPreBuildChecks() {
     }
   }
 
-  // ── 4. Keine BYOK-Marken-Leaks ('Pizza Bandit', 'BANDIT.OS') ──────────────
+  // ── 4. Keine BYOK-Marken-Leaks (case-insensitiv) & keine Akku-Regressions ───
   const ALLOWED_BRAND_FILES = new Set([
     'src/config/brandConfig.ts',
     'src/data/pizzaBanditTsaSeed.ts'
   ]);
   for (const [file, content] of fileContents.entries()) {
     const rel = toPosixRel(file);
-    if (ALLOWED_BRAND_FILES.has(rel)) continue;
     const codeOnly = stripCommentsPreserveLines(content);
-    const hits = findPatternLines(codeOnly, /Pizza Bandit|BANDIT\.OS/);
-    for (const h of hits) {
+
+    const energyHits = findPatternLines(
+      codeOnly,
+      /\b(?:energyPlannerEnabled|filterTasksByEnergy)\b/
+    );
+    for (const h of energyHits) {
+      errors.push(`[4-Legacy] ${rel}:${h.line} — verbotener Akku-Regressions-Treffer "${h.match}"`);
+    }
+
+    if (ALLOWED_BRAND_FILES.has(rel)) continue;
+    const brandHits = findPatternLines(
+      codeOnly,
+      /(?:pizza[- ]bandit|bandit\.os|brotopie|wakenitz|bäckerei)/i
+    );
+    for (const h of brandHits) {
+      if (
+        rel === 'src/services/storage.ts' &&
+        migrationBlock &&
+        h.line >= migrationBlock.startLine &&
+        h.line <= migrationBlock.endLine
+      ) {
+        continue;
+      }
       errors.push(`[4-BYOK] ${rel}:${h.line} — harter Marken-Leak "${h.match}" (${h.text})`);
+    }
+  }
+
+  // ── 4b. Prefs-Schema-Sync (BanditUserPreferences vs DEFAULT_USER_PREFS & normalizeUserPrefs) ──
+  const typesPath = path.join(SRC_DIR, 'types.ts');
+  const typesSrc = fs.readFileSync(typesPath, 'utf8');
+  const prefsInterfaceBlock = extractBlockBySignature(
+    typesSrc,
+    /export\s+interface\s+BanditUserPreferences\b/
+  );
+  const defaultPrefsBlock = extractBlockBySignature(
+    storageSrc,
+    /export\s+const\s+DEFAULT_USER_PREFS\b[^=]*=/
+  );
+  const normalizePrefsBlock = extractBlockBySignature(
+    storageSrc,
+    /export\s+function\s+normalizeUserPrefs\b/
+  );
+  if (!prefsInterfaceBlock || !defaultPrefsBlock || !normalizePrefsBlock) {
+    errors.push(
+      '[4b-PrefsSync] BanditUserPreferences, DEFAULT_USER_PREFS oder normalizeUserPrefs nicht gefunden'
+    );
+  } else {
+    const prefFields = [...prefsInterfaceBlock.body.matchAll(/^\s*([a-zA-Z0-9_]+)\s*\??\s*:/gm)].map(
+      (m) => m[1]
+    );
+    for (const field of prefFields) {
+      if (!new RegExp(`\\b${field}\\s*:`).test(defaultPrefsBlock.body)) {
+        errors.push(
+          `[4b-PrefsSync] src/services/storage.ts — Feld "${field}" fehlt in DEFAULT_USER_PREFS`
+        );
+      }
+      if (!new RegExp(`\\b${field}\\b`).test(normalizePrefsBlock.body)) {
+        errors.push(
+          `[4b-PrefsSync] src/services/storage.ts — Feld "${field}" fehlt in normalizeUserPrefs`
+        );
+      }
     }
   }
 
@@ -469,6 +527,32 @@ function runPreBuildChecks() {
     }
   }
 
+  // ── 8. Lazy-Loading (`BackofficeWorkspace`) & ObjectURL-Hygiene ────────────
+  const appPath = path.join(SRC_DIR, 'App.tsx');
+  if (fs.existsSync(appPath)) {
+    const appCode = stripCommentsPreserveLines(fs.readFileSync(appPath, 'utf8'));
+    if (/^\s*import\s+(?!type\b)[^\n;]*BackofficeWorkspace\b/m.test(appCode)) {
+      errors.push(
+        '[8-Lazy] src/App.tsx — BackofficeWorkspace darf nicht statisch importiert werden (React.lazy erforderlich)'
+      );
+    }
+    if (!/(?:React\.)?lazy\s*\([\s\S]*?BackofficeWorkspace/.test(appCode)) {
+      errors.push(
+        '[8-Lazy] src/App.tsx — BackofficeWorkspace muss per React.lazy geladen werden'
+      );
+    }
+  }
+
+  for (const [file, content] of fileContents.entries()) {
+    const rel = toPosixRel(file);
+    const codeOnly = stripCommentsPreserveLines(content);
+    if (codeOnly.includes('URL.createObjectURL(') && !codeOnly.includes('URL.revokeObjectURL(')) {
+      errors.push(
+        `[8-ObjectURL] ${rel} — URL.createObjectURL ohne URL.revokeObjectURL in derselben Datei`
+      );
+    }
+  }
+
   if (errors.length > 0) {
     console.error('❌ Selbst-Check (Pre-Build) FEHLGESCHLAGEN:\n');
     for (const err of errors) {
@@ -478,7 +562,7 @@ function runPreBuildChecks() {
     process.exit(1);
   }
 
-  console.log('✅ Selbst-Check (Pre-Build): Alle 7 Regeln bestanden (0 Verstöße).');
+  console.log('✅ Selbst-Check (Pre-Build): Alle Prüfregeln bestanden (0 Verstöße).');
 }
 
 function runDistChecks() {
@@ -488,6 +572,7 @@ function runDistChecks() {
   }
 
   const MAX_CHUNK_BYTES = 900 * 1024; // 900 KB Obergrenze (< 1 MiB esbuild/Windows-Schutz)
+  const MAX_ENTRY_BYTES = 450 * 1024; // 450 KB Obergrenze für den Entry-Chunk index-*.js
   const jsFiles = collectFiles(DIST_ASSETS_DIR, ['.js']);
   if (jsFiles.length === 0) {
     console.error('❌ Selbst-Check (--dist): Keine .js-Chunks in dist/assets/ gefunden.');
@@ -497,13 +582,25 @@ function runDistChecks() {
   const oversized = [];
   let maxChunkName = '';
   let maxChunkBytes = 0;
+  let entryChunkName = '';
+  let entryChunkBytes = 0;
 
   for (const file of jsFiles) {
     const stat = fs.statSync(file);
     const rel = toPosixRel(file);
+    const baseName = path.basename(file);
     if (stat.size > maxChunkBytes) {
       maxChunkBytes = stat.size;
       maxChunkName = rel;
+    }
+    if (/^index-.*\.js$/i.test(baseName)) {
+      entryChunkName = rel;
+      entryChunkBytes = stat.size;
+      if (stat.size > MAX_ENTRY_BYTES) {
+        oversized.push(
+          `${rel}: ${(stat.size / 1024).toFixed(1)} KB (Entry-Chunk-Limit: 450.0 KB)`
+        );
+      }
     }
     if (stat.size > MAX_CHUNK_BYTES) {
       oversized.push(`${rel}: ${(stat.size / 1024).toFixed(1)} KB (Limit: 900.0 KB)`);
@@ -519,7 +616,9 @@ function runDistChecks() {
   }
 
   console.log(
-    `✅ Selbst-Check (--dist): ${jsFiles.length} JS-Chunks geprüft, größter Chunk ${maxChunkName} (${(
+    `✅ Selbst-Check (--dist): ${jsFiles.length} JS-Chunks geprüft, Entry ${
+      entryChunkName || '-'
+    } (${(entryChunkBytes / 1024).toFixed(1)} KB <= 450 KB), größter Chunk ${maxChunkName} (${(
       maxChunkBytes / 1024
     ).toFixed(1)} KB < 900 KB).`
   );

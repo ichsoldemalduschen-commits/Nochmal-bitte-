@@ -45,7 +45,7 @@ import {
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { ThemeColors } from './FrontHeader';
-import { ZentraleSectionId } from '../BackofficeWorkspace';
+import type { ZentraleSectionId } from '../BackofficeWorkspace';
 
 interface ReceiptScanViewProps {
   activeProject: Project;

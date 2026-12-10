@@ -12,7 +12,7 @@ import { downloadProjectJson } from '../../services/storage';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 import { ZentraleToggleRow } from '../backoffice/ZentralePrimitives';
 
-export const PROJECT_COLOR_PRESETS = [
+const PROJECT_COLOR_PRESETS = [
   { hex: DESIGN_TOKENS.projectPresets.pizzaBandit, label: 'Petrol' },
   { hex: DESIGN_TOKENS.projectPresets.backstube, label: 'Terrakotta' },
   { hex: DESIGN_TOKENS.projectPresets.privat, label: 'Rauch-Violett' },
@@ -20,7 +20,7 @@ export const PROJECT_COLOR_PRESETS = [
   { hex: DESIGN_TOKENS.projectPresets.sand, label: 'Kalk-Sand' }
 ];
 
-export interface ProjectSettingsFieldsProps {
+interface ProjectSettingsFieldsProps {
   project: Project;
   onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
   onToggleTabForProject?: (

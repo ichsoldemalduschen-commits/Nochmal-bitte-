@@ -83,33 +83,45 @@ export function useReminderEngine({
   onQuietExpiredRef.current = onQuietExpired;
 
   const notifiedKeysRef = useRef<Set<string>>(new Set());
+  const suppressNextProjectsScanRef = useRef<boolean>(false);
+  const prevProjectsRef = useRef<Project[]>(projects);
+  const prevConfigSigRef = useRef<string>('');
 
   const scanNow = useCallback(() => {
-    if (!hydrated || !enabled) return;
+    if (!hydrated) return;
 
     const now = new Date();
     const rawQuietUntil = (quietUntilIsoRef.current || '').trim();
     if (rawQuietUntil) {
       const quietUntilMs = Date.parse(rawQuietUntil);
-      if (Number.isFinite(quietUntilMs)) {
-        if (now.getTime() < quietUntilMs) {
-          setQueue([]);
-          return;
-        }
+      if (!Number.isFinite(quietUntilMs)) {
+        onQuietExpiredRef.current?.();
+      } else if (now.getTime() < quietUntilMs) {
+        setQueue([]);
+        return;
+      } else {
         onQuietExpiredRef.current?.();
       }
+    }
+
+    if (!enabled) {
+      setQueue([]);
+      return;
+    }
+
+    // Absoluter Ruhezeiten-Schutz für alle Erinnerungen (auch ohne aktivierten Schultertipp)
+    if (isWithinQuietHours(now, quietStartRef.current, quietEndRef.current)) {
+      setQueue([]);
+      return;
     }
 
     const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
       now.getDate()
     ).padStart(2, '0')}`;
     const newItems: DueReminderItem[] = [];
+    let didMarkAnyFired = false;
 
     if (shoulderTapEnabledRef.current) {
-      // Absoluter Ruhezeiten-Schutz: weder System-Notifications noch eskalierende Schultertipps
-      if (isWithinQuietHours(now, quietStartRef.current, quietEndRef.current)) {
-        return;
-      }
 
       for (const proj of projectsRef.current) {
         if (proj.archived) continue;
@@ -137,6 +149,7 @@ export function useReminderEngine({
           notifiedKeysRef.current.add(firedKey);
           const copy = getShoulderTapCopy(stage, toneRef.current, task.title);
           const firedIso = now.toISOString();
+          didMarkAnyFired = true;
           onMarkFiredRef.current(proj.id, task.id, firedIso, stage);
           if (systemPushEnabledRef.current) {
             void triggerDesktopReminderNotification(
@@ -168,6 +181,7 @@ export function useReminderEngine({
 
           notifiedKeysRef.current.add(firedKey);
           const firedIso = now.toISOString();
+          didMarkAnyFired = true;
           onMarkFiredRef.current(proj.id, task.id, firedIso);
           if (systemPushEnabledRef.current) {
             void triggerDesktopReminderNotification(proj.name, task.title);
@@ -184,6 +198,10 @@ export function useReminderEngine({
       }
     }
 
+    if (didMarkAnyFired) {
+      suppressNextProjectsScanRef.current = true;
+    }
+
     if (newItems.length > 0) {
       setQueue((prev) => {
         const existingKeys = new Set(prev.map((q) => q.firedKey));
@@ -198,9 +216,11 @@ export function useReminderEngine({
     }
   }, [hydrated, enabled]);
 
+  const hasPendingQuietUntil = Boolean((quietUntilIso || '').trim());
+
   useEffect(() => {
-    if (!hydrated || !enabled) {
-      setQueue([]);
+    if (!hydrated || (!enabled && !hasPendingQuietUntil)) {
+      if (!enabled) setQueue([]);
       return;
     }
 
@@ -219,16 +239,29 @@ export function useReminderEngine({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.clearInterval(intervalId);
     };
-  }, [hydrated, enabled, scanNow]);
+  }, [hydrated, enabled, hasPendingQuietUntil, scanNow]);
 
-  // Sofortiges Nachprüfen nach Projekt-, Task- oder Schultertipp-Änderungen
+  // Sofortiges Nachprüfen nach Projekt-, Task- oder Schultertipp-Änderungen (ohne Doppel-Scan direkt nach onMarkFiredRef)
   useEffect(() => {
-    if (!hydrated || !enabled) return;
+    const configSig = `${hydrated}|${enabled}|${shoulderTapEnabled}|${shoulderTapQuietStart}|${shoulderTapQuietEnd}|${shoulderTapTone}|${quietUntilIso}`;
+    const configChanged = prevConfigSigRef.current !== configSig;
+    const projectsChanged = prevProjectsRef.current !== projects;
+    prevConfigSigRef.current = configSig;
+    prevProjectsRef.current = projects;
+
+    if (!hydrated || (!enabled && !hasPendingQuietUntil)) return;
+
+    if (projectsChanged && !configChanged && suppressNextProjectsScanRef.current) {
+      suppressNextProjectsScanRef.current = false;
+      return;
+    }
+    suppressNextProjectsScanRef.current = false;
     scanNow();
   }, [
     projects,
     hydrated,
     enabled,
+    hasPendingQuietUntil,
     shoulderTapEnabled,
     shoulderTapQuietStart,
     shoulderTapQuietEnd,

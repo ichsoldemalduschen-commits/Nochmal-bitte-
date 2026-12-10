@@ -929,16 +929,8 @@ export async function saveAiVoiceSettings(settings: AiVoiceSettings): Promise<vo
   ]);
 }
 
-export function getThumbHubEnabled(): boolean {
-  return getIdbItemSync<boolean>(STORAGE_KEYS.THUMB_HUB_ENABLED, true);
-}
-
 export function saveThumbHubEnabled(enabled: boolean): void {
   saveIdbItem(STORAGE_KEYS.THUMB_HUB_ENABLED, enabled);
-}
-
-export function getThumbHubPosition(): 'left' | 'center' | 'right' {
-  return getIdbItemSync<'left' | 'center' | 'right'>(STORAGE_KEYS.THUMB_HUB_POSITION, 'center');
 }
 
 export function saveThumbHubPosition(pos: 'left' | 'center' | 'right'): void {
@@ -1316,12 +1308,40 @@ export function saveScannedReceipts(receipts: SavedScannedReceipt[]): void {
   saveIdbItem(STORAGE_KEYS.SCANNED_RECEIPTS, normalizeScannedReceipts(receipts));
 }
 
+export function normalizeSavedDossiers(raw: unknown): SavedDossierItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((d: any, idx: number): SavedDossierItem => ({
+      id: String(d.id || `dossier-${Date.now()}-${idx}`),
+      projectId: typeof d.projectId === 'string' ? d.projectId : '',
+      projectName: typeof d.projectName === 'string' ? d.projectName : '',
+      title: String(d.title || 'Recherche-Dossier').trim() || 'Recherche-Dossier',
+      markdownContent: typeof d.markdownContent === 'string' ? d.markdownContent : '',
+      sources: Array.isArray(d.sources)
+        ? d.sources
+            .filter((s: any) => s && typeof s === 'object' && typeof s.url === 'string')
+            .map((s: any) => ({
+              title: String(s.title || s.url || 'Quelle').trim(),
+              url: String(s.url).trim()
+            }))
+        : [],
+      followUpTasks: Array.isArray(d.followUpTasks)
+        ? d.followUpTasks.map((t: any) => String(t || '').trim()).filter(Boolean)
+        : [],
+      createdAt: typeof d.createdAt === 'string' && d.createdAt ? d.createdAt : formatNow(),
+      ...(typeof d.modelUsed === 'string' && d.modelUsed.trim()
+        ? { modelUsed: d.modelUsed.trim() }
+        : {})
+    }));
+}
+
 export function loadSavedDossiers(): SavedDossierItem[] {
-  return getIdbItemSync<SavedDossierItem[]>(STORAGE_KEYS.SAVED_DOSSIERS, []);
+  return normalizeSavedDossiers(getIdbItemSync<SavedDossierItem[]>(STORAGE_KEYS.SAVED_DOSSIERS, []));
 }
 
 export function saveSavedDossiers(dossiers: SavedDossierItem[]): void {
-  saveIdbItem(STORAGE_KEYS.SAVED_DOSSIERS, dossiers);
+  saveIdbItem(STORAGE_KEYS.SAVED_DOSSIERS, normalizeSavedDossiers(dossiers));
 }
 
 // ── Vorarbeiter-Vorschläge & Stiller Mitdenker (Welle 4 / Ticket 4.2) ───────
@@ -1440,9 +1460,9 @@ export function saveDismissedThinkerIds(ids: string[]): Promise<void> {
 
 // ── Allgemeine Bild-Vision & Offline-Audio-Puffer (Welle 4 / Ticket 4.3) ────
 
-export const MAX_VISION_CAPTURES = 40;
+const MAX_VISION_CAPTURES = 40;
 
-export function normalizeVisionCaptures(raw: unknown): VisionCaptureItem[] {
+function normalizeVisionCaptures(raw: unknown): VisionCaptureItem[] {
   if (!Array.isArray(raw)) return [];
   const validCategories: VisionCaptureCategory[] = ['nameplate', 'sketch', 'site-photo'];
   return raw
@@ -1475,25 +1495,6 @@ export function normalizeVisionCaptures(raw: unknown): VisionCaptureItem[] {
         createdAt: typeof entry.createdAt === 'string' && entry.createdAt ? entry.createdAt : formatNow()
       };
     });
-}
-
-export function loadVisionCaptures(): VisionCaptureItem[] {
-  const raw = getIdbItemSync<VisionCaptureItem[]>(STORAGE_KEYS.VISION_CAPTURES, []);
-  return normalizeVisionCaptures(raw);
-}
-
-export async function loadVisionCapturesAsync(): Promise<VisionCaptureItem[]> {
-  const raw = await loadIdbItem<VisionCaptureItem[]>(STORAGE_KEYS.VISION_CAPTURES, []);
-  return normalizeVisionCaptures(raw);
-}
-
-export function saveVisionCaptures(items: VisionCaptureItem[]): Promise<void> {
-  const normalized = normalizeVisionCaptures(items);
-  const p = saveIdbItem(STORAGE_KEYS.VISION_CAPTURES, normalized);
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('banditos:vision-captures-updated', { detail: normalized }));
-  }
-  return p;
 }
 
 export function normalizeOfflineAudioMemos(raw: unknown): OfflineAudioMemo[] {
@@ -1589,11 +1590,6 @@ export function normalizeHaccpLogs(raw: unknown): HaccpLogEntry[] {
           : {})
       };
     });
-}
-
-export function loadHaccpLogs(): HaccpLogEntry[] {
-  const raw = getIdbItemSync<HaccpLogEntry[]>(STORAGE_KEYS.HACCP_LOGS, []);
-  return normalizeHaccpLogs(raw);
 }
 
 export async function loadHaccpLogsAsync(): Promise<HaccpLogEntry[]> {
@@ -2195,8 +2191,8 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     blueprints,
     photoPins,
     aiChat,
-    scannedReceipts,
-    savedDossiers,
+    scannedReceipts: normalizeScannedReceipts(scannedReceipts),
+    savedDossiers: normalizeSavedDossiers(savedDossiers),
     foremanProposals: normalizeForemanProposals(foremanProposals),
     dismissedThinkerIds: normalizeDismissedThinkerIds(dismissedThinkerIds),
     visionCaptures: normalizeVisionCaptures(visionCaptures),
@@ -2232,7 +2228,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
 /**
  * Erstellt und lädt eine saubere, komplett personenfreie Starter-JSON (`focus-os-neutral-starter.json`) herunter.
  */
-export function buildNeutralStarterBackupV2(): FullBackupV2 {
+function buildNeutralStarterBackupV2(): FullBackupV2 {
   return {
     backupVersion: 2,
     exportedAt: new Date().toISOString(),
@@ -2330,8 +2326,12 @@ export async function importFullBackupV2(
     if (raw.blueprints) saves.push(saveIdbItem(STORAGE_KEYS.BLUEPRINTS, raw.blueprints));
     if (raw.photoPins) saves.push(saveIdbItem(STORAGE_KEYS.PHOTO_PINS, raw.photoPins));
     if (raw.aiChat) saves.push(saveIdbItem(STORAGE_KEYS.AI_CHAT, raw.aiChat));
-    if (Array.isArray(raw.scannedReceipts)) saves.push(saveIdbItem(STORAGE_KEYS.SCANNED_RECEIPTS, raw.scannedReceipts));
-    if (Array.isArray(raw.savedDossiers)) saves.push(saveIdbItem(STORAGE_KEYS.SAVED_DOSSIERS, raw.savedDossiers));
+    if (Array.isArray(raw.scannedReceipts)) {
+      saves.push(saveIdbItem(STORAGE_KEYS.SCANNED_RECEIPTS, normalizeScannedReceipts(raw.scannedReceipts)));
+    }
+    if (Array.isArray(raw.savedDossiers)) {
+      saves.push(saveIdbItem(STORAGE_KEYS.SAVED_DOSSIERS, normalizeSavedDossiers(raw.savedDossiers)));
+    }
     if (Array.isArray(raw.foremanProposals)) {
       saves.push(saveForemanProposals(raw.foremanProposals));
     }
@@ -2339,7 +2339,7 @@ export async function importFullBackupV2(
       saves.push(saveDismissedThinkerIds(raw.dismissedThinkerIds));
     }
     if (Array.isArray(raw.visionCaptures)) {
-      saves.push(saveVisionCaptures(raw.visionCaptures));
+      saves.push(saveIdbItem(STORAGE_KEYS.VISION_CAPTURES, normalizeVisionCaptures(raw.visionCaptures)));
     }
     if (Array.isArray(raw.offlineAudioMemos)) {
       saves.push(saveOfflineAudioMemos(raw.offlineAudioMemos));
@@ -2417,8 +2417,6 @@ export async function importFullBackupV2(
     }
   };
 }
-
-export const importFullBackup = importFullBackupV2;
 
 // ── 1-Klick-Projekt-JSON-Import (an Zielprojekt anhängen) ────────────────────
 

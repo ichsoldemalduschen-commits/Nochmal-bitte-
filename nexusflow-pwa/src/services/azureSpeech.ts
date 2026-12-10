@@ -521,7 +521,15 @@ export async function testGiselaVoice(
     audio.onended = () => {
       if (myGeneration === activeSpeechGeneration) stopAllSpeech();
     };
+    audio.onerror = () => {
+      if (myGeneration === activeSpeechGeneration) stopAllSpeech();
+    };
     await audio.play();
+
+    clearPlaybackWatchdog();
+    activePlaybackWatchdogId = window.setTimeout(() => {
+      if (myGeneration === activeSpeechGeneration) stopAllSpeech();
+    }, computePlaybackWatchdogMs(testPhrase));
 
     return {
       ok: true,
