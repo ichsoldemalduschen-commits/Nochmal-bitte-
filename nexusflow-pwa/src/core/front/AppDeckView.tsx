@@ -1,16 +1,9 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense } from 'react';
 import {
   ArrowLeft,
-  Bug,
-  Calendar,
-  Camera,
-  Home,
   Inbox,
   LayoutGrid,
-  Menu,
-  Package,
-  ShoppingCart,
-  Sparkles
+  Menu
 } from 'lucide-react';
 import {
   AppFeedbackEntry,
@@ -28,21 +21,20 @@ import {
   WeeklyPlanBlock
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
-import { countLowStockInventoryItems } from '../../services/inventoryManager';
-import { getActiveWeeklyBlock } from '../../services/weeklyPlanManager';
 import type { CartReconcileMatch } from '../../services/receiptForeman';
-import {
-  type SavedScannedReceipt,
-  loadSavedDossiers,
-  loadScannedReceipts,
-  loadScannedReceiptsAsync
-} from '../../services/storage';
+import type { SavedScannedReceipt } from '../../services/storage';
 import type { ZentraleSectionId } from '../BackofficeWorkspace';
 import { ThemeColors } from './FrontHeader';
 import { CartView } from './CartView';
 import { ForemanInboxCard } from './ForemanInboxCard';
 import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
 import { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
+import {
+  type AppDeckMiniAppId,
+  MiniAppGrid,
+  buildMiniAppCards,
+  useMiniAppCounts
+} from './MiniAppGrid';
 
 const ReceiptScanView = React.lazy(() =>
   import('./ReceiptScanView').then((m) => ({ default: m.ReceiptScanView }))
@@ -63,18 +55,11 @@ const LazyDeckPanelFallback = (
   </div>
 );
 
-export type AppDeckMiniAppId =
-  | 'cart'
-  | 'inventory'
-  | 'weekly-plan'
-  | 'receipt'
-  | 'research'
-  | 'workshop'
-  | 'foreman'
-  | 'smarthome';
+export type { AppDeckMiniAppId };
 
 interface AppDeckViewProps {
   activeAppId: AppDeckMiniAppId | null;
+  backButtonLabel?: string;
   onSelectApp: (appId: AppDeckMiniAppId | null) => void;
   onOpenDrawer: () => void;
   activeProject: Project;
@@ -174,6 +159,7 @@ const APP_TITLES: Record<AppDeckMiniAppId, string> = {
  */
 export const AppDeckView: React.FC<AppDeckViewProps> = ({
   activeAppId,
+  backButtonLabel = 'App-Deck',
   onSelectApp,
   onOpenDrawer,
   activeProject,
@@ -220,37 +206,8 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onConfigMissing,
   onNotify
 }) => {
-  const [receiptCount, setReceiptCount] = useState<number>(
-    () => loadScannedReceipts().length
-  );
-  const [dossierCount, setDossierCount] = useState<number>(
-    () => loadSavedDossiers().length
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    void loadScannedReceiptsAsync().then((rows) => {
-      if (!cancelled) setReceiptCount(rows.length);
-    });
-    setDossierCount(loadSavedDossiers().length);
-    return () => {
-      cancelled = true;
-    };
-  }, [activeAppId]);
-
-  const activeProjects = allProjects.filter((p) => !p.archived);
-  const openCartCount = activeProjects
-    .flatMap((p) => p.cart || [])
-    .filter((c) => !c.completed).length;
+  const { receiptCount, dossierCount } = useMiniAppCounts(activeAppId);
   const openFeedbackCount = appFeedbackLog.filter((e) => e.status === 'open').length;
-  const openForemanCount = foremanProposals.length;
-  const lowStockCount = countLowStockInventoryItems(inventoryItems);
-  const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date());
-  const enabledWeeklyCount = weeklyPlanBlocks.filter((b) => b.enabled !== false).length;
-  const showForemanCard =
-    openForemanCount > 0 ||
-    prefs.silentThinkerEnabled !== false ||
-    prefs.murmurAutopilotEnabled !== false;
   const showSmartHomeCard = prefs.smartHomeEnabled === true;
 
   if (activeAppId) {
@@ -270,7 +227,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             className="min-h-[44px] px-3.5 rounded-2xl bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-            <span>App-Deck</span>
+            <span>{backButtonLabel}</span>
           </button>
 
           <h2 className="text-[15px] font-semibold text-[#F1F5F9] truncate text-center flex-1 min-w-0">
@@ -468,92 +425,17 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
     );
   }
 
-  const cards: Array<{
-    id: AppDeckMiniAppId;
-    testId: string;
-    title: string;
-    counter: string;
-    subtitle: string;
-    highlightHoney?: boolean;
-    icon: React.ReactNode;
-  }> = [
-    {
-      id: 'cart',
-      testId: 'app-deck-card-cart',
-      title: 'Einkaufswagen',
-      counter: `${openCartCount} offen`,
-      subtitle: 'Alle Projekte',
-      icon: <ShoppingCart className="w-[18px] h-[18px] text-[#3B8B9E]" />
-    },
-    {
-      id: 'inventory',
-      testId: 'appdeck-tile-inventory',
-      title: 'Bestandsverwaltung',
-      counter: `${inventoryItems.length} Artikel`,
-      subtitle: lowStockCount > 0 ? `${lowStockCount} niedrig` : 'Lager & Excel-CSV',
-      highlightHoney: lowStockCount > 0,
-      icon: <Package className={`w-[18px] h-[18px] ${lowStockCount > 0 ? 'text-[#E5A93C]' : 'text-[#3B8B9E]'}`} />
-    },
-    {
-      id: 'weekly-plan',
-      testId: 'appdeck-tile-weekly-plan',
-      title: 'Wochenplan',
-      counter: activeWeeklyMatch
-        ? `${activeWeeklyMatch.block.startTime}–${activeWeeklyMatch.block.endTime}`
-        : `${enabledWeeklyCount} Blöcke`,
-      subtitle: activeWeeklyMatch
-        ? `Aktiv: ${activeWeeklyMatch.block.title}`
-        : 'Mo–So & Kalender (.ics)',
-      highlightHoney: Boolean(activeWeeklyMatch),
-      icon: <Calendar className={`w-[18px] h-[18px] ${activeWeeklyMatch ? 'text-[#E5A93C]' : 'text-[#3B8B9E]'}`} />
-    },
-    {
-      id: 'receipt',
-      testId: 'app-deck-card-receipt',
-      title: 'Beleg- & Rechnungsscanner',
-      counter: `${receiptCount} Belege`,
-      subtitle: 'Kassenbon & CSV',
-      icon: <Camera className="w-[18px] h-[18px] text-[#3B8B9E]" />
-    },
-    {
-      id: 'research',
-      testId: 'app-deck-card-research',
-      title: 'Deep Research',
-      counter: `${dossierCount} Dossiers`,
-      subtitle: 'Quellen & Technik',
-      icon: <Sparkles className="w-[18px] h-[18px] text-[#14B8A6]" />
-    },
-    {
-      id: 'workshop',
-      testId: 'app-deck-card-workshop',
-      title: 'App-Werkstatt',
-      counter: `${openFeedbackCount} offen`,
-      subtitle: 'Bugs & Ideen',
-      icon: <Bug className="w-[18px] h-[18px] text-[#3B8B9E]" />
-    }
-  ];
-
-  if (showForemanCard) {
-    cards.push({
-      id: 'foreman',
-      testId: 'app-deck-card-foreman',
-      title: 'Vorarbeiter-Posteingang',
-      counter: `${openForemanCount} offen`,
-      subtitle: 'Mitdenker & Tipps',
-      icon: <Inbox className="w-[18px] h-[18px] text-[#14B8A6]" />
-    });
-  }
-
-  if (showSmartHomeCard) {
-    cards.push({
-      id: 'smarthome',
-      testId: 'app-deck-card-smarthome',
-      title: 'Smart Home',
-      counter: `${smartHomeSwitches.length} Schalter`,
-      subtitle: 'Direktsteuerung',
-      icon: <Home className="w-[18px] h-[18px] text-[#3B8B9E]" />
-    });
-  }
+  const cards = buildMiniAppCards({
+    allProjects,
+    prefs,
+    appFeedbackLog,
+    inventoryItems,
+    weeklyPlanBlocks,
+    foremanProposals,
+    smartHomeSwitches,
+    receiptCount,
+    dossierCount
+  });
 
   return (
     <div data-testid="app-deck-view" className="space-y-4 animate-fadeIn">
@@ -588,44 +470,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        {cards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            data-testid={card.testId}
-            onClick={() => onSelectApp(card.id)}
-            className="min-h-[92px] p-3.5 rounded-2xl bg-[#1C2028] hover:bg-[#252A34] border border-white/[0.07] flex flex-col justify-between gap-2.5 text-left active:scale-95 transition shadow-md cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-2 w-full">
-              <span className="w-9 h-9 rounded-xl bg-[#14171D] border border-white/[0.07] flex items-center justify-center shrink-0">
-                {card.icon}
-              </span>
-              <span
-                className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-lg border ${
-                  card.highlightHoney
-                    ? 'bg-[#E5A93C]/12 text-[#E5A93C] border-[#E5A93C]/30'
-                    : 'bg-[#14171D] text-[#94A3B8] border-white/[0.07]'
-                }`}
-              >
-                {card.counter}
-              </span>
-            </div>
-            <div className="min-w-0 w-full">
-              <div className="text-[15px] font-semibold text-[#F1F5F9] leading-snug break-words">
-                {card.title}
-              </div>
-              <div
-                className={`text-xs truncate mt-0.5 ${
-                  card.highlightHoney ? 'text-[#E5A93C] font-semibold' : 'text-[#94A3B8]'
-                }`}
-              >
-                {card.subtitle}
-              </div>
-            </div>
-          </button>
-        ))}
-      </div>
+      <MiniAppGrid cards={cards} onSelectApp={(id) => onSelectApp(id)} />
     </div>
   );
 };

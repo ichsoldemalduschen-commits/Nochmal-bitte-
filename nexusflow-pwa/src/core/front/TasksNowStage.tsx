@@ -63,9 +63,19 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
   const isCompleting = completingTaskId === currentTask.id;
   const canBrowse = openTasks.length > 1;
 
+  const customDesc =
+    typeof currentTask.customMeta?.description === 'string'
+      ? currentTask.customMeta.description.trim()
+      : '';
+  const meaningfulReason =
+    currentTask.changeReason && currentTask.changeReason !== 'Manuell angelegt'
+      ? currentTask.changeReason.trim()
+      : '';
+  const openSubCount = sortedSubs.filter((st) => !st.completed).length;
+
   return (
     <div data-testid="tasks-now-stage" className="space-y-2.5">
-      {/* Obere A-Fokus-Karte */}
+      {/* Aufgeräumte Fokus-Karte ohne „Jetzt im Fokus“-Label */}
       <div
         key={currentTask.id}
         className="relative rounded-2xl bg-[#1C2028] border border-white/[0.07] overflow-hidden shadow-md bandit-reveal"
@@ -85,116 +95,121 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
         />
 
         <div className="p-4 pl-5 space-y-3">
-          {/* Ruhige Mono-Kopfzeile */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#94A3B8]">
-              JETZT IM FOKUS
-            </span>
+          {/* Titel & Erklärung klar im Vordergrund, rechts nur ruhiger Zähler */}
+          <div className="flex items-start justify-between gap-3">
+            <h4 className="text-[18px] sm:text-xl font-semibold text-[#F1F5F9] leading-snug break-words flex-1 min-w-0">
+              {displayTitle}
+            </h4>
             <span
               data-testid="now-stage-counter"
-              className="text-xs font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]"
+              className="text-xs font-mono font-semibold text-[#CBD5E1] px-2.5 py-0.5 rounded-lg bg-[#14171D] border border-white/[0.07] shrink-0 mt-0.5"
             >
               {safeIndex + 1} / {openTasks.length}
             </span>
           </div>
 
-          {/* Voller mehrzeiliger Aufgabentitel */}
-          <h4 className="text-[17px] sm:text-lg font-semibold text-[#F1F5F9] leading-snug break-words">
-            {displayTitle}
-          </h4>
-
-          {/* Dezente Meta-Zeile */}
-          {(displayGroup ||
-            currentTask.priority ||
-            currentTask.estimatedMinutes ||
-            currentTask.dayBlock ||
-            nextOpenSub) && (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#94A3B8]">
-                {displayGroup && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
-                    {displayGroup}
-                  </span>
-                )}
-                {currentTask.priority && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
-                    {currentTask.priority}
-                  </span>
-                )}
-                {currentTask.estimatedMinutes ? (
-                  <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07] font-mono">
-                    {Math.round(currentTask.estimatedMinutes * timeBufferMultiplier)} Min.
-                  </span>
-                ) : null}
-                {currentTask.dayBlock && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
-                    {DAY_BLOCK_LABELS[currentTask.dayBlock]}
-                  </span>
-                )}
-              </div>
-
+          {/* Zugehörige Beschreibung / Erklärung / Arbeitsschritt */}
+          {(customDesc || meaningfulReason || nextOpenSub) && (
+            <div className="space-y-1.5 text-sm text-[#CBD5E1] leading-relaxed break-words">
+              {customDesc && <p>{customDesc}</p>}
+              {!customDesc && meaningfulReason && <p>{meaningfulReason}</p>}
               {nextOpenSub && (
-                <div className="flex items-start gap-2 text-sm text-[#CBD5E1] leading-relaxed break-words">
+                <div className="flex items-start gap-2">
                   <span
                     className="w-1.5 h-1.5 rounded-full shrink-0 mt-2"
                     style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
                   />
                   <span className="min-w-0 break-words">
-                    <span className="text-[#94A3B8]">Nächster:</span>{' '}
-                    <span className="text-[#E2E8F0]">{nextOpenSub.title}</span>
+                    <span className="text-[#94A3B8]">
+                      Nächster Schritt ({openSubCount} offen):
+                    </span>{' '}
+                    <span className="text-[#F1F5F9] font-medium">{nextOpenSub.title}</span>
                   </span>
                 </div>
               )}
             </div>
           )}
 
-          {/* Griffige, kollisionsfreie Aktionszeile */}
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <button
-              type="button"
-              data-testid="now-stage-prev"
-              disabled={!canBrowse}
-              onClick={() =>
-                setFocusIndex((prev) => (prev - 1 + openTasks.length) % openTasks.length)
-              }
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
-            >
-              <ChevronLeft className="w-4 h-4 shrink-0" />
-              <span>Zurück</span>
-            </button>
+          {/* Dezente Meta-Chips */}
+          {(displayGroup ||
+            currentTask.priority ||
+            currentTask.estimatedMinutes ||
+            currentTask.dayBlock) && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#94A3B8]">
+              {displayGroup && (
+                <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
+                  {displayGroup}
+                </span>
+              )}
+              {currentTask.priority && (
+                <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
+                  {currentTask.priority}
+                </span>
+              )}
+              {currentTask.estimatedMinutes ? (
+                <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07] font-mono">
+                  {Math.round(currentTask.estimatedMinutes * timeBufferMultiplier)} Min.
+                </span>
+              ) : null}
+              {currentTask.dayBlock && (
+                <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
+                  {DAY_BLOCK_LABELS[currentTask.dayBlock]}
+                </span>
+              )}
+            </div>
+          )}
 
-            <button
-              type="button"
-              data-testid="now-stage-next"
-              disabled={!canBrowse}
-              onClick={() => setFocusIndex((prev) => (prev + 1) % openTasks.length)}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
-            >
-              <span>Weiter</span>
-              <ChevronRight className="w-4 h-4 shrink-0" />
-            </button>
-
-            {onStartSingleFocus && (
+          {/* Ausgewogene Aktionszeile darunter + klarer Salbei-Grün Erledigt-Haken */}
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06] flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
-                data-testid="now-stage-focus"
-                onClick={() => onStartSingleFocus(currentTask.id)}
-                className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] border border-[#3B8B9E]/35 flex items-center gap-1.5 cursor-pointer bandit-pressable"
+                data-testid="now-stage-prev"
+                disabled={!canBrowse}
+                onClick={() =>
+                  setFocusIndex((prev) => (prev - 1 + openTasks.length) % openTasks.length)
+                }
+                className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
               >
-                <Eye className="w-4 h-4 shrink-0" />
-                <span>1-Fokus</span>
+                <ChevronLeft className="w-4 h-4 shrink-0" />
+                <span>Zurück</span>
               </button>
-            )}
+
+              <button
+                type="button"
+                data-testid="now-stage-next"
+                disabled={!canBrowse}
+                onClick={() => setFocusIndex((prev) => (prev + 1) % openTasks.length)}
+                className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
+              >
+                <span>Weiter</span>
+                <ChevronRight className="w-4 h-4 shrink-0" />
+              </button>
+
+              {onStartSingleFocus && (
+                <button
+                  type="button"
+                  data-testid="now-stage-focus"
+                  onClick={() => onStartSingleFocus(currentTask.id)}
+                  aria-label="Im 1-Fokus-Modus öffnen"
+                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] border border-[#3B8B9E]/35 flex items-center gap-1.5 cursor-pointer bandit-pressable"
+                >
+                  <Eye className="w-4 h-4 shrink-0" />
+                  <span>1-Fokus</span>
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
               data-testid="now-stage-complete"
+              aria-label="Aufgabe als erledigt markieren"
+              title="Als erledigt markieren"
               onClick={() => onCompleteTask(currentTask)}
-              className="ml-auto min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 shadow-sm flex items-center gap-1.5 cursor-pointer bandit-pressable"
-              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+              className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-white border border-[#34D399]/50 shadow-sm flex items-center justify-center cursor-pointer bandit-pressable"
+              style={{ backgroundColor: DESIGN_TOKENS.toggleSage }}
             >
-              <Check className="w-4 h-4 shrink-0" />
-              <span>Erledigt</span>
+              <Check className="w-5 h-5 stroke-[2.5] shrink-0" />
             </button>
           </div>
         </div>

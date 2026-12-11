@@ -92,6 +92,7 @@ interface TasksViewProps {
   onUpdatePrefs: (patch: Partial<BanditUserPreferences>) => void;
   onOpenSingleFocus?: (taskId?: string) => void;
   onOpenSettings?: () => void;
+  externalAddTaskSeq?: number;
   onNotify: (msg: string) => void;
   onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
   onConfigMissing?: (msg: string) => void;
@@ -123,6 +124,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onUpdatePrefs,
   onOpenSingleFocus,
   onOpenSettings,
+  externalAddTaskSeq = 0,
   onNotify,
   onRegisterUndo,
   onConfigMissing: _onConfigMissing
@@ -154,6 +156,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [subTaskDrafts, setSubTaskDrafts] = useState<Record<string, string>>({});
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (externalAddTaskSeq > 0) {
+      setIsAddingTask(true);
+    }
+  }, [externalAddTaskSeq]);
 
   useEffect(() => {
     if (!isMenuOpen) return;

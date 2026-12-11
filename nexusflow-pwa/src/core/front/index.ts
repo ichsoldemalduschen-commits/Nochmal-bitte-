@@ -1,5 +1,7 @@
 export { NavigationDrawer } from './NavigationDrawer';
 export { FrontHeader, type ThemeColors } from './FrontHeader';
+export { HomeScreenView, type HomeScreenViewProps } from './HomeScreenView';
+export { MiniAppGrid, buildMiniAppCards, useMiniAppCounts } from './MiniAppGrid';
 export { AppDeckView, type AppDeckMiniAppId } from './AppDeckView';
 export { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
 export { TasksView } from './TasksView';

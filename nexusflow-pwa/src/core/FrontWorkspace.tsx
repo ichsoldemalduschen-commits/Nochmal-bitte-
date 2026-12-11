@@ -2,7 +2,8 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crosshair,
   RotateCcw,
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react';
 import {
   AppFeedbackEntry,
@@ -42,9 +43,11 @@ import type { ZentraleSectionId } from './BackofficeWorkspace';
 import type { CartReconcileMatch } from '../services/receiptForeman';
 import type { SavedScannedReceipt } from '../services/storage';
 import { analyzeProjectConsistency } from '../services/silentThinker';
+import { rollHurdleTask } from '../services/adhsDriveEngine';
 import {
   NavigationDrawer,
   FrontHeader,
+  HomeScreenView,
   TasksView,
   CartView,
   KnowledgeView,
@@ -181,12 +184,19 @@ interface FrontWorkspaceProps {
   haWebhookUrl?: string;
   onTriggerSmartHomeSwitch?: (switchId: string, triggeredAt: string) => void;
   forceSingleViewSeq?: number;
+  isHomeScreen?: boolean;
+  onChangeIsHomeScreen?: (home: boolean) => void;
+  coldStartPulseActive?: boolean;
   appDeckState?: 'closed' | 'home' | AppDeckMiniAppId;
+  appDeckOrigin?: 'home' | 'deck';
   onChangeAppDeckState?: (next: 'closed' | 'home' | AppDeckMiniAppId) => void;
+  onOpenMiniAppFromHome?: (appId: AppDeckMiniAppId) => void;
   drawerOpen?: boolean;
   onChangeDrawerOpen?: (open: boolean) => void;
   projectSettingsOpen?: boolean;
   onChangeProjectSettingsOpen?: (open: boolean) => void;
+  foremanSheetOpen?: boolean;
+  onChangeForemanSheetOpen?: (open: boolean) => void;
   onAudioGuideOpenChange?: (isOpen: boolean, closeFn: () => void) => void;
   appFeedbackLog?: AppFeedbackEntry[];
   onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
@@ -273,16 +283,23 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   haWebhookUrl = '',
   onTriggerSmartHomeSwitch,
   forceSingleViewSeq = 0,
+  isHomeScreen = false,
+  onChangeIsHomeScreen,
+  coldStartPulseActive = false,
   ambientLightMode = 'shimmer',
   onSaveDossierToProject,
   onReconcileReceiptWithCart,
   onReconcileCartItems,
   appDeckState: appDeckStateProp,
+  appDeckOrigin = 'deck',
   onChangeAppDeckState,
+  onOpenMiniAppFromHome,
   drawerOpen: drawerOpenProp,
   onChangeDrawerOpen,
   projectSettingsOpen: projectSettingsOpenProp,
   onChangeProjectSettingsOpen,
+  foremanSheetOpen: foremanSheetOpenProp,
+  onChangeForemanSheetOpen,
   onAudioGuideOpenChange,
   appFeedbackLog = [],
   onUpdateAppFeedbackLog,
@@ -323,6 +340,13 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     if (onChangeProjectSettingsOpen) onChangeProjectSettingsOpen(next);
     else setLocalProjectSettingsOpen(next);
   };
+  const [localForemanSheetOpen, setLocalForemanSheetOpen] = useState(false);
+  const foremanSheetOpen = foremanSheetOpenProp ?? localForemanSheetOpen;
+  const setForemanSheetOpen = (next: boolean) => {
+    if (onChangeForemanSheetOpen) onChangeForemanSheetOpen(next);
+    else setLocalForemanSheetOpen(next);
+  };
+  const [externalAddTaskSeq, setExternalAddTaskSeq] = useState(0);
   const [activeAudioGuideExp, setActiveAudioGuideExp] = useState<any | null>(null);
   const prevAudioGuideOpenRef = useRef(false);
 
@@ -483,6 +507,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
 
   const selectProjectAndSection = (proj: Project, tab: ProjectTabId | 'ALL') => {
     setAppDeckState('closed');
+    onChangeIsHomeScreen?.(false);
     if (proj.domain !== activeDomain) onSwitchDomain(proj.domain);
     onSelectProject(proj.id);
     if (tab === 'ALL') {
@@ -497,6 +522,16 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       onChangeTab(tab);
     }
     setDrawerOpen(false);
+  };
+
+  const handleRollDriveDice = () => {
+    if (!activeProject || !onOpenSingleFocus) return;
+    const rolled = rollHurdleTask(activeProject.tasks, null);
+    if (rolled) {
+      onOpenSingleFocus(rolled.id);
+    } else {
+      onNotify('Keine offenen Aufgaben für den Antriebs-Würfel.');
+    }
   };
 
   const showTasksSection =
@@ -593,11 +628,18 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     dismissedThinkerIds
   ]);
 
-  const showForemanInbox =
-    appDeckState === 'closed' &&
-    (showTasksSection || showCartSection || showKnowledgeSection) &&
+  const canOpenForemanOverlay =
     visibleForemanProposals.length > 0 &&
     Boolean(onAcceptForemanProposal && onSnoozeForemanProposal && onDismissForemanProposal);
+
+  useEffect(() => {
+    if (foremanSheetOpen && visibleForemanProposals.length === 0) {
+      setForemanSheetOpen(false);
+    }
+  }, [foremanSheetOpen, visibleForemanProposals.length]);
+
+  const ambientStageColor =
+    isHomeScreen && appDeckState === 'closed' ? '#0F4C5C' : themeColors.primary;
 
   return (
     <div
@@ -618,7 +660,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       {ambientLightMode === 'static' && (
         <div
           className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[650px] h-[450px] blur-[120px] opacity-10 transition-all duration-700 z-0 rounded-full"
-          style={{ backgroundColor: themeColors.primary }}
+          style={{ backgroundColor: ambientStageColor }}
           aria-hidden="true"
         />
       )}
@@ -631,17 +673,17 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           {/* Blob 1: Oben links */}
           <div
             className="absolute -top-[10%] -left-[10%] w-[480px] h-[480px] rounded-full blur-[130px] ambient-shimmer-blob-1"
-            style={{ backgroundColor: themeColors.primary }}
+            style={{ backgroundColor: ambientStageColor }}
           />
           {/* Blob 2: Rechts mittig */}
           <div
             className="absolute top-[28%] -right-[15%] w-[520px] h-[520px] rounded-full blur-[140px] ambient-shimmer-blob-2"
-            style={{ backgroundColor: themeColors.primary }}
+            style={{ backgroundColor: ambientStageColor }}
           />
           {/* Blob 3: Unten links */}
           <div
             className="absolute bottom-[10%] -left-[5%] w-[440px] h-[440px] rounded-full blur-[130px] ambient-shimmer-blob-3"
-            style={{ backgroundColor: themeColors.primary }}
+            style={{ backgroundColor: ambientStageColor }}
           />
         </div>
       )}
@@ -716,8 +758,10 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         </div>
       )}
 
-      {/* ADHS-FUNKTION: "WO WAR ICH GERADE?"-ANKER (Ruhige Fläche) */}
-      {prefs.adhdMasterEnabled &&
+      {/* ADHS-FUNKTION: "WO WAR ICH GERADE?"-ANKER (Ruhige Fläche auf Projektbühne) */}
+      {!isHomeScreen &&
+        appDeckState === 'closed' &&
+        prefs.adhdMasterEnabled &&
         prefs.adhdFocusAnchor &&
         prefs.activeFocusTaskTitle && (
           <div
@@ -771,6 +815,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         workProjects={workProjects}
         privateProjects={privateProjects}
         activeProject={activeProject}
+        isHomeScreen={isHomeScreen}
         viewAllSections={viewAllSections}
         activeTab={activeTab}
         isAppDeckOpen={appDeckState !== 'closed'}
@@ -778,6 +823,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         companionMode={prefs.companionMode || 'workshop'}
         quietUntilIso={prefs.quietUntilIso || ''}
         weeklyPlanBlocks={weeklyPlanBlocks}
+        driveDiceEnabled={prefs.driveDiceEnabled !== false}
         onChangeCompanionMode={(mode) => {
           if (onChangeCompanionMode) onChangeCompanionMode(mode);
           else updatePrefs({ companionMode: mode });
@@ -785,6 +831,11 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         onSetQuietUntilIso={(iso) => {
           if (onSetQuietUntilIso) onSetQuietUntilIso(iso);
           else updatePrefs({ quietUntilIso: iso });
+        }}
+        onRollDriveDice={handleRollDriveDice}
+        onOpenHomeScreen={() => {
+          setAppDeckState('closed');
+          onChangeIsHomeScreen?.(true);
         }}
         onSelectProjectAndSection={selectProjectAndSection}
         onOpenAppDeck={() => setAppDeckState('home')}
@@ -794,11 +845,14 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         isTabEnabled={isTabEnabled}
       />
 
-      {/* PROJEKTÜBERGREIFENDES APP-DECK ODER PROJEKTANSICHT */}
+      {/* PROJEKTÜBERGREIFENDES APP-DECK, ZENTRALER HOMESCREEN ODER PROJEKTANSICHT */}
       {appDeckState !== 'closed' && activeProject ? (
         <AppDeckView
           activeAppId={appDeckState === 'home' ? null : appDeckState}
-          onSelectApp={(miniId) => setAppDeckState(miniId || 'home')}
+          backButtonLabel={appDeckOrigin === 'home' ? 'Home' : 'App-Deck'}
+          onSelectApp={(miniId) =>
+            setAppDeckState(miniId || (appDeckOrigin === 'home' ? 'closed' : 'home'))
+          }
           onOpenDrawer={() => setDrawerOpen(true)}
           activeProject={activeProject}
           allProjects={projectsSource}
@@ -857,9 +911,38 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
           onNotify={onNotify}
         />
+      ) : isHomeScreen ? (
+        <HomeScreenView
+          workProjects={workProjects}
+          privateProjects={privateProjects}
+          allProjects={projectsSource}
+          prefs={prefs}
+          coldStartPulseActive={coldStartPulseActive}
+          appFeedbackLog={appFeedbackLog}
+          inventoryItems={inventoryItems}
+          weeklyPlanBlocks={weeklyPlanBlocks}
+          foremanProposals={allVisibleForemanProposals}
+          smartHomeSwitches={smartHomeSwitches}
+          onSelectProject={(proj) => {
+            selectProjectAndSection(
+              proj,
+              proj.overviewEnabled !== false ? 'ALL' : getFirstActiveTab(proj)
+            );
+          }}
+          onOpenMiniApp={(miniAppId) => {
+            if (onOpenMiniAppFromHome) {
+              onOpenMiniAppFromHome(miniAppId);
+            } else {
+              setAppDeckState(miniAppId);
+            }
+          }}
+          onOpenZentrale={() => onOpenAddonsBackoffice()}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onOpenNewProjectModal={onOpenNewProjectModal}
+        />
       ) : (
         <>
-          {/* RUHIGE PROJEKT-KOPFZEILE */}
+          {/* SCHLANKER PROJEKT-HEADER */}
           {activeProject && (
             <FrontHeader
               activeProject={activeProject}
@@ -867,6 +950,10 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               viewAllSections={viewAllSections}
               showSearch={showSearch}
               searchQuery={searchQuery}
+              foremanCount={visibleForemanProposals.length}
+              showForemanButton={canOpenForemanOverlay}
+              driveDiceEnabled={prefs.driveDiceEnabled !== false}
+              hasCompletedTasks={activeProject.tasks.some((t) => t.completed)}
               onToggleViewAll={() => setViewAllSections((v) => !v)}
               onToggleSearch={() => {
                 setShowSearch((s) => !s);
@@ -874,9 +961,26 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               }}
               onSetSearchQuery={setSearchQuery}
               onOpenDrawer={() => setDrawerOpen(true)}
+              onOpenForeman={() => setForemanSheetOpen(true)}
               onOpenProjectSettings={
                 onUpdateProject ? () => setProjectSettingsOpen(true) : undefined
               }
+              onRollDriveDice={handleRollDriveDice}
+              onResetChecklist={() => {
+                if (!activeProject) return;
+                if (onResetChecklist) onResetChecklist(activeProject.id);
+                else if (onResetChecklistForDeployment) {
+                  onResetChecklistForDeployment(activeProject.id);
+                }
+              }}
+              onRequestAddTask={() => {
+                if (!activeProject) return;
+                if (!showTasksSection) {
+                  setViewAllSections(false);
+                  onChangeTab('tasks');
+                }
+                setExternalAddTaskSeq((seq) => seq + 1);
+              }}
               onUploadProjectLogo={onUploadProjectLogo}
             />
           )}
@@ -884,15 +988,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           {/* HAUPTARBEITSFELD */}
           {activeProject && (
             <div className="space-y-4">
-              {showForemanInbox && (
-                <ForemanInboxCard
-                  proposals={visibleForemanProposals}
-                  onAcceptProposal={onAcceptForemanProposal!}
-                  onSnoozeProposal={onSnoozeForemanProposal!}
-                  onDismissProposal={onDismissForemanProposal!}
-                />
-              )}
-
               {/* SEKTION 1: TASKS */}
               {showTasksSection && (
                 <TasksView
@@ -925,6 +1020,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   onUpdatePrefs={updatePrefs}
                   onOpenSingleFocus={onOpenSingleFocus}
                   onOpenSettings={() => onOpenAddonsBackoffice('focus')}
+                  externalAddTaskSeq={externalAddTaskSeq}
                   onNotify={onNotify}
                   onRegisterUndo={handleRegisterUndo}
                   onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
@@ -1059,7 +1155,58 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         </>
       )}
 
-      {/* PROJEKT-EINSTELLUNGS-SHEET (Kopf-Zahnrad) */}
+      {/* VORARBEITER-OVERLAY / SHEET (aus kompaktem Header-Button geöffnet) */}
+      {foremanSheetOpen && canOpenForemanOverlay && (
+        <div
+          role="dialog"
+          aria-label="Vorarbeiter-Posteingang"
+          data-testid="foreman-overlay-sheet"
+          className="fixed inset-0 z-[46] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs"
+        >
+          <div
+            className="absolute inset-0 cursor-pointer"
+            onClick={() => setForemanSheetOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative w-full max-w-[440px] max-h-[82vh] rounded-2xl bg-[#1C2028] border border-[#2DD4BF]/35 shadow-2xl flex flex-col overflow-hidden animate-fadeIn">
+            <div className="p-3.5 border-b border-white/[0.07] bg-[#14171D]/85 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[#14B8A6]/15 border border-[#2DD4BF]/40 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4 text-[#2DD4BF]" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[#F1F5F9] truncate">
+                    Vorarbeiter-Vorschläge
+                  </div>
+                  <div className="text-xs text-[#94A3B8] truncate">
+                    {activeProject?.name}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="foreman-overlay-close-btn"
+                aria-label="Vorarbeiter schließen"
+                onClick={() => setForemanSheetOpen(false)}
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2E3440] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3.5">
+              <ForemanInboxCard
+                proposals={visibleForemanProposals}
+                defaultExpanded={true}
+                onAcceptProposal={onAcceptForemanProposal!}
+                onSnoozeProposal={onSnoozeForemanProposal!}
+                onDismissProposal={onDismissForemanProposal!}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PROJEKT-EINSTELLUNGS-SHEET (Kopf-Zahnrad im ⋮-Menü) */}
       {projectSettingsOpen && Boolean(activeProject) && (
         <Suspense fallback={null}>
           <ProjectSettingsSheet

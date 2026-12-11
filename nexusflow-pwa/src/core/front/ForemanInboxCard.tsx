@@ -6,23 +6,25 @@ import { triggerHapticFeedback } from '../../services/storage';
 
 export interface ForemanInboxCardProps {
   proposals: ForemanProposal[];
+  defaultExpanded?: boolean;
   onAcceptProposal: (proposal: ForemanProposal) => void;
   onSnoozeProposal: (proposal: ForemanProposal) => void;
   onDismissProposal: (proposal: ForemanProposal) => void;
 }
 
 /**
- * Ruhiger Vorarbeiter-Posteingang mit standardmäßig zugeklappter Kopfzeile
- * und Ja / Später / Nein-Freigabekarten in Honig-Gold (#E5A93C).
+ * Ruhiger Vorarbeiter-Posteingang mit zugeklappter oder offener Kopfzeile
+ * und Ja / Später / Nein-Freigabekarten in exklusivem Begleiter-Petrol & Honig-Gold.
  * Rendert null, wenn keine offenen Vorschläge vorliegen (100 % leere Bühne).
  */
 export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
   proposals,
+  defaultExpanded = false,
   onAcceptProposal,
   onSnoozeProposal,
   onDismissProposal
 }) => {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   if (!proposals || proposals.length === 0) {
     return null;
@@ -127,7 +129,7 @@ export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
                   )}
 
                   {proposal.detail && (
-                    <div className="p-2.5 rounded-xl bg-[#111317] border border-white/5 text-xs text-[#F1F5F9] leading-relaxed whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+                    <div className="p-2.5 rounded-xl bg-[#14171D] border border-white/[0.06] text-xs text-[#F1F5F9] leading-relaxed whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
                       {proposal.detail}
                     </div>
                   )}
@@ -170,7 +172,7 @@ export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
                       triggerHapticFeedback(10);
                       onSnoozeProposal(proposal);
                     }}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                   >
                     <Clock className="w-4 h-4 shrink-0 text-[#94A3B8]" />
                     <span>Später</span>
@@ -183,7 +185,7 @@ export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
                       triggerHapticFeedback(10);
                       onDismissProposal(proposal);
                     }}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                   >
                     <X className="w-4 h-4 shrink-0" />
                     <span>Nein</span>
