@@ -239,6 +239,7 @@ interface StructuredAiActionPlan {
   weeklyAutoQuiet?: boolean;
   weeklyNotes?: string;
   weeklyQuery?: string;
+  blockId?: string;
   title?: string;
   dateIso?: string;
   startTime?: string;
@@ -286,24 +287,33 @@ export async function fetchAvailableGeminiModels(
     if (!res.ok) return [];
     const data = await res.json();
     const models: string[] = (data.models || [])
-      .filter(
-        (m: any) =>
-          Array.isArray(m.supportedGenerationMethods) &&
+      .filter((m: any) => {
+        const lowerName = typeof m?.name === 'string' ? m.name.toLowerCase() : '';
+        return (
+          Array.isArray(m?.supportedGenerationMethods) &&
           m.supportedGenerationMethods.includes('generateContent') &&
-          typeof m.name === 'string' &&
-          m.name.includes('gemini') &&
-          !m.name.includes('embedding') &&
-          !m.name.includes('vision-only')
-      )
-      .map((m: any) => String(m.name).replace(/^models\//, ''));
+          lowerName.includes('gemini') &&
+          !lowerName.includes('embedding') &&
+          !lowerName.includes('vision-only')
+        );
+      })
+      .map((m: any) => String(m.name).replace(/^models\//i, ''));
+
+    const modelTierRank = (name: string): number => {
+      const lower = name.toLowerCase();
+      if (lower.includes('argon') || lower.includes('ultra') || lower.includes('pro')) return 3;
+      if (lower.includes('neon') || lower.includes('plus')) return 2;
+      if (lower.includes('hydrogen') || (lower.includes('flash') && !lower.includes('lite'))) {
+        return 1;
+      }
+      return 0;
+    };
 
     return models.sort((a, b) => {
-      const verA = parseFloat(a.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] || '0');
-      const verB = parseFloat(b.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] || '0');
+      const verA = parseFloat(a.match(/gemini-(\d+(?:\.\d+)?)/i)?.[1] || '0');
+      const verB = parseFloat(b.match(/gemini-(\d+(?:\.\d+)?)/i)?.[1] || '0');
       if (verB !== verA) return verB - verA;
-      const isProA = a.includes('pro') ? 1 : 0;
-      const isProB = b.includes('pro') ? 1 : 0;
-      return isProB - isProA;
+      return modelTierRank(b) - modelTierRank(a);
     });
   } catch {
     return [];
@@ -407,8 +417,14 @@ async function buildModelCandidateList(
 
   if (thinkingDepth === 'blitz') {
     const list = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
-    if (isCustomDirectModel && mode.includes('flash')) {
-      return Array.from(new Set(['gemini-2.5-flash', mode, 'gemini-2.5-flash-lite']));
+    if (
+      isCustomDirectModel &&
+      (mode.includes('flash') ||
+        mode.includes('hydrogen') ||
+        mode.includes('neon') ||
+        !mode.includes('pro'))
+    ) {
+      return Array.from(new Set([mode, ...list]));
     }
     return list;
   }
@@ -416,7 +432,7 @@ async function buildModelCandidateList(
   if (thinkingDepth === 'standard') {
     const list = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
     if (isCustomDirectModel) {
-      return Array.from(new Set(['gemini-2.5-flash', mode, 'gemini-2.5-flash-lite']));
+      return Array.from(new Set([mode, ...list]));
     }
     return list;
   }
@@ -424,7 +440,7 @@ async function buildModelCandidateList(
   if (thinkingDepth === 'deep') {
     const list = ['gemini-2.5-pro', 'gemini-2.5-flash'];
     if (isCustomDirectModel) {
-      return Array.from(new Set(['gemini-2.5-pro', mode, 'gemini-2.5-flash']));
+      return Array.from(new Set([mode, ...list]));
     }
     return list;
   }
@@ -827,7 +843,12 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           },
           weeklyQuery: {
             type: 'STRING',
-            description: 'Suchbegriff bei DELETE_WEEKLY_BLOCK.'
+            description: 'Suchbegriff (Titel/Zeitfenster) bei DELETE_WEEKLY_BLOCK.'
+          },
+          blockId: {
+            type: 'STRING',
+            description:
+              'Exakte Block-ID aus [id: ...] im WOCHENPLAN (z. B. wb_123) bei DELETE_WEEKLY_BLOCK.'
           },
           title: {
             type: 'STRING',
@@ -896,6 +917,28 @@ function buildWorkspaceContextSummary(
           .join('\n')}`
       : '';
 
+  const formatWeeklyContextWithIds = (): string => {
+    if (!Array.isArray(weeklyPlanBlocks) || weeklyPlanBlocks.length === 0) return '';
+    const orderMap = new Map(WEEKDAY_ORDER.map((d, idx) => [d, idx]));
+    return [...weeklyPlanBlocks]
+      .sort((a, b) => {
+        const wdDiff = (orderMap.get(a.weekday) ?? 9) - (orderMap.get(b.weekday) ?? 9);
+        if (wdDiff !== 0) return wdDiff;
+        return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+      })
+      .map((b) => {
+        const proj = b.projectId ? activeProjects.find((p) => p.id === b.projectId) : undefined;
+        const projNote = proj ? ` [Projekt: ${proj.name}]` : '';
+        const modeNote = b.targetMode ? ` [Modus: ${b.targetMode}]` : '';
+        const quietNote = b.autoQuiet ? ' [Auto-Ruhe]' : '';
+        const pausedNote = b.enabled === false ? ' [pausiert]' : '';
+        return `- [id: ${b.id}] ${getWeekdayLabel(b.weekday)} ${b.startTime}-${b.endTime} – ${b.title}${projNote}${modeNote}${quietNote}${pausedNote}`;
+      })
+      .join('\n');
+  };
+  const weeklyContextText = formatWeeklyContextWithIds();
+  const weeklySummaryBlock = weeklyContextText ? `\n\nWOCHENPLAN:\n${weeklyContextText}` : '';
+
   if (thinkingDepth === 'blitz') {
     const clipBlitzTitle = (rawTitle: string): string => {
       const compact = String(rawTitle || '').trim().replace(/\s+/g, ' ');
@@ -925,7 +968,7 @@ function buildWorkspaceContextSummary(
         return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}"`;
       })
       .join('\n');
-    return `${base}${inventorySummaryLine}`;
+    return `${base}${inventorySummaryLine}${weeklySummaryBlock}`;
   }
 
   const maxActiveTasks = thinkingDepth === 'deep' ? 15 : 8;
@@ -1000,9 +1043,7 @@ function buildWorkspaceContextSummary(
     })
     .join('\n\n');
 
-  // blitz returns early above; standard | deep include compact weekly plan & Google Calendar summary
-  const weeklySummaryText = formatWeeklyPlanCompactSummary(weeklyPlanBlocks, activeProjects);
-  const weeklySummaryBlock = weeklySummaryText ? `\n\nWOCHENPLAN:\n${weeklySummaryText}` : '';
+  // blitz returns early above; standard | deep include weekly plan (with block IDs) & Google Calendar summary
   const gcalSummaryText =
     googleCalendarSyncEnabled && googleCalendarEvents.length > 0
       ? formatGoogleEventsCompactSummary(googleCalendarEvents)
@@ -1606,7 +1647,11 @@ export function buildLocalFallbackPlan(
   }
 
   // Offline-Sprachparser für den Wochenplan (Mo–So, z. B. "Leg Donnerstag 14 bis 18 Uhr ... fest" / "Montag bis Freitag ab 19:30 Uhr Feierabend mit Ruhezeit")
-  if (WEEKLY_PLAN_TRIGGER_REGEX.test(trimmed)) {
+  const isMetaTalkAboutBugsOrDeleteWord =
+    /\b(?:bug|fehler|problem|app[- ]?werkstatt|wort\s+[„"]?löschen|überschreibt|verschluckt|funktioniert\s+nicht|kaputt)\b/i.test(
+      trimmed
+    );
+  if (WEEKLY_PLAN_TRIGGER_REGEX.test(trimmed) && !isMetaTalkAboutBugsOrDeleteWord) {
     const resolvedBaseProjId =
       (activeProjects.some((p) => p.id === defaultProjectId) ? defaultProjectId : undefined) ||
       activeProjects[0]?.id ||
@@ -2055,7 +2100,7 @@ REGELN:
   • "DELETE_COMPANION_RULE": Löscht eine gemerkte Regel über "targetItemId" oder "ruleQuery".
 - WOCHENPLAN ("UPSERT_WEEKLY_BLOCK" / "DELETE_WEEKLY_BLOCK"):
   • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTargetMode": "workshop" | "drive" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
-  • "DELETE_WEEKLY_BLOCK": Entfernt einen Block über "targetItemId", "weeklyWeekday" und/oder "weeklyQuery".
+  • "DELETE_WEEKLY_BLOCK": DARF AUSSCHLIESSLICH ausgelöst werden, wenn der Nutzer explizit einen konkreten Wochenplan-Termin/Block löschen möchte – NIEMALS bei allgemeinem Reden über das Wort „Löschen“, Bugs oder die App-Werkstatt! Setze primär "blockId" (exakte ID aus [id: ...] im WOCHENPLAN, z. B. "wb_123", hilfsweise auch "targetItemId") sowie zusätzlich "weeklyWeekday" und/oder "weeklyQuery" (Titel/Zeitfenster).
 - GOOGLE KALENDER ("CREATE_GOOGLE_CALENDAR_EVENT"):
   • Wenn der Nutzer ausdrücklich einen konkreten Termin in seinen Google Kalender eintragen möchte (z. B. "Trag Freitag 10 bis 11:30 Uhr TÜV-Termin in meinen Google Kalender ein"), nutze "actionType": "CREATE_GOOGLE_CALENDAR_EVENT" mit "title", "dateIso" (YYYY-MM-DD aus HEUTIGES DATUM abgeleitet), "startTime" ("HH:mm"), "endTime" ("HH:mm", bei fehlender Endzeit +60 Min) und optional "description".
   • Wenn im DATENBESTAND "GOOGLE KALENDER (NÄCHSTE 7 TAGE)" steht, prüfe bei Termin- oder Verfügbarkeitsfragen direkt freie Zeitfenster und echte Termine daraus.
@@ -2269,6 +2314,7 @@ REGELN:
               targetProjectId:
                 candidateId && candidateExists ? candidateId : safeDefaultProjectId,
               ...(act.targetItemId ? { targetItemId: String(act.targetItemId).trim() } : {}),
+              ...(act.blockId ? { blockId: String(act.blockId).trim() } : {}),
               ...(destExists ? { destinationProjectId: destId } : {}),
               shortCheckableTitle: enforceMaxSixWords(act.shortCheckableTitle, 'Neuer Punkt'),
               detailedExplanation: act.detailedExplanation || rawText,

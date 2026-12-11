@@ -32,7 +32,12 @@ import {
   WeekdayId,
   WeeklyPlanBlock
 } from './types';
-import { BRAND_CONFIG, NEUTRAL_BRAND_META, getActiveBrandMeta } from './config/brandConfig';
+import {
+  BRAND_CONFIG,
+  NEUTRAL_BRAND_META,
+  getActiveBrandMeta,
+  resolveProjectThemeColors
+} from './config/brandConfig';
 import { DESIGN_TOKENS } from './config/designTokens';
 import { UNDO_TOAST_MS } from './config/runtimeConfig';
 import { INITIAL_APP_SNAPSHOT } from './data/pizzaBanditTsaSeed';
@@ -142,6 +147,7 @@ import {
   toLocalDateTimeInputValue
 } from './services/cloudSyncAndPush';
 import { useReminderEngine } from './hooks/useReminderEngine';
+import { AndroidBackLayer, useAndroidBackHandler } from './hooks/useAndroidBackHandler';
 import { rollHurdleTask } from './services/adhsDriveEngine';
 import {
   inspectAndQueueCriticalTopic
@@ -402,6 +408,10 @@ export default function App() {
   const [companionStage, setCompanionStage] = useState<1 | 2>(1);
   const [floatingCartOpen, setFloatingCartOpen] = useState(false);
   const [appDeckState, setAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
+  const [audioGuideOpen, setAudioGuideOpen] = useState(false);
+  const audioGuideCloseRef = useRef<(() => void) | null>(null);
   const [quickFanOpen, setQuickFanOpen] = useState(false);
   const [deepResearchModalOpen, setDeepResearchModalOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -1010,7 +1020,7 @@ export default function App() {
           if (url.searchParams.has('starter')) {
             url.searchParams.delete('starter');
             const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
-            window.history.replaceState({}, '', cleanUrl);
+            window.history.replaceState(window.history.state, '', cleanUrl);
           }
         } catch {
           // ignore invalid URL state
@@ -1295,7 +1305,7 @@ export default function App() {
       params.delete('share_text');
       params.delete('share_url');
       const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
-      window.history.replaceState({}, '', cleanUrl);
+      window.history.replaceState(window.history.state, '', cleanUrl);
     } catch {
       // ignore invalid URL state
     }
@@ -1341,11 +1351,101 @@ export default function App() {
       const url = new URL(window.location.href);
       if (enable) url.searchParams.set('mode', 'cover');
       else url.searchParams.delete('mode');
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(window.history.state, '', url.toString());
     } catch {
       // ignore
     }
   };
+
+  const androidBackLayers = useMemo<AndroidBackLayer[]>(() => {
+    if (flip7CoverMode) return [];
+    const layers: AndroidBackLayer[] = [];
+    if (appDeckState !== 'closed') {
+      layers.push({ id: 'appdeck-home', onClose: () => setAppDeckState('closed') });
+      if (appDeckState !== 'home') {
+        layers.push({ id: 'appdeck-sub', onClose: () => setAppDeckState('home') });
+      }
+    }
+    if (isBackoffice) {
+      layers.push({
+        id: 'zentrale',
+        onClose: () => {
+          setIsBackoffice(false);
+          setZentraleSection(null);
+        }
+      });
+    }
+    if (projectSettingsOpen) {
+      layers.push({ id: 'project-settings', onClose: () => setProjectSettingsOpen(false) });
+    }
+    if (drawerOpen) {
+      layers.push({ id: 'drawer', onClose: () => setDrawerOpen(false) });
+    }
+    if (quickFanOpen) {
+      layers.push({ id: 'quick-fan', onClose: () => setQuickFanOpen(false) });
+    }
+    if (floatingCartOpen) {
+      layers.push({ id: 'floating-cart', onClose: () => setFloatingCartOpen(false) });
+    }
+    if (voiceModalOpen) {
+      layers.push({
+        id: 'voice',
+        onClose: () => {
+          setVoiceModalOpen(false);
+          setVoicePrefillText('');
+        }
+      });
+    }
+    if (singleFocusOpen) {
+      layers.push({ id: 'single-focus', onClose: () => setSingleFocusOpen(false) });
+    }
+    if (audioGuideOpen) {
+      layers.push({
+        id: 'audio-guide',
+        onClose: () => {
+          audioGuideCloseRef.current?.();
+        }
+      });
+    }
+    if (deepResearchModalOpen) {
+      layers.push({ id: 'deep-research', onClose: () => setDeepResearchModalOpen(false) });
+    }
+    if (realityModalOpen) {
+      layers.push({ id: 'reality-check', onClose: () => setRealityModalOpen(false) });
+    }
+    if (selfCheckModalOpen) {
+      layers.push({ id: 'self-check', onClose: () => setSelfCheckModalOpen(false) });
+    }
+    if (onboardingOpen) {
+      layers.push({ id: 'onboarding', onClose: handleOnboardingSkip });
+    }
+    if (newProjectModalOpen) {
+      layers.push({ id: 'new-project', onClose: () => setNewProjectModalOpen(false) });
+    }
+    if (previewAttachment) {
+      layers.push({ id: 'preview-attachment', onClose: () => setPreviewAttachment(null) });
+    }
+    return layers;
+  }, [
+    flip7CoverMode,
+    appDeckState,
+    isBackoffice,
+    projectSettingsOpen,
+    drawerOpen,
+    quickFanOpen,
+    floatingCartOpen,
+    voiceModalOpen,
+    singleFocusOpen,
+    audioGuideOpen,
+    deepResearchModalOpen,
+    realityModalOpen,
+    selfCheckModalOpen,
+    onboardingOpen,
+    newProjectModalOpen,
+    previewAttachment
+  ]);
+
+  useAndroidBackHandler(androidBackLayers, hydrated && !flip7CoverMode);
 
   const isPrivateDomain = (d?: DomainType) => d === 'private';
 
@@ -1362,28 +1462,10 @@ export default function App() {
     [domainProjects, selectedProjectId, state.projects]
   );
 
-  const activeVisualTheme = useMemo(() => {
-    if (isPrivateDomain(activeDomain)) {
-      return {
-        primary: BRAND_CONFIG.domainColors.private.primary,
-        highlight: '#818CF8',
-        glow: 'rgba(79, 70, 229, 0.35)'
-      };
-    }
-    const brandProj = activeProject ? (BRAND_CONFIG.projects as Record<string, any>)[activeProject.id] : null;
-    if (brandProj?.accentColor) {
-      return {
-        primary: brandProj.accentColor,
-        highlight: brandProj.accentColor === '#D97706' ? '#F59E0B' : '#14B8A6',
-        glow: brandProj.accentColor === '#D97706' ? 'rgba(217, 119, 6, 0.35)' : 'rgba(10, 147, 150, 0.4)'
-      };
-    }
-    return {
-      primary: BRAND_CONFIG.domainColors.business.primary,
-      highlight: '#14B8A6',
-      glow: 'rgba(10, 147, 150, 0.4)'
-    };
-  }, [activeDomain, activeProject]);
+  const activeVisualTheme = useMemo(
+    () => resolveProjectThemeColors(activeProject, activeDomain),
+    [activeDomain, activeProject]
+  );
 
   const topThreeOpenTasks = useMemo(() => {
     const list: Array<{ projectId: string; projectName: string; task: any }> = [];
@@ -1409,12 +1491,17 @@ export default function App() {
   const handleToggleTabForProject = (projId: string, tab: 'tasks' | 'cart' | 'knowledge' | 'extras') => {
     updateProject(projId, (p) => {
       const current = p.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
+      const coreTabs: Array<'tasks' | 'knowledge' | 'extras'> = ['tasks', 'knowledge', 'extras'];
       const next = current.includes(tab)
         ? current.filter((t) => t !== tab)
         : [...current, tab];
+      const hasCoreRemaining = coreTabs.some((t) => next.includes(t));
+      if (!hasCoreRemaining) {
+        return { ...p, enabledTabs: current };
+      }
       return {
         ...p,
-        enabledTabs: next.length > 0 ? next : [tab]
+        enabledTabs: next
       };
     });
     notify('Modul-Einstellung aktualisiert.');
@@ -2916,13 +3003,24 @@ export default function App() {
             ? parseWeekdayToken(String(act.weeklyWeekday)) || undefined
             : undefined;
           const delRes = deleteWeeklyBlock(prevBlocksSnapshot, {
+            blockId: act.blockId,
             id: act.targetItemId,
             weekday: weekdayFilter,
+            startTime: act.weeklyStartTime || act.startTime,
+            endTime: act.weeklyEndTime || act.endTime,
             query: act.weeklyQuery || act.weeklyTitle || act.shortCheckableTitle || ''
           });
           if (!delRes.removed) {
-            overrideReplyText = 'Keinen passenden Wochenblock zum Löschen gefunden.';
-            overrideSpokenText = overrideReplyText;
+            const hasSpoken = Boolean(String(plan.spokenFeedback || '').trim());
+            const hasDirectAnswer = Boolean(String(plan.directAnswer || '').trim());
+            if (!hasDirectAnswer && !overrideReplyText) {
+              overrideReplyText = hasSpoken
+                ? String(plan.spokenFeedback).trim()
+                : 'Keinen passenden Wochenblock zum Löschen gefunden.';
+            }
+            if (!hasSpoken && !overrideSpokenText) {
+              overrideSpokenText = 'Keinen passenden Wochenblock zum Löschen gefunden.';
+            }
             return;
           }
           handleUpdateWeeklyPlanBlocks(delRes.nextBlocks);
@@ -4604,6 +4702,14 @@ export default function App() {
               onReconcileCartItems={handleReconcileCartItems}
               appDeckState={appDeckState}
               onChangeAppDeckState={setAppDeckState}
+              drawerOpen={drawerOpen}
+              onChangeDrawerOpen={setDrawerOpen}
+              projectSettingsOpen={projectSettingsOpen}
+              onChangeProjectSettingsOpen={setProjectSettingsOpen}
+              onAudioGuideOpenChange={(isOpen, closeFn) => {
+                audioGuideCloseRef.current = closeFn;
+                setAudioGuideOpen(isOpen);
+              }}
               appFeedbackLog={appFeedbackLog}
               onUpdateAppFeedbackLog={(entries) => {
                 setAppFeedbackLog(entries);

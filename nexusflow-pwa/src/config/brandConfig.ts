@@ -1,4 +1,4 @@
-import { DomainType, LifecycleType, BusinessDomain } from '../types';
+import { DomainType, LifecycleType, BusinessDomain, Project } from '../types';
 import { DESIGN_TOKENS } from './designTokens';
 
 export interface BrandProjectConfig {
@@ -235,6 +235,67 @@ export function getActiveBrandMeta(starterProfile?: 'bandit' | 'neutral'): Activ
     defaultProjectName:
       BRAND_CONFIG.projects[BRAND_CONFIG.defaultProjectId]?.name || BRAND_CONFIG.appName,
     defaultWorkspaceId: BRAND_CONFIG.defaultWorkspaceId
+  };
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = String(hex || '').trim().replace(/^#/, '');
+  let r = 13;
+  let g = 148;
+  let b = 136;
+  if (/^[0-9a-f]{3}$/i.test(clean)) {
+    r = parseInt(clean[0] + clean[0], 16);
+    g = parseInt(clean[1] + clean[1], 16);
+    b = parseInt(clean[2] + clean[2], 16);
+  } else if (/^[0-9a-f]{6}$/i.test(clean)) {
+    r = parseInt(clean.slice(0, 2), 16);
+    g = parseInt(clean.slice(2, 4), 16);
+    b = parseInt(clean.slice(4, 6), 16);
+  } else {
+    return `rgba(13, 148, 136, ${alpha})`;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export interface ResolvedProjectThemeColors {
+  primary: string;
+  highlight: string;
+  glow: string;
+  label: string;
+}
+
+/**
+ * Löst die effektive Projektfarbe (egal ob Business oder Privat) konsistent auf:
+ * eigene Projektfarbe -> customAccentColor -> Brand-Fallback -> Domain-Fallback.
+ */
+export function resolveProjectThemeColors(
+  project?: Pick<Project, 'id' | 'domain' | 'accentColor' | 'customMeta'> | null,
+  fallbackDomain: DomainType = 'business'
+): ResolvedProjectThemeColors {
+  const domain: DomainType = project?.domain || fallbackDomain;
+  const brandProj = project ? BRAND_CONFIG.projects[project.id] : undefined;
+  const customAccent = String(project?.customMeta?.customAccentColor || '').trim();
+  const savedAccent = String(project?.accentColor || '').trim();
+  const brandAccent = String(brandProj?.accentColor || '').trim();
+  const domainDefaults =
+    domain === 'private'
+      ? BRAND_CONFIG.domainColors.private
+      : BRAND_CONFIG.domainColors.business;
+
+  const primary = customAccent || savedAccent || brandAccent || domainDefaults.primary;
+  const highlight =
+    brandProj && brandAccent === primary && brandProj.highlightColor
+      ? brandProj.highlightColor
+      : domainDefaults.primary === primary
+        ? domainDefaults.highlight
+        : primary;
+  const label = brandProj?.domainLabel || (domain === 'private' ? 'PRIVAT' : 'ARBEIT');
+
+  return {
+    primary,
+    highlight,
+    glow: hexToRgba(primary, 0.38),
+    label
   };
 }
 

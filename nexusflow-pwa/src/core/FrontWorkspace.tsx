@@ -28,7 +28,7 @@ import {
   AmbientLightMode,
   WeeklyPlanBlock
 } from '../types';
-import { BRAND_CONFIG } from '../config/brandConfig';
+import { BRAND_CONFIG, resolveProjectThemeColors } from '../config/brandConfig';
 import { StepByStepAudioGuide } from '../components/StepByStepAudioGuide';
 import { PLUGIN_REGISTRY } from '../plugins/registry';
 import {
@@ -183,6 +183,11 @@ interface FrontWorkspaceProps {
   forceSingleViewSeq?: number;
   appDeckState?: 'closed' | 'home' | AppDeckMiniAppId;
   onChangeAppDeckState?: (next: 'closed' | 'home' | AppDeckMiniAppId) => void;
+  drawerOpen?: boolean;
+  onChangeDrawerOpen?: (open: boolean) => void;
+  projectSettingsOpen?: boolean;
+  onChangeProjectSettingsOpen?: (open: boolean) => void;
+  onAudioGuideOpenChange?: (isOpen: boolean, closeFn: () => void) => void;
   appFeedbackLog?: AppFeedbackEntry[];
   onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
   inventoryItems?: InventoryItem[];
@@ -274,6 +279,11 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onReconcileCartItems,
   appDeckState: appDeckStateProp,
   onChangeAppDeckState,
+  drawerOpen: drawerOpenProp,
+  onChangeDrawerOpen,
+  projectSettingsOpen: projectSettingsOpenProp,
+  onChangeProjectSettingsOpen,
+  onAudioGuideOpenChange,
   appFeedbackLog = [],
   onUpdateAppFeedbackLog,
   inventoryItems = [],
@@ -295,15 +305,34 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
 }) => {
   const [localPrefs, setLocalPrefs] = useState<BanditUserPreferences>(loadUserPrefs);
   const prefs = prefsProp || localPrefs;
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [localDrawerOpen, setLocalDrawerOpen] = useState(false);
+  const drawerOpen = drawerOpenProp ?? localDrawerOpen;
+  const setDrawerOpen = (next: boolean) => {
+    if (onChangeDrawerOpen) onChangeDrawerOpen(next);
+    else setLocalDrawerOpen(next);
+  };
   const [localAppDeckState, setLocalAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
   const appDeckState = appDeckStateProp ?? localAppDeckState;
   const setAppDeckState = (next: 'closed' | 'home' | AppDeckMiniAppId) => {
     if (onChangeAppDeckState) onChangeAppDeckState(next);
     else setLocalAppDeckState(next);
   };
-  const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
+  const [localProjectSettingsOpen, setLocalProjectSettingsOpen] = useState(false);
+  const projectSettingsOpen = projectSettingsOpenProp ?? localProjectSettingsOpen;
+  const setProjectSettingsOpen = (next: boolean) => {
+    if (onChangeProjectSettingsOpen) onChangeProjectSettingsOpen(next);
+    else setLocalProjectSettingsOpen(next);
+  };
   const [activeAudioGuideExp, setActiveAudioGuideExp] = useState<any | null>(null);
+  const prevAudioGuideOpenRef = useRef(false);
+
+  useEffect(() => {
+    const isOpen = Boolean(activeAudioGuideExp);
+    if (prevAudioGuideOpenRef.current !== isOpen) {
+      prevAudioGuideOpenRef.current = isOpen;
+      onAudioGuideOpenChange?.(isOpen, () => setActiveAudioGuideExp(null));
+    }
+  }, [activeAudioGuideExp]);
   const [viewAllSections, setViewAllSections] = useState(true);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -392,23 +421,12 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   };
 
   const themeColors = useMemo(() => {
-    const customAccent =
-      (activeProject?.customMeta?.customAccentColor as string | undefined) ||
-      activeProject?.accentColor;
-    if (customAccent) {
-      return { primary: customAccent, highlight: customAccent, label: activeDomain.toUpperCase() };
-    }
-    const brandProj = activeProject ? BRAND_CONFIG.projects[activeProject.id] : null;
-    if (brandProj) {
-      return {
-        primary: brandProj.accentColor,
-        highlight: brandProj.highlightColor,
-        label: brandProj.domainLabel
-      };
-    }
-    return activeDomain === 'private'
-      ? BRAND_CONFIG.domainColors.private
-      : BRAND_CONFIG.domainColors.business;
+    const resolved = resolveProjectThemeColors(activeProject, activeDomain);
+    return {
+      primary: resolved.primary,
+      highlight: resolved.highlight,
+      label: resolved.label
+    };
   }, [activeDomain, activeProject]);
 
   const isPrivDomain = (d?: DomainType) => d === 'private';
@@ -434,18 +452,26 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     const tabs = proj.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
     if (tabs.includes('tasks')) return 'tasks';
     if (tabs.includes('knowledge')) return 'knowledge';
-    if (tabs.includes('cart')) return 'cart';
     if (tabs.includes('extras')) return 'extras';
     return 'tasks';
   };
 
-  // Sicherheits-Fallback: Wenn Gesamt deaktiviert wird, während der Nutzer sich gerade darauf befindet
+  // Sicherheits-Fallback: Wenn Gesamt oder der aktive Modul-Tab deaktiviert wird
   useEffect(() => {
-    if (activeProject && activeProject.overviewEnabled === false && viewAllSections) {
+    if (!activeProject) return;
+    if (activeProject.overviewEnabled === false && viewAllSections) {
       setViewAllSections(false);
       onChangeTab(getFirstActiveTab(activeProject));
+      return;
     }
-  }, [activeProject, viewAllSections, onChangeTab]);
+    if (
+      !viewAllSections &&
+      (activeTab === 'tasks' || activeTab === 'knowledge' || activeTab === 'extras') &&
+      !isTabEnabled(activeProject, activeTab)
+    ) {
+      onChangeTab(getFirstActiveTab(activeProject));
+    }
+  }, [activeProject, activeTab, viewAllSections, onChangeTab]);
 
   useEffect(() => {
     if (forceSingleViewSeq > 0) {

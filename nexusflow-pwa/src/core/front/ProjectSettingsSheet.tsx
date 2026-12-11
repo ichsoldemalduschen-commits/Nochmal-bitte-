@@ -56,14 +56,14 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
   const isPermanent = project.lifecycle !== 'project';
 
   const modules: Array<{
-    id: 'tasks' | 'cart' | 'knowledge' | 'extras';
+    id: 'tasks' | 'knowledge' | 'extras';
     label: string;
   }> = [
     { id: 'tasks', label: 'Tasks' },
-    { id: 'cart', label: 'Einkauf' },
     { id: 'knowledge', label: 'Wissen' },
     { id: 'extras', label: 'Extras' }
   ];
+  const activeModuleCount = modules.filter((m) => currentTabs.includes(m.id)).length;
 
   const handleProjectLogoUpload = () => {
     const input = document.createElement('input');
@@ -89,7 +89,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
               : 'bg-[#E5A93C]/15 text-[#E5A93C]'
           }`}
         >
-          {isPermanent ? 'Dauer-Begleiter' : 'Einzelprojekt'}
+          {isPermanent ? 'Dauerbegleiter' : 'Einzelprojekt'}
         </span>
         <span className="text-[#94A3B8]">•</span>
         <span
@@ -171,7 +171,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
       {/* Lifecycle */}
       <div className="space-y-1">
         <label className="text-[#94A3B8] font-medium block">
-          Lebenszyklus (Dauer-Begleiter vs. Einzelprojekt):
+          Lebenszyklus:
         </label>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -183,7 +183,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
                 : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
             }`}
           >
-            Dauer-Begleiter (permanent)
+            Dauerbegleiter
           </button>
           <button
             type="button"
@@ -194,7 +194,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
                 : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
             }`}
           >
-            Einzelprojekt (project)
+            Einzelprojekt
           </button>
         </div>
       </div>
@@ -243,15 +243,17 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
       {/* Aktive Module */}
       <div className="space-y-1">
         <label className="text-[#94A3B8] font-medium block">
-          Aktive Modul-Bereiche ({currentTabs.length} / 4 aktiv):
+          Aktive Modul-Bereiche ({activeModuleCount} / 3 aktiv):
         </label>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {modules.map((m) => {
             const isEnabled = currentTabs.includes(m.id);
             return (
               <button
                 type="button"
                 key={m.id}
+                data-testid={`project-module-toggle-${m.id}`}
+                aria-pressed={isEnabled}
                 onClick={() => onToggleTabForProject?.(project.id, m.id)}
                 className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center transition active:scale-95 cursor-pointer ${
                   isEnabled

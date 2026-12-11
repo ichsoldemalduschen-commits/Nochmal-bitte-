@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Dices, RotateCcw, Timer, X } from 'lucide-react';
+import { CheckCircle2, Dices, RotateCcw, Timer, X } from 'lucide-react';
 import { Project, TaskItem } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { UNDO_TOAST_MS } from '../../config/runtimeConfig';
@@ -328,7 +328,6 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
                   boxShadow: `0 4px 16px ${themeColors.primary}33`
                 }}
               >
-                <Check className="w-4 h-4 stroke-[3]" />
                 <span>Erledigt ✓</span>
               </button>
             </div>

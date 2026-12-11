@@ -15,7 +15,7 @@ import {
   ProjectTabId,
   WeeklyPlanBlock
 } from '../../types';
-import { BRAND_CONFIG, getActiveBrandMeta } from '../../config/brandConfig';
+import { BRAND_CONFIG, getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { loadUserPrefs } from '../../services/storage';
 import { getActiveWeeklyBlock } from '../../services/weeklyPlanManager';
@@ -75,18 +75,13 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       const tabs = p.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
       if (tabs.includes('tasks')) return 'tasks';
       if (tabs.includes('knowledge')) return 'knowledge';
-      if (tabs.includes('cart')) return 'cart';
       if (tabs.includes('extras')) return 'extras';
       return 'tasks';
     };
 
     return projects.map((proj) => {
       const isActive = activeProject?.id === proj.id;
-      const pColor =
-        (proj.customMeta?.customAccentColor as string) ||
-        proj.accentColor ||
-        BRAND_CONFIG.projects[proj.id]?.accentColor ||
-        BRAND_CONFIG.domainColors[domainColorKey].primary;
+      const pColor = resolveProjectThemeColors(proj, domainColorKey).primary;
       return (
         <div
           key={proj.id}

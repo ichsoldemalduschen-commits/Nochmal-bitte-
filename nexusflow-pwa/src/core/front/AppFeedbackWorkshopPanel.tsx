@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Plus,
   Trash2
@@ -16,6 +18,12 @@ interface AppFeedbackWorkshopPanelProps {
   onNotify: (msg: string) => void;
 }
 
+function inferAppFeedbackCategory(text: string): AppFeedbackCategory {
+  if (/\b(?:idee|vorschlag|wunsch|verbesserung|feature)\b/i.test(text)) return 'idea';
+  if (/\b(?:ux|design|layout|button|knopf|anzeige|darstellung)\b/i.test(text)) return 'ux';
+  return 'bug';
+}
+
 /**
  * Gemeinsam genutzte App-Werkstatt (APP_FEEDBACK_LOG) für Zentrale (Bereich 5)
  * und App-Deck, damit Status-Haken, Quick-Capture und Markdown-Export
@@ -29,9 +37,10 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
   onNotify
 }) => {
   const [newFeedbackTitle, setNewFeedbackTitle] = useState('');
-  const [newFeedbackCategory, setNewFeedbackCategory] = useState<AppFeedbackCategory>('bug');
+  const [showDoneEntries, setShowDoneEntries] = useState(true);
 
-  const doneFeedbackCount = entries.filter((e) => e.status === 'done').length;
+  const openEntries = entries.filter((e) => e.status !== 'done');
+  const doneEntries = entries.filter((e) => e.status === 'done');
 
   const handleAddFeedbackManual = () => {
     const clean = newFeedbackTitle.trim();
@@ -40,7 +49,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
     const entry: AppFeedbackEntry = {
       id: `fb-${Date.now()}`,
       createdAt: formatNow(),
-      category: newFeedbackCategory,
+      category: inferAppFeedbackCategory(clean),
       title: clean,
       details: clean,
       screen: screenLabel,
@@ -72,58 +81,108 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
     }
   };
 
-  return (
-    <div data-testid="app-feedback-panel" className="space-y-3">
-      {/* Kompakter Quick-Eintrag */}
-      <div className="space-y-2">
-        <div className="flex gap-1.5 flex-wrap">
-          {(
-            [
-              { id: 'bug', label: 'Bug' },
-              { id: 'idea', label: 'Idee' },
-              { id: 'ux', label: 'UX' }
-            ] as const
-          ).map((cat) => (
-            <button
-              type="button"
-              key={cat.id}
-              onClick={() => setNewFeedbackCategory(cat.id)}
-              className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                newFeedbackCategory === cat.id
-                  ? 'bg-[#E5A93C]/20 border-[#E5A93C] text-[#E5A93C]'
-                  : 'bg-[#181A1B] border-white/10 text-[#94A3B8] hover:text-white'
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            data-testid="input-app-feedback-title"
-            value={newFeedbackTitle}
-            onChange={(e) => setNewFeedbackTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && newFeedbackTitle.trim()) {
-                handleAddFeedbackManual();
-              }
-            }}
-            placeholder="App-Bug, UX-Wunsch oder Idee notieren..."
-            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10"
-          />
+  const renderEntryRow = (entry: AppFeedbackEntry) => {
+    const isDone = entry.status === 'done';
+    return (
+      <div
+        key={entry.id}
+        data-testid={`app-feedback-item-${entry.id}`}
+        className={`p-2.5 rounded-xl bg-[#181A1B] border border-white/5 space-y-1.5 transition ${
+          isDone ? 'opacity-60' : ''
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
           <button
             type="button"
-            data-testid="btn-add-app-feedback"
-            disabled={!newFeedbackTitle.trim()}
-            onClick={handleAddFeedbackManual}
-            className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center active:scale-95 transition shrink-0 cursor-pointer disabled:opacity-40"
-            style={{ backgroundColor: THEME.accentPrimary }}
-            aria-label="App-Feedback hinzufügen"
+            data-testid={`btn-toggle-feedback-${entry.id}`}
+            aria-label={isDone ? 'Als offen markieren' : 'Als erledigt markieren'}
+            aria-pressed={isDone}
+            onClick={() => {
+              onUpdateEntries(
+                entries.map((it) =>
+                  it.id === entry.id
+                    ? { ...it, status: isDone ? 'open' : 'done' }
+                    : it
+                )
+              );
+            }}
+            className={`min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition ${
+              isDone
+                ? 'bg-[#14B8A6]/15 border-[#14B8A6]/40 text-[#14B8A6]'
+                : 'bg-[#242930] border-white/10 text-[#94A3B8] hover:text-white'
+            }`}
           >
-            <Plus className="w-4 h-4" />
+            <Check className="w-3.5 h-3.5 shrink-0" />
+            <span>{isDone ? 'Erledigt' : 'Offen'}</span>
+          </button>
+
+          <div className="min-w-0 flex-1 pt-1">
+            <span
+              className={`text-xs font-semibold block break-words ${
+                isDone ? 'line-through text-[#94A3B8]' : 'text-[#F1F5F9]'
+              }`}
+            >
+              {entry.title}
+            </span>
+            {entry.details && entry.details !== entry.title && (
+              <p
+                className={`text-xs mt-1 leading-snug break-words ${
+                  isDone ? 'line-through text-[#94A3B8]/70' : 'text-[#94A3B8]'
+                }`}
+              >
+                {entry.details}
+              </p>
+            )}
+            <div className="text-xs font-mono text-[#94A3B8]/80 mt-1 break-all">
+              {entry.screen} · {entry.projectName} · {entry.createdAt}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-testid={`btn-delete-feedback-${entry.id}`}
+            aria-label={`Eintrag ${entry.title} löschen`}
+            onClick={() => {
+              onUpdateEntries(entries.filter((it) => it.id !== entry.id));
+              onNotify('App-Feedback gelöscht.');
+            }}
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#E5A93C] shrink-0 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
           </button>
         </div>
+      </div>
+    );
+  };
+
+  return (
+    <div data-testid="app-feedback-panel" className="space-y-3">
+      {/* Zentrale Quick-Erfassung ohne ablenkende Kategorie-Knöpfe */}
+      <div className="flex gap-2">
+        <input
+          type="text"
+          data-testid="input-app-feedback-title"
+          value={newFeedbackTitle}
+          onChange={(e) => setNewFeedbackTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && newFeedbackTitle.trim()) {
+              handleAddFeedbackManual();
+            }
+          }}
+          placeholder="Bug, Idee oder UX-Punkt für die Sammelliste..."
+          className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10"
+        />
+        <button
+          type="button"
+          data-testid="btn-add-app-feedback"
+          disabled={!newFeedbackTitle.trim()}
+          onClick={handleAddFeedbackManual}
+          className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center active:scale-95 transition shrink-0 cursor-pointer disabled:opacity-40"
+          style={{ backgroundColor: THEME.accentPrimary }}
+          aria-label="App-Feedback hinzufügen"
+        >
+          <Plus className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Export & Erledigte leeren */}
@@ -140,7 +199,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
         <button
           type="button"
           data-testid="btn-clear-done-feedback"
-          disabled={doneFeedbackCount === 0}
+          disabled={doneEntries.length === 0}
           onClick={() => {
             onUpdateEntries(entries.filter((e) => e.status !== 'done'));
             onNotify('Erledigte Feedback-Einträge geleert.');
@@ -152,93 +211,42 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
         </button>
       </div>
 
-      {/* Liste der Feedback-Einträge */}
+      {/* Zentrale Sammelliste: Offene oben, Erledigte sauber abgetrennt/ausklappbar */}
       {entries.length === 0 ? (
         <p className="text-xs text-[#94A3B8]">
           Noch keine App-Werkstatt-Einträge. Per Sprache z. B. „App-Bug: …“ einsprechen.
         </p>
       ) : (
-        <div className="space-y-2 max-h-72 overflow-y-auto">
-          {entries.map((entry) => {
-            const isDone = entry.status === 'done';
-            return (
-              <div
-                key={entry.id}
-                data-testid={`app-feedback-item-${entry.id}`}
-                className={`p-2.5 rounded-xl bg-[#181A1B] border border-white/5 space-y-1.5 ${
-                  isDone ? 'opacity-55' : ''
-                }`}
+        <div className="space-y-2.5 max-h-80 overflow-y-auto">
+          {openEntries.length > 0 && (
+            <div data-testid="app-feedback-open-list" className="space-y-2">
+              {openEntries.map(renderEntryRow)}
+            </div>
+          )}
+
+          {doneEntries.length > 0 && (
+            <div className="pt-1 border-t border-white/10 space-y-2">
+              <button
+                type="button"
+                data-testid="btn-toggle-done-feedback-section"
+                aria-expanded={showDoneEntries}
+                onClick={() => setShowDoneEntries((v) => !v)}
+                className="w-full min-h-[44px] px-3 py-1.5 rounded-xl bg-[#181A1B] border border-white/5 text-xs font-semibold text-[#94A3B8] hover:text-white flex items-center justify-between cursor-pointer transition"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    data-testid={`btn-toggle-feedback-${entry.id}`}
-                    aria-label={isDone ? 'Als offen markieren' : 'Als erledigt markieren'}
-                    onClick={() => {
-                      onUpdateEntries(
-                        entries.map((it) =>
-                          it.id === entry.id
-                            ? { ...it, status: isDone ? 'open' : 'done' }
-                            : it
-                        )
-                      );
-                    }}
-                    className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 shrink-0 cursor-pointer transition ${
-                      isDone
-                        ? 'bg-[#14B8A6]/15 border-[#14B8A6]/40 text-[#14B8A6]'
-                        : 'bg-[#242930] border-white/10 text-[#94A3B8] hover:text-white'
-                    }`}
-                  >
-                    <Check className="w-3.5 h-3.5 shrink-0" />
-                    <span>{isDone ? 'Erledigt' : 'Offen'}</span>
-                  </button>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className={`text-xs font-mono font-bold px-2 py-0.5 rounded ${
-                          entry.category === 'bug'
-                            ? 'bg-[#E5A93C]/15 text-[#E5A93C]'
-                            : 'bg-[#14B8A6]/15 text-[#14B8A6]'
-                        }`}
-                      >
-                        {entry.category.toUpperCase()}
-                      </span>
-                      <span
-                        className={`text-xs font-semibold text-[#F1F5F9] break-words ${
-                          isDone ? 'line-through text-[#94A3B8]' : ''
-                        }`}
-                      >
-                        {entry.title}
-                      </span>
-                    </div>
-                    {entry.details && entry.details !== entry.title && (
-                      <p className="text-xs text-[#94A3B8] mt-1 leading-snug break-words">
-                        {entry.details}
-                      </p>
-                    )}
-                    <div className="text-xs font-mono text-[#94A3B8]/80 mt-1 break-all">
-                      {entry.screen} · {entry.projectName} · {entry.buildCommit} ·{' '}
-                      {entry.createdAt}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    data-testid={`btn-delete-feedback-${entry.id}`}
-                    aria-label={`Eintrag ${entry.title} löschen`}
-                    onClick={() => {
-                      onUpdateEntries(entries.filter((it) => it.id !== entry.id));
-                      onNotify('App-Feedback gelöscht.');
-                    }}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#E5A93C] shrink-0 cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                <span>Erledigt ({doneEntries.length})</span>
+                {showDoneEntries ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+              {showDoneEntries && (
+                <div data-testid="app-feedback-done-list" className="space-y-2">
+                  {doneEntries.map(renderEntryRow)}
                 </div>
-              </div>
-            );
-          })}
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

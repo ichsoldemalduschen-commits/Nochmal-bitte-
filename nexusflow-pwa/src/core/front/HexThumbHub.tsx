@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, LayoutGrid, Loader2, Mic, Scale, Send, Settings, ShoppingCart, Volume2, X } from 'lucide-react';
 import { CartOpenMode, Project, ProjectTabId } from '../../types';
+import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { unlockAudioPlayback } from '../../services/azureSpeech';
 import { triggerHapticFeedback } from '../../services/storage';
 
@@ -202,9 +203,8 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   const enabledTabs = activeProject?.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
 
   const tabDefs: Array<{ id: ProjectTabId; label: string }> = [
-    { id: 'tasks', label: 'Aufgaben' },
-    { id: 'cart', label: 'Einkauf' },
-    { id: 'knowledge', label: 'Wissen' },
+    ...(enabledTabs.includes('tasks') ? [{ id: 'tasks' as ProjectTabId, label: 'Aufgaben' }] : []),
+    ...(enabledTabs.includes('knowledge') ? [{ id: 'knowledge' as ProjectTabId, label: 'Wissen' }] : []),
     ...(enabledTabs.includes('extras') ? [{ id: 'extras' as ProjectTabId, label: 'Extras' }] : [])
   ];
 
@@ -277,7 +277,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: p.accentColor || themeColors.primary }}
+                        style={{ backgroundColor: resolveProjectThemeColors(p, p.domain).primary }}
                       />
                       <span className="truncate max-w-[130px]">{p.name}</span>
                     </button>
@@ -287,51 +287,43 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
             </div>
 
             {/* 3. Bereichswechsel */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] px-0.5">
-                Bereiche
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {tabDefs.slice(0, 3).map((tab) => {
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        onChangeTab(tab.id);
-                        setIsFanOpen(false);
-                      }}
-                      className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center transition active:scale-95 cursor-pointer ${isActive
-                        ? 'text-white border-white/30'
-                        : 'bg-[#111317] text-[#94A3B8] border-white/5 hover:text-white'
-                        }`}
-                      style={isActive ? { backgroundColor: themeColors.primary } : {}}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {tabDefs.length > 3 && (
-                <div className="pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeTab('extras');
-                      setIsFanOpen(false);
-                    }}
-                    className={`w-full min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center transition active:scale-95 cursor-pointer ${activeTab === 'extras'
-                      ? 'text-white border-white/30'
-                      : 'bg-[#111317] text-[#94A3B8] border-white/5 hover:text-white'
-                      }`}
-                    style={activeTab === 'extras' ? { backgroundColor: themeColors.primary } : {}}
-                  >
-                    Extras &amp; Plugins
-                  </button>
+            {tabDefs.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] px-0.5">
+                  Bereiche
                 </div>
-              )}
-            </div>
+                <div
+                  className={`grid gap-1.5 ${
+                    tabDefs.length === 1
+                      ? 'grid-cols-1'
+                      : tabDefs.length === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-3'
+                  }`}
+                >
+                  {tabDefs.map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          onChangeTab(tab.id);
+                          setIsFanOpen(false);
+                        }}
+                        className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center transition active:scale-95 cursor-pointer ${isActive
+                          ? 'text-white border-white/30'
+                          : 'bg-[#111317] text-[#94A3B8] border-white/5 hover:text-white'
+                          }`}
+                        style={isActive ? { backgroundColor: themeColors.primary } : {}}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* 4. Werkzeuge: 1-Fokus, Einkauf (Schwebend), Vorschriften-Wächter (wenn legalWatchEnabled), Zentrale */}
             <div className="space-y-1.5">

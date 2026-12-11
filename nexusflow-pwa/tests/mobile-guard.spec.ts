@@ -3723,4 +3723,120 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button:has-text("Zurück")').click();
     await assertNoHorizontalOverflow(page, 'Station 32 – Abschluss');
   });
+
+  test('Station 33 – Paket 1: Privat-Projektfarbe am Sechseck, Modul-Schalter ohne Einkauf, App-Werkstatt-Sammelliste, Tasks-Haken & Android-Zurück (390px-Schutz)', async ({ page }) => {
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    // 1. TasksView (Business-Startprojekt): genau ein Erledigt-Element pro Task + Jetzt-Vorbühne ohne doppelte Haken
+    const taskCheckboxes = page.locator('section button[aria-label="Als erledigt markieren"]');
+    await expect(taskCheckboxes.first()).toBeVisible();
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    const nowToggle = page.locator('[data-testid="toggle-now-stage"]');
+    if (!((await nowToggle.textContent())?.includes('An') ?? false)) {
+      await nowToggle.click();
+    }
+    await page.locator('button:has-text("Zurück")').click();
+
+    const nowCompleteBtn = page.locator('[data-testid="now-stage-complete"]');
+    await expect(nowCompleteBtn).toBeVisible();
+    await expect(nowCompleteBtn).not.toContainText('✓');
+    expect(await nowCompleteBtn.locator('svg').count()).toBe(1);
+
+    // 2. Privat-Projekt öffnen -> Sechseck-Außenring nutzt eigene Projektfarbe statt festem Privat-Violett
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('button:has-text("Smart Home")').first().click();
+
+    const hexOuterPath = page
+      .locator('button[aria-label="Daumen-Steuerung"] svg path')
+      .first();
+    await expect(hexOuterPath).toBeVisible();
+    const initialStroke = (await hexOuterPath.getAttribute('stroke')) || '';
+    expect(initialStroke.toUpperCase()).not.toBe('#8B7EC8');
+    expect(initialStroke.toUpperCase()).toBe('#0891B2');
+
+    // 3. Projekt-Einstellungen: Dauerbegleiter / Einzelprojekt ohne Klammerzusatz, kein Einkauf-Modul, reaktives Modul-Schalten
+    await page.locator('[data-testid="project-settings-btn"]').click();
+    const sheet = page.locator('[data-testid="project-settings-sheet"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Dauerbegleiter', exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Einzelprojekt', exact: true })).toBeVisible();
+    await expect(sheet.locator('text=Dauer-Begleiter')).toHaveCount(0);
+    await expect(sheet.locator('text=(permanent)')).toHaveCount(0);
+    await expect(sheet.locator('text=(project)')).toHaveCount(0);
+
+    const moduleToggles = sheet.locator('[data-testid^="project-module-toggle-"]');
+    await expect(moduleToggles).toHaveCount(3);
+    await expect(sheet.locator('[data-testid="project-module-toggle-cart"]')).toHaveCount(0);
+
+    // Wissen abschalten -> Wissen-Sektion verschwindet reaktiv von der Bühne; wieder anschalten stellt sie her
+    const knowledgeHeading = page.locator('section h3:has-text("Wissen")');
+    await expect(knowledgeHeading).toBeVisible();
+    const knowledgeToggle = sheet.locator('[data-testid="project-module-toggle-knowledge"]');
+    await expect(knowledgeToggle).toHaveAttribute('aria-pressed', 'true');
+    await knowledgeToggle.click();
+    await expect(knowledgeToggle).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('[data-testid="project-settings-close-btn"]').click();
+    await expect(sheet).toHaveCount(0);
+    await expect(knowledgeHeading).toHaveCount(0);
+
+    await page.locator('[data-testid="project-settings-btn"]').click();
+    await expect(sheet).toBeVisible();
+    await sheet.locator('[data-testid="project-module-toggle-knowledge"]').click();
+    await expect(sheet.locator('[data-testid="project-module-toggle-knowledge"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-testid="project-settings-close-btn"]').click();
+    await expect(sheet).toHaveCount(0);
+    await expect(knowledgeHeading).toBeVisible();
+
+    // 4. Android-Zurück beim offenen Seitenmenü (NavigationDrawer) & beim offenen Begleiter (VoiceModal)
+    const appBaseUrl = page.url();
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    const drawerAppsBtn = page.locator('[data-testid="drawer-apps-btn"]');
+    await expect(drawerAppsBtn).toBeInViewport();
+    await page.goBack();
+    await expect(drawerAppsBtn).not.toBeInViewport();
+    expect(page.url()).toContain(appBaseUrl.split('?')[0]);
+
+    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+    const closeCompanionBtn = page.locator('button[aria-label="Begleiter schließen"]');
+    await expect(closeCompanionBtn).toBeVisible();
+    await page.goBack();
+    await expect(closeCompanionBtn).toHaveCount(0);
+    await expect(page.locator('h1')).toBeVisible();
+
+    // 5. App-Werkstatt: verschlankte Sammelliste ohne lose Kategorie-Buttons + Android-Zurück aus App-Deck
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-workshop"]').click();
+
+    const feedbackPanel = page.locator('[data-testid="app-feedback-panel"]');
+    await expect(feedbackPanel).toBeVisible();
+    await expect(feedbackPanel.getByRole('button', { name: 'Bug', exact: true })).toHaveCount(0);
+    await expect(feedbackPanel.getByRole('button', { name: 'Idee', exact: true })).toHaveCount(0);
+    await expect(feedbackPanel.getByRole('button', { name: 'UX', exact: true })).toHaveCount(0);
+
+    await page.locator('[data-testid="input-app-feedback-title"]').fill('Station 33 Sammellisten-Check');
+    await page.locator('[data-testid="btn-add-app-feedback"]').click();
+    const openList = page.locator('[data-testid="app-feedback-open-list"]');
+    await expect(openList).toContainText('Station 33 Sammellisten-Check');
+
+    const firstToggleBtn = openList.locator('button[aria-label="Als erledigt markieren"]').first();
+    expect((await firstToggleBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await firstToggleBtn.click();
+
+    const doneList = page.locator('[data-testid="app-feedback-done-list"]');
+    await expect(doneList).toContainText('Station 33 Sammellisten-Check');
+    await expect(doneList.locator('.line-through').first()).toContainText('Station 33 Sammellisten-Check');
+    await page.locator('[data-testid="btn-clear-done-feedback"]').click();
+
+    // Android-Zurück kehrt aus Unter-App ins App-Deck und zurück zur aktiven Bühne
+    await page.goBack();
+    await expect(page.locator('[data-testid="app-deck-view"]')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('h1')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 33 – Abschluss');
+  });
 });

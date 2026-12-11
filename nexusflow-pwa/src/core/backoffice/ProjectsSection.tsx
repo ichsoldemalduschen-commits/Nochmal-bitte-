@@ -198,7 +198,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                     </div>
                     <div className="text-xs text-[#94A3B8]">
                       {isPrivate ? 'Privat' : 'Business'} ·{' '}
-                      {proj.lifecycle === 'project' ? 'Einzelprojekt' : 'Dauer-Begleiter'}
+                      {proj.lifecycle === 'project' ? 'Einzelprojekt' : 'Dauerbegleiter'}
                     </div>
                   </div>
                 </div>

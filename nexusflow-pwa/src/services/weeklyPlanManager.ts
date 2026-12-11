@@ -402,25 +402,224 @@ export function upsertWeeklyBlock(
 /**
  * Entfernt einen Wochenblock über ID oder Wochentag + Suchbegriff.
  */
+export interface DeleteWeeklyBlockCriteria {
+  id?: string;
+  blockId?: string;
+  weekday?: WeekdayId;
+  startTime?: string;
+  endTime?: string;
+  query?: string;
+}
+
+function normalizeWeeklyMatchTokenText(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/\[?\s*id\s*[:=]\s*[^\]\s]+\]?/gi, ' ')
+    .replace(/[–—−]/g, '-')
+    .replace(/[^a-z0-9äöüß:\-\s]/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const WEEKLY_QUERY_STOP_WORDS = new Set([
+  'uhr',
+  'bis',
+  'von',
+  'ab',
+  'um',
+  'am',
+  'im',
+  'in',
+  'an',
+  'der',
+  'die',
+  'das',
+  'den',
+  'dem',
+  'ein',
+  'eine',
+  'einen',
+  'aus',
+  'block',
+  'wochenblock',
+  'wochenplan',
+  'termin',
+  'bitte',
+  'lösche',
+  'loesche',
+  'löschen',
+  'loeschen',
+  'entferne',
+  'entfernen',
+  'streiche',
+  'streichen',
+  'mit',
+  'und',
+  'für',
+  'fuer'
+]);
+
+/**
+ * Löscht einen Wochenplan-Block primär anhand der exakten Block-ID oder
+ * fehlertolerant per Wochentag, Zeitfenster und/oder Titel-/Notiz-Abgleich.
+ */
 export function deleteWeeklyBlock(
   blocks: WeeklyPlanBlock[],
-  idOrQuery: string | { id?: string; weekday?: WeekdayId; query?: string }
+  idOrQuery: string | DeleteWeeklyBlockCriteria
 ): { nextBlocks: WeeklyPlanBlock[]; removed: WeeklyPlanBlock | null } {
-  const opts = typeof idOrQuery === 'string' ? { id: idOrQuery } : idOrQuery;
-  const targetId = String(opts.id || '').trim();
-  const query = String(opts.query || '').trim().toLowerCase();
+  const opts: DeleteWeeklyBlockCriteria =
+    typeof idOrQuery === 'string' ? { id: idOrQuery } : idOrQuery;
+  const rawId = String(opts.blockId || opts.id || '').trim();
+  const cleanId = rawId
+    .replace(/^\[?\s*id\s*[:=]\s*/i, '')
+    .replace(/\]$/, '')
+    .trim();
 
-  let targetIdx = targetId ? blocks.findIndex((b) => b.id === targetId) : -1;
+  let targetIdx = cleanId
+    ? blocks.findIndex(
+        (b) => b.id === cleanId || b.id.toLowerCase() === cleanId.toLowerCase()
+      )
+    : -1;
+
   if (targetIdx < 0) {
-    targetIdx = blocks.findIndex((b) => {
-      if (opts.weekday && b.weekday !== opts.weekday) return false;
-      if (!query) return Boolean(opts.weekday);
-      const t = b.title.toLowerCase();
-      return t.includes(query) || query.includes(t);
+    const rawQuery = String(opts.query || '').trim();
+    const normQuery = normalizeWeeklyMatchTokenText(rawQuery);
+
+    let effectiveWeekday: WeekdayId | undefined = opts.weekday;
+    if (!effectiveWeekday && normQuery) {
+      const weekdayMatches = normQuery.match(
+        /\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|mon|tue|wed|thu|fri|sat|sun|mo|di|mi|do|fr|sa|so)\b/gi
+      );
+      if (weekdayMatches) {
+        for (const tok of weekdayMatches) {
+          const parsed = parseWeekdayToken(tok);
+          if (parsed) {
+            effectiveWeekday = parsed;
+            break;
+          }
+        }
+      }
+    }
+
+    let queryStart = opts.startTime ? normalizeClockTime(opts.startTime, '') : '';
+    let queryEnd = opts.endTime ? normalizeClockTime(opts.endTime, '') : '';
+    if ((!queryStart || !queryEnd) && normQuery) {
+      const spanMatch = normQuery.match(
+        /\b(\d{1,2})(?::([0-5]\d))?\s*(?:uhr)?\s*(?:-|bis)\s*(\d{1,2})(?::([0-5]\d))?\s*(?:uhr)?\b/i
+      );
+      if (spanMatch) {
+        if (!queryStart) {
+          queryStart = normalizeClockTime(`${spanMatch[1]}:${spanMatch[2] || '00'}`, '');
+        }
+        if (!queryEnd) {
+          queryEnd = normalizeClockTime(`${spanMatch[3]}:${spanMatch[4] || '00'}`, '');
+        }
+      } else if (!queryStart) {
+        const singleClock =
+          normQuery.match(/\b(\d{1,2}):([0-5]\d)\b/) ||
+          normQuery.match(/\b(\d{1,2})\s*uhr\b/i);
+        if (singleClock) {
+          queryStart = normalizeClockTime(
+            `${singleClock[1]}:${singleClock[2] || '00'}`,
+            ''
+          );
+        }
+      }
+    }
+
+    const strippedQueryForText = normQuery
+      .replace(
+        /\b\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?\s*(?:-|bis)\s*\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?\b/gi,
+        ' '
+      )
+      .replace(/\b\d{1,2}:[0-5]\d\b/g, ' ')
+      .replace(/\b\d{1,2}\s*uhr\b/gi, ' ')
+      .replace(
+        /\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|mon|tue|wed|thu|fri|sat|sun|mo|di|mi|do|fr|sa|so)\b/gi,
+        ' '
+      )
+      .replace(/-/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const queryTokens = strippedQueryForText
+      .split(/\s+/)
+      .filter((tok) => tok.length >= 2 && !WEEKLY_QUERY_STOP_WORDS.has(tok));
+
+    let bestScore = 0;
+    let bestIdx = -1;
+
+    blocks.forEach((b, idx) => {
+      if (effectiveWeekday && b.weekday !== effectiveWeekday) {
+        return;
+      }
+
+      let score = effectiveWeekday && b.weekday === effectiveWeekday ? 20 : 0;
+      const bStart = normalizeClockTime(b.startTime, b.startTime);
+      const bEnd = normalizeClockTime(b.endTime, b.endTime);
+
+      let matchedTime = false;
+      if (queryStart && bStart === queryStart) {
+        score += 35;
+        matchedTime = true;
+      }
+      if (queryEnd && bEnd === queryEnd) {
+        score += 25;
+        matchedTime = true;
+      }
+
+      const normTitle = normalizeWeeklyMatchTokenText(b.title).replace(/-/g, ' ').trim();
+      const normNotes = normalizeWeeklyMatchTokenText(b.notes || '').replace(/-/g, ' ').trim();
+      const combinedBlockText = `${normTitle} ${normNotes}`.trim();
+      const fullWindowText = `${getWeekdayLabel(b.weekday)} ${getWeekdayLabel(b.weekday, true)} ${bStart}-${bEnd} ${combinedBlockText}`
+        .toLowerCase()
+        .replace(/[–—−]/g, '-');
+
+      let matchedText = false;
+      if (strippedQueryForText && normTitle) {
+        if (normTitle === strippedQueryForText) {
+          score += 70;
+          matchedText = true;
+        } else if (
+          normTitle.includes(strippedQueryForText) ||
+          (normTitle.length >= 3 && strippedQueryForText.includes(normTitle))
+        ) {
+          score += 45;
+          matchedText = true;
+        } else if (fullWindowText.includes(normQuery) && normQuery.length >= 4) {
+          score += 40;
+          matchedText = true;
+        }
+      }
+
+      if (queryTokens.length > 0 && combinedBlockText) {
+        const blockTokens = combinedBlockText.split(/\s+/).filter((t) => t.length >= 2);
+        for (const qTok of queryTokens) {
+          if (blockTokens.includes(qTok)) {
+            score += 20;
+            matchedText = true;
+          } else if (
+            qTok.length >= 3 &&
+            blockTokens.some((bt) => bt.includes(qTok) || qTok.includes(bt))
+          ) {
+            score += 12;
+            matchedText = true;
+          }
+        }
+      }
+
+      // Nur reiner Wochentag ohne Text/Zeit wird nur akzeptiert, wenn weekday explizit gesetzt wurde und keine Query existiert.
+      const pureWeekdayOnly =
+        Boolean(opts.weekday) && !rawQuery && !queryStart && !queryEnd;
+      if (matchedTime || matchedText || pureWeekdayOnly) {
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = idx;
+        }
+      }
     });
-  }
-  if (targetIdx < 0 && query && opts.weekday) {
-    targetIdx = blocks.findIndex((b) => b.title.toLowerCase().includes(query));
+
+    targetIdx = bestIdx;
   }
 
   if (targetIdx < 0) {
