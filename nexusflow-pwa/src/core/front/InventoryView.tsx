@@ -23,6 +23,7 @@ import {
   upsertInventoryByName
 } from '../../services/inventoryManager';
 import { triggerHapticFeedback } from '../../services/aiRouter';
+import { getActiveExportPrefix } from '../../services/storage';
 import { ThemeColors } from './FrontHeader';
 
 export interface InventoryViewProps {
@@ -238,8 +239,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const handleExportCsv = () => {
     triggerHapticFeedback(12);
-    downloadInventoryCsv(items, allProjects, 'banditos-bestand.csv');
-    onNotify('Excel-CSV (banditos-bestand.csv) exportiert.');
+    const filename = `${getActiveExportPrefix()}-bestand.csv`;
+    downloadInventoryCsv(items, allProjects, filename);
+    onNotify(`Excel-CSV (${filename}) exportiert.`);
   };
 
   const handleImportCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -408,7 +410,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <form
           data-testid="inventory-form"
           onSubmit={handleSubmitForm}
-          className="p-4 rounded-2xl bg-[#191C22] border border-white/10 space-y-3 shadow-lg"
+          className="p-4 rounded-2xl bg-[#1C2028] border border-white/10 space-y-3 shadow-lg"
         >
           <div className="text-xs font-bold text-[#F1F5F9]">
             {editingId ? 'Bestandsartikel bearbeiten' : 'Neuen Bestandsartikel erfassen'}
@@ -653,7 +655,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       type="button"
                       data-testid="inventory-to-cart-btn"
                       onClick={() => handleSendToCart(item)}
-                      className="min-h-[44px] px-3 rounded-xl text-xs font-bold text-[#111317] flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-3 rounded-xl text-xs font-bold text-[#14171D] flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                       style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
                     >
                       <ShoppingCart className="w-3.5 h-3.5 shrink-0" />

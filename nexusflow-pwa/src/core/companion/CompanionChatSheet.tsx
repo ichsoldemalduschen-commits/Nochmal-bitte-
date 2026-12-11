@@ -18,6 +18,8 @@ import {
   Zap
 } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { getActiveBrandMeta } from '../../config/brandConfig';
+import { loadUserPrefs } from '../../services/storage';
 import { AiExecutedAction, Attachment, OfflineAudioMemo, Project, ThinkingDepth } from '../../types';
 import { CompanionComposer } from './CompanionComposer';
 import { CompanionMessageItem } from './CompanionMessageItem';
@@ -406,7 +408,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
             <div
               role="menu"
               aria-label="Chat-Optionen Menü"
-              className="absolute right-4 top-full mt-1.5 z-30 w-[min(290px,calc(100vw-32px))] rounded-2xl bg-[#191C22] border border-white/10 shadow-2xl p-1.5 space-y-1 animate-fadeIn"
+              className="absolute right-4 top-full mt-1.5 z-30 w-[min(290px,calc(100vw-32px))] rounded-2xl bg-[#1C2028] border border-white/10 shadow-2xl p-1.5 space-y-1 animate-fadeIn"
             >
               {messageToolsEnabled && (
                 <>
@@ -520,7 +522,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
             <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-4">
               <div className="space-y-1.5 max-w-[320px]">
                 <p className="text-base font-semibold text-[#F1F5F9]">
-                  Wie kann Gisela helfen?
+                  Wie kann {getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} helfen?
                 </p>
                 <p className="text-xs text-[#94A3B8] leading-relaxed">
                   Aufgaben, Einkäufe, Notizen oder Fragen frei einsprechen oder eintippen.
@@ -554,7 +556,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                           key={idx}
                           disabled={isProcessing}
                           onClick={() => onSubmitTranscript(cmd)}
-                          className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/[0.06] text-xs font-medium text-[#F1F5F9] flex items-center gap-2 text-left transition active:scale-95 cursor-pointer max-w-full"
+                          className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#1C2028] hover:bg-[#252A34] border border-white/[0.06] text-xs font-medium text-[#F1F5F9] flex items-center gap-2 text-left transition active:scale-95 cursor-pointer max-w-full"
                         >
                           <Zap className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
                           <span className="break-words">{cmd}</span>
@@ -609,10 +611,10 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           {isProcessing && showSlowThinkingNotice && (
             <div
               data-testid="slow-thinking-notice"
-              className="px-3.5 py-2.5 rounded-2xl bg-[#191C22] border border-[#E5A93C]/25 text-xs text-[#E5A93C] flex items-center gap-2.5 animate-pulse"
+              className="px-3.5 py-2.5 rounded-2xl bg-[#1C2028] border border-[#E5A93C]/25 text-xs text-[#E5A93C] flex items-center gap-2.5 animate-pulse"
             >
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-              <span>Gisela denkt noch kurz nach…</span>
+              <span>{getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} denkt noch kurz nach…</span>
             </div>
           )}
           <div ref={scrollEndRef} />

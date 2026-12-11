@@ -30,6 +30,7 @@ import {
   WeeklyPlanBlock
 } from '../types';
 import { BRAND_CONFIG, resolveProjectThemeColors } from '../config/brandConfig';
+import { DESIGN_TOKENS } from '../config/designTokens';
 import { StepByStepAudioGuide } from '../components/StepByStepAudioGuide';
 import { PLUGIN_REGISTRY } from '../plugins/registry';
 import {
@@ -717,7 +718,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               setConfigNotice(null);
               onOpenAddonsBackoffice(configNotice.section);
             }}
-            className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold text-[#111317] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
+            className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold text-[#14171D] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
             style={{ backgroundColor: '#E5A93C' }}
           >
             {configNotice.actionLabel}
@@ -1168,11 +1169,20 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             onClick={() => setForemanSheetOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative w-full max-w-[440px] max-h-[82vh] rounded-2xl bg-[#1C2028] border border-[#2DD4BF]/35 shadow-2xl flex flex-col overflow-hidden animate-fadeIn">
+          <div
+            className="relative w-full max-w-[440px] max-h-[82vh] rounded-2xl bg-[#1C2028] border shadow-2xl flex flex-col overflow-hidden animate-fadeIn"
+            style={{ borderColor: 'rgba(45, 212, 191, 0.35)' }}
+          >
             <div className="p-3.5 border-b border-white/[0.07] bg-[#14171D]/85 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#14B8A6]/15 border border-[#2DD4BF]/40 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4 text-[#2DD4BF]" />
+                <div
+                  className="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'rgba(20, 184, 166, 0.15)',
+                    borderColor: 'rgba(45, 212, 191, 0.4)'
+                  }}
+                >
+                  <Sparkles className="w-4 h-4" style={{ color: DESIGN_TOKENS.companionHighlight }} />
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#F1F5F9] truncate">
@@ -1188,7 +1198,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                 data-testid="foreman-overlay-close-btn"
                 aria-label="Vorarbeiter schließen"
                 onClick={() => setForemanSheetOpen(false)}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2E3440] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

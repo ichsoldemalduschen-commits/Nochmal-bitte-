@@ -29,7 +29,9 @@ export function formatChatAsMarkdown(
   messages: ExportableChatMessage[],
   projectName: string
 ): string {
-  const appName = getActiveBrandMeta(loadUserPrefs().starterProfile).appName;
+  const brandMeta = getActiveBrandMeta(loadUserPrefs().starterProfile);
+  const appName = brandMeta.appName;
+  const companionName = brandMeta.companionName;
   const header = [
     `# ${appName} Begleiter-Verlauf`,
     '',
@@ -43,7 +45,7 @@ export function formatChatAsMarkdown(
   }
 
   const sections = messages.map((msg) => {
-    const speaker = msg.role === 'user' ? 'Du' : 'Gisela';
+    const speaker = msg.role === 'user' ? 'Du' : companionName;
     const meta = msg.role === 'assistant' && msg.engine ? ` · ${msg.engine}` : '';
     const lines: string[] = [`### ${speaker} (${msg.timestamp}${meta})`];
 
@@ -74,7 +76,9 @@ export function formatChatAsPlainText(
   messages: ExportableChatMessage[],
   projectName: string
 ): string {
-  const appName = getActiveBrandMeta(loadUserPrefs().starterProfile).appName;
+  const brandMeta = getActiveBrandMeta(loadUserPrefs().starterProfile);
+  const appName = brandMeta.appName;
+  const companionName = brandMeta.companionName;
   const lines: string[] = [`${appName} Verlauf – ${projectName}`, `Stand: ${formatExportTimestamp()}`, ''];
 
   if (messages.length === 0) {
@@ -83,7 +87,7 @@ export function formatChatAsPlainText(
   }
 
   for (const msg of messages) {
-    const speaker = msg.role === 'user' ? 'Du' : 'Gisela';
+    const speaker = msg.role === 'user' ? 'Du' : companionName;
     lines.push(`[${msg.timestamp}] ${speaker}: ${msg.text.trim()}`);
     if (msg.attachmentName) {
       lines.push(`  Anhang: ${msg.attachmentName}`);

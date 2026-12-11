@@ -158,7 +158,7 @@ export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
                       triggerHapticFeedback([12, 24]);
                       onAcceptProposal(proposal);
                     }}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#111317] flex items-center justify-center gap-1.5 flex-1 min-w-[110px] active:scale-95 transition cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#14171D] flex items-center justify-center gap-1.5 flex-1 min-w-[110px] active:scale-95 transition cursor-pointer"
                     style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
                   >
                     <Check className="w-4 h-4 shrink-0" />

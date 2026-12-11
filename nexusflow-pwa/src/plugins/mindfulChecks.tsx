@@ -62,12 +62,12 @@ export const RealityCheckModal: React.FC<{
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div
-        className="max-w-md w-full rounded-2xl border border-[#14B8A6]/50 overflow-hidden shadow-2xl"
+        className="max-w-md w-full rounded-2xl border border-[#3B8B9E]/50 overflow-hidden shadow-2xl"
         style={{ backgroundColor: THEME.bgCard }}
       >
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Compass className="w-5 h-5 text-[#14B8A6]" />
+            <Compass className="w-5 h-5 text-[#3B8B9E]" />
             <div>
               <h3 className="text-sm font-bold text-white">Reality-Check Impuls (3 Fragen)</h3>
               <p className="text-xs text-[#9CA3AF]">Fokus: {current.category}</p>
@@ -85,14 +85,14 @@ export const RealityCheckModal: React.FC<{
               <div
                 key={idx}
                 onClick={() => setCheckedMap((p) => ({ ...p, [idx]: !p[idx] }))}
-                className="p-3 rounded-xl border border-white/10 flex items-start gap-3 cursor-pointer hover:border-[#14B8A6]"
+                className="min-h-[44px] p-3 rounded-2xl border border-white/10 flex items-start gap-3 cursor-pointer hover:border-[#3B8B9E]"
                 style={{ backgroundColor: THEME.bgSub }}
               >
                 <div
                   className="mt-0.5 w-5 h-5 rounded flex items-center justify-center border shrink-0"
                   style={{
-                    backgroundColor: checked ? THEME.accentPrimary : 'transparent',
-                    borderColor: checked ? THEME.accentHighlight : '#9CA3AF'
+                    backgroundColor: checked ? '#2E9E6B' : 'transparent',
+                    borderColor: checked ? '#34D399' : '#9CA3AF'
                   }}
                 >
                   {checked && <Check className="w-3.5 h-3.5 text-white" />}
@@ -109,7 +109,7 @@ export const RealityCheckModal: React.FC<{
                 setSetIdx((setIdx + 1) % REALITY_CHECK_POOL.length);
                 setCheckedMap({});
               }}
-              className="px-3 py-1.5 rounded-lg text-xs bg-[#2F363D] text-[#14B8A6] flex items-center gap-1.5"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#252A34] text-[#3B8B9E] flex items-center gap-1.5"
             >
               <Shuffle className="w-3.5 h-3.5" />
               Nächster Impuls
@@ -117,7 +117,7 @@ export const RealityCheckModal: React.FC<{
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-white"
               style={{ backgroundColor: THEME.accentPrimary }}
             >
               Weiterarbeiten
@@ -168,7 +168,7 @@ export const SelfCheckModal: React.FC<{
       >
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <HeartHandshake className="w-5 h-5 text-[#14B8A6]" />
+            <HeartHandshake className="w-5 h-5 text-[#3B8B9E]" />
             <div>
               <h3 className="text-sm font-bold text-white">Wertfreier 10-Sekunden Selbst-Check</h3>
               <p className="text-xs text-[#9CA3AF]">Zustand ohne Bewertung festhalten</p>
@@ -190,10 +190,10 @@ export const SelfCheckModal: React.FC<{
                   type="button"
                   key={opt}
                   onClick={() => setEnergy(opt)}
-                  className={`px-2.5 py-1 rounded-lg text-xs border transition ${
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs border transition ${
                     energy === opt
-                      ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                      : 'bg-[#181A1B] text-[#9CA3AF] border-white/10'
+                      ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#9CA3AF] border-white/10'
                   }`}
                 >
                   {opt}
@@ -212,10 +212,10 @@ export const SelfCheckModal: React.FC<{
                   type="button"
                   key={opt}
                   onClick={() => setFocus(opt)}
-                  className={`px-2.5 py-1 rounded-lg text-xs border transition ${
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs border transition ${
                     focus === opt
-                      ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                      : 'bg-[#181A1B] text-[#9CA3AF] border-white/10'
+                      ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#9CA3AF] border-white/10'
                   }`}
                 >
                   {opt}
@@ -236,10 +236,10 @@ export const SelfCheckModal: React.FC<{
                     type="button"
                     key={tag}
                     onClick={() => toggleTag(tag)}
-                    className={`px-2 py-1 rounded-lg text-xs border transition ${
+                    className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs border transition ${
                       active
-                        ? 'bg-[#2F363D] text-[#14B8A6] border-[#14B8A6]'
-                        : 'bg-[#181A1B] text-[#9CA3AF] border-white/10'
+                        ? 'bg-[#252A34] text-[#3B8B9E] border-[#3B8B9E]'
+                        : 'bg-[#14171D] text-[#9CA3AF] border-white/10'
                     }`}
                   >
                     #{tag}
@@ -254,16 +254,16 @@ export const SelfCheckModal: React.FC<{
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Kurze Notiz zum Moment (optional)..."
-            className="w-full px-3 py-2 rounded-lg text-xs bg-[#181A1B] text-white border border-white/10"
+            className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-white border border-white/10"
           />
 
           <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
-            <button type="button" onClick={onClose} className="px-3 py-1.5 text-xs text-[#9CA3AF]">
+            <button type="button" onClick={onClose} className="min-h-[44px] px-3 py-2 rounded-xl text-xs text-[#9CA3AF]">
               Abbrechen
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-white"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-white"
               style={{ backgroundColor: THEME.accentPrimary }}
             >
               Wertfrei speichern
@@ -280,25 +280,25 @@ export const SelfCheckHistoryPanel: React.FC<{ entries: SelfCheckEntry[] }> = ({
     {entries.map((sc) => (
       <div
         key={sc.id}
-        className="p-4 rounded-xl border border-white/10 space-y-2"
+        className="p-4 rounded-2xl border border-white/10 space-y-2"
         style={{ backgroundColor: THEME.bgSub }}
       >
         <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-[#9CA3AF]">
-          <span className="font-mono text-[#14B8A6]">{sc.timestamp}</span>
+          <span className="font-mono text-[#3B8B9E]">{sc.timestamp}</span>
           <div className="flex flex-wrap gap-1">
             {sc.moodTags.map((m) => (
-              <span key={m} className="text-xs px-1.5 py-0.5 rounded bg-[#181A1B] text-[#9CA3AF]">
+              <span key={m} className="text-xs px-1.5 py-0.5 rounded bg-[#14171D] text-[#9CA3AF]">
                 #{m}
               </span>
             ))}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <span className="px-2.5 py-1 rounded-lg text-xs bg-[#181A1B] text-white">
-            Energie: <strong className="text-[#14B8A6]">{sc.energy}</strong>
+          <span className="px-2.5 py-1 rounded-lg text-xs bg-[#14171D] text-white">
+            Energie: <strong className="text-[#3B8B9E]">{sc.energy}</strong>
           </span>
-          <span className="px-2.5 py-1 rounded-lg text-xs bg-[#181A1B] text-white">
-            Fokus: <strong className="text-[#14B8A6]">{sc.focus}</strong>
+          <span className="px-2.5 py-1 rounded-lg text-xs bg-[#14171D] text-white">
+            Fokus: <strong className="text-[#3B8B9E]">{sc.focus}</strong>
           </span>
         </div>
         <p className="text-xs text-[#F8F9FA] leading-relaxed">{sc.note}</p>

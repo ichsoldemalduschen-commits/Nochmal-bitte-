@@ -81,7 +81,7 @@ export const ChangeLogAccordion: React.FC<ChangeLogAccordionProps> = ({ itemId, 
                     className={`px-1.5 py-0.5 rounded font-semibold shrink-0 ${
                       isAi
                         ? 'text-[#E5A93C] bg-[#E5A93C]/10 border border-[#E5A93C]/25'
-                        : 'text-[#14B8A6] bg-[#14B8A6]/10 border border-[#14B8A6]/25'
+                        : 'text-[#3B8B9E] bg-[#163A44] border border-[#3B8B9E]/35'
                     }`}
                   >
                     {isAi ? 'KI' : 'Du'}

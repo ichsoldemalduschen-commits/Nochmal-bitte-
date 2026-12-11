@@ -4514,4 +4514,60 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     expect(capturedErrors).toEqual([]);
   });
+
+  test('Station 38 – Audit-Ticket 2 Regression-Guard: animate-fadeIn CSS, Plugin-Touch-Ziele (>=44px), Salbei/Neptun/Schiefer-Tokens (390px-Schutz)', async ({ page }) => {
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
+
+    // ── 1. Extras / Plugins prüfen: >= 44px Touch-Ziele & Salbei/Schiefer statt Alt-Hex/Petrol ──
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    const extrasBtn = page.locator('button:has-text("Werkzeuge"), button:has-text("Extras")').first();
+    await expect(extrasBtn).toBeVisible({ timeout: 5000 });
+    await extrasBtn.click();
+
+    await expect(page.locator('[aria-label="POS Pizza-Slots"]')).toBeVisible({ timeout: 8000 });
+    const posEventInput = page.locator('input[placeholder*="Event-Bezeichnung"]');
+    const posCheckoutBtn = page.locator('button:has-text("1-Klick Event-Abschluss")');
+    const doughTransferBtn = page.locator('button:has-text("Mengen direkt in den Einkaufswagen")');
+    const haccpCard = page.locator('[data-testid="haccp-protocol-plugin"]');
+    const haccpSurfaceCheck = page.locator('[data-testid="haccp-check-surfaces"]');
+
+    for (const loc of [posEventInput, posCheckoutBtn, doughTransferBtn, haccpSurfaceCheck]) {
+      await expect(loc).toBeVisible();
+      expect((await loc.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    // Schiefer-Anthrazit (#1C2028) auf Plugin-Karte & Salbei-Grün (#2E9E6B) auf HACCP-Checkbox
+    await expect(haccpCard).toHaveCSS('background-color', 'rgb(28, 32, 40)');
+
+    await haccpSurfaceCheck.click();
+    await expect(haccpSurfaceCheck).toHaveCSS('background-color', /46,\s*158,\s*107/);
+    await expect(haccpSurfaceCheck.locator('span').first()).toHaveCSS(
+      'background-color',
+      'rgb(46, 158, 107)'
+    );
+
+    await assertNoHorizontalOverflow(page, 'Station 38 – Plugins & Design-Tokens');
+
+    // ── 2. Echte CSS-Animation animate-fadeIn in WeeklyPlanView + Neptune im Beleg-Scan ──
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="appdeck-tile-weekly-plan"]').click();
+
+    const weeklyView = page.locator('[data-testid="weekly-plan-view"]');
+    await expect(weeklyView).toBeVisible({ timeout: 5000 });
+    await expect(weeklyView).toHaveCSS('animation-name', 'fadeIn');
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-receipt"]').click();
+    const uploadBtn = page.locator('[data-testid="receipt-upload-btn"]');
+    await expect(uploadBtn).toBeVisible({ timeout: 5000 });
+    // Neptune Highlight #3B8B9E = rgb(59, 139, 158), kein Begleiter-Petrol rgb(20, 184, 166)
+    await expect(uploadBtn).toHaveCSS('color', 'rgb(59, 139, 158)');
+
+    await assertNoHorizontalOverflow(page, 'Station 38 – fadeIn & Beleg-Scan Neptune');
+    expect(capturedErrors).toEqual([]);
+  });
 });

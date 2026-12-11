@@ -156,7 +156,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
 
   const handleAskAiClick = (item: KnowledgeItem) => {
     const prompt = `Wissenseintrag "${item.title}":\n${item.content}`;
-    if (!userApiKey && !localStorage.getItem('nexusflow_gemini_api_key')) {
+    if (!userApiKey?.trim()) {
       onConfigMissing?.('Gemini API-Key fehlt. In der Zentrale unter System/KI hinterlegen.');
       return;
     }
@@ -558,7 +558,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                                 item.id
                               )
                             }
-                            className="min-h-[44px] px-3.5 rounded-lg bg-[#E5A93C] text-[#111317] text-xs font-bold hover:bg-[#E5A93C]/90 transition cursor-pointer"
+                            className="min-h-[44px] px-3.5 rounded-xl bg-[#E5A93C] text-[#14171D] text-xs font-bold hover:bg-[#E5A93C]/90 transition cursor-pointer"
                           >
                             Bestätigen
                           </button>
@@ -636,7 +636,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                               e.stopPropagation();
                               handleAskAiClick(item);
                             }}
-                            className="min-h-[44px] px-3.5 rounded-xl bg-[#1C2028] hover:bg-[#14B8A6]/15 text-[#14B8A6] hover:text-white text-xs font-semibold flex items-center gap-2 border border-[#14B8A6]/30 active:scale-95 transition cursor-pointer"
+                            className="min-h-[44px] px-3.5 rounded-xl bg-[#1C2028] hover:bg-[#163A44] text-[#3B8B9E] hover:text-white text-xs font-semibold flex items-center gap-2 border border-[#3B8B9E]/35 active:scale-95 transition cursor-pointer"
                             title="Diesen Eintrag direkt an die KI übergeben"
                           >
                             <Sparkles className="w-4 h-4" />

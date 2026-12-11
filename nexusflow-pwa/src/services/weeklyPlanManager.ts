@@ -5,6 +5,7 @@ import {
   WeeklyPlanBlock
 } from '../types';
 import { formatIcsLocalDateTime } from './exportBridge';
+import { getActiveExportPrefix } from './storage';
 
 export const WEEKDAY_ORDER: WeekdayId[] = [
   'mon',
@@ -733,16 +734,18 @@ function exportWeeklyPlanToIcs(
 }
 
 /**
- * Startet den Browser-Download von banditos-wochenplan.ics.
+ * Startet den Browser-Download von <exportPrefix>-wochenplan.ics.
  */
 export function downloadWeeklyPlanIcs(
   blocks: WeeklyPlanBlock[],
   projects: Project[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  exportPrefix?: string
 ): { filename: string; count: number; icsContent: string } {
   const activeCount = (blocks || []).filter((b) => b.enabled !== false).length;
   const icsContent = exportWeeklyPlanToIcs(blocks, projects, now);
-  const filename = 'banditos-wochenplan.ics';
+  const slug = (exportPrefix || getActiveExportPrefix()).trim() || 'focusos';
+  const filename = `${slug}-wochenplan.ics`;
 
   if (typeof document !== 'undefined') {
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });

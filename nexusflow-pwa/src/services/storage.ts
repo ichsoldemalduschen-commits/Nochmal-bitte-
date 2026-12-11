@@ -1,4 +1,6 @@
 import { get, set } from 'idb-keyval';
+import { getActiveBrandMeta } from '../config/brandConfig';
+import { DESIGN_TOKENS } from '../config/designTokens';
 import { createNeutralStarterSnapshot } from './neutralStarterSeed';
 import {
   AiLogEntry,
@@ -33,8 +35,6 @@ import {
   ScannedReceiptItem,
   ForemanProposal,
   ForemanProposalAction,
-  VisionCaptureCategory,
-  VisionCaptureItem,
   OfflineAudioMemo,
   EnergyLevel,
   HaccpLogEntry,
@@ -78,7 +78,6 @@ export const STORAGE_KEYS = {
   SAVED_DOSSIERS: 'banditos_saved_dossiers_v1',
   FOREMAN_PROPOSALS: 'banditos_foreman_proposals_v1',
   DISMISSED_THINKER_IDS: 'banditos_dismissed_thinker_ids_v1',
-  VISION_CAPTURES: 'banditos_vision_captures_v1',
   OFFLINE_AUDIO_MEMOS: 'banditos_offline_audio_memos_v1',
   HACCP_LOGS: 'banditos_haccp_logs_v1',
   SMART_HOME_SWITCHES: 'banditos_smart_home_switches_v1',
@@ -449,7 +448,7 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
     subtitle: String(src.subtitle || ''),
     icon: String(src.icon || 'FolderKanban'),
     customLogoUrl: src.customLogoUrl ?? null,
-    accentColor: String(src.accentColor || '#0D9488'),
+    accentColor: String(src.accentColor || DESIGN_TOKENS.projectPresets.pizzaBandit),
     archived,
     legalWatchEnabled,
     overviewEnabled,
@@ -469,13 +468,6 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
  */
 export function migrateProject(rawProject: any): Project {
   return migrateProjectInternal(rawProject).project;
-}
-
-/**
- * Normalisiert ein ganzes Projekt auf Zielschema v2 (Alias für migrateProject)
- */
-export function normalizeProject(project: Project): Project {
-  return migrateProject(project);
 }
 
 /**
@@ -566,7 +558,6 @@ export async function migrateLocalStorageToIndexedDB(): Promise<void> {
     STORAGE_KEYS.SAVED_DOSSIERS,
     STORAGE_KEYS.FOREMAN_PROPOSALS,
     STORAGE_KEYS.DISMISSED_THINKER_IDS,
-    STORAGE_KEYS.VISION_CAPTURES,
     STORAGE_KEYS.OFFLINE_AUDIO_MEMOS,
     STORAGE_KEYS.HACCP_LOGS,
     STORAGE_KEYS.SMART_HOME_SWITCHES,
@@ -1000,7 +991,6 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   receiptForemanEnabled: true,
   silentThinkerEnabled: true,
   murmurAutopilotEnabled: true,
-  generalVisionEnabled: true,
   offlineAudioBufferEnabled: true,
   gastroCartBridgeEnabled: true,
   companionMessageToolsEnabled: true,
@@ -1163,10 +1153,6 @@ export function normalizeUserPrefs(
       typeof src.murmurAutopilotEnabled === 'boolean'
         ? src.murmurAutopilotEnabled
         : DEFAULT_USER_PREFS.murmurAutopilotEnabled,
-    generalVisionEnabled:
-      typeof src.generalVisionEnabled === 'boolean'
-        ? src.generalVisionEnabled
-        : DEFAULT_USER_PREFS.generalVisionEnabled,
     offlineAudioBufferEnabled:
       typeof src.offlineAudioBufferEnabled === 'boolean'
         ? src.offlineAudioBufferEnabled
@@ -1259,6 +1245,10 @@ export async function saveUserPrefs(prefs: BanditUserPreferences): Promise<void>
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('banditos:prefs-updated', { detail: normalized }));
   }
+}
+
+export function getActiveExportPrefix(): string {
+  return getActiveBrandMeta(loadUserPrefs().starterProfile).exportPrefix;
 }
 
 export function triggerHapticFeedback(pattern: number | number[] = 14): void {
@@ -1488,44 +1478,7 @@ export function saveDismissedThinkerIds(ids: string[]): Promise<void> {
   return p;
 }
 
-// ── Allgemeine Bild-Vision & Offline-Audio-Puffer (Welle 4 / Ticket 4.3) ────
-
-const MAX_VISION_CAPTURES = 40;
-
-function normalizeVisionCaptures(raw: unknown): VisionCaptureItem[] {
-  if (!Array.isArray(raw)) return [];
-  const validCategories: VisionCaptureCategory[] = ['nameplate', 'sketch', 'site-photo'];
-  return raw
-    .filter((entry) => entry && typeof entry === 'object')
-    .slice(0, MAX_VISION_CAPTURES)
-    .map((entry: any, idx: number): VisionCaptureItem => {
-      const category: VisionCaptureCategory = validCategories.includes(entry.category)
-        ? entry.category
-        : 'site-photo';
-      const extractedSpecs = Array.isArray(entry.extractedSpecs)
-        ? entry.extractedSpecs.map((s: any) => String(s || '').trim()).filter(Boolean)
-        : [];
-      const suggestedCartItems = Array.isArray(entry.suggestedCartItems)
-        ? entry.suggestedCartItems.map((s: any) => String(s || '').trim()).filter(Boolean)
-        : undefined;
-      return {
-        id: String(entry.id || `vis-${Date.now()}-${idx}`),
-        projectId: String(entry.projectId || ''),
-        category,
-        title: String(entry.title || 'Foto-Aufnahme').trim() || 'Foto-Aufnahme',
-        summary: String(entry.summary || '').trim(),
-        extractedSpecs,
-        ...(suggestedCartItems && suggestedCartItems.length > 0 ? { suggestedCartItems } : {}),
-        ...(typeof entry.suggestedTaskTitle === 'string' && entry.suggestedTaskTitle.trim()
-          ? { suggestedTaskTitle: entry.suggestedTaskTitle.trim() }
-          : {}),
-        ...(typeof entry.thumbnailDataUrl === 'string' && entry.thumbnailDataUrl
-          ? { thumbnailDataUrl: entry.thumbnailDataUrl }
-          : {}),
-        createdAt: typeof entry.createdAt === 'string' && entry.createdAt ? entry.createdAt : formatNow()
-      };
-    });
-}
+// ── Offline-Audio-Puffer (Welle 4 / Ticket 4.3) ───────────────────────────────
 
 export function normalizeOfflineAudioMemos(raw: unknown): OfflineAudioMemo[] {
   if (!Array.isArray(raw)) return [];
@@ -2019,7 +1972,7 @@ export const DEFAULT_PIZZA_CATALOG: PizzaCatalogItem[] = [
   },
   {
     id: 'cat-salami',
-    title: 'Salami Bandit',
+    title: 'Salami Piccante',
     price: 13.0,
     portionScope: 'Ø 30 cm · 265g Teig',
     doughWeightGrams: 265,
@@ -2150,7 +2103,6 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     savedDossiers,
     foremanProposals,
     dismissedThinkerIds,
-    visionCaptures,
     offlineAudioMemos,
     haccpLogs,
     smartHomeSwitches,
@@ -2178,7 +2130,6 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     loadIdbItem<SavedDossierItem[]>(STORAGE_KEYS.SAVED_DOSSIERS, []),
     loadIdbItem<ForemanProposal[]>(STORAGE_KEYS.FOREMAN_PROPOSALS, []),
     loadIdbItem<string[]>(STORAGE_KEYS.DISMISSED_THINKER_IDS, []),
-    loadIdbItem<VisionCaptureItem[]>(STORAGE_KEYS.VISION_CAPTURES, []),
     loadIdbItem<OfflineAudioMemo[]>(STORAGE_KEYS.OFFLINE_AUDIO_MEMOS, []),
     loadIdbItem<HaccpLogEntry[]>(STORAGE_KEYS.HACCP_LOGS, []),
     loadIdbItem<SmartHomeSwitchItem[]>(STORAGE_KEYS.SMART_HOME_SWITCHES, []),
@@ -2230,7 +2181,6 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     savedDossiers: normalizeSavedDossiers(savedDossiers),
     foremanProposals: normalizeForemanProposals(foremanProposals),
     dismissedThinkerIds: normalizeDismissedThinkerIds(dismissedThinkerIds),
-    visionCaptures: normalizeVisionCaptures(visionCaptures),
     offlineAudioMemos: normalizeOfflineAudioMemos(offlineAudioMemos),
     haccpLogs: normalizeHaccpLogs(haccpLogs),
     smartHomeSwitches: normalizeSmartHomeSwitches(smartHomeSwitches),
@@ -2281,7 +2231,6 @@ function buildNeutralStarterBackupV2(): FullBackupV2 {
     savedDossiers: [],
     foremanProposals: [],
     dismissedThinkerIds: [],
-    visionCaptures: [],
     offlineAudioMemos: [],
     haccpLogs: [],
     smartHomeSwitches: [],
@@ -2372,9 +2321,6 @@ export async function importFullBackupV2(
     }
     if (Array.isArray(raw.dismissedThinkerIds)) {
       saves.push(saveDismissedThinkerIds(raw.dismissedThinkerIds));
-    }
-    if (Array.isArray(raw.visionCaptures)) {
-      saves.push(saveIdbItem(STORAGE_KEYS.VISION_CAPTURES, normalizeVisionCaptures(raw.visionCaptures)));
     }
     if (Array.isArray(raw.offlineAudioMemos)) {
       saves.push(saveOfflineAudioMemos(raw.offlineAudioMemos));

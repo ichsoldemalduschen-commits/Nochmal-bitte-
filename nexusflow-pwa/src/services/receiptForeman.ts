@@ -179,7 +179,7 @@ export function inferReceiptCategory(receipt: Pick<ScannedReceipt, 'storeName' |
   );
 
   if (
-    /(metro|selgros|rewe|edeka|aldi|lidl|kaufland|netto|penny|tegut|alnatura|baeckerei|mehl|mozzarella|kaese|tomate|hefe|olivenoel|salame|salami|teig|pizza|lebensmittel|getraenk)/.test(
+    /(metro|selgros|rewe|edeka|aldi|lidl|kaufland|netto|penny|tegut|alnatura|backwaren|konditorei|mehl|mozzarella|kaese|tomate|hefe|olivenoel|salame|salami|teig|pizza|lebensmittel|getraenk)/.test(
       combined
     )
   ) {

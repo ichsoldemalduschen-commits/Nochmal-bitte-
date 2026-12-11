@@ -129,7 +129,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
             <button
               type="button"
               onClick={() => setIsParkedAsPill(true)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2E3440] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="Als Pill parken"
               aria-label="Einkaufswagen minimieren"
             >
@@ -143,7 +143,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
                 onClose();
                 onSwitchToFullScreen();
               }}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2E3440] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="In Vollbild öffnen"
               aria-label="Einkaufswagen Vollbild"
             >
@@ -154,7 +154,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2E3440] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="Schließen"
               aria-label="Einkaufswagen schließen"
             >

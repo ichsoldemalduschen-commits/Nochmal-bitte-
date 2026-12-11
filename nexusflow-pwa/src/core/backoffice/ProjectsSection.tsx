@@ -92,7 +92,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
           <button
             type="button"
             onClick={() => setCreateOpen((v) => !v)}
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#252A34] hover:bg-[#2E3440] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#252A34] hover:bg-[#2C3340] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
           >
             <Plus className="w-4 h-4 text-[#3B8B9E]" />
             <span>+ Neues Projekt</span>
@@ -245,7 +245,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             <button
               type="button"
               onClick={() => setConfirmResetOpen(true)}
-              className="w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+              className="w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 shrink-0" />
               <span>Projekt-Stammdaten aktualisieren</span>
@@ -262,7 +262,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmResetOpen(false)}
-                  className="flex-1 min-w-[110px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#181A1B] text-[#F1F5F9] border border-white/15 active:scale-95 transition cursor-pointer"
+                  className="flex-1 min-w-[110px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/15 active:scale-95 transition cursor-pointer"
                 >
                   Abbrechen
                 </button>
@@ -272,7 +272,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                     setConfirmResetOpen(false);
                     onResetProjectStructure();
                   }}
-                  className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] active:scale-95 transition cursor-pointer"
+                  className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] active:scale-95 transition cursor-pointer"
                 >
                   Ja, zurücksetzen
                 </button>

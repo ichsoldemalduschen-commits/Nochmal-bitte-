@@ -381,32 +381,32 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
               </button>
             </div>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
-              <div className="bg-[#111317] rounded-xl p-2 text-center">
+              <div className="bg-[#14171D] rounded-2xl p-2 text-center">
                 <div className="text-[#F1F5F9] font-mono font-bold text-base">
                   {backupReceipt.projectCount}
                 </div>
                 <div className="text-[#94A3B8]">Projekte</div>
               </div>
-              <div className="bg-[#111317] rounded-xl p-2 text-center">
+              <div className="bg-[#14171D] rounded-2xl p-2 text-center">
                 <div className="text-[#F1F5F9] font-mono font-bold text-base">
                   {backupReceipt.taskCount}
                 </div>
                 <div className="text-[#94A3B8]">Aufgaben</div>
               </div>
-              <div className="bg-[#111317] rounded-xl p-2 text-center">
+              <div className="bg-[#14171D] rounded-2xl p-2 text-center">
                 <div className="text-[#F1F5F9] font-mono font-bold text-base">
                   {backupReceipt.cartCount}
                 </div>
                 <div className="text-[#94A3B8]">Einkäufe</div>
               </div>
-              <div className="bg-[#111317] rounded-xl p-2 text-center">
+              <div className="bg-[#14171D] rounded-2xl p-2 text-center">
                 <div className="text-[#F1F5F9] font-mono font-bold text-base">
                   {backupReceipt.knowledgeCount}
                 </div>
                 <div className="text-[#94A3B8]">Wissen</div>
               </div>
               {(backupReceipt.pizzaVarietyCount ?? 0) > 0 && (
-                <div className="col-span-2 bg-[#111317] rounded-xl p-2 text-center">
+                <div className="col-span-2 bg-[#14171D] rounded-2xl p-2 text-center">
                   <div className="text-[#F1F5F9] font-mono font-bold text-base">
                     {backupReceipt.pizzaVarietyCount}
                   </div>
@@ -564,7 +564,6 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
             }}
             onLabel="An"
             offLabel="Aus"
-            tone="honey"
             icon={<History className="w-4 h-4 text-[#E5A93C] shrink-0" />}
             testId="toggle-ai-logs-viewer"
           />
@@ -754,7 +753,6 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
             }}
             onLabel="An"
             offLabel="Aus"
-            tone="honey"
             icon={<Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0" />}
             testId="toggle-byok-starter"
           />
@@ -833,7 +831,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                             setConfirmNeutralSwitch(false);
                             onSwitchToNeutralStarter();
                           }}
-                          className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] active:scale-95 transition cursor-pointer"
+                          className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] active:scale-95 transition cursor-pointer"
                         >
                           Ja, wechseln
                         </button>

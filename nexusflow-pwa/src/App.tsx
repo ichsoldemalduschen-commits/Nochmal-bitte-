@@ -97,7 +97,6 @@ import {
   STORAGE_KEYS
 } from './services/storage';
 import {
-  askQuickAssistantQuestion,
   buildLocalFallbackPlan,
   compressImageFile,
   enforceMaxSixWords,
@@ -4679,20 +4678,6 @@ export default function App() {
           }}
           onExecuteCommand={handleDistributeVoiceCommand}
           onExecuteOfflineFallback={handleExecuteOfflineFallback}
-          onAskQuestion={(q, att) =>
-            askQuickAssistantQuestion(
-              q,
-              getEffectiveDefaultProjectId(),
-              state.userApiKey,
-              att,
-              {
-                allProjects: state.projects.filter((p) => !p.archived),
-                settings: aiVoiceSettingsRef.current,
-                googleCalendarSyncEnabled: prefsRef.current.googleCalendarSyncEnabled === true,
-                googleCalendarEvents: googleCalendarCacheRef.current.events
-              }
-            )
-          }
           onSaveAnswerToInfos={(q, ans, att) => {
             if (!activeProject) return false;
             const nowIso = new Date().toISOString();
@@ -5428,20 +5413,6 @@ export default function App() {
           }}
           onExecuteCommand={handleDistributeVoiceCommand}
           onExecuteOfflineFallback={handleExecuteOfflineFallback}
-          onAskQuestion={(q, att) =>
-            askQuickAssistantQuestion(
-              q,
-              getEffectiveDefaultProjectId(),
-              state.userApiKey,
-              att,
-              {
-                allProjects: state.projects.filter((p) => !p.archived),
-                settings: aiVoiceSettingsRef.current,
-                googleCalendarSyncEnabled: prefsRef.current.googleCalendarSyncEnabled === true,
-                googleCalendarEvents: googleCalendarCacheRef.current.events
-              }
-            )
-          }
           onSaveAnswerToInfos={(q, ans, att) => {
             if (!activeProject) return false;
             const nowIso = new Date().toISOString();
@@ -5692,8 +5663,9 @@ export default function App() {
                 </span>
                 <button
                   type="button"
+                  aria-label="Vorschau schließen"
                   onClick={() => setPreviewAttachment(null)}
-                  className="p-1 text-[#9CA3AF] hover:text-white"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#9CA3AF] hover:text-white cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -5737,6 +5709,7 @@ export default function App() {
                         <span>{pin.label}</span>
                         <button
                           type="button"
+                          aria-label={`Pin ${pin.label} entfernen`}
                           onClick={(e) => {
                             e.stopPropagation();
                             const current = photoPins[previewAttachment.id] || [];
@@ -5748,7 +5721,7 @@ export default function App() {
                             saveIdbItem(STORAGE_KEYS.PHOTO_PINS, next);
                             notify('Pin entfernt.');
                           }}
-                          className="text-white/70 hover:text-white ml-0.5"
+                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-white/80 hover:text-white ml-0.5 cursor-pointer"
                         >
                           ×
                         </button>
@@ -5859,7 +5832,7 @@ export default function App() {
                   }
                   dismissActiveReminder(firedKey);
                 }}
-                className="min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold text-[#111317] active:scale-95 transition cursor-pointer flex items-center justify-center"
+                className="min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold text-[#14171D] active:scale-95 transition cursor-pointer flex items-center justify-center"
                 style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
               >
                 Erledigt ✓

@@ -313,7 +313,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
               <button
                 type="button"
                 onClick={handlePark}
-                className="min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#252A34] hover:bg-[#2E3440] border border-white/10 active:scale-95 transition cursor-pointer flex items-center justify-center text-center shadow-sm"
+                className="min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#252A34] hover:bg-[#2C3340] border border-white/10 active:scale-95 transition cursor-pointer flex items-center justify-center text-center shadow-sm"
               >
                 Erstmal parken
               </button>

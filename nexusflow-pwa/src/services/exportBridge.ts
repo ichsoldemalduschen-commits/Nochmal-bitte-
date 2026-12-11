@@ -1,5 +1,6 @@
 import { EventSalesLog, Project } from '../types';
 import { parseReminderDate } from './cloudSyncAndPush';
+import { getActiveExportPrefix } from './storage';
 
 export function exportEventSalesToCsv(logs: EventSalesLog[]): void {
   const header = [
@@ -32,7 +33,7 @@ export function exportEventSalesToCsv(logs: EventSalesLog[]): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `event-abrechnungen-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `${getActiveExportPrefix()}-abrechnungen-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -98,7 +99,7 @@ export function exportScheduledTasksToIcs(projects: Project[]): number {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'nexusflow-tagesplan.ics';
+  a.download = `${getActiveExportPrefix()}-tagesplan.ics`;
   a.click();
   URL.revokeObjectURL(url);
   return count;

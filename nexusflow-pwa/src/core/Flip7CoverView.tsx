@@ -1,6 +1,7 @@
 import React from 'react';
 import { Mic } from 'lucide-react';
 import { Project, TaskItem, THEME } from '../types';
+import { DESIGN_TOKENS } from '../config/designTokens';
 import { ProjectAvatar } from '../components/RaccoonAvatar';
 
 interface Flip7Props {
@@ -25,7 +26,7 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center p-4 select-none"
-      style={{ backgroundColor: '#0E1011', color: THEME.textMain }}
+      style={{ backgroundColor: DESIGN_TOKENS.canvas, color: THEME.textMain }}
     >
       <div
         className="w-full max-w-[356px] rounded-[34px] p-4 border-2 shadow-2xl flex flex-col justify-between gap-3"
@@ -33,7 +34,7 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
           backgroundColor: THEME.bgMain,
           borderColor: THEME.accentPrimary,
           minHeight: '348px',
-          boxShadow: '0 20px 60px rgba(10, 147, 150, 0.32)'
+          boxShadow: '0 20px 60px rgba(15, 76, 92, 0.32)'
         }}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
@@ -58,8 +59,11 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
 
         <button
           onClick={onOpenVoice}
-          className="w-full py-4 rounded-2xl flex items-center justify-center gap-3 text-white font-bold text-sm shadow-lg transition active:scale-95 border border-[#14B8A6]"
-          style={{ background: 'linear-gradient(135deg, #0D9488, #0F766E)' }}
+          className="w-full min-h-[44px] py-4 rounded-2xl flex items-center justify-center gap-3 text-white font-bold text-sm shadow-lg transition active:scale-95 border"
+          style={{
+            background: `linear-gradient(135deg, ${DESIGN_TOKENS.companionPetrol}, ${DESIGN_TOKENS.neptune.base})`,
+            borderColor: DESIGN_TOKENS.companionHighlight
+          }}
         >
           <div className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center">
             <Mic className="w-5 h-5 text-white" />
@@ -77,15 +81,16 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
             Top 3 offene Punkte (Sofort abhaken):
           </span>
           {topTasks.length === 0 ? (
-            <div className="p-2.5 rounded-xl bg-[#252A34] text-center text-xs text-[#3B8B9E]">
+            <div className="p-2.5 rounded-2xl bg-[#252A34] text-center text-xs text-[#3B8B9E]">
               Alle aktuellen Tasks erledigt!
             </div>
           ) : (
             topTasks.map(({ projectId, projectName, task }) => (
-              <div
+              <button
+                type="button"
                 key={task.id}
                 onClick={() => onToggleTask(projectId, task.id)}
-                className="p-2.5 rounded-xl bg-[#252A34] border border-white/10 hover:border-[#3B8B9E] flex items-center gap-2.5 cursor-pointer transition"
+                className="w-full min-h-[44px] p-2.5 rounded-2xl bg-[#252A34] border border-white/10 hover:border-[#3B8B9E] flex items-center gap-2.5 cursor-pointer transition text-left"
               >
                 <div
                   className="w-4 h-4 rounded border shrink-0"
@@ -101,7 +106,7 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
                     style={{ backgroundColor: THEME.aiRedDot }}
                   />
                 )}
-              </div>
+              </button>
             ))
           )}
         </div>

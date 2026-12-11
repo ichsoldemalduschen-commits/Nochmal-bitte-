@@ -381,18 +381,18 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
   // ─────────────────────────────────────────────────────────────────────────────
   if (!catalogLoaded) {
     return (
-      <div className="p-3.5 rounded-xl border border-white/10 bg-[#191C22] text-xs text-[#94A3B8]">
+      <div className="p-3.5 rounded-2xl border border-white/10 bg-[#1C2028] text-xs text-[#94A3B8]">
         Lade Pizza-Katalog…
       </div>
     );
   }
 
   return (
-    <div className="p-3.5 rounded-xl border border-white/[0.04] bg-[#191C22] space-y-3">
+    <div className="p-3.5 rounded-2xl border border-white/[0.04] bg-[#1C2028] space-y-3">
       {/* ── Kopfzeile ── */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Flame className="w-4 h-4 shrink-0 text-[#14B8A6]" />
+          <Flame className="w-4 h-4 shrink-0 text-[#3B8B9E]" />
           <h4 className="text-sm font-bold text-white leading-tight">
             Live-Verkaufs-Clicker (POS)
           </h4>
@@ -402,7 +402,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
             type="button"
             aria-label="Zähler nullen"
             onClick={handleReset}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-[#111317] text-[#9CA3AF] hover:text-white border border-white/10 active:scale-95 transition"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#14171D] text-[#9CA3AF] hover:text-white border border-white/10 active:scale-95 transition"
             title="Alle Zähler auf 0"
           >
             <RotateCcw className="w-4 h-4" />
@@ -411,10 +411,10 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
             type="button"
             aria-label={settingsOpen ? 'Einstellungen schließen' : 'Einstellungen öffnen'}
             onClick={() => setSettingsOpen((o) => !o)}
-            className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border transition active:scale-95 ${
+            className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border transition active:scale-95 ${
               settingsOpen
                 ? 'bg-[#E5A93C]/20 border-[#E5A93C]/40 text-[#E5A93C]'
-                : 'bg-[#111317] border-white/10 text-[#9CA3AF] hover:text-white'
+                : 'bg-[#14171D] border-white/10 text-[#9CA3AF] hover:text-white'
             }`}
           >
             <Settings className="w-4 h-4" />
@@ -424,18 +424,18 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
 
       {/* ── ⚙ Einstellungsbereich (Progressive Disclosure) ── */}
       {settingsOpen && (
-        <div className="rounded-xl border border-white/[0.06] bg-[#111317] space-y-3 p-3">
+        <div className="rounded-2xl border border-white/[0.06] bg-[#14171D] space-y-3 p-3">
           {/* Tab-Leiste */}
-          <div className="flex gap-1 p-0.5 bg-[#22262F] rounded-lg">
+          <div className="flex gap-1 p-0.5 bg-[#252A34] rounded-xl">
             {(['slots', 'catalog'] as SettingsTab[]).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 aria-label={tab === 'slots' ? 'Aktive Zähler-Slots' : 'Pizza-Katalog'}
                 onClick={() => setActiveTab(tab)}
-                className={`flex-1 min-h-[44px] rounded-md text-xs font-semibold transition ${
+                className={`flex-1 min-h-[44px] rounded-lg text-xs font-semibold transition ${
                   activeTab === tab
-                    ? 'bg-[#191C22] text-white shadow'
+                    ? 'bg-[#1C2028] text-white shadow'
                     : 'text-[#94A3B8] hover:text-white'
                 }`}
               >
@@ -493,7 +493,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                       onCancel={() => setEditingCatalogId(null)}
                     />
                   ) : (
-                    <div className="flex items-start gap-2 p-2.5 rounded-xl bg-[#22262F] border border-white/[0.06]">
+                    <div className="flex items-start gap-2 p-2.5 rounded-2xl bg-[#252A34] border border-white/[0.06]">
                       <div className="flex-1 min-w-0">
                         <span className="text-xs font-semibold text-white block">{item.title}</span>
                         <span className="text-xs font-mono text-[#E5A93C]">
@@ -511,7 +511,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                           type="button"
                           aria-label={`Sorte ${item.title} bearbeiten`}
                           onClick={() => startCatalogEdit(item)}
-                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-[#111317] text-[#94A3B8] hover:text-white border border-white/10 transition"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#14171D] text-[#94A3B8] hover:text-white border border-white/10 transition"
                         >
                           <Settings className="w-3.5 h-3.5" />
                         </button>
@@ -519,7 +519,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                           type="button"
                           aria-label={`Sorte ${item.title} löschen`}
                           onClick={() => handleDeleteCatalogItem(item.id)}
-                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-[#111317] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 transition"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#14171D] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 transition"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -566,7 +566,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
         value={eventName}
         onChange={(e) => setEventName(e.target.value)}
         placeholder="Event-Bezeichnung (z. B. Hafenmarkt)..."
-        className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-[#111317] text-white border border-white/10"
+        className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-white border border-white/10"
       />
 
       {/* ── Pizza-Slots ── */}
@@ -578,7 +578,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
         {slots.map((slot) => (
           <div
             key={slot.slotId}
-            className="p-2.5 rounded-xl bg-[#111317] border border-white/10 flex flex-col justify-between gap-2 min-w-0"
+            className="p-2.5 rounded-2xl bg-[#14171D] border border-white/10 flex flex-col justify-between gap-2 min-w-0"
             data-testid={`pos-slot-${slot.slotId}`}
           >
             <div className="min-w-0">
@@ -609,16 +609,16 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                 type="button"
                 aria-label={`${slot.title} minus`}
                 onClick={() => updateCount(slot.slotId, -1)}
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-lg bg-[#191C22] text-[#9CA3AF] hover:text-white flex items-center justify-center border border-white/10 active:scale-95 transition"
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl bg-[#1C2028] text-[#9CA3AF] hover:text-white flex items-center justify-center border border-white/10 active:scale-95 transition"
               >
                 <Minus className="w-4 h-4" />
               </button>
-              <span className="text-base font-mono font-bold text-[#14B8A6]">{slot.count}</span>
+              <span className="text-base font-mono font-bold text-[#3B8B9E]">{slot.count}</span>
               <button
                 type="button"
                 aria-label={`${slot.title} plus`}
                 onClick={() => updateCount(slot.slotId, 1)}
-                className="px-3 h-11 min-h-[44px] rounded-lg text-white font-bold text-xs flex items-center gap-1 shadow active:scale-95 transition"
+                className="px-3 h-11 min-h-[44px] rounded-xl text-white font-bold text-xs flex items-center gap-1 shadow active:scale-95 transition"
                 style={{ backgroundColor: THEME.accentPrimary }}
               >
                 <Plus className="w-4 h-4" />1
@@ -629,10 +629,10 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
       </div>
 
       {/* ── Feuerwehrauto-Fonds (Trinkgeld) ── */}
-      <div className="p-2.5 rounded-xl bg-[#111317] border border-[#E5A93C]/20 space-y-2">
+      <div className="p-2.5 rounded-2xl bg-[#14171D] border border-[#E5A93C]/20 space-y-2">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-[#F1F5F9]">🚒 Feuerwehrauto-Fonds (Trinkgeld)</span>
-          <span className="font-mono font-bold text-[#14B8A6]">{tipFund.toFixed(2)} €</span>
+          <span className="font-mono font-bold text-[#3B8B9E]">{tipFund.toFixed(2)} €</span>
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {[1, 2, 5].map((amt) => (
@@ -641,7 +641,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
               type="button"
               aria-label={`${amt} Euro Trinkgeld hinzufügen`}
               onClick={() => setTipFund((t) => Number((t + amt).toFixed(2)))}
-              className="min-h-[44px] rounded-lg text-xs font-bold bg-[#191C22] hover:bg-[#0A9396] text-white border border-white/10 transition"
+              className="min-h-[44px] rounded-xl text-xs font-bold bg-[#1C2028] hover:bg-[#0F4C5C] text-white border border-white/10 transition"
             >
               +{amt} €
             </button>
@@ -650,7 +650,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
             type="button"
             aria-label="1 Euro Trinkgeld abziehen"
             onClick={() => setTipFund((t) => Math.max(0, Number((t - 1).toFixed(2))))}
-            className="min-h-[44px] rounded-lg text-xs bg-[#191C22] text-[#9CA3AF] hover:text-white border border-white/10"
+            className="min-h-[44px] rounded-xl text-xs bg-[#1C2028] text-[#9CA3AF] hover:text-white border border-white/10"
           >
             -1 €
           </button>
@@ -664,18 +664,18 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
       </div>
 
       {/* ── Live-Summenzeile ── */}
-      <div className="p-2.5 rounded-xl bg-[#111317] border border-white/10 grid grid-cols-3 gap-2 text-center">
+      <div className="p-2.5 rounded-2xl bg-[#14171D] border border-white/10 grid grid-cols-3 gap-2 text-center">
         <div>
           <span className="text-xs text-[#94A3B8] block">Pizzen</span>
           <strong className="text-xs font-mono text-white">{totalPizzas} Stk.</strong>
         </div>
         <div>
           <span className="text-xs text-[#94A3B8] block">Umsatz</span>
-          <strong className="text-xs font-mono text-[#14B8A6]">{grossRevenue.toFixed(2)} €</strong>
+          <strong className="text-xs font-mono text-[#3B8B9E]">{grossRevenue.toFixed(2)} €</strong>
         </div>
         <div>
           <span className="text-xs text-[#94A3B8] block">Rohertrag</span>
-          <strong className="text-xs font-mono text-emerald-400">{grossProfit.toFixed(2)} €</strong>
+          <strong className="text-xs font-mono text-[#34D399]">{grossProfit.toFixed(2)} €</strong>
         </div>
       </div>
 
@@ -683,7 +683,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
       <button
         type="button"
         onClick={handleCheckoutEvent}
-        className="w-full py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 shadow-lg transition active:scale-98"
+        className="w-full min-h-[44px] py-2.5 rounded-2xl text-xs font-bold text-white flex items-center justify-center gap-2 shadow-lg transition active:scale-98"
         style={{ backgroundColor: THEME.accentPrimary }}
       >
         <CheckCircle2 className="w-4 h-4" />
@@ -694,7 +694,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
       {gastroCartBridgeEnabled !== false && (
         <div
           data-testid="pos-restock-bridge"
-          className="rounded-xl border border-white/10 bg-[#111317] overflow-hidden"
+          className="rounded-2xl border border-white/10 bg-[#14171D] overflow-hidden"
         >
           <button
             type="button"
@@ -739,22 +739,22 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                           disabled={item.alreadyInCart}
                           data-testid={`pos-restock-item-${item.id}`}
                           onClick={() => handleToggleRestockItem(item.id)}
-                          className={`w-full min-h-[44px] px-2.5 py-2 rounded-lg border flex items-center justify-between gap-2 text-left transition ${
+                          className={`w-full min-h-[44px] px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-left transition ${
                             item.alreadyInCart
-                              ? 'bg-[#191C22]/60 border-white/5 opacity-75 cursor-default'
+                              ? 'bg-[#1C2028]/60 border-white/5 opacity-75 cursor-default'
                               : checked
-                                ? 'bg-[#191C22] border-[#14B8A6]/50 text-[#F1F5F9] cursor-pointer'
-                                : 'bg-[#191C22] border-white/10 text-[#94A3B8] cursor-pointer'
+                                ? 'bg-[#1C2028] border-[#2E9E6B]/60 text-[#F1F5F9] cursor-pointer'
+                                : 'bg-[#1C2028] border-white/10 text-[#94A3B8] cursor-pointer'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
                             <span
                               className={`w-5 h-5 rounded flex items-center justify-center shrink-0 border ${
                                 item.alreadyInCart
-                                  ? 'bg-[#22262F] border-white/10 text-[#94A3B8]'
+                                  ? 'bg-[#252A34] border-white/10 text-[#94A3B8]'
                                   : checked
-                                    ? 'bg-[#14B8A6] border-[#14B8A6] text-[#111317]'
-                                    : 'bg-[#111317] border-white/20 text-transparent'
+                                    ? 'bg-[#2E9E6B] border-[#2E9E6B] text-[#14171D]'
+                                    : 'bg-[#14171D] border-white/20 text-transparent'
                               }`}
                             >
                               <Check className="w-3.5 h-3.5" />
@@ -768,7 +768,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                               {item.quantity}
                             </span>
                             {item.alreadyInCart && (
-                              <span className="text-xs px-1.5 py-0.5 rounded bg-[#22262F] text-[#94A3B8]">
+                              <span className="text-xs px-1.5 py-0.5 rounded bg-[#252A34] text-[#94A3B8]">
                                 Bereits im Wagen
                               </span>
                             )}
@@ -783,7 +783,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                     data-testid="pos-restock-submit"
                     disabled={selectedRestockItems.length === 0}
                     onClick={handleSubmitPosRestock}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#111317] disabled:opacity-50 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#14171D] disabled:opacity-50 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
                     style={{ backgroundColor: '#E5A93C' }}
                   >
                     <ShoppingCart className="w-4 h-4 shrink-0" />
@@ -832,7 +832,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
   onRemove
 }) => {
   return (
-    <div className="p-2.5 rounded-xl bg-[#22262F] border border-white/[0.06] space-y-2">
+    <div className="p-2.5 rounded-2xl bg-[#252A34] border border-white/[0.06] space-y-2">
       {/* Slot-Bezeichnung + Löschen */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-[#94A3B8]">Slot</span>
@@ -841,7 +841,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
             type="button"
             aria-label={`Slot ${slot.title} entfernen`}
             onClick={onRemove}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#94A3B8] hover:text-[#E5A93C] rounded-lg border border-white/10 bg-[#111317] transition"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#94A3B8] hover:text-[#E5A93C] rounded-xl border border-white/10 bg-[#14171D] transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -855,7 +855,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
           aria-label="Sorte aus Katalog wählen"
           value={slot.catalogId ?? ''}
           onChange={(e) => onCatalogChange(e.target.value)}
-          className="w-full min-h-[44px] px-2.5 rounded-lg text-xs bg-[#111317] text-white border border-white/10"
+          className="w-full min-h-[44px] px-2.5 rounded-xl text-xs bg-[#14171D] text-white border border-white/10"
         >
           <option value="" disabled>
             – Sorte wählen –
@@ -877,7 +877,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
             aria-label="Slot-Titel lokal bearbeiten"
             value={slot.title}
             onChange={(e) => onLocalEdit('title', e.target.value)}
-            className="w-full min-h-[44px] px-2.5 rounded-lg text-xs bg-[#111317] text-white border border-white/10"
+            className="w-full min-h-[44px] px-2.5 rounded-xl text-xs bg-[#14171D] text-white border border-white/10"
           />
         </div>
         <div>
@@ -888,7 +888,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
             aria-label="Slot-Preis lokal bearbeiten"
             value={slot.price}
             onChange={(e) => onLocalEdit('price', e.target.value)}
-            className="w-full min-h-[44px] px-2.5 rounded-lg text-xs font-mono bg-[#111317] text-[#E5A93C] border border-white/10"
+            className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#14171D] text-[#E5A93C] border border-white/10"
           />
         </div>
         <div>
@@ -898,7 +898,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
             aria-label="Slot-Umfang lokal bearbeiten"
             value={slot.portionScope}
             onChange={(e) => onLocalEdit('portionScope', e.target.value)}
-            className="w-full min-h-[44px] px-2.5 rounded-lg text-xs bg-[#111317] text-white border border-white/10"
+            className="w-full min-h-[44px] px-2.5 rounded-xl text-xs bg-[#14171D] text-white border border-white/10"
           />
         </div>
       </div>
@@ -910,7 +910,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
             type="button"
             aria-label="Slot-Änderungen in Katalog speichern"
             onClick={onSaveToCatalog}
-            className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#E5A93C]/20 text-[#E5A93C] border border-[#E5A93C]/30 hover:bg-[#E5A93C]/30 transition"
+            className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold bg-[#E5A93C]/20 text-[#E5A93C] border border-[#E5A93C]/30 hover:bg-[#E5A93C]/30 transition"
           >
             <Save className="w-3.5 h-3.5" />
             In Katalog speichern
@@ -919,7 +919,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
             type="button"
             aria-label="Slot auf Katalog-Werte zurücksetzen"
             onClick={onReset}
-            className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#111317] text-[#94A3B8] hover:text-white border border-white/10 transition"
+            className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-white border border-white/10 transition"
           >
             <Undo2 className="w-3.5 h-3.5" />
             Zurücksetzen
@@ -953,7 +953,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
   onTitleChange, onPriceChange, onScopeChange, onDoughChange, onCostChange,
   onSave, onCancel
 }) => (
-  <div className="p-2.5 rounded-xl bg-[#22262F] border border-[#E5A93C]/30 space-y-2">
+  <div className="p-2.5 rounded-2xl bg-[#252A34] border border-[#E5A93C]/30 space-y-2">
     <span className="text-xs font-semibold text-[#E5A93C]">
       {isNew ? 'Neue Sorte anlegen' : 'Sorte bearbeiten'}
     </span>
@@ -963,7 +963,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
       aria-label="Katalog-Titel"
       value={title}
       onChange={(e) => onTitleChange(e.target.value)}
-      className="w-full min-h-[44px] px-2.5 rounded-lg text-xs bg-[#111317] text-white border border-white/10"
+      className="w-full min-h-[44px] px-2.5 rounded-xl text-xs bg-[#14171D] text-white border border-white/10"
     />
     <div className="grid grid-cols-2 gap-2">
       <input
@@ -973,7 +973,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         aria-label="Katalog-Preis"
         value={price}
         onChange={(e) => onPriceChange(e.target.value)}
-        className="w-full min-h-[44px] px-2.5 rounded-lg text-xs font-mono bg-[#111317] text-[#E5A93C] border border-white/10"
+        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#14171D] text-[#E5A93C] border border-white/10"
       />
       <input
         type="number"
@@ -982,7 +982,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         aria-label="Wareneinsatz"
         value={cost}
         onChange={(e) => onCostChange(e.target.value)}
-        className="w-full min-h-[44px] px-2.5 rounded-lg text-xs font-mono bg-[#111317] text-[#94A3B8] border border-white/10"
+        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#14171D] text-[#94A3B8] border border-white/10"
       />
       <input
         type="text"
@@ -990,7 +990,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         aria-label="Umfang / Portionsgröße"
         value={scope}
         onChange={(e) => onScopeChange(e.target.value)}
-        className="w-full min-h-[44px] px-2.5 rounded-lg text-xs bg-[#111317] text-white border border-white/10"
+        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs bg-[#14171D] text-white border border-white/10"
       />
       <input
         type="number"
@@ -998,7 +998,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         aria-label="Teiggewicht in Gramm"
         value={dough}
         onChange={(e) => onDoughChange(e.target.value)}
-        className="w-full min-h-[44px] px-2.5 rounded-lg text-xs font-mono bg-[#111317] text-white border border-white/10"
+        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#14171D] text-white border border-white/10"
       />
     </div>
     <div className="flex gap-2">
@@ -1006,7 +1006,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         type="button"
         aria-label="Katalog-Eintrag speichern"
         onClick={onSave}
-        className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0D9488] text-white hover:bg-[#14B8A6] transition"
+        className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold bg-[#0F4C5C] text-white hover:bg-[#163A44] transition"
       >
         <Save className="w-3.5 h-3.5" />
         Speichern
@@ -1015,7 +1015,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         type="button"
         aria-label="Bearbeitung abbrechen"
         onClick={onCancel}
-        className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-lg text-xs bg-[#111317] text-[#94A3B8] hover:text-white border border-white/10 transition"
+        className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl text-xs bg-[#14171D] text-[#94A3B8] hover:text-white border border-white/10 transition"
       >
         <X className="w-3.5 h-3.5" />
         Abbrechen

@@ -17,6 +17,8 @@ import {
   X
 } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { getActiveBrandMeta } from '../../config/brandConfig';
+import { loadUserPrefs } from '../../services/storage';
 import { AiExecutedAction, Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
 import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
 import { CompanionDepthDropdown } from './CompanionDepthDropdown';
@@ -211,9 +213,8 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             onClick={() => onUpdateStage(2)}
           >
             <span
-              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                isListening || isProcessing ? 'animate-pulse' : ''
-              }`}
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${isListening || isProcessing ? 'animate-pulse' : ''
+                }`}
               style={{
                 backgroundColor: isProcessing
                   ? DESIGN_TOKENS.accentHoney
@@ -251,11 +252,10 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               aria-pressed={!ttsActive}
               aria-label={ttsActive ? 'Stimme stummschalten' : 'Stimme einschalten'}
               title={ttsActive ? 'Stimme stummschalten' : 'Stimme einschalten'}
-              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${
-                ttsActive
-                  ? 'bg-[#14B8A6]/15 border-[#14B8A6]/50 text-[#F1F5F9]'
-                  : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8]'
-              }`}
+              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${ttsActive
+                ? 'bg-[#14B8A6]/15 border-[#14B8A6]/50 text-[#F1F5F9]'
+                : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8]'
+                }`}
             >
               {ttsActive ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
@@ -267,7 +267,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                   onUpdateStage(0);
                   onOpenQuickFan();
                 }}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2F3542] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
                 title="Schnellauswahl öffnen"
                 aria-label="Schnellauswahl öffnen"
               >
@@ -278,7 +278,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             <button
               type="button"
               onClick={() => onUpdateStage(2)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2F3542] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="Vergrößern"
               aria-label="Vergrößern zu Vollbild"
             >
@@ -288,7 +288,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             <button
               type="button"
               onClick={() => onUpdateStage(0)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2F3542] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="Schließen"
               aria-label="Begleiter schließen"
             >
@@ -310,7 +310,9 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                 data-testid={showSlowThinkingNotice ? 'slow-thinking-notice' : undefined}
                 className="text-sm text-[#CBD5E1] truncate"
               >
-                {showSlowThinkingNotice ? 'Gisela denkt noch kurz nach…' : 'Eingabe wird verarbeitet…'}
+                {showSlowThinkingNotice
+                  ? `${getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} denkt noch kurz nach…`
+                  : 'Eingabe wird verarbeitet…'}
               </span>
             </div>
           ) : lastAction ? (
@@ -512,7 +514,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 ${
                 listenLockEnabled
                   ? 'bg-[#2E9E6B]/20 border-[#2E9E6B] text-[#34D399]'
-                  : 'bg-[#252A34] hover:bg-[#2F3542] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
+                  : 'bg-[#252A34] hover:bg-[#2C3340] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
               {listenLockEnabled ? (
@@ -557,9 +559,8 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               height="56"
               viewBox="0 0 56 56"
               overflow="visible"
-              className={`w-full h-full pointer-events-none ${
-                organicMotion && isListening ? 'hex-active-listening' : ''
-              }`}
+              className={`w-full h-full pointer-events-none ${organicMotion && isListening ? 'hex-active-listening' : ''
+                }`}
             >
               <polygon
                 points="28,4 49,16 49,40 28,52 7,40 7,16"

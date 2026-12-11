@@ -690,7 +690,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 onClick={() => setNewTaskHurdle((v) => !v)}
                 className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
                   newTaskHurdle
-                    ? 'text-[#111317] border-transparent font-bold'
+                    ? 'text-[#14171D] border-transparent font-bold'
                     : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
                 }`}
                 style={
@@ -1096,8 +1096,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             onClick={() => setEditTaskHurdle((v) => !v)}
                             className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
                               editTaskHurdle
-                                ? 'text-[#111317] border-transparent font-bold'
-                                : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                                ? 'text-[#14171D] border-transparent font-bold'
+                                : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
                             }`}
                             style={
                               editTaskHurdle

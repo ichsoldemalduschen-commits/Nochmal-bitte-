@@ -14,6 +14,8 @@ import {
   Volume2
 } from 'lucide-react';
 import { AiExecutedAction, Project } from '../../types';
+import { getActiveBrandMeta } from '../../config/brandConfig';
+import { loadUserPrefs } from '../../services/storage';
 import { copyTextToClipboard } from './companionExport';
 import { ConversationMessage } from './useVoiceSession';
 
@@ -96,7 +98,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
   if (msg.role === 'user') {
     return (
       <div className="flex flex-col items-end space-y-1 min-w-0">
-        <div className="max-w-[88%] rounded-2xl rounded-br-md bg-[#222630] px-3.5 py-2.5 text-sm text-[#F1F5F9] leading-relaxed break-words">
+        <div className="max-w-[88%] rounded-2xl rounded-br-md bg-[#252A34] px-3.5 py-2.5 text-sm text-[#F1F5F9] leading-relaxed break-words">
           {msg.attachmentPreviewUrl && (
             <img
               src={msg.attachmentPreviewUrl}
@@ -156,13 +158,13 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
       <div
         className={`w-full min-w-0 ${
           msg.isErrorFallback
-            ? 'bg-[#191C22] rounded-2xl p-3.5 border border-white/[0.04] border-l-[3px] border-l-[#E5A93C]'
+            ? 'bg-[#1C2028] rounded-2xl p-3.5 border border-white/[0.04] border-l-[3px] border-l-[#E5A93C]'
             : 'px-1 py-0.5'
         }`}
       >
         <div className="flex items-center justify-between gap-2 mb-1 text-xs text-[#94A3B8]">
           <span className={msg.isErrorFallback ? 'text-[#E5A93C] font-semibold' : 'font-medium'}>
-            {msg.engine || 'Gisela'}
+            {msg.engine || getActiveBrandMeta(loadUserPrefs().starterProfile).companionName}
           </span>
           <span className="font-mono shrink-0">{msg.timestamp}</span>
         </div>
@@ -177,7 +179,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
             {msg.actions.map((act) => (
               <div
                 key={act.actionId}
-                className={`p-2.5 rounded-xl bg-[#191C22] border border-white/[0.04] space-y-1.5 ${
+                className={`p-2.5 rounded-2xl bg-[#1C2028] border border-white/[0.04] space-y-1.5 ${
                   act.undone ? 'opacity-45' : ''
                 }`}
                 style={{
@@ -228,7 +230,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                         onChange={(e) =>
                           onMoveAiAction(msg.logId!, act.actionId, e.target.value)
                         }
-                        className="min-h-[44px] min-w-0 px-2.5 py-1.5 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 flex-1"
+                        className="min-h-[44px] min-w-0 px-2.5 py-1.5 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 flex-1"
                       >
                         {activeProjects.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -242,7 +244,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                         type="button"
                         data-testid={`btn-confirm-ai-action-${act.actionId}`}
                         onClick={() => onConfirmAction(msg.id, msg.logId!, act.actionId)}
-                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>
@@ -308,7 +310,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
             </div>
 
             {msg.visionAnalysis.category === 'receipt' && msg.visionAnalysis.receiptDraft && (
-              <div className="p-2.5 rounded-xl bg-[#111317] border border-[#E5A93C]/30 flex items-center justify-between gap-2 text-xs">
+              <div className="p-2.5 rounded-2xl bg-[#14171D] border border-[#E5A93C]/30 flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-[#F1F5F9] truncate">
                   {msg.visionAnalysis.receiptDraft.storeName} ·{' '}
                   {msg.visionAnalysis.receiptDraft.purchaseDate}
@@ -329,7 +331,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                   className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-70"
                   style={{
                     backgroundColor: msg.visionAnalysis.savedReceiptId ? '#14B8A622' : '#E5A93C',
-                    color: msg.visionAnalysis.savedReceiptId ? '#14B8A6' : '#111317'
+                    color: msg.visionAnalysis.savedReceiptId ? '#14B8A6' : '#14171D'
                   }}
                 >
                   <Receipt className="w-3.5 h-3.5 shrink-0" />
@@ -348,7 +350,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                     data-testid="btn-save-chat-vision-task"
                     disabled={Boolean(msg.visionAnalysis.savedTask)}
                     onClick={() => onSaveVisionTask(msg)}
-                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
                   >
                     <CheckSquare className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
                     <span>
@@ -369,7 +371,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                     data-testid="btn-save-chat-vision-cart"
                     disabled={Boolean(msg.visionAnalysis.savedCart)}
                     onClick={() => onSaveVisionCart(msg)}
-                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
                   >
                     <ShoppingCart className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
                     <span>
@@ -386,7 +388,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                   data-testid="btn-save-chat-vision-knowledge"
                   disabled={Boolean(msg.visionAnalysis.savedKnowledge)}
                   onClick={() => onSaveVisionKnowledge(msg)}
-                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
                   <span>
@@ -409,7 +411,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                 disabled={isProcessing}
                 onClick={() => onRetryMessage(msg)}
                 data-testid="btn-retry-voice-message"
-                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] hover:bg-[#eab54d] disabled:opacity-40 active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] hover:bg-[#eab54d] disabled:opacity-40 active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 Nochmal senden
               </button>
@@ -419,7 +421,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
               disabled={Boolean(msg.parkedAsNote)}
               onClick={() => onParkAsNote(msg)}
               data-testid="btn-park-as-note"
-              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#111317] text-[#E5A93C] border border-[#E5A93C]/40 hover:bg-[#E5A93C]/10 disabled:opacity-50 active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#E5A93C] border border-[#E5A93C]/40 hover:bg-[#E5A93C]/10 disabled:opacity-50 active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               {msg.parkedAsNote ? 'Als Notiz geparkt ✓' : 'Als Notiz parken'}
             </button>

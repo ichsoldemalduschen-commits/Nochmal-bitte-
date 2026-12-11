@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Sparkles
 } from 'lucide-react';
-import { NEUTRAL_BRAND_META } from '../../config/brandConfig';
+import { getActiveBrandMeta, NEUTRAL_BRAND_META } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 
 export interface ByokOnboardingResult {
@@ -162,7 +162,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
             type="button"
             data-testid="onboarding-skip-btn"
             onClick={onSkip}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#111317] border border-white/10 shrink-0 cursor-pointer bandit-pressable"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#14171D] border border-white/10 shrink-0 cursor-pointer bandit-pressable"
           >
             Überspringen
           </button>
@@ -264,8 +264,8 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                   onClick={() => setNeutralSwitchConfirmed((v) => !v)}
                   className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-between gap-2 text-left cursor-pointer bandit-pressable"
                   style={{
-                    backgroundColor: neutralSwitchConfirmed ? DESIGN_TOKENS.accentHoney : '#111317',
-                    color: neutralSwitchConfirmed ? '#111317' : DESIGN_TOKENS.accentHoney,
+                    backgroundColor: neutralSwitchConfirmed ? DESIGN_TOKENS.accentHoney : '#14171D',
+                    color: neutralSwitchConfirmed ? '#14171D' : DESIGN_TOKENS.accentHoney,
                     borderColor: 'rgba(229,169,60,0.5)'
                   }}
                 >
@@ -331,7 +331,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                 className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
               >
                 <span className="text-xs font-bold text-[#F1F5F9] min-w-0 break-words">
-                  Azure Speech Key &amp; Region (für Stimme „Gisela“, optional)
+                  Azure Speech Key &amp; Region (für Stimme „{getActiveBrandMeta(profileChoice === 'neutral' ? 'neutral' : starterProfile).companionName}“, optional)
                 </span>
                 {azureOpen ? (
                   <ChevronUp className="w-4 h-4 text-[#94A3B8] shrink-0" />
@@ -423,7 +423,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
 
             <div className="space-y-2">
               <div className="text-xs font-bold text-[#F1F5F9] flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                <Sparkles className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                 <span>Begleiter-Start beim Tippen:</span>
               </div>
               <div className="flex flex-wrap gap-2">

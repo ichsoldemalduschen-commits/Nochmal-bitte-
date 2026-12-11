@@ -248,8 +248,8 @@ export const OfflineAudioBufferBar: React.FC<OfflineAudioBufferBarProps> = ({
               onClick={handleToggleRecording}
               className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer shrink-0"
               style={{
-                backgroundColor: isRecording ? '#111317' : DESIGN_TOKENS.accentHoney,
-                color: isRecording ? DESIGN_TOKENS.accentHoney : '#111317',
+                backgroundColor: isRecording ? '#14171D' : DESIGN_TOKENS.accentHoney,
+                color: isRecording ? DESIGN_TOKENS.accentHoney : '#14171D',
                 border: isRecording ? '1px solid rgba(229,169,60,0.6)' : 'none'
               }}
             >
@@ -281,14 +281,14 @@ export const OfflineAudioBufferBar: React.FC<OfflineAudioBufferBarProps> = ({
                   }
                 }}
                 placeholder="Oder kurze Funkloch-Notiz puffern..."
-                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#E5A93C]"
+                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#E5A93C]"
               />
               <button
                 type="button"
                 data-testid="btn-save-offline-note"
                 disabled={!noteInput.trim()}
                 onClick={handleSaveOfflineNote}
-                className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#111317] disabled:opacity-40 active:scale-95 transition cursor-pointer shrink-0"
+                className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#14171D] disabled:opacity-40 active:scale-95 transition cursor-pointer shrink-0"
                 style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
                 aria-label="Offline-Notiz puffern"
               >
@@ -314,7 +314,7 @@ export const OfflineAudioBufferBar: React.FC<OfflineAudioBufferBarProps> = ({
               triggerHapticFeedback(10);
               setListOpen((o) => !o);
             }}
-            className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#111317] border border-white/10 flex items-center justify-between gap-2 text-left cursor-pointer active:bg-white/5 transition"
+            className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-between gap-2 text-left cursor-pointer active:bg-white/5 transition"
           >
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <span
@@ -346,7 +346,7 @@ export const OfflineAudioBufferBar: React.FC<OfflineAudioBufferBarProps> = ({
                   <div
                     key={memo.id}
                     data-testid={`offline-memo-${memo.id}`}
-                    className="p-3 rounded-xl bg-[#111317] border border-white/10 space-y-2"
+                    className="p-3 rounded-2xl bg-[#14171D] border border-white/10 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-xs font-mono text-[#94A3B8]">
@@ -386,7 +386,7 @@ export const OfflineAudioBufferBar: React.FC<OfflineAudioBufferBarProps> = ({
                         data-testid={`btn-process-offline-memo-${memo.id}`}
                         disabled={!isOnline || isBusy}
                         onClick={() => handleProcessMemo(memo)}
-                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#111317] flex items-center justify-center gap-1.5 disabled:opacity-40 active:scale-95 transition cursor-pointer"
+                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#14171D] flex items-center justify-center gap-1.5 disabled:opacity-40 active:scale-95 transition cursor-pointer"
                         style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
                       >
                         {isBusy ? (
@@ -401,7 +401,7 @@ export const OfflineAudioBufferBar: React.FC<OfflineAudioBufferBarProps> = ({
                         type="button"
                         data-testid={`btn-delete-offline-memo-${memo.id}`}
                         onClick={() => handleDeleteMemo(memo.id)}
-                        className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#191C22] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
+                        className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#1C2028] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-4 h-4 shrink-0" />
                         <span>Löschen</span>
