@@ -5,6 +5,7 @@ import {
   Settings,
   X
 } from 'lucide-react';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import { Project } from '../../types';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 
@@ -13,6 +14,7 @@ export interface ThemeColors {
   highlight: string;
   label: string;
   glow?: string;
+  readableText?: string;
 }
 
 interface FrontHeaderProps {
@@ -46,18 +48,18 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
     <>
       {/* RUHIGE PROJEKT-KOPFZEILE */}
       <div
-        className="p-4 rounded-3xl border flex items-center justify-between gap-3 shadow-lg transition-colors duration-500"
+        className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-lg transition-colors duration-500"
         style={{
-          backgroundColor: '#191C22',
-          borderColor: 'rgba(255,255,255,0.04)'
+          backgroundColor: DESIGN_TOKENS.surface,
+          borderColor: DESIGN_TOKENS.borderSubtle
         }}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white shrink-0 flex items-center justify-center active:scale-95 transition shadow-sm cursor-pointer"
-            style={{ backgroundColor: themeColors.primary }}
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white border border-[#3B8B9E]/40 shrink-0 flex items-center justify-center active:scale-95 transition shadow-sm cursor-pointer"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             aria-label="Navigation öffnen"
           >
             <Menu className="w-5 h-5" />
@@ -68,7 +70,10 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
           </div>
 
           <div className="min-w-0 flex-1 cursor-pointer" onClick={onOpenDrawer}>
-            <h1 className="text-base sm:text-lg font-bold text-[#F1F5F9] leading-snug break-words">
+            <h1
+              className="text-base sm:text-lg font-bold leading-snug break-words transition-colors"
+              style={{ color: themeColors.readableText || themeColors.highlight }}
+            >
               {activeProject.name}
             </h1>
           </div>
@@ -81,7 +86,7 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
             onClick={onOpenProjectSettings}
             aria-label={`Projekt-Einstellungen für ${activeProject.name}`}
             title="Projekt-Einstellungen"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 shrink-0 flex items-center justify-center active:scale-95 transition cursor-pointer"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl bg-[#14171D] hover:bg-[#252A34] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 shrink-0 flex items-center justify-center active:scale-95 transition cursor-pointer"
           >
             <Settings className="w-5 h-5" />
           </button>
@@ -90,7 +95,7 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
 
       {/* SUCHE (falls aktiv) */}
       {showSearch && onSetSearchQuery && (
-        <div className="px-4 py-3 rounded-2xl border border-white/5 bg-[#191C22] flex items-center gap-2.5 shadow-md">
+        <div className="px-4 py-3 rounded-2xl border border-white/[0.07] bg-[#1C2028] flex items-center gap-2.5 shadow-md">
           <Search className="w-4 h-4 text-[#94A3B8] shrink-0" />
           <input
             type="text"

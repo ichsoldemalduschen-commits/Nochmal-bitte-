@@ -164,7 +164,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="1-Fokus-Modus"
-      className="fixed inset-0 z-50 bg-[#0B0D11]/88 backdrop-blur-md flex flex-col justify-center items-center p-4 animate-fadeIn"
+      className="fixed inset-0 z-50 bg-[#14171D]/92 backdrop-blur-md flex flex-col justify-center items-center p-4 animate-fadeIn"
     >
       {/* Obere Schließen-Leiste */}
       <div className="w-full max-w-[420px] flex items-center justify-between pb-4">
@@ -181,7 +181,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Schließen"
-          className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-white bg-[#191C22] border border-white/5 active:scale-95 transition cursor-pointer"
+          className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-white bg-[#1C2028] border border-white/[0.07] active:scale-95 transition cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -191,12 +191,12 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
       <div className="w-full max-w-[420px]">
         {currentTask ? (
           <div
-            className="relative rounded-3xl border border-white/10 p-5 shadow-2xl overflow-hidden space-y-4"
-            style={{ backgroundColor: '#191C22' }}
+            className="relative rounded-2xl border border-white/[0.07] p-5 shadow-2xl overflow-hidden space-y-4"
+            style={{ backgroundColor: '#1C2028' }}
           >
             {/* 3px Projektfarbstreifen links */}
             <div
-              className="absolute left-0 top-0 bottom-0 w-[3px] rounded-l-3xl"
+              className="absolute left-0 top-0 bottom-0 w-[3px] rounded-l-2xl"
               style={{ backgroundColor: activeProject.accentColor || themeColors.primary }}
             />
 
@@ -230,7 +230,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
                   </span>
                 )}
                 {displayGroup && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#111317] text-[#94A3B8] border border-white/5 truncate">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#14171D] text-[#94A3B8] border border-white/[0.07] truncate">
                     {displayGroup}
                   </span>
                 )}
@@ -247,10 +247,9 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
                 onClick={() => setFiveMinStartActive((v) => !v)}
                 className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition active:scale-95 cursor-pointer shrink-0 ${
                   fiveMinStartActive
-                    ? 'text-white border-white/30'
-                    : 'bg-[#111317] text-[#94A3B8] border-white/5 hover:text-white'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                    : 'bg-[#14171D] text-[#94A3B8] border-white/[0.07] hover:text-white'
                 }`}
-                style={fiveMinStartActive ? { backgroundColor: themeColors.primary } : {}}
                 title="Startet eine ruhige 5-Minuten-Fokuslinie"
               >
                 <Timer className="w-3.5 h-3.5" />
@@ -291,7 +290,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
 
             {/* Lokaler 4-Sekunden-Rückgängig-Hinweis */}
             {localUndo && (
-              <div className="p-2.5 rounded-xl bg-[#111317] border border-white/10 flex items-center justify-between text-xs animate-fadeIn">
+              <div className="p-2.5 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-between text-xs animate-fadeIn">
                 <span className="text-[#F1F5F9] font-medium truncate">{localUndo.message}</span>
                 <button
                   type="button"
@@ -299,7 +298,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
                     localUndo.undo();
                     setLocalUndo(null);
                   }}
-                  className="min-h-[44px] px-3 font-bold text-[#14B8A6] flex items-center gap-1 cursor-pointer"
+                  className="min-h-[44px] px-3 font-bold text-[#3B8B9E] flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Rückgängig</span>
@@ -313,7 +312,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
               <button
                 type="button"
                 onClick={handlePark}
-                className="min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#242930] hover:bg-[#2A3038] border border-white/10 active:scale-95 transition cursor-pointer flex items-center justify-center text-center shadow-sm"
+                className="min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#252A34] hover:bg-[#2E3440] border border-white/10 active:scale-95 transition cursor-pointer flex items-center justify-center text-center shadow-sm"
               >
                 Erstmal parken
               </button>
@@ -322,10 +321,9 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
               <button
                 type="button"
                 onClick={handleComplete}
-                className="min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold text-white active:scale-95 transition cursor-pointer flex items-center justify-center gap-1.5 shadow-lg"
+                className="min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer flex items-center justify-center gap-1.5 shadow-lg"
                 style={{
-                  backgroundColor: themeColors.primary,
-                  boxShadow: `0 4px 16px ${themeColors.primary}33`
+                  backgroundColor: DESIGN_TOKENS.neptune.base
                 }}
               >
                 <span>Erledigt ✓</span>
@@ -338,7 +336,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
                   type="button"
                   data-testid="btn-roll-another-task"
                   onClick={() => onRollAnotherTask(currentTask.id)}
-                  className="flex-1 min-w-[200px] min-h-[44px] px-4 py-2.5 rounded-2xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#E5A93C] border border-[#E5A93C]/25 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                  className="flex-1 min-w-[200px] min-h-[44px] px-4 py-2.5 rounded-2xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#E5A93C] border border-[#E5A93C]/25 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                 >
                   <Dices className="w-4 h-4 shrink-0" />
                   <span>Andere Aufgabe würfeln</span>
@@ -349,11 +347,11 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
         ) : (
           /* Ruhige „Alles frei für jetzt“-Karte */
           <div
-            className="rounded-3xl border border-white/10 p-6 text-center space-y-4 shadow-2xl animate-fadeIn"
-            style={{ backgroundColor: '#191C22' }}
+            className="rounded-2xl border border-white/[0.07] p-6 text-center space-y-4 shadow-2xl animate-fadeIn"
+            style={{ backgroundColor: '#1C2028' }}
           >
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
-              <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#2E9E6B]/15 border border-[#34D399]/35 flex items-center justify-center">
+              <CheckCircle2 className="w-6 h-6 text-[#34D399]" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-white">Alles frei für jetzt!</h2>
@@ -362,7 +360,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
               </p>
             </div>
             {localUndo && (
-              <div className="p-2.5 rounded-xl bg-[#111317] border border-white/10 flex items-center justify-between text-xs animate-fadeIn text-left">
+              <div className="p-2.5 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-between text-xs animate-fadeIn text-left">
                 <span className="text-[#F1F5F9] font-medium truncate">{localUndo.message}</span>
                 <button
                   type="button"
@@ -370,7 +368,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
                     localUndo.undo();
                     setLocalUndo(null);
                   }}
-                  className="min-h-[44px] px-3 font-bold text-[#14B8A6] flex items-center gap-1 cursor-pointer shrink-0"
+                  className="min-h-[44px] px-3 font-bold text-[#3B8B9E] flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Rückgängig</span>
@@ -380,8 +378,8 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-full min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold text-white active:scale-95 transition cursor-pointer shadow-md"
-              style={{ backgroundColor: themeColors.primary }}
+              className="w-full min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer shadow-md"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             >
               Fokus schließen
             </button>

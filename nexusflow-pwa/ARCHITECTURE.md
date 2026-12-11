@@ -18,29 +18,25 @@
 
 ---
 
-## 2  Kartendesign & Farb-DNA
+## 2  5-Farben-Design-Charta & Kartenarchitektur
 
-| Ebene / Element | Farbe / Token | Rahmen / Border |
+Verbindliche Tokens in `src/config/designTokens.ts` und CSS-Custom-Properties in `src/index.css` (`--nf-*`):
+
+| Ebene / Rolle | Farbe / Token | Einsatzregel |
 |---|---|---|
-| App-Hintergrund (Canvas) | `#111317` | – |
-| Kartenfläche (Surface) | `#191C22` | `rgba(255,255,255,0.04)` |
-| Sub-Items / Dropdowns | `#111317` / `#22262F` | `rgba(255,255,255,0.06)` |
-| Haupttext (Titel) | `#F1F5F9` | – |
-| Meta-Text (Mengen, Preise, Zeiten) | `#94A3B8` | – |
-| Schultertipp- / Hinweis-Farbe | `#E5A93C` (Honig-Gold) | `rgba(229,169,60,0.2)` |
-
-Standard-Projektfarben (Defaults):
-- **Pizza Bandit:** `#0D9488` (Tiefes Petrol)
-- **Backstube:** `#D96B43` (Warmes Ziegel-Terrakotta)
-- **Privat:** `#8B7EC8` (Ruhiges Rauch-Violett)
+| 1. Bühne & Tiefe (Schiefer-Anthrazit) | Canvas `#14171D` · Surface `#1C2028` · Elevated `#252A34` · Rahmen `rgba(255,255,255,0.07)` | Ruhiger Grundton ohne tiefschwarze Kontrasthärte |
+| 2. System-Struktur (Montana BLACK **Neptune**) | Basis `#0F4C5C` · Aktive Fläche `#163A44` · Kontur/Branding `#3B8B9E` | Zentrale, System-Buttons, Hamburger-Menü, aktive System-Kacheln & `BANDIT.OS`-Branding |
+| 3. Begleiter = KI (exklusives Begleiter-Petrol) | `#14B8A6` / Highlight `#2DD4BF` | **Strikt reserviert** für Begleiter, Sechseck-Kern + Mikrofon + Schimmer, Vorarbeiter & explizite KI-Vorschläge |
+| 4. Projektfarbe (individuell + Farbkreis) | Frei wählbar über `ProjectColorPicker` (Presets: Petrol `#0D9488`, Terrakotta `#D96B43`, Rauch-Violett `#8B7EC8`, Oliv `#6E9C59`, Kalk-Sand `#B89F72` u. v. m.) | **Ausschließlich** Projektname im Header (`readableText`), 3-px-Kartenstreifen links, Sechseck-Außenring & sanfter Ambient-Glow – niemals in Zentrale/Systemflächen |
+| 5. Semantik | **Salbei-Grün** `#2E9E6B` (`#34D399` hell) vs. **Schiefer-Grau** `#2C3340` · **Signal-Rot** `#EF4444` · **Honig-Gold** `#E5A93C` | Einheitliche An/Aus-Schalter in Salbei/Schiefer; Signal-Rot nur für ungelesene Notifications, echte Warnungen & destruktives Löschen (**keine** Task-Überfälligkeits-Schuld-Badges); Honig-Gold für Alltags-Hinweise |
 
 Atmosphäre & Listenaufbau:
-- **Weg mit „Kasten-in-Kasten“:** Keine unnötigen äußeren Container-Rahmen um Listen. Karten sitzen direkt mit ruhigem Abstand auf dem `#111317`-Canvas.
+- **Weg mit „Kasten-in-Kasten“:** Einheitliche `rounded-2xl`-Karten sitzen direkt mit ruhigem Abstand auf dem `#14171D`-Canvas; Text steht klar vor dezenteren Icons (`w-4 h-4` / `w-[18px] h-[18px]`), Aufgabentitel (`text-base`/`17px` `#F1F5F9`) & Beschreibungen (`text-sm` `#CBD5E1`).
 - **Ambient-Glow & 3-Stufen-Hintergrundbeleuchtung (`ambientLightMode`):**
-  - `'off'`: Ruhiger `#111317`-Canvas ohne zusätzliche Lichtelemente.
+  - `'off'`: Ruhiger `#14171D`-Canvas ohne zusätzliche Lichtelemente.
   - `'static'`: Dezenter, großflächiger Grundschimmer (~8–10 % Deckkraft) in aktiver Projektfarbe ohne Bewegung.
   - `'shimmer'` (Standard): Drei weichgezeichnete GPU-Farbflächen (blur, Deckkraft 6–10 %) in Projektfarbe, die sich in einem langsamen 18–22s-Zyklus hinter den Karten bewegen (`pointer-events-none`, `@media (prefers-reduced-motion: reduce)`-konform).
-- **Dunkler Fade-Out:** Weicher Verlauf (`transparent → #111317`) am unteren Bildschirmrand vor der Aktionsleiste.
+- **Dunkler Fade-Out:** Weicher Verlauf (`transparent → #14171D`) am unteren Bildschirmrand vor der Aktionsleiste.
 
 ---
 
@@ -505,6 +501,11 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
   - **Privat-Farb-Auflösung & Modul-Verdrahtung (`brandConfig.ts`, `App.tsx`, `FrontWorkspace.tsx`, `HexThumbHub.tsx`, `NavigationDrawer.tsx`, `ProjectSettingsSheet.tsx`, `ProjectsSection.tsx`):** Gemeinsame `resolveProjectThemeColors()`-Auflösung nutzt projektübergreifend (`business` & `private`) die eigene gespeicherte Projektfarbe für Sechseck-Außenring, Glow, Kopfzeile und Seitenmenü (Domain-Violett nur noch als Fallback ohne Projektfarbe). In den Projekt-Einstellungen fallen die Klammer-Zusätze (`Dauerbegleiter` / `Einzelprojekt`) sowie der redundante projektbezogene `Einkauf`-Schalter weg; `Tasks`, `Wissen` und `Extras` steuern die sichtbaren Bereiche inklusive automatischem Tab-Fallback und IDB-Persistenz reaktiv (`Station 33`).
   - **App-Werkstatt, Erledigt-Haken & Android-Zurücktaste (`AppFeedbackWorkshopPanel.tsx`, `TasksNowStage.tsx`, `SingleFocusOverlay.tsx`, `hooks/useAndroidBackHandler.ts`):** App-Werkstatt auf eine zentrale Sammelliste ohne lose Kategorie-Buttons verschlankt (offene Einträge oben, erledigte durchgestrichen und abgetrennt mit `min-h-[44px]`-Abhak-Button); redundante Doppel-Haken in `TasksNowStage` / `SingleFocusOverlay` bereinigt; `useAndroidBackHandler` schließt Overlays, Seitenmenü, Begleiter, Projekt-Einstellungen, Zentrale und App-Deck per `pushState`/`popstate` sauber schichtweise vor App-Austritt (unter Wahrung bestehender URL-Parameter).
 
+- **25i. UI/UX-Runde 2 – Paket 2 (Neue 5-Farben-Design-Charta, Neptune-System-Audit, Salbei-Schalter, Visueller Projekt-Farbkreis & Typografie):**
+  - **Design-Charta & Tokens (`designTokens.ts`, `types.ts`, `index.css`, `scripts/self-check.mjs`):** Einführung der ruhigen Schiefer-Anthrazit-Bühne (`#14171D` / `#1C2028` / `#252A34`), Montana BLACK Neptune (`#0F4C5C` / `#163A44` / `#3B8B9E`) als Systemfarbe, exklusives Begleiter-Petrol (`#14B8A6` / `#2DD4BF`) ausschließlich für KI/Mikrofon/Vorarbeiter, Salbei-Grün (`#2E9E6B`) vs. Schiefer-Grau (`#2C3340`) für alle An/Aus-Schalter sowie gezieltes Signal-Rot (`#EF4444`) für Notifications, Warnungen und Löschen (unter Beibehaltung des Überfälligkeits-Schuld-Verbots in `self-check.mjs`).
+  - **Petrol-Audit, Entkopplung & Schalter-Einheitlichkeit (`ZentralePrimitives.tsx`, `BackofficeWorkspace.tsx`, `ProjectsSection.tsx`, `FocusAndSmartphoneSection.tsx`, `AiAndVoiceSection.tsx`, `AutomationSection.tsx`, `SystemAndBackupSection.tsx`, `CloudSyncPanel.tsx`, `NavigationDrawer.tsx`, `FrontHeader.tsx`, `AppDeckView.tsx`, `HexThumbHub.tsx`, `RaccoonAvatar.tsx`, `TasksView.tsx`, `KnowledgeView.tsx`, `InventoryView.tsx`, `WeeklyPlanView.tsx`, `ByokOnboardingModal.tsx`):** Entfernen von Begleiter-Petrol aus Nicht-KI-Buttons/Icons/Logo-Rahmen zugunsten von Neptune, Entkopplung der Zentrale & App-Deck von Projektfarben, einheitliche Salbei-Grün/Schiefer-Grau-Schalter ohne Gelb/Petrol-Mischmasch sowie `rounded-2xl`-Kacheleinheitlichkeit.
+  - **Visueller Projekt-Farbkreis & Typografie-Schärfung (`ProjectColorPicker.tsx`, `brandConfig.ts`, `ProjectSettingsSheet.tsx`, `TasksNowStage.tsx`, `TasksView.tsx`, `AppDeckView.tsx`):** Touch-fähige HSL-Farbscheibe mit Helligkeitsregler, 14 Schnellauswahl-Farben und Live-Vorschau inkl. automatisch abgeleiteten Untergruppen-/Kontrasttönen (`deriveProjectColorVariants`) in `ProjectSettingsSheet` und Zentrale Bereich 1; größere Aufgaben-/Kachel-Überschriften vor kompakteren Icons (`Station 34`).
+
 ---
 
 ## 26  Verpflichtendes Selbst-Check-Protokoll vor jedem Commit
@@ -518,7 +519,7 @@ Vor jedem Commit und Push laufen in `nexusflow-pwa` automatisch über `npm run v
 | 3 | Keine hardcoded Projekt-IDs | Pre-Build | `'proj-foodtruck'` / `'proj-baeckerei'` ausschließlich in `brandConfig.ts`, `pizzaBanditTsaSeed.ts`, `neutralStarterSeed.ts` und der Migrations-Funktion von `storage.ts` |
 | 4 | Case-insensitiver BYOK- & Akku-Wächter | Pre-Build | Verhindert `pizza-bandit`, `BANDIT.OS`, `Brotopie`, `Wakenitz`, `Bäckerei` außerhalb der Allowlist sowie Rückfälle von `energyPlannerEnabled` / `filterTasksByEnergy` |
 | 5 | Design-DNA-Wächter (Fonts < 12 px) | Pre-Build | Verbietet `text-[8px]` bis `text-[11px]` in `src/` |
-| 6 | Alarm-Rot-Wächter | Pre-Build | Prüft `red-400/500/600` und `#EF4444` gegen explizite Allowlist destruktiver Lösch-Komponenten |
+| 6 | Signal-Rot-Wächter | Pre-Build | Erlaubt `#EF4444`/`red-*` bei Notification/Warnung/Löschen und verbietet Überfälligkeits-/Schuld-Alarm-Badges |
 | 7 | Repo-Hygiene | Pre-Build | Verhindert versehentliche Commit-, Merge- oder Output-Hilfsdateien (`commit*.txt`, `merge*.txt`, `output.txt`) |
 | 8 | Lazy-Loading & `ObjectURL`-Hygiene | Pre-Build | Prüft `React.lazy` für `BackofficeWorkspace` und Paarigkeit von `URL.createObjectURL(` / `URL.revokeObjectURL(` |
 | 9 | Chunk-Größen-Wächter (`--dist`) | Post-Build | Garantiert Entry-Chunk `index-*.js` **<= 450 KB** und alle `.js`-Chunks < **900 KB** (Schutz vor der 1-MiB-Grenze unter Windows-`esbuild`) |

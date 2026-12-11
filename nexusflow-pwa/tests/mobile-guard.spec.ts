@@ -3839,4 +3839,134 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 33 – Abschluss');
   });
+
+  test('Station 34 – Paket 2: Neue 5-Farben-Design-Charta (Schiefer-Anthrazit, Neptune, Salbei-Toggles & Projekt-Farbkreis, 390px-Schutz)', async ({ page }) => {
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+
+    // 1. Canvas/Surface Tokens (#14171D / #1C2028) & Neptune System-Menü vs. exklusives Begleiter-Petrol am Sechseck
+    const themeDiagnostics = await page.evaluate(() => {
+      const rootStyle = getComputedStyle(document.documentElement);
+      const bodyBg = getComputedStyle(document.body).backgroundColor;
+      const menuBtn = document.querySelector('button[aria-label="Navigation öffnen"]') as HTMLElement | null;
+      const hexBtn = document.querySelector('button[aria-label="Daumen-Steuerung"]') as HTMLElement | null;
+      const micIcon = hexBtn?.querySelector('svg.lucide-mic') as HTMLElement | null;
+      return {
+        nfCanvasVar: rootStyle.getPropertyValue('--nf-canvas').trim().toUpperCase(),
+        nfNeptuneVar: rootStyle.getPropertyValue('--nf-neptune-base').trim().toUpperCase(),
+        bodyBg,
+        menuBg: menuBtn ? getComputedStyle(menuBtn).backgroundColor : '',
+        micColor: micIcon ? getComputedStyle(micIcon).color : '',
+        innerWidth: window.innerWidth,
+        scrollWidth: document.documentElement.scrollWidth
+      };
+    });
+
+    expect(themeDiagnostics.nfCanvasVar).toBe('#14171D');
+    expect(themeDiagnostics.nfNeptuneVar).toBe('#0F4C5C');
+    expect(themeDiagnostics.bodyBg).toBe('rgb(20, 23, 29)');
+    expect(themeDiagnostics.menuBg).toBe('rgb(15, 76, 92)');
+    expect(themeDiagnostics.micColor).toBe('rgb(45, 212, 191)');
+    expect(themeDiagnostics.scrollWidth).toBeLessThanOrEqual(390);
+    await assertNoHorizontalOverflow(page, 'Station 34 – Bühne');
+
+    // 2. Zentrale: Neptune-System-Header unabhängig von Projektfarbe, lesbare Kachel-Titel & einheitliches Salbei-Grün bei Schaltern
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    const zentraleNavBtn = page.getByRole('button', { name: 'Zentrale', exact: true });
+    await expect(zentraleNavBtn).toBeVisible();
+    expect(
+      await zentraleNavBtn.evaluate((el) => getComputedStyle(el).backgroundColor)
+    ).toBe('rgb(15, 76, 92)');
+    await zentraleNavBtn.click();
+
+    const backFromZentraleBtn = page.getByRole('button', { name: 'Zurück', exact: true });
+    await expect(backFromZentraleBtn).toBeVisible();
+    expect(
+      await backFromZentraleBtn.evaluate((el) => getComputedStyle(el).backgroundColor)
+    ).toBe('rgb(15, 76, 92)');
+
+    const focusAccordionBtn = page.locator('button:has-text("Fokus, Bedienung & Smartphone")');
+    const titleMetrics = await focusAccordionBtn.evaluate((el) => {
+      const titleSpan = el.querySelector('span');
+      const cs = getComputedStyle(titleSpan || el);
+      return {
+        fontSizePx: parseFloat(cs.fontSize || '0'),
+        color: cs.color
+      };
+    });
+    expect(titleMetrics.fontSizePx).toBeGreaterThanOrEqual(15);
+    expect(titleMetrics.color).toBe('rgb(241, 245, 249)');
+
+    await focusAccordionBtn.click();
+    const organicSwitch = page.locator('[data-testid="toggle-organic-motion"]');
+    const hapticsSwitch = page.locator('[data-testid="toggle-haptics-enabled"]');
+    await expect(organicSwitch).toBeVisible();
+    await expect(hapticsSwitch).toBeVisible();
+
+    // Beide aktiven Schalter müssen einheitliches Salbei-Grün (#2E9E6B = rgb(46, 158, 107)) zeigen
+    expect(
+      await organicSwitch.evaluate((el) => getComputedStyle(el).backgroundColor)
+    ).toBe('rgb(46, 158, 107)');
+    expect(
+      await hapticsSwitch.evaluate((el) => getComputedStyle(el).backgroundColor)
+    ).toBe('rgb(46, 158, 107)');
+
+    // Aus-Zustand zeigt neutrales Schiefer-Grau (#2C3340 = rgb(44, 51, 64)) und lässt sich sauber zurückschalten
+    await organicSwitch.click();
+    await expect(organicSwitch).toHaveCSS('background-color', 'rgb(44, 51, 64)');
+    await organicSwitch.click();
+    await expect(organicSwitch).toHaveCSS('background-color', 'rgb(46, 158, 107)');
+    await assertNoHorizontalOverflow(page, 'Station 34 – Zentrale Fokus');
+
+    // Auch Zentrale Bereich 1 bindet denselben visuellen ProjectColorPicker ein
+    await page.locator('button:has-text("Projekte & Werkzeuge")').click();
+    await page.locator('button:has-text("Bearbeiten")').first().click();
+    await expect(page.locator('[data-testid="project-color-picker"]').first()).toBeVisible();
+    await backFromZentraleBtn.click();
+
+    // 3. Projekt-Zahnrad: Echter visueller Farbkreis, >= 12 Presets, Live-Update & IndexedDB-Persistenz
+    await page.locator('[data-testid="project-settings-btn"]').click();
+    const sheet = page.locator('[data-testid="project-settings-sheet"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('text=Akzentfarbe:')).toBeVisible();
+
+    const wheelCanvas = sheet.locator('[data-testid="project-color-wheel"]');
+    await expect(wheelCanvas).toBeVisible();
+    await expect(sheet.locator('[data-testid="project-color-lightness"]')).toBeVisible();
+    const presetButtons = sheet.locator('[data-testid^="project-color-preset-"]');
+    expect(await presetButtons.count()).toBeGreaterThanOrEqual(12);
+
+    // Interaktion mit dem Farbkreis ändert die Live-Vorschau
+    const wheelBox = await wheelCanvas.boundingBox();
+    expect(wheelBox).not.toBeNull();
+    if (wheelBox) {
+      await page.mouse.click(wheelBox.x + wheelBox.width * 0.78, wheelBox.y + wheelBox.height * 0.3);
+    }
+    const previewCard = sheet.locator('[data-testid="project-color-preview"]');
+    await expect(previewCard).toBeVisible();
+    await expect(previewCard).toContainText('Untergruppe');
+
+    // Gezieltes Preset wählen (Kobalt-Blau #2563EB) & Live-Übernahme sowie Reload-Persistenz prüfen
+    await sheet.locator('[data-testid="project-color-preset-#2563EB"]').click();
+    await expect(previewCard).toContainText('#2563EB');
+    await page.locator('[data-testid="project-settings-close-btn"]').click();
+    await expect(sheet).toHaveCount(0);
+
+    const hexOuterPath = page
+      .locator('button[aria-label="Daumen-Steuerung"] svg path')
+      .first();
+    await expect(hexOuterPath).toHaveAttribute('stroke', /#2563eb/i);
+    await expect(page.locator('h1')).toHaveCSS('color', 'rgb(94, 138, 232)');
+
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+    await expect(
+      page.locator('button[aria-label="Daumen-Steuerung"] svg path').first()
+    ).toHaveAttribute('stroke', /#2563eb/i);
+
+    await assertNoHorizontalOverflow(page, 'Station 34 – Abschluss');
+    expect(capturedErrors).toEqual([]);
+  });
 });

@@ -334,7 +334,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
     ];
 
     return (
-      <div className="p-3 rounded-xl bg-[#111317] border border-white/10 space-y-2.5">
+      <div className="p-3 rounded-xl bg-[#14171D] border border-white/10 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E5A93C]">
             <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -347,7 +347,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 onChangeReminder('');
                 onChangeRecurrence('none');
               }}
-              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#191C22] border border-white/5 active:scale-95 transition cursor-pointer"
+              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#1C2028] border border-white/[0.07] active:scale-95 transition cursor-pointer"
             >
               Aus
             </button>
@@ -360,7 +360,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               key={chip.label}
               type="button"
               onClick={() => onChangeReminder(chip.getValue())}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+              className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
             >
               {chip.label}
             </button>
@@ -372,7 +372,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           aria-label="Erinnerungszeit wählen"
           value={toDateTimeLocalInputVal(reminderValue)}
           onChange={(e) => onChangeReminder(e.target.value)}
-          className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#191C22] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#E5A93C] [color-scheme:dark]"
+          className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
         />
 
         {reminderValue && (
@@ -384,10 +384,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 onClick={() => onChangeRecurrence(opt.id)}
                 className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
                   recurrenceValue === opt.id
-                    ? 'text-[#111317] border-transparent font-bold'
-                    : 'bg-[#191C22] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E] font-bold'
+                    : 'bg-[#1C2028] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
                 }`}
-                style={recurrenceValue === opt.id ? { backgroundColor: DESIGN_TOKENS.accentHoney } : {}}
               >
                 {opt.label}
               </button>
@@ -409,7 +408,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   ) => (
     <div
       data-testid={`${prefix}-extended-meta`}
-      className="p-3 rounded-xl bg-[#111317] border border-white/10 space-y-2.5"
+      className="p-3 rounded-xl bg-[#14171D] border border-white/10 space-y-2.5"
     >
       <div className="space-y-1.5">
         <div className="text-xs font-semibold text-[#94A3B8]">Priorität</div>
@@ -424,10 +423,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 onClick={() => onChangePriority(prio)}
                 className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
                   active
-                    ? 'text-white border-white/30 font-bold'
-                    : 'bg-[#191C22] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E] font-bold'
+                    : 'bg-[#1C2028] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
                 }`}
-                style={active ? { backgroundColor: themeColors.primary } : {}}
               >
                 {prio}
               </button>
@@ -449,10 +447,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 onClick={() => onChangeMinutes(mins)}
                 className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-mono font-semibold border transition active:scale-95 cursor-pointer ${
                   active
-                    ? 'text-white border-white/30 font-bold'
-                    : 'bg-[#191C22] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E] font-bold'
+                    : 'bg-[#1C2028] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
                 }`}
-                style={active ? { backgroundColor: themeColors.primary } : {}}
               >
                 {mins} min
               </button>
@@ -473,7 +470,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   onChangeMinutes(Math.min(999, Math.round(n)));
                 }
               }}
-              className="w-20 min-w-0 min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-mono bg-[#191C22] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+              className="w-20 min-w-0 min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
             <span className="text-xs font-mono text-[#94A3B8]">min</span>
           </div>
@@ -493,10 +490,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 onClick={() => onChangeDayBlock(opt.id)}
                 className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
                   active
-                    ? 'text-white border-white/30 font-bold'
-                    : 'bg-[#191C22] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E] font-bold'
+                    : 'bg-[#1C2028] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
                 }`}
-                style={active ? { backgroundColor: themeColors.primary } : {}}
               >
                 {opt.label}
               </button>
@@ -512,14 +508,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {/* Sektions-Kopf ohne äußeren Kasten */}
       <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
-          <CheckSquare
-            className="w-5 h-5 shrink-0"
-            style={{ color: themeColors.highlight }}
-          />
+          <CheckSquare className="w-[18px] h-[18px] text-[#3B8B9E] shrink-0" />
           <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
             Tasks
           </h3>
-          <span className="text-xs font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#191C22] border border-white/5 font-mono">
+          <span className="text-xs font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#1C2028] border border-white/[0.07] font-mono">
             {activeProject.tasks.filter((t) => !t.completed).length} offen
           </span>
         </div>
@@ -528,28 +521,29 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <button
             type="button"
             onClick={() => setIsAddingTask((v) => !v)}
-            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 ${isAddingTask
-              ? 'text-white border-white/30'
-              : 'bg-[#191C22] hover:bg-[#22262F] text-white border-white/5'
-              }`}
-            style={isAddingTask ? { backgroundColor: themeColors.primary } : {}}
+            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 ${
+              isAddingTask
+                ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]/50'
+                : 'bg-[#1C2028] hover:bg-[#252A34] text-[#3B8B9E] border-white/[0.07]'
+            }`}
             aria-label="Aufgabe hinzufügen"
             title="Aufgabe hinzufügen"
           >
-            <Plus className="w-5 h-5 text-[#14B8A6]" />
+            <Plus className={`w-[18px] h-[18px] ${isAddingTask ? 'text-white' : 'text-[#3B8B9E]'}`} />
           </button>
 
           <button
             type="button"
             onClick={() => setIsMenuOpen((v) => !v)}
-            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 ${isMenuOpen
-              ? 'bg-[#22262F] text-white border-white/20'
-              : 'bg-[#191C22] hover:bg-[#22262F] text-[#94A3B8] hover:text-white border-white/5'
-              }`}
+            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 ${
+              isMenuOpen
+                ? 'bg-[#252A34] text-white border-white/20'
+                : 'bg-[#1C2028] hover:bg-[#252A34] text-[#94A3B8] hover:text-white border-white/[0.07]'
+            }`}
             aria-label="Weitere Aufgaben-Aktionen"
             title="Weitere Optionen"
           >
-            <MoreVertical className="w-5 h-5" />
+            <MoreVertical className="w-[18px] h-[18px]" />
           </button>
 
           {isMenuOpen && (
@@ -557,7 +551,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               ref={menuRef}
               role="menu"
               aria-label="Aufgaben-Aktionen"
-              className="absolute right-0 top-12 z-30 w-60 p-1.5 rounded-2xl bg-[#191C22] border border-white/10 shadow-xl space-y-1 animate-fadeIn"
+              className="absolute right-0 top-12 z-30 w-60 p-1.5 rounded-2xl bg-[#1C2028] border border-white/10 shadow-xl space-y-1 animate-fadeIn"
             >
               <button
                 type="button"
@@ -568,7 +562,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 }}
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-white/5 text-[#F1F5F9] active:scale-95 transition cursor-pointer"
               >
-                <Eye className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                <Eye className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                 <span>{singleFocusActive ? '1-Fokus beenden' : '1-Fokus aktivieren'}</span>
               </button>
 
@@ -604,11 +598,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 }}
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-white/5 text-[#F1F5F9] disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                <RotateCcw className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                 <span>Checkliste zurücksetzen</span>
               </button>
 
-              <div className="h-px bg-white/5 my-1" />
+              <div className="h-px bg-white/[0.06] my-1" />
 
               <button
                 type="button"
@@ -619,7 +613,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 }}
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-white/5 text-[#94A3B8] hover:text-white active:scale-95 transition cursor-pointer"
               >
-                <Settings className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                <Settings className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                 <span>Aufgaben-Einstellungen &amp; ADHS</span>
               </button>
             </div>
@@ -661,7 +655,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             }
             onNotify('Aufgabe hinzugefügt.');
           }}
-          className="p-4 rounded-2xl bg-[#191C22] border border-white/10 space-y-3 shadow-lg"
+          className="p-4 rounded-2xl bg-[#1C2028] border border-white/10 space-y-3 shadow-lg"
         >
           <div className="flex flex-col sm:flex-row gap-2">
             <input
@@ -670,14 +664,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
               placeholder="Neue Aufgabe beschreiben..."
-              className="flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/20"
+              className="flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E]"
             />
             <input
               type="text"
               value={newTaskGroup}
               onChange={(e) => setNewTaskGroup(e.target.value)}
               placeholder="Baugruppe (optional)"
-              className="sm:w-44 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/20"
+              className="sm:w-44 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
           {driveDiceEnabled && (
@@ -689,7 +683,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
                   newTaskHurdle
                     ? 'text-[#111317] border-transparent font-bold'
-                    : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                    : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
                 }`}
                 style={
                   newTaskHurdle ? { backgroundColor: DESIGN_TOKENS.accentHoney } : {}
@@ -705,7 +699,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 type="button"
                 aria-expanded={showNewTaskExtendedMeta}
                 onClick={() => setShowNewTaskExtendedMeta((v) => !v)}
-                className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 transition cursor-pointer"
+                className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 transition cursor-pointer"
               >
                 {showNewTaskExtendedMeta
                   ? 'Priorität, Dauer & Tagesblock ausblenden'
@@ -796,22 +790,31 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <div
               key={task.id}
               id={`item-card-${task.id}`}
-              className={`rounded-2xl border transition-all duration-300 overflow-hidden shadow-sm ${task.completed && !isGlowing ? 'opacity-65' : ''
+              className={`relative rounded-2xl border transition-all duration-300 overflow-hidden shadow-sm ${task.completed && !isGlowing ? 'opacity-65' : ''
                 }`}
               style={{
-                backgroundColor: '#191C22',
+                backgroundColor: DESIGN_TOKENS.surface,
                 borderColor: isAnchored || highlightedItemId === task.id
                   ? themeColors.highlight
                   : isGlowing
                     ? `${themeColors.primary}99`
-                    : 'rgba(255,255,255,0.04)',
+                    : DESIGN_TOKENS.borderSubtle,
                 boxShadow: isGlowing
                   ? `0 0 16px ${themeColors.primary}44`
                   : undefined
               }}
             >
+              <div
+                className="absolute left-0 top-0 bottom-0 w-[3px]"
+                style={{
+                  backgroundColor: task.completed
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : themeColors.primary
+                }}
+                aria-hidden="true"
+              />
               {/* Karten-Ruhezustand: ZWEI ZONEN OHNE ••• BUTTON */}
-              <div className="p-3.5 flex items-start gap-1">
+              <div className="p-3.5 pl-4 flex items-start gap-1">
                 {/* ZONE 1 (LINKS): Striktes Abhaken (mind. 44x44 Touch-Fläche mit stopPropagation) */}
                 <button
                   type="button"
@@ -824,7 +827,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     style={{
                       backgroundColor: isEffectivelyCompleted
                         ? `${themeColors.primary}33`
-                        : 'rgba(17,19,23,0.8)',
+                        : 'rgba(20,23,29,0.85)',
                       borderColor: isEffectivelyCompleted
                         ? themeColors.highlight
                         : '#6B7280',
@@ -842,10 +845,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 {/* ZONE 2 (REST DER KARTE): Volle Breite für Titel & In-Place Aufklappen */}
                 <div
                   onClick={() => toggleActionCard(task.id)}
-                  className="flex-1 min-w-0 pt-2.5 pb-1 pr-1 cursor-pointer select-none"
+                  className="flex-1 min-w-0 pt-2 pb-1 pr-1 cursor-pointer select-none"
                 >
                   <span
-                    className={`text-base font-semibold leading-snug block break-words transition-colors duration-300 ${task.completed && !isGlowing
+                    className={`text-base sm:text-[17px] font-semibold leading-snug block break-words transition-colors duration-300 ${task.completed && !isGlowing
                       ? 'line-through text-[#94A3B8]/60 decoration-[#94A3B8]/40'
                       : 'text-[#F1F5F9]'
                       }`}
@@ -863,13 +866,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     )}
 
                     {hasSubTasks && (
-                      <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-[#111317] text-[#F1F5F9] border border-white/5">
+                      <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-[#14171D] text-[#F1F5F9] border border-white/[0.07]">
                         {doneSubCount}/{sortedSubTasks.length}
                       </span>
                     )}
 
                     {displayGroup && (
-                      <span className="text-xs font-medium text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#111317]">
+                      <span className="text-xs font-medium text-[#CBD5E1] px-2 py-0.5 rounded-md bg-[#14171D]">
                         {displayGroup}
                       </span>
                     )}
@@ -885,7 +888,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     )}
 
                     {!task.completed && task.reminderAt && (
-                      <span className="inline-flex items-center gap-1 text-xs font-mono text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#111317]">
+                      <span className="inline-flex items-center gap-1 text-xs font-mono text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#14171D]">
                         <span>⏰ {formatReminderBadge(task.reminderAt)}</span>
                         {(task.reminderRecurrence === 'daily' ||
                           task.reminderRecurrence === 'weekly') && (
@@ -903,13 +906,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                   {/* Zugeklappter Sammel-Task: Genau eine ruhige Vorschauzeile mit erstem offenen Schritt */}
                   {!isTrayOpen && hasSubTasks && firstOpenSubTask && (
-                    <div className="mt-1.5 flex items-center gap-2 text-xs text-[#94A3B8] leading-snug break-words">
+                    <div className="mt-2 flex items-start gap-2 text-sm text-[#CBD5E1] leading-relaxed break-words">
                       <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        className="w-1.5 h-1.5 rounded-full shrink-0 mt-2"
                         style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
                       />
                       <span className="min-w-0 break-words">
-                        Nächster: <span className="text-[#F1F5F9]/90">{firstOpenSubTask.title}</span>
+                        <span className="text-[#94A3B8]">Nächster:</span>{' '}
+                        <span className="text-[#E2E8F0]">{firstOpenSubTask.title}</span>
                       </span>
                     </div>
                   )}
@@ -918,7 +922,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
               {/* In-Place aufgeklappter Bereich (Kontext-Infos + Arbeitsschritte + Kompakte Aktionsleiste) */}
               {isTrayOpen && (
-                <div className="px-4 pb-4 pt-2.5 border-t border-white/5 space-y-3 bg-[#111317]/80 animate-fadeIn">
+                <div className="px-4 pb-4 pt-2.5 border-t border-white/[0.06] space-y-3 bg-[#14171D]/75 animate-fadeIn">
                   {/* Arbeitsschritte (Sammel-Task / Arbeitsblock) */}
                   <div className="space-y-2">
                     {hasSubTasks && (
@@ -980,10 +984,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
                               </button>
 
                               <span
-                                className={`flex-1 min-w-0 py-2 text-xs font-medium leading-snug break-words transition-colors duration-300 ${
+                                className={`flex-1 min-w-0 py-2 text-sm font-medium leading-relaxed break-words transition-colors duration-300 ${
                                   st.completed && !isSubGlowing
                                     ? 'line-through text-[#94A3B8]/60'
-                                    : 'text-[#F1F5F9]'
+                                    : 'text-[#CBD5E1]'
                                 }`}
                               >
                                 {st.title}
@@ -992,7 +996,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onDeleteSubTask?.(activeProject.id, task.id, st.id)}
-                                className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/5 shrink-0 transition cursor-pointer"
+                                className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 shrink-0 transition cursor-pointer"
                                 aria-label={`Arbeitsschritt ${st.title} löschen`}
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1021,13 +1025,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           setSubTaskDrafts((prev) => ({ ...prev, [task.id]: e.target.value }))
                         }
                         placeholder="+ Arbeitsschritt hinzufügen..."
-                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#191C22] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/25"
+                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-sm bg-[#1C2028] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E]"
                       />
                       <button
                         type="submit"
                         disabled={!(subTaskDrafts[task.id] || '').trim()}
                         aria-label="Arbeitsschritt hinzufügen"
-                        className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-[#191C22] hover:bg-[#22262F] text-[#14B8A6] border border-white/10 flex items-center justify-center shrink-0 disabled:opacity-40 active:scale-95 transition cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-[#1C2028] hover:bg-[#252A34] text-[#3B8B9E] border border-white/10 flex items-center justify-center shrink-0 disabled:opacity-40 active:scale-95 transition cursor-pointer"
                       >
                         <Plus className="w-4 h-4" />
                       </button>
@@ -1035,20 +1039,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   </div>
                   {/* Inline-Bearbeitung */}
                   {editingTaskId === task.id ? (
-                    <div className="p-3 rounded-2xl bg-[#191C22] border border-white/10 space-y-2.5">
+                    <div className="p-3 rounded-2xl bg-[#1C2028] border border-white/10 space-y-2.5">
                       <div className="text-xs font-bold text-[#F1F5F9]">Aufgabe bearbeiten</div>
                       <input
                         type="text"
                         value={editTaskTitle}
                         onChange={(e) => setEditTaskTitle(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                       />
                       <input
                         type="text"
                         value={editTaskGroup}
                         onChange={(e) => setEditTaskGroup(e.target.value)}
                         placeholder="Baugruppe (optional)"
-                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                       />
                       {driveDiceEnabled && (
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1134,13 +1138,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       data-testid={`task-meta-summary-${task.id}`}
                       className="flex flex-wrap items-center gap-1.5 text-xs text-[#94A3B8]"
                     >
-                      <span className="px-2 py-0.5 rounded-md bg-[#191C22] border border-white/5">
+                      <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07]">
                         Priorität: <span className="text-[#F1F5F9] font-semibold">{task.priority}</span>
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#191C22] border border-white/5 font-mono">
+                      <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07] font-mono">
                         {task.estimatedMinutes} min
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#191C22] border border-white/5">
+                      <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07]">
                         Block:{' '}
                         <span className="text-[#F1F5F9] font-semibold">
                           {task.dayBlock ? DAY_BLOCK_LABEL_MAP[task.dayBlock] : 'Ohne'}
@@ -1175,9 +1179,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         triggerHapticFeedback(10);
                         onNotify('Aufgabe in die Zwischenablage kopiert.');
                       }}
-                      className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                      className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] hover:text-[#3B8B9E] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                     >
-                      <Copy className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                      <Copy className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                       <span className="truncate">Kopieren</span>
                     </button>
 
@@ -1195,9 +1199,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         setEditTaskDayBlock(task.dayBlock ?? null);
                         setEditingTaskId(task.id);
                       }}
-                      className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                      className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] hover:text-[#3B8B9E] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                     >
-                      <Edit3 className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                      <Edit3 className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                       <span className="truncate">Bearbeiten</span>
                     </button>
 
@@ -1208,10 +1212,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           toggleActionCard(task.id);
                           onOpenSingleFocus(task.id);
                         }}
-                        className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                        className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] hover:text-[#3B8B9E] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                         title="Diesen Task im 1-Fokus-Overlay öffnen"
                       >
-                        <Eye className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                        <Eye className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                         <span className="truncate">1-Fokus</span>
                       </button>
                     )}
@@ -1224,9 +1228,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           '_blank'
                         );
                       }}
-                      className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                      className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] hover:text-[#3B8B9E] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                     >
-                      <Calendar className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                      <Calendar className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                       <span className="truncate">Google Kalender</span>
                     </button>
 
@@ -1249,9 +1253,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           toggleActionCard(task.id);
                           onNotify('In Einkaufswagen übernommen.');
                         }}
-                        className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                        className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                       >
-                        <ShoppingCart className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                        <ShoppingCart className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                         <span className="truncate">In Einkaufswagen</span>
                       </button>
                     ) : (
@@ -1269,11 +1273,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           });
                           toggleActionCard(task.id);
                         }}
-                        className={`min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer ${isAnchored
-                          ? 'text-white border-white/20'
-                          : 'bg-[#191C22] text-[#94A3B8] hover:text-white border-white/5'
-                          }`}
-                        style={isAnchored ? { backgroundColor: themeColors.primary } : {}}
+                        className={`min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer ${
+                          isAnchored
+                            ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                            : 'bg-[#1C2028] text-[#94A3B8] hover:text-white border-white/[0.07]'
+                        }`}
                       >
                         <Crosshair className="w-4 h-4 shrink-0" />
                         <span className="truncate">{isAnchored ? 'Fokus lösen' : 'Als Fokus anpinnen'}</span>
@@ -1283,7 +1287,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteWithUndo(task)}
-                      className="col-span-2 min-w-0 min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                      className="col-span-2 min-w-0 min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-[#EF4444]/10 hover:bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/25 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4 shrink-0" />
                       <span className="truncate">Löschen</span>
@@ -1299,7 +1303,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                   {/* Projektverschiebung */}
                   {allProjects.filter((p) => !p.archived && p.id !== activeProject.id).length > 0 && (
-                    <div className="pt-1.5 border-t border-white/5">
+                    <div className="pt-1.5 border-t border-white/[0.06]">
                       <select
                         defaultValue=""
                         onChange={(e) => {
@@ -1308,7 +1312,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             toggleActionCard(task.id);
                           }
                         }}
-                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] cursor-pointer"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] cursor-pointer"
                       >
                         <option value="" disabled>
                           In anderes Projekt verschieben...

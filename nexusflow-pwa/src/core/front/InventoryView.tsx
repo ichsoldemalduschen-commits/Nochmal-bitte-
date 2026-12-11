@@ -285,7 +285,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
             Bestandsverwaltung
           </h3>
-          <span className="text-xs font-mono font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#191C22] border border-white/5">
+          <span className="text-xs font-mono font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#1C2028] border border-white/[0.07]">
             {items.length}
           </span>
           {lowStockCount > 0 && (
@@ -299,8 +299,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           type="button"
           data-testid="inventory-add-btn"
           onClick={() => (formOpen && !editingId ? closeForm() : openAddForm())}
-          className="min-h-[44px] px-3.5 rounded-2xl text-xs font-bold text-white border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
-          style={{ backgroundColor: themeColors.primary }}
+          className="min-h-[44px] px-3.5 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
+          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
         >
           <Plus className="w-4 h-4 shrink-0" />
           <span>+ Bestand</span>
@@ -315,7 +315,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Bestand durchsuchen (Artikel, Kategorie, Notiz)..."
-          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-2xl text-xs bg-[#191C22] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-2xl text-xs bg-[#1C2028] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
         />
 
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
@@ -324,10 +324,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             onClick={() => setProjectFilter('ALL')}
             className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 transition active:scale-95 cursor-pointer ${
               projectFilter === 'ALL'
-                ? 'text-white border-white/20 shadow-sm'
-                : 'bg-[#191C22] text-[#94A3B8] border-white/5 hover:text-white'
+                ? 'bg-[#163A44] text-white border-[#3B8B9E] shadow-sm'
+                : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
             }`}
-            style={projectFilter === 'ALL' ? { backgroundColor: themeColors.primary } : {}}
           >
             Alle ({items.length})
           </button>
@@ -339,7 +338,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               (proj.customMeta?.customAccentColor as string) ||
               proj.accentColor ||
               BRAND_CONFIG.projects[proj.id]?.accentColor ||
-              '#0D9488';
+              DESIGN_TOKENS.neptune.base;
 
             return (
               <button
@@ -351,7 +350,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 flex items-center gap-1.5 transition active:scale-95 cursor-pointer ${
                   isActive
                     ? 'text-white border-white/30 shadow-sm'
-                    : 'bg-[#191C22] text-[#94A3B8] border-white/5 hover:text-white'
+                    : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
                 }`}
                 style={isActive ? { backgroundColor: pColor } : {}}
               >
@@ -366,19 +365,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </div>
 
       {/* Excel-CSV-Roundtrip-Leiste */}
-      <div className="p-3 rounded-2xl bg-[#191C22] border border-white/5 space-y-2">
+      <div className="p-3 rounded-2xl bg-[#1C2028] border border-white/[0.07] space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             data-testid="inventory-csv-export-btn"
             onClick={handleExportCsv}
-            className="flex-1 min-w-[148px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+            className="flex-1 min-w-[148px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
           >
-            <Download className="w-4 h-4 text-[#14B8A6] shrink-0" />
+            <Download className="w-4 h-4 text-[#3B8B9E] shrink-0" />
             <span>Excel-CSV exportieren</span>
           </button>
 
-          <label className="flex-1 min-w-[148px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer">
+          <label className="flex-1 min-w-[148px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer">
             <Upload className="w-4 h-4 text-[#E5A93C] shrink-0" />
             <span>Excel-CSV einspielen</span>
             <input
@@ -427,7 +426,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             value={formName}
             onChange={(e) => setFormName(e.target.value)}
             placeholder="Artikelname (z. B. Mehl Tipo 00)"
-            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
           />
 
           <div className="grid grid-cols-2 gap-2">
@@ -440,7 +439,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={formQty}
                 onChange={(e) => setFormQty(e.target.value)}
                 placeholder="z. B. 15"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-mono bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -452,7 +451,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={formUnit}
                 onChange={(e) => setFormUnit(e.target.value)}
                 placeholder="kg, Stk., Karton..."
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
           </div>
@@ -465,8 +464,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 onClick={() => setFormUnit(preset)}
                 className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                   formUnit === preset
-                    ? 'bg-[#14B8A6]/20 text-[#14B8A6] border-[#14B8A6]/50'
-                    : 'bg-[#111317] text-[#94A3B8] border-white/10 hover:text-white'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                    : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                 }`}
               >
                 {preset}
@@ -484,7 +483,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={formMinQty}
                 onChange={(e) => setFormMinQty(e.target.value)}
                 placeholder="z. B. 5"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -494,7 +493,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 data-testid="inventory-form-project"
                 value={formProjectId}
                 onChange={(e) => setFormProjectId(e.target.value)}
-                className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               >
                 {activeProjects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -512,7 +511,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               value={formCategory}
               onChange={(e) => setFormCategory(e.target.value)}
               placeholder="Kategorie (opt.)"
-              className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+              className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
             <input
               type="text"
@@ -520,7 +519,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               value={formNotes}
               onChange={(e) => setFormNotes(e.target.value)}
               placeholder="Notiz / Lagerort (opt.)"
-              className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+              className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
 
@@ -547,7 +546,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* Bestandsliste */}
       {filteredItems.length === 0 ? (
-        <div className="p-6 rounded-2xl bg-[#191C22] border border-white/5 text-center space-y-2">
+        <div className="p-6 rounded-2xl bg-[#1C2028] border border-white/[0.07] text-center space-y-2">
           <Package className="w-7 h-7 text-[#94A3B8] mx-auto" />
           <div className="text-sm font-semibold text-[#F1F5F9]">
             {items.length === 0 ? 'Noch kein Bestand erfasst' : 'Keine passenden Artikel'}
@@ -576,7 +575,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 key={item.id}
                 id={`inventory-card-${item.id}`}
                 data-testid="inventory-item-card"
-                className="p-3.5 rounded-2xl bg-[#191C22] border border-white/[0.04] space-y-2.5 shadow-sm"
+                className="p-3.5 rounded-2xl bg-[#1C2028] border border-white/[0.07] space-y-2.5 shadow-sm"
                 style={{ borderLeft: `3px solid ${projColor}` }}
               >
                 <div className="flex items-start justify-between gap-2.5">
@@ -588,12 +587,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {proj && (
-                        <span className="text-xs font-medium text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#111317]">
+                        <span className="text-xs font-medium text-[#CBD5E1] px-2 py-0.5 rounded-md bg-[#14171D]">
                           {proj.name}
                         </span>
                       )}
                       {item.category && (
-                        <span className="text-xs text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#111317]">
+                        <span className="text-xs text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#14171D]">
                           {item.category}
                         </span>
                       )}
@@ -630,7 +629,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       data-testid="inventory-dec-btn"
                       onClick={() => handleStepQuantity(item, -1)}
                       aria-label={`Menge für ${item.name} verringern`}
-                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer"
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -646,7 +645,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       data-testid="inventory-inc-btn"
                       onClick={() => handleStepQuantity(item, 1)}
                       aria-label={`Menge für ${item.name} erhöhen`}
-                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer"
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -654,7 +653,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 </div>
 
                 {/* Aktionszeile */}
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/5">
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.06]">
                   {isLowStock && (
                     <button
                       type="button"
@@ -672,9 +671,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     type="button"
                     data-testid="inventory-edit-btn"
                     onClick={() => openEditForm(item)}
-                    className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                    className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                   >
-                    <Edit3 className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                    <Edit3 className="w-3.5 h-3.5 text-[#3B8B9E] shrink-0" />
                     <span>Bearbeiten</span>
                   </button>
 
@@ -682,7 +681,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     type="button"
                     data-testid="inventory-delete-btn"
                     onClick={() => handleDeleteWithUndo(item)}
-                    className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#E5A93C]/10 text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer ml-auto"
+                    className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#EF4444]/10 hover:bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/25 flex items-center gap-1.5 active:scale-95 transition cursor-pointer ml-auto"
                   >
                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
                     <span>Löschen</span>
