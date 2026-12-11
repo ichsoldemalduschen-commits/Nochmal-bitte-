@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Dices, RotateCcw, Timer, X } from 'lucide-react';
 import { Project, TaskItem } from '../../types';
+import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { UNDO_TOAST_MS } from '../../config/runtimeConfig';
 
@@ -171,7 +172,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
         <div className="flex items-center gap-2">
           <span
             className="w-2.5 h-2.5 rounded-full shrink-0"
-            style={{ backgroundColor: activeProject.accentColor || themeColors.primary }}
+            style={{ backgroundColor: resolveProjectThemeColors(activeProject, activeProject.domain).primary }}
           />
           <span className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">
             1-Fokus · {activeProject.name}
@@ -197,7 +198,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
             {/* 3px Projektfarbstreifen links */}
             <div
               className="absolute left-0 top-0 bottom-0 w-[3px] rounded-l-2xl"
-              style={{ backgroundColor: activeProject.accentColor || themeColors.primary }}
+              style={{ backgroundColor: resolveProjectThemeColors(activeProject, activeProject.domain).primary }}
             />
 
             {/* Hauchdünne, gleichmäßig kürzer werdende Fortschritts-Linie am oberen Kartenrand */}

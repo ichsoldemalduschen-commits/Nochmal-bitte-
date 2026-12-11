@@ -148,16 +148,21 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    const defaultsForProfile = buildDefaultBlueprints(prefs?.starterProfile);
-    void loadIdbItem<BlueprintTemplate[]>(STORAGE_KEYS.BLUEPRINTS, defaultsForProfile).then(
-      (loaded) => {
-        if (!cancelled && Array.isArray(loaded)) {
-          setBlueprints(loaded);
+    const reloadBlueprints = () => {
+      const defaultsForProfile = buildDefaultBlueprints(prefs?.starterProfile);
+      void loadIdbItem<BlueprintTemplate[]>(STORAGE_KEYS.BLUEPRINTS, defaultsForProfile).then(
+        (loaded) => {
+          if (!cancelled && Array.isArray(loaded)) {
+            setBlueprints(loaded);
+          }
         }
-      }
-    );
+      );
+    };
+    reloadBlueprints();
+    window.addEventListener('bandit:backup-restored', reloadBlueprints);
     return () => {
       cancelled = true;
+      window.removeEventListener('bandit:backup-restored', reloadBlueprints);
     };
   }, [prefs?.starterProfile]);
   const [selectedBlueprintProjectId, setSelectedBlueprintProjectId] = useState(

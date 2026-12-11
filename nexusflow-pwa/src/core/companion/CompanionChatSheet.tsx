@@ -86,7 +86,7 @@ export interface CompanionChatSheetProps {
   onEditPrompt: (text: string) => void;
   onReprocessPrompt: (promptText: string, mode?: 'flash' | 'research') => void;
   onExportChatTranscript: (format: 'clipboard' | 'markdown' | 'text') => Promise<boolean>;
-  onSaveChatAsKnowledge: () => boolean;
+  onSaveChatAsKnowledge: () => boolean | Promise<boolean>;
 }
 
 export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
@@ -226,13 +226,17 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
     setMenuOpen(false);
   };
 
-  const handleSaveChatKnowledge = () => {
-    const saved = onSaveChatAsKnowledge();
+  const handleSaveChatKnowledge = async () => {
+    const saved = await onSaveChatAsKnowledge();
     setMenuOpen(false);
     if (saved) {
       showTransientNotice('Verlauf als Projekt-Wissen gesichert ✓');
     } else {
-      showTransientNotice('Noch keine Nachrichten zum Sichern vorhanden.');
+      showTransientNotice(
+        messages.length === 0
+          ? 'Noch keine Nachrichten zum Sichern vorhanden.'
+          : 'Speichern im Zielprojekt fehlgeschlagen – Chat bleibt erhalten.'
+      );
     }
   };
 
@@ -248,6 +252,8 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
     const res = await onDistillAndResetChat();
     if (res.ok) {
       showTransientNotice(`„${res.title}“ ins Projekt-Wissen verdichtet ✓`);
+    } else {
+      showTransientNotice('Verdichten fehlgeschlagen – Chat bleibt erhalten.');
     }
   };
 
@@ -290,9 +296,8 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
             {/* Links: Exklusiver Begleiter-Petrol-Punkt + projektfreier Titel "Begleiter" + Phase */}
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <span
-                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                  isListening || isProcessing ? 'animate-pulse' : ''
-                }`}
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${isListening || isProcessing ? 'animate-pulse' : ''
+                  }`}
                 style={{
                   backgroundColor: isProcessing
                     ? DESIGN_TOKENS.accentHoney
@@ -325,11 +330,10 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                 data-testid="companion-mute-toggle"
                 onClick={onToggleTts}
                 aria-pressed={!ttsActive}
-                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${
-                  ttsActive
-                    ? 'bg-[#14B8A6]/15 border-[#14B8A6]/50 text-[#F1F5F9]'
-                    : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8]'
-                }`}
+                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${ttsActive
+                  ? 'bg-[#14B8A6]/15 border-[#14B8A6]/50 text-[#F1F5F9]'
+                  : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8]'
+                  }`}
                 title={ttsActive ? 'Stimme stummschalten' : 'Stimme einschalten'}
                 aria-label="Stimme umschalten"
               >
@@ -351,11 +355,10 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                 aria-label="Chat-Optionen"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((o) => !o)}
-                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${
-                  menuOpen
-                    ? 'bg-[#163A44] border-[#3B8B9E]/60 text-[#F1F5F9]'
-                    : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
-                }`}
+                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${menuOpen
+                  ? 'bg-[#163A44] border-[#3B8B9E]/60 text-[#F1F5F9]'
+                  : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
+                  }`}
                 title="Chat-Optionen"
               >
                 <MoreVertical className="w-4 h-4" />
@@ -527,38 +530,38 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
               {/* Quick-Command-Chips nur wenn aktiviert UND der Chat leer ist */}
               {((quickChipsEnabled && quickCommands && quickCommands.length > 0) ||
                 (feierabendQuickChipEnabled && Boolean(onTriggerFeierabend))) && (
-                <div
-                  data-testid="companion-quick-chips"
-                  className="w-full flex flex-wrap items-center justify-center gap-2 pt-1"
-                >
-                  {feierabendQuickChipEnabled && onTriggerFeierabend && (
-                    <button
-                      type="button"
-                      data-testid="feierabend-quick-chip"
-                      disabled={isProcessing}
-                      onClick={onTriggerFeierabend}
-                      className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 border border-[#E5A93C]/35 text-xs font-bold text-[#E5A93C] flex items-center gap-2 transition active:scale-95 cursor-pointer"
-                    >
-                      <Moon className="w-3.5 h-3.5 shrink-0" />
-                      <span>Feierabend</span>
-                    </button>
-                  )}
-                  {quickChipsEnabled &&
-                    quickCommands &&
-                    quickCommands.map((cmd, idx) => (
+                  <div
+                    data-testid="companion-quick-chips"
+                    className="w-full flex flex-wrap items-center justify-center gap-2 pt-1"
+                  >
+                    {feierabendQuickChipEnabled && onTriggerFeierabend && (
                       <button
                         type="button"
-                        key={idx}
+                        data-testid="feierabend-quick-chip"
                         disabled={isProcessing}
-                        onClick={() => onSubmitTranscript(cmd)}
-                        className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/[0.06] text-xs font-medium text-[#F1F5F9] flex items-center gap-2 text-left transition active:scale-95 cursor-pointer max-w-full"
+                        onClick={onTriggerFeierabend}
+                        className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 border border-[#E5A93C]/35 text-xs font-bold text-[#E5A93C] flex items-center gap-2 transition active:scale-95 cursor-pointer"
                       >
-                        <Zap className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
-                        <span className="break-words">{cmd}</span>
+                        <Moon className="w-3.5 h-3.5 shrink-0" />
+                        <span>Feierabend</span>
                       </button>
-                    ))}
-                </div>
-              )}
+                    )}
+                    {quickChipsEnabled &&
+                      quickCommands &&
+                      quickCommands.map((cmd, idx) => (
+                        <button
+                          type="button"
+                          key={idx}
+                          disabled={isProcessing}
+                          onClick={() => onSubmitTranscript(cmd)}
+                          className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/[0.06] text-xs font-medium text-[#F1F5F9] flex items-center gap-2 text-left transition active:scale-95 cursor-pointer max-w-full"
+                        >
+                          <Zap className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                          <span className="break-words">{cmd}</span>
+                        </button>
+                      ))}
+                  </div>
+                )}
             </div>
           ) : (
             messages.map((msg, index) => {

@@ -102,7 +102,7 @@ interface FrontWorkspaceProps {
   onSwitchDomain: (d: DomainType) => void;
   onSelectProject: (id: string) => void;
   onChangeTab: (tab: ProjectTabId) => void;
-  onOpenNewProjectModal: () => void;
+  onOpenNewProjectModal: (domain?: DomainType) => void;
   onUploadProjectLogo?: (projectId: string, file: File) => void;
   onResetProjectLogo?: (projectId: string) => void;
   onOpenDeepResearchModal?: () => void;

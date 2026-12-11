@@ -21,6 +21,7 @@ export interface HexThumbHubProps {
   onOpenSingleFocus: (taskId?: string) => void;
   onOpenZentrale: () => void;
   onOpenFloatingCart?: () => void;
+  onOpenCartApp?: () => void;
   isCompanionActive?: boolean;
   isFloatingCartOpen?: boolean;
   isFanOpen?: boolean;
@@ -54,6 +55,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   onOpenSingleFocus,
   onOpenZentrale,
   onOpenFloatingCart,
+  onOpenCartApp,
   isCompanionActive = false,
   isFloatingCartOpen = false,
   isFanOpen: controlledFanOpen,
@@ -102,8 +104,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const clearHoldState = () => {
-    setIsPressed(false);
+  const clearHoldTimers = () => {
     if (holdTimerRef.current) {
       clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
@@ -112,6 +113,15 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
       clearInterval(holdIntervalRef.current);
       holdIntervalRef.current = null;
     }
+  };
+
+  useEffect(() => {
+    return () => clearHoldTimers();
+  }, []);
+
+  const clearHoldState = () => {
+    setIsPressed(false);
+    clearHoldTimers();
     setHoldProgress(0);
   };
 
@@ -123,6 +133,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
 
     clearHoldState();
     setIsPressed(true);
+    if (isCompanionActive) return;
 
     // 1,6s-Gedrückthalten -> startet Begleiter direkt im Dauer-Aufnahmemodus (listenLockEnabled)
     const LONG_PRESS_MS = 1600;
@@ -303,13 +314,12 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                   Bereiche
                 </div>
                 <div
-                  className={`grid gap-1.5 ${
-                    tabDefs.length === 1
-                      ? 'grid-cols-1'
-                      : tabDefs.length === 2
-                        ? 'grid-cols-2'
-                        : 'grid-cols-3'
-                  }`}
+                  className={`grid gap-1.5 ${tabDefs.length === 1
+                    ? 'grid-cols-1'
+                    : tabDefs.length === 2
+                      ? 'grid-cols-2'
+                      : 'grid-cols-3'
+                    }`}
                 >
                   {tabDefs.map((tab) => {
                     const isActive = activeTab === tab.id;
@@ -360,6 +370,8 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                     setIsFanOpen(false);
                     if (cartOpenMode !== 'tab' && onOpenFloatingCart) {
                       onOpenFloatingCart();
+                    } else if (onOpenCartApp) {
+                      onOpenCartApp();
                     } else {
                       onChangeTab('cart');
                     }
@@ -441,39 +453,37 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
 
       {/* ── Stufe 0 – Präsenter Sechseck-Anker (~72×72 px) mit doppelter Kontur (ausgeblendet sobald VoiceModal offen ist, damit immer genau 1 Sechseck sichtbar bleibt) ── */}
       {(!isCompanionActive || isFanOpen) && (
-      <div
-        className={`fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] ${positionClasses} pointer-events-auto transition-all duration-300 ${isFloatingCartOpen
-          ? 'scale-90 opacity-40 pointer-events-none'
-          : isScrolledDown && !isFanOpen
-            ? 'scale-90 opacity-80'
-            : 'scale-100 opacity-100'
-          }`}
-      >
-        <button
-          type="button"
-          aria-label="Daumen-Steuerung"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerCancel}
-          className={`w-[72px] h-[72px] min-w-[72px] min-h-[72px] bg-transparent border-0 flex items-center justify-center relative cursor-pointer select-none touch-none overflow-visible transition-transform duration-300 ${
-            organicMotion && !isCompanionActive ? 'hex-companion-breathing ' : ''
-          }${isPressed ? 'scale-[0.94]' : 'active:scale-95'}`}
-          style={
-            {
-              '--hex-glow': 'rgba(20, 184, 166, 0.45)'
-            } as React.CSSProperties
-          }
+        <div
+          className={`fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] ${positionClasses} pointer-events-auto transition-all duration-300 ${isFloatingCartOpen
+            ? 'scale-90 opacity-40 pointer-events-none'
+            : isScrolledDown && !isFanOpen
+              ? 'scale-90 opacity-80'
+              : 'scale-100 opacity-100'
+            }`}
         >
-          {/* SVG-Hexagon: Exakte Kontur ohne Quadrat-Schimmer (Außen = Projektfarbe, Inneres + Wellen = Begleiter-Petrol) */}
-          <svg
-            width="72"
-            height="72"
-            viewBox="0 0 72 72"
-            overflow="visible"
-            data-testid="hex-thumb-svg"
-            className={`w-full h-full pointer-events-none ${
-              !organicMotion
+          <button
+            type="button"
+            aria-label="Daumen-Steuerung"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            className={`w-[72px] h-[72px] min-w-[72px] min-h-[72px] bg-transparent border-0 flex items-center justify-center relative cursor-pointer select-none touch-none overflow-visible transition-transform duration-300 ${organicMotion && !isCompanionActive ? 'hex-companion-breathing ' : ''
+              }${isPressed ? 'scale-[0.94]' : 'active:scale-95'}`}
+            style={
+              {
+                '--hex-glow': 'rgba(20, 184, 166, 0.45)'
+              } as React.CSSProperties
+            }
+          >
+            {/* SVG-Hexagon: Exakte Kontur ohne Quadrat-Schimmer (Außen = Projektfarbe, Inneres + Wellen = Begleiter-Petrol) */}
+            <svg
+              width="72"
+              height="72"
+              viewBox="0 0 72 72"
+              overflow="visible"
+              data-testid="hex-thumb-svg"
+              className={`w-full h-full pointer-events-none ${!organicMotion
                 ? ''
                 : isCompanionActive && companionIsListening
                   ? 'hex-active-listening'
@@ -482,109 +492,109 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                     : isCompanionActive && companionIsSpeaking
                       ? 'hex-active-speaking'
                       : ''
-            }`}
-          >
-            <defs>
-              <radialGradient id="nfHexInnerPetrol" cx="50%" cy="50%" r="55%">
-                <stop offset="0%" stopColor={DESIGN_TOKENS.companionPetrol} stopOpacity="0.18" />
-                <stop offset="100%" stopColor={DESIGN_TOKENS.canvas} stopOpacity="0.96" />
-              </radialGradient>
-            </defs>
+                }`}
+            >
+              <defs>
+                <radialGradient id="nfHexInnerPetrol" cx="50%" cy="50%" r="55%">
+                  <stop offset="0%" stopColor={DESIGN_TOKENS.companionPetrol} stopOpacity="0.18" />
+                  <stop offset="100%" stopColor={DESIGN_TOKENS.canvas} stopOpacity="0.96" />
+                </radialGradient>
+              </defs>
 
-            {/* Organische Doppel-Wellen auf exakter Hexagon-Geometrie während aktiver Sprachphase */}
-            {organicMotion && isCompanionActive && (companionIsListening || companionIsSpeaking) && (
-              <>
+              {/* Organische Doppel-Wellen auf exakter Hexagon-Geometrie während aktiver Sprachphase */}
+              {organicMotion && isCompanionActive && (companionIsListening || companionIsSpeaking) && (
+                <>
+                  <polygon
+                    points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
+                    fill="none"
+                    stroke={DESIGN_TOKENS.companionHighlight}
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                    className="nf-hex-wave-ring"
+                  />
+                  <polygon
+                    points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
+                    fill="none"
+                    stroke={DESIGN_TOKENS.companionPetrol}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                    className="nf-hex-wave-ring-delayed"
+                  />
+                </>
+              )}
+
+              {/* Konzentrische Klick-/Langdruck-Pulse exakt auf Sechseck-Kontur */}
+              {pulseRings.map((id, index) => (
+                <polygon
+                  key={id}
+                  points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
+                  fill="none"
+                  stroke={DESIGN_TOKENS.companionHighlight}
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  className="hex-pulse-ring-anim"
+                  style={{ animationDelay: `${index * 80}ms` }}
+                />
+              ))}
+
+              {/* Exakte Einzel-Hexagon-Kontur: Außenring = Projektfarbe, Füllung = dunkles Schiefer-Anthrazit + Petrol-Schimmer */}
+              <polygon
+                data-testid="hex-outer-polygon"
+                points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
+                fill="url(#nfHexInnerPetrol)"
+                stroke={
+                  isCompanionActive && companionIsProcessing
+                    ? '#E5A93C'
+                    : isFanOpen
+                      ? DESIGN_TOKENS.companionHighlight
+                      : themeColors.primary
+                }
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+              />
+
+              {/* Lade-Kontur in Begleiter-Petrol (#2DD4BF) beim 2-s-Gedrückthalten für Dauer-Aufnahme */}
+              {holdProgress > 0 && (
                 <polygon
                   points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
                   fill="none"
                   stroke={DESIGN_TOKENS.companionHighlight}
-                  strokeWidth="1.5"
+                  strokeWidth="3.2"
+                  strokeDasharray="190"
+                  strokeDashoffset={190 - (190 * holdProgress) / 100}
+                  strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="nf-hex-wave-ring"
                 />
-                <polygon
-                  points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
-                  fill="none"
-                  stroke={DESIGN_TOKENS.companionPetrol}
-                  strokeWidth="1.2"
-                  strokeLinejoin="round"
-                  className="nf-hex-wave-ring-delayed"
+              )}
+            </svg>
+
+            {/* Icon im Zentrum (exklusives Begleiter-Petrol, sanft ohne hartes Blinken) */}
+            <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+              {isCompanionActive && companionIsListening ? (
+                <Mic
+                  className="w-6 h-6"
+                  style={{ color: DESIGN_TOKENS.companionHighlight }}
                 />
-              </>
-            )}
-
-            {/* Konzentrische Klick-/Langdruck-Pulse exakt auf Sechseck-Kontur */}
-            {pulseRings.map((id, index) => (
-              <polygon
-                key={id}
-                points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
-                fill="none"
-                stroke={DESIGN_TOKENS.companionHighlight}
-                strokeWidth="2"
-                strokeLinejoin="round"
-                className="hex-pulse-ring-anim"
-                style={{ animationDelay: `${index * 80}ms` }}
-              />
-            ))}
-
-            {/* Exakte Einzel-Hexagon-Kontur als <path>: Außenring = Projektfarbe, Füllung = Schiefer-Anthrazit + Petrol-Schimmer */}
-            <path
-              data-testid="hex-outer-polygon"
-              d="M36 6 L63 21.6 L63 50.4 L36 66 L9 50.4 L9 21.6 Z"
-              fill="url(#nfHexInnerPetrol)"
-              stroke={
-                isCompanionActive && companionIsProcessing
-                  ? '#E5A93C'
-                  : isFanOpen
-                    ? DESIGN_TOKENS.companionHighlight
-                    : themeColors.primary
-              }
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-            />
-
-            {/* Lade-Kontur in Begleiter-Petrol (#2DD4BF) beim 2-s-Gedrückthalten für Dauer-Aufnahme */}
-            {holdProgress > 0 && (
-              <polygon
-                points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
-                fill="none"
-                stroke={DESIGN_TOKENS.companionHighlight}
-                strokeWidth="3.2"
-                strokeDasharray="190"
-                strokeDashoffset={190 - (190 * holdProgress) / 100}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            )}
-          </svg>
-
-          {/* Icon im Zentrum (exklusives Begleiter-Petrol, sanft ohne hartes Blinken) */}
-          <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-            {isCompanionActive && companionIsListening ? (
-              <Mic
-                className="w-6 h-6"
-                style={{ color: DESIGN_TOKENS.companionHighlight }}
-              />
-            ) : isCompanionActive && companionIsProcessing ? (
-              <Loader2 className="w-6 h-6 text-[#E5A93C] animate-spin" />
-            ) : isCompanionActive && companionIsSpeaking ? (
-              <Volume2 className="w-6 h-6 text-[#14B8A6] hex-speak-anim" />
-            ) : isCompanionActive ? (
-              <Mic
-                className="w-6 h-6 stroke-[2.2]"
-                style={{ color: DESIGN_TOKENS.companionHighlight }}
-              />
-            ) : isFanOpen ? (
-              <X className="w-6 h-6 text-white stroke-[2.2]" />
-            ) : (
-              <Mic
-                className="w-6 h-6 stroke-[2.2]"
-                style={{ color: DESIGN_TOKENS.companionHighlight }}
-              />
-            )}
-          </div>
-        </button>
-      </div>
+              ) : isCompanionActive && companionIsProcessing ? (
+                <Loader2 className="w-6 h-6 text-[#E5A93C] animate-spin" />
+              ) : isCompanionActive && companionIsSpeaking ? (
+                <Volume2 className="w-6 h-6 text-[#14B8A6] hex-speak-anim" />
+              ) : isCompanionActive ? (
+                <Mic
+                  className="w-6 h-6 stroke-[2.2]"
+                  style={{ color: DESIGN_TOKENS.companionHighlight }}
+                />
+              ) : isFanOpen ? (
+                <X className="w-6 h-6 text-white stroke-[2.2]" />
+              ) : (
+                <Mic
+                  className="w-6 h-6 stroke-[2.2]"
+                  style={{ color: DESIGN_TOKENS.companionHighlight }}
+                />
+              )}
+            </div>
+          </button>
+        </div>
       )}
     </>
   );

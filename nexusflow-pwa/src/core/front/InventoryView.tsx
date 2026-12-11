@@ -11,7 +11,7 @@ import {
   Upload
 } from 'lucide-react';
 import { InventoryItem, Project } from '../../types';
-import { BRAND_CONFIG } from '../../config/brandConfig';
+import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { isTitleInOpenCart } from '../../services/gastroInventoryBridge';
 import {
@@ -334,11 +334,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           {activeProjects.map((proj) => {
             const isActive = projectFilter === proj.id;
             const projCount = items.filter((it) => it.projectId === proj.id).length;
-            const pColor =
-              (proj.customMeta?.customAccentColor as string) ||
-              proj.accentColor ||
-              BRAND_CONFIG.projects[proj.id]?.accentColor ||
-              DESIGN_TOKENS.neptune.base;
+            const pColor = resolveProjectThemeColors(proj, proj.domain).primary;
 
             return (
               <button
@@ -560,11 +556,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           {filteredItems.map((item) => {
             const proj =
               allProjects.find((p) => p.id === item.projectId) || activeProject;
-            const projColor =
-              (proj?.customMeta?.customAccentColor as string) ||
-              proj?.accentColor ||
-              BRAND_CONFIG.projects[item.projectId]?.accentColor ||
-              themeColors.primary;
+            const projColor = proj
+              ? resolveProjectThemeColors(proj, proj.domain).primary
+              : themeColors.primary;
             const isLowStock =
               typeof item.minQuantity === 'number' &&
               Number.isFinite(item.minQuantity) &&

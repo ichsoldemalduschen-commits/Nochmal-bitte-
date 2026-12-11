@@ -1,4 +1,4 @@
-import { getActiveBrandMeta } from '../config/brandConfig';
+import { getActiveBrandMeta, resolveProjectThemeColors } from '../config/brandConfig';
 import { Project, ScannedReceipt } from '../types';
 import { loadUserPrefs } from './storage';
 
@@ -409,10 +409,7 @@ export function findCartMatchesForReceipt(
   const matchedCartItemIds = new Set<string>();
 
   for (const proj of orderedProjects) {
-    const projColor =
-      (proj.customMeta?.customAccentColor as string | undefined) ||
-      proj.accentColor ||
-      '#0D9488';
+    const projColor = resolveProjectThemeColors(proj, proj.domain).primary;
 
     for (const cartItem of proj.cart || []) {
       if (cartItem.completed || matchedCartItemIds.has(cartItem.id)) continue;
