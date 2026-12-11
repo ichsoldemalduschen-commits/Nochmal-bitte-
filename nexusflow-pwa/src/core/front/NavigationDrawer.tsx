@@ -1,7 +1,9 @@
 import React from 'react';
 import {
   ChevronRight,
+  Dices,
   FolderPlus,
+  Home,
   LayoutGrid,
   Moon,
   Puzzle,
@@ -10,12 +12,11 @@ import {
 } from 'lucide-react';
 import {
   CompanionOperatingMode,
-  DomainType,
   Project,
   ProjectTabId,
   WeeklyPlanBlock
 } from '../../types';
-import { BRAND_CONFIG, getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
+import { getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { loadUserPrefs } from '../../services/storage';
 import { getActiveWeeklyBlock } from '../../services/weeklyPlanManager';
@@ -30,6 +31,7 @@ interface NavigationDrawerProps {
   workProjects: Project[];
   privateProjects: Project[];
   activeProject?: Project;
+  isHomeScreen?: boolean;
   viewAllSections: boolean;
   activeTab: ProjectTabId;
   isAppDeckOpen?: boolean;
@@ -37,8 +39,11 @@ interface NavigationDrawerProps {
   companionMode?: CompanionOperatingMode;
   quietUntilIso?: string;
   weeklyPlanBlocks?: WeeklyPlanBlock[];
+  driveDiceEnabled?: boolean;
   onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
   onSetQuietUntilIso?: (iso: string) => void;
+  onRollDriveDice?: () => void;
+  onOpenHomeScreen?: () => void;
   onSelectProjectAndSection: (proj: Project, tab: ProjectTabId | 'ALL') => void;
   onOpenAppDeck?: () => void;
   onClose: () => void;
@@ -50,10 +55,10 @@ interface NavigationDrawerProps {
 export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   drawerOpen,
   drawerDragX,
-  themeColors,
   workProjects,
   privateProjects,
   activeProject,
+  isHomeScreen = false,
   viewAllSections,
   activeTab,
   isAppDeckOpen = false,
@@ -61,8 +66,11 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   companionMode = 'workshop',
   quietUntilIso = '',
   weeklyPlanBlocks = [],
+  driveDiceEnabled = true,
   onChangeCompanionMode,
   onSetQuietUntilIso,
+  onRollDriveDice,
+  onOpenHomeScreen,
   onSelectProjectAndSection,
   onOpenAppDeck,
   onClose,
@@ -80,17 +88,23 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
     };
 
     return projects.map((proj) => {
-      const isActive = activeProject?.id === proj.id;
+      const isActive = !isHomeScreen && !isAppDeckOpen && activeProject?.id === proj.id;
       const pColor = resolveProjectThemeColors(proj, domainColorKey).primary;
       return (
         <div
           key={proj.id}
-          className="rounded-2xl border overflow-hidden transition-all shadow-sm"
+          className="rounded-2xl border overflow-hidden transition-all shadow-sm relative"
           style={{
             backgroundColor: DESIGN_TOKENS.surface,
             borderColor: isActive ? `${pColor}88` : DESIGN_TOKENS.borderSubtle
           }}
         >
+          <div
+            className="absolute left-0 top-0 bottom-0 w-[3px]"
+            style={{ backgroundColor: pColor }}
+            aria-hidden="true"
+          />
+
           <button
             type="button"
             onClick={() =>
@@ -99,7 +113,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 proj.overviewEnabled !== false ? 'ALL' : getFirstActiveTab(proj)
               )
             }
-            className="w-full min-h-[50px] p-3.5 flex items-center justify-between text-left active:bg-white/5 transition"
+            className="w-full min-h-[50px] p-3.5 pl-4 flex items-center justify-between text-left active:bg-white/5 transition cursor-pointer"
             style={isActive ? { backgroundColor: `${pColor}22` } : {}}
           >
             <div className="flex items-center gap-3 min-w-0">
@@ -117,7 +131,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectProjectAndSection(proj, 'ALL')}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between ${viewAllSections
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${viewAllSections
                     ? 'text-white'
                     : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
@@ -131,7 +145,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectProjectAndSection(proj, 'tasks')}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between ${!viewAllSections && activeTab === 'tasks'
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${!viewAllSections && activeTab === 'tasks'
                     ? 'text-white'
                     : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
@@ -151,7 +165,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectProjectAndSection(proj, 'knowledge')}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between ${!viewAllSections &&
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${!viewAllSections &&
                     activeTab === 'knowledge'
                     ? 'text-white'
                     : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
@@ -172,7 +186,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectProjectAndSection(proj, 'extras')}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between ${!viewAllSections && activeTab === 'extras'
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between cursor-pointer ${!viewAllSections && activeTab === 'extras'
                     ? 'text-white'
                     : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
@@ -220,6 +234,8 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
     onSetQuietUntilIso?.(target.toISOString());
   };
 
+  const activeBrand = getActiveBrandMeta(starterProfile ?? loadUserPrefs().starterProfile);
+
   return (
     <div
       className={`fixed inset-0 z-[55] flex transition-opacity duration-300 ${drawerOpen ? 'opacity-100 pointer-events-auto' : drawerDragX > 0 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
@@ -241,140 +257,72 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         }}
       >
         <div className="p-4 space-y-5">
-          <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5">
-            <div>
-              <div className="text-sm font-extrabold uppercase tracking-wider text-[#3B8B9E]">
-                {getActiveBrandMeta(starterProfile ?? loadUserPrefs().starterProfile).navigationTitle}
-              </div>
-              <div className="text-xs text-[#94A3B8]">
-                Projekt &amp; Arbeitsbereich wählen
-              </div>
+          {/* KOPF ENTSCHLACKT: Schlicht App-Name in Neptune + Homescreen-Knopf + ✕ */}
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3.5">
+            <div className="text-base font-extrabold uppercase tracking-wider text-[#3B8B9E] truncate">
+              {activeBrand.appName}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-[#94A3B8] hover:text-white bg-[#252A34] flex items-center justify-center border border-white/[0.07] active:scale-95 transition cursor-pointer"
-              aria-label="Navigation schließen"
-            >
-              <X className="w-5 h-5" />
-            </button>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onOpenHomeScreen && (
+                <button
+                  type="button"
+                  data-testid="drawer-home-btn"
+                  onClick={() => {
+                    onOpenHomeScreen();
+                    onClose();
+                  }}
+                  aria-label="Zum Homescreen"
+                  className={`min-h-[44px] px-3 rounded-2xl text-xs font-bold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer ${
+                    isHomeScreen
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#1C2028] hover:bg-[#252A34] text-[#CBD5E1] hover:text-white border-white/[0.07]'
+                  }`}
+                >
+                  <Home className="w-4 h-4 text-[#3B8B9E] shrink-0" />
+                  <span>Home</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-[#94A3B8] hover:text-white bg-[#252A34] flex items-center justify-center border border-white/[0.07] active:scale-95 transition cursor-pointer"
+                aria-label="Navigation schließen"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
-          {/* UNAUFFÄLLIGE BETRIEBS-MODUS-PILLE (Werkstatt · Antrieb · Feierabend) */}
-          {onChangeCompanionMode && (
-            <div className="space-y-2">
-              <div
-                data-testid="drawer-mode-switcher"
-                role="group"
-                aria-label="Betriebs-Modus"
-                className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#1C2028] border border-white/[0.07]"
-              >
-                {(
-                  [
-                    { id: 'workshop', label: 'Werkstatt' },
-                    { id: 'drive', label: 'Antrieb' },
-                    { id: 'feierabend', label: 'Feierabend' }
-                  ] as Array<{ id: CompanionOperatingMode; label: string }>
-                ).map((modeOpt) => {
-                  const isSelected = companionMode === modeOpt.id;
-                  const isFeierabendSelected = isSelected && modeOpt.id === 'feierabend';
-                  return (
-                    <button
-                      key={modeOpt.id}
-                      type="button"
-                      data-testid={`drawer-mode-${modeOpt.id}`}
-                      aria-pressed={isSelected}
-                      onClick={() => onChangeCompanionMode(modeOpt.id)}
-                      className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
-                        isFeierabendSelected
-                          ? 'text-[#111317] border-transparent shadow-sm'
-                          : isSelected
-                            ? 'text-white border-[#3B8B9E] shadow-sm'
-                            : 'text-[#94A3B8] border-transparent hover:text-white'
-                      }`}
-                      style={
-                        isFeierabendSelected
-                          ? { backgroundColor: DESIGN_TOKENS.accentHoney }
-                          : isSelected
-                            ? { backgroundColor: DESIGN_TOKENS.neptune.surface }
-                            : undefined
-                      }
-                    >
-                      {modeOpt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {(() => {
-                const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date());
-                if (!activeWeeklyMatch) return null;
-                return (
-                  <div
-                    data-testid="drawer-active-weekly-block"
-                    className="px-2.5 py-1 text-xs text-[#94A3B8] truncate"
-                  >
-                    Wochenplan:{' '}
-                    <span className="font-mono text-[#E5A93C]">
-                      {activeWeeklyMatch.block.startTime}–{activeWeeklyMatch.block.endTime}
-                    </span>{' '}
-                    · {activeWeeklyMatch.block.title}
-                  </div>
-                );
-              })()}
-
-              {companionMode === 'feierabend' && onSetQuietUntilIso && (
-                <div
-                  data-testid="drawer-quiet-controls"
-                  className="p-2.5 rounded-2xl bg-[#1C2028] border border-[#E5A93C]/25 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#94A3B8] flex items-center gap-1.5">
-                      <Moon className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
-                      <span>Ruhezeit</span>
-                    </span>
-                    {isQuietActive && (
-                      <span
-                        data-testid="quiet-status-label"
-                        className="text-xs font-mono font-bold text-[#E5A93C]"
-                      >
-                        Ruhe bis {quietTimeLabel}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      data-testid="quiet-10h-btn"
-                      onClick={handleSetQuiet10h}
-                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
-                    >
-                      10 Std. Ruhe
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="quiet-tomorrow-btn"
-                      onClick={handleSetQuietTomorrow7}
-                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
-                    >
-                      Bis morgen 07:00
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="quiet-end-btn"
-                      disabled={!isQuietActive}
-                      onClick={() => onSetQuietUntilIso('')}
-                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#E5A93C] border border-[#E5A93C]/30 disabled:opacity-40 active:scale-95 transition cursor-pointer"
-                    >
-                      Ruhe beenden
-                    </button>
-                  </div>
-                </div>
-              )}
+          {/* 1. PROJEKTE (ARBEIT & PRIVAT) */}
+          <div className="space-y-3">
+            <div className="text-xs font-bold uppercase tracking-widest text-[#94A3B8] px-1">
+              ARBEIT
             </div>
-          )}
+            {renderProjectList(workProjects, 'business')}
+          </div>
 
-          {/* PROJEKTÜBERGREIFENDES APP-DECK */}
+          <div className="space-y-3">
+            <div className="text-xs font-bold uppercase tracking-widest text-[#94A3B8] px-1">
+              PRIVAT
+            </div>
+            {renderProjectList(privateProjects, 'private')}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenNewProjectModal();
+            }}
+            className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl text-xs font-semibold bg-[#1C2028] text-[#F1F5F9] border border-white/[0.07] flex items-center gap-2.5 hover:bg-[#252A34] active:scale-95 transition cursor-pointer"
+          >
+            <FolderPlus className="w-4 h-4 text-[#3B8B9E]" />
+            <span>Neues Projekt anlegen</span>
+          </button>
+
+          {/* 2. APPS (UNTER DEN PROJEKTEN, IN NEPTUNE) */}
           {onOpenAppDeck && (
             <button
               type="button"
@@ -408,36 +356,133 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               </div>
             </button>
           )}
-
-          {/* ARBEIT */}
-          <div className="space-y-3">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#94A3B8] px-1">
-              ARBEIT
-            </div>
-            {renderProjectList(workProjects, 'business')}
-          </div>
-
-          {/* PRIVAT */}
-          <div className="space-y-3">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#94A3B8] px-1">
-              PRIVAT
-            </div>
-            {renderProjectList(privateProjects, 'private')}
-          </div>
         </div>
 
-        <div className="p-4 border-t border-white/[0.07] space-y-2 bg-[#1C2028]">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenNewProjectModal();
-            }}
-            className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl text-xs font-semibold bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center gap-2.5 hover:bg-[#2E3440] active:scale-95 transition cursor-pointer"
-          >
-            <FolderPlus className="w-4 h-4 text-[#3B8B9E]" />
-            <span>Neues Projekt anlegen</span>
-          </button>
+        {/* 3. KOMPAKTE BETRIEBS-MODI & ZENTRALE GANZ UNTEN */}
+        <div className="p-4 border-t border-white/[0.07] space-y-3 bg-[#1C2028]">
+          {onChangeCompanionMode && (
+            <div className="space-y-2">
+              <div
+                data-testid="drawer-mode-switcher"
+                role="group"
+                aria-label="Betriebs-Modus"
+                className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#14171D] border border-white/[0.07]"
+              >
+                {(
+                  [
+                    { id: 'drive', label: 'Antrieb' },
+                    { id: 'feierabend', label: 'Feierabend' }
+                  ] as Array<{ id: 'drive' | 'feierabend'; label: string }>
+                ).map((modeOpt) => {
+                  const isSelected = companionMode === modeOpt.id;
+                  return (
+                    <button
+                      key={modeOpt.id}
+                      type="button"
+                      data-testid={`drawer-mode-${modeOpt.id}`}
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        onChangeCompanionMode(isSelected ? 'workshop' : modeOpt.id)
+                      }
+                      className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
+                        isSelected
+                          ? 'text-white border-[#34D399]/50 shadow-sm'
+                          : 'bg-transparent text-[#94A3B8] border-transparent hover:text-white'
+                      }`}
+                      style={
+                        isSelected
+                          ? { backgroundColor: DESIGN_TOKENS.toggleSage }
+                          : undefined
+                      }
+                    >
+                      {modeOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(() => {
+                const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date());
+                if (!activeWeeklyMatch) return null;
+                return (
+                  <div
+                    data-testid="drawer-active-weekly-block"
+                    className="px-2 py-0.5 text-xs text-[#94A3B8] truncate"
+                  >
+                    Wochenplan:{' '}
+                    <span className="font-mono text-[#E5A93C]">
+                      {activeWeeklyMatch.block.startTime}–{activeWeeklyMatch.block.endTime}
+                    </span>{' '}
+                    · {activeWeeklyMatch.block.title}
+                  </div>
+                );
+              })()}
+
+              {companionMode === 'drive' && driveDiceEnabled && onRollDriveDice && (
+                <button
+                  type="button"
+                  data-testid="drawer-drive-dice-btn"
+                  onClick={() => {
+                    onClose();
+                    onRollDriveDice();
+                  }}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-[#3B8B9E]/35 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                >
+                  <Dices className="w-4 h-4 text-[#E5A93C] shrink-0" />
+                  <span>Antriebs-Würfel starten</span>
+                </button>
+              )}
+
+              {companionMode === 'feierabend' && onSetQuietUntilIso && (
+                <div
+                  data-testid="drawer-quiet-controls"
+                  className="p-2.5 rounded-2xl bg-[#14171D] border border-white/[0.07] space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#94A3B8] flex items-center gap-1.5">
+                      <Moon className="w-3.5 h-3.5 text-[#3B8B9E] shrink-0" />
+                      <span>Ruhezeit</span>
+                    </span>
+                    {isQuietActive && (
+                      <span
+                        data-testid="quiet-status-label"
+                        className="text-xs font-mono font-bold text-[#E5A93C]"
+                      >
+                        Ruhe bis {quietTimeLabel}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="quiet-10h-btn"
+                      onClick={handleSetQuiet10h}
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+                    >
+                      10 Std. Ruhe
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="quiet-tomorrow-btn"
+                      onClick={handleSetQuietTomorrow7}
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+                    >
+                      Bis morgen 07:00
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="quiet-end-btn"
+                      disabled={!isQuietActive}
+                      onClick={() => onSetQuietUntilIso('')}
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#CBD5E1] border border-white/10 disabled:opacity-40 active:scale-95 transition cursor-pointer"
+                    >
+                      Ruhe beenden
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"

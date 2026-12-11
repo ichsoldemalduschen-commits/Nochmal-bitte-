@@ -407,9 +407,27 @@ export default function App() {
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const [companionStage, setCompanionStage] = useState<1 | 2>(1);
   const [floatingCartOpen, setFloatingCartOpen] = useState(false);
+  const [isHomeScreen, setIsHomeScreen] = useState(true);
   const [appDeckState, setAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
+  const [appDeckOrigin, setAppDeckOrigin] = useState<'home' | 'deck'>('deck');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
+  const [foremanSheetOpen, setForemanSheetOpen] = useState(false);
+  const [coldStartPulseActive, setColdStartPulseActive] = useState(false);
+  const initialUrlSkippedPulseRef = useRef<boolean>(
+    typeof window !== 'undefined' &&
+      (() => {
+        const sp = new URLSearchParams(window.location.search);
+        return (
+          sp.get('mode') === 'cover' ||
+          sp.has('action') ||
+          sp.has('share_title') ||
+          sp.has('share_text') ||
+          sp.has('share_url')
+        );
+      })()
+  );
+  const coldStartCheckedRef = useRef(false);
   const [audioGuideOpen, setAudioGuideOpen] = useState(false);
   const audioGuideCloseRef = useRef<(() => void) | null>(null);
   const [quickFanOpen, setQuickFanOpen] = useState(false);
@@ -708,6 +726,7 @@ export default function App() {
       setActiveProjectTab('tasks');
     }
 
+    setIsHomeScreen(false);
     setOnboardingOpen(false);
     notify('Einrichtung gespeichert ✓');
   };
@@ -1287,11 +1306,13 @@ export default function App() {
           } else if (actionParam === 'receipt') {
             setIsBackoffice(false);
             setFloatingCartOpen(false);
+            setAppDeckOrigin('home');
             setAppDeckState('receipt');
           } else if (actionParam === 'cart') {
             setIsBackoffice(false);
             if (prefs.cartOpenMode === 'tab') {
               setFloatingCartOpen(false);
+              setAppDeckOrigin('home');
               setAppDeckState('cart');
             } else {
               setFloatingCartOpen(true);
@@ -1310,6 +1331,35 @@ export default function App() {
       // ignore invalid URL state
     }
   }, [hydrated, prefs]);
+
+  useEffect(() => {
+    if (!hydrated || coldStartCheckedRef.current) return;
+    coldStartCheckedRef.current = true;
+    if (
+      flip7CoverMode ||
+      !isHomeScreen ||
+      prefs.organicMotion === false ||
+      initialUrlSkippedPulseRef.current ||
+      typeof window === 'undefined'
+    ) {
+      return;
+    }
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reducedMotion) return;
+    try {
+      if (window.sessionStorage?.getItem('nf_cold_start_pulse_done') === '1') {
+        return;
+      }
+      window.sessionStorage?.setItem('nf_cold_start_pulse_done', '1');
+    } catch {
+      // ignoriere sessionStorage-Fehler
+    }
+    setColdStartPulseActive(true);
+    const timer = window.setTimeout(() => {
+      setColdStartPulseActive(false);
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, flip7CoverMode, isHomeScreen, prefs.organicMotion]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -1360,10 +1410,17 @@ export default function App() {
   const androidBackLayers = useMemo<AndroidBackLayer[]>(() => {
     if (flip7CoverMode) return [];
     const layers: AndroidBackLayer[] = [];
+    if (!isHomeScreen) {
+      layers.push({ id: 'project-stage', onClose: () => setIsHomeScreen(true) });
+    }
     if (appDeckState !== 'closed') {
-      layers.push({ id: 'appdeck-home', onClose: () => setAppDeckState('closed') });
-      if (appDeckState !== 'home') {
-        layers.push({ id: 'appdeck-sub', onClose: () => setAppDeckState('home') });
+      if (appDeckOrigin === 'home' && appDeckState !== 'home') {
+        layers.push({ id: 'appdeck-from-home', onClose: () => setAppDeckState('closed') });
+      } else {
+        layers.push({ id: 'appdeck-home', onClose: () => setAppDeckState('closed') });
+        if (appDeckState !== 'home') {
+          layers.push({ id: 'appdeck-sub', onClose: () => setAppDeckState('home') });
+        }
       }
     }
     if (isBackoffice) {
@@ -1374,6 +1431,9 @@ export default function App() {
           setZentraleSection(null);
         }
       });
+    }
+    if (foremanSheetOpen) {
+      layers.push({ id: 'foreman-sheet', onClose: () => setForemanSheetOpen(false) });
     }
     if (projectSettingsOpen) {
       layers.push({ id: 'project-settings', onClose: () => setProjectSettingsOpen(false) });
@@ -1428,8 +1488,11 @@ export default function App() {
     return layers;
   }, [
     flip7CoverMode,
+    isHomeScreen,
     appDeckState,
+    appDeckOrigin,
     isBackoffice,
+    foremanSheetOpen,
     projectSettingsOpen,
     drawerOpen,
     quickFanOpen,
@@ -3822,6 +3885,7 @@ export default function App() {
     if (/\bwochenplan\b/.test(normalizedNav)) {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
+      setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
       setAppDeckState('weekly-plan');
       setVoiceModalOpen(false);
       notify('Wochenplan geöffnet.');
@@ -3838,6 +3902,7 @@ export default function App() {
     if (/\b(?:bestandsverwaltung|bestand|lager)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
+      setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
       setAppDeckState('inventory');
       setVoiceModalOpen(false);
       notify('Bestandsverwaltung geöffnet.');
@@ -3854,6 +3919,7 @@ export default function App() {
     if (/\b(?:app[\s-]?deck|apps)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
+      setAppDeckOrigin('deck');
       setAppDeckState('home');
       setVoiceModalOpen(false);
       notify('App-Deck geöffnet.');
@@ -3870,6 +3936,7 @@ export default function App() {
     if (/\b(?:beleg[\s-]?(?:scanner|scan)|rechnungsscanner)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
+      setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
       setAppDeckState('receipt');
       setVoiceModalOpen(false);
       notify('Belegscanner geöffnet.');
@@ -3887,6 +3954,7 @@ export default function App() {
       setIsBackoffice(false);
       if (prefs.cartOpenMode === 'tab') {
         setFloatingCartOpen(false);
+        setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
         setAppDeckState('cart');
       } else {
         setFloatingCartOpen(true);
@@ -4401,6 +4469,8 @@ export default function App() {
     const targetProj = state.projects.find((p) => p.id === act.targetProjectId);
     if (!targetProj) return;
     setIsBackoffice(false);
+    setAppDeckState('closed');
+    setIsHomeScreen(false);
     setActiveDomain(targetProj.domain);
     setSelectedProjectId(targetProj.id);
     setActiveProjectTab(
@@ -4545,7 +4615,12 @@ export default function App() {
       >
         <div
           className="h-1 w-full transition-colors duration-500"
-          style={{ backgroundColor: activeVisualTheme.primary }}
+          style={{
+            backgroundColor:
+              isHomeScreen && appDeckState === 'closed'
+                ? DESIGN_TOKENS.neptune.base
+                : activeVisualTheme.primary
+          }}
         />
 
         <main className="flex-1 w-full px-3 pt-3 pb-32">
@@ -4565,7 +4640,10 @@ export default function App() {
                 );
                 if (firstInDomain) setSelectedProjectId(firstInDomain.id);
               }}
-              onSelectProject={(id) => setSelectedProjectId(id)}
+              onSelectProject={(id) => {
+                setSelectedProjectId(id);
+                setIsHomeScreen(false);
+              }}
               onChangeTab={(tab) => setActiveProjectTab(tab)}
               onOpenNewProjectModal={() => setNewProjectModalOpen(true)}
               onOpenDeepResearchModal={() => setDeepResearchModalOpen(true)}
@@ -4696,16 +4774,29 @@ export default function App() {
                 });
               }}
               forceSingleViewSeq={forceSingleViewSeq}
+              isHomeScreen={isHomeScreen}
+              onChangeIsHomeScreen={setIsHomeScreen}
+              coldStartPulseActive={coldStartPulseActive}
               ambientLightMode={state.ambientLightMode || 'shimmer'}
               onSaveDossierToProject={handleSaveDossierToProject}
               onReconcileReceiptWithCart={handleReconcileReceiptWithCart}
               onReconcileCartItems={handleReconcileCartItems}
               appDeckState={appDeckState}
-              onChangeAppDeckState={setAppDeckState}
+              appDeckOrigin={appDeckOrigin}
+              onChangeAppDeckState={(next) => {
+                if (next === 'home') setAppDeckOrigin('deck');
+                setAppDeckState(next);
+              }}
+              onOpenMiniAppFromHome={(miniId) => {
+                setAppDeckOrigin('home');
+                setAppDeckState(miniId);
+              }}
               drawerOpen={drawerOpen}
               onChangeDrawerOpen={setDrawerOpen}
               projectSettingsOpen={projectSettingsOpen}
               onChangeProjectSettingsOpen={setProjectSettingsOpen}
+              foremanSheetOpen={foremanSheetOpen}
+              onChangeForemanSheetOpen={setForemanSheetOpen}
               onAudioGuideOpenChange={(isOpen, closeFn) => {
                 audioGuideCloseRef.current = closeFn;
                 setAudioGuideOpen(isOpen);
@@ -4944,10 +5035,12 @@ export default function App() {
               activeTab={activeProjectTab}
               onSelectProject={(id) => {
                 setAppDeckState('closed');
+                setIsHomeScreen(false);
                 setSelectedProjectId(id);
               }}
               onChangeTab={(tab) => {
                 setAppDeckState('closed');
+                setIsHomeScreen(false);
                 setActiveProjectTab(tab);
                 setForceSingleViewSeq((s) => s + 1);
               }}
@@ -4978,11 +5071,19 @@ export default function App() {
               bottomAiText={bottomAiText}
               onSetBottomAiText={setBottomAiText}
               onSubmitBottomAi={handleBottomAiSubmit}
-              themeColors={{
-                primary: activeVisualTheme.primary,
-                highlight: activeVisualTheme.highlight,
-                glow: activeVisualTheme.glow
-              }}
+              themeColors={
+                isHomeScreen && appDeckState === 'closed'
+                  ? {
+                      primary: DESIGN_TOKENS.neptune.highlight,
+                      highlight: DESIGN_TOKENS.companionHighlight,
+                      glow: 'rgba(59, 139, 158, 0.35)'
+                    }
+                  : {
+                      primary: activeVisualTheme.primary,
+                      highlight: activeVisualTheme.highlight,
+                      glow: activeVisualTheme.glow
+                    }
+              }
             />
           ) : (
             <div className="fixed bottom-3 inset-x-0 z-40 pointer-events-none">
@@ -5081,6 +5182,7 @@ export default function App() {
           onClose={() => setFloatingCartOpen(false)}
           onSwitchToFullScreen={() => {
             setFloatingCartOpen(false);
+            setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
             setAppDeckState('cart');
           }}
           activeProject={
@@ -5387,6 +5489,8 @@ export default function App() {
                       ]
                     }));
                     setSelectedProjectId(id);
+                    setIsHomeScreen(false);
+                    setAppDeckState('closed');
                     setNewProjName('');
                     setNewProjSubtitle('');
                     setNewProjectModalOpen(false);

@@ -24,6 +24,31 @@ async function assertNoHorizontalOverflow(page: Page, contextName: string) {
 }
 
 /**
+ * Hilfsfunktion für Paket-3-Start über den zentralen Homescreen:
+ * Öffnet die erste Projekt-Kachel vom Homescreen auf die aktive Projekt-Bühne.
+ */
+async function enterFirstProjectFromHome(page: Page) {
+  const firstProjTile = page.locator('[data-testid^="home-project-card-"]').first();
+  await expect(firstProjTile).toBeVisible({ timeout: 10000 });
+  await firstProjTile.click();
+  await expect(page.locator('[data-testid="header-drawer-logo-btn"]')).toBeVisible({
+    timeout: 5000
+  });
+}
+
+/**
+ * Hilfsfunktion: Öffnet die Projekt-Einstellungen über das entschlackte Kopf-⋮-Menü.
+ */
+async function openProjectSettingsFromHeader(page: Page) {
+  const moreBtn = page.locator('[data-testid="header-more-menu-btn"]');
+  await expect(moreBtn).toBeVisible({ timeout: 5000 });
+  await moreBtn.click();
+  const settingsBtn = page.locator('[data-testid="project-settings-btn"]');
+  await expect(settingsBtn).toBeVisible({ timeout: 5000 });
+  await settingsBtn.click();
+}
+
+/**
  * Attach global error listeners for uncaught page errors and critical console errors.
  */
 function attachGlobalErrorWatchers(page: Page, errorLog: string[]) {
@@ -70,6 +95,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 1 – Start & Kopfleiste: App lädt sauber, Projektname ungekürzt, kein alter Tausch-Knopf, kein Überlauf', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // Header mit vollem Projektnamen
     const headerTitle = page.locator('h1');
@@ -89,15 +115,16 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 2 – NavigationDrawer: ruhiger Apps-Eintrag (App-Deck), Einkauf, Beleg-Scan, Deep Research & Punkt „Zentrale“', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
-    // Drawer öffnen über Menu-Button
+    // Drawer öffnen über Logo-/Navigation-Button
     const menuBtn = page.locator('button[aria-label="Navigation öffnen"]');
     await expect(menuBtn).toBeVisible();
     await menuBtn.click();
 
-    // Drawer Titel sichtbar
-    const drawerTitle = page.locator('text=BANDIT.OS Navigation');
-    await expect(drawerTitle).toBeVisible();
+    // Drawer Titel sichtbar (schlicht App-Name + Homescreen-Knopf)
+    await expect(page.locator('text=BANDIT.OS').first()).toBeVisible();
+    await expect(page.locator('[data-testid="drawer-home-btn"]')).toBeVisible();
 
     // Alte 3er-Schnellleiste entfernt, dafür ruhiger „Apps“-Eintrag im Drawer
     await expect(page.locator('div[role="toolbar"][aria-label="Schnellzugriff"]')).toHaveCount(0);
@@ -142,6 +169,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 3 – Aufgaben (TasksView): Kopfzeile mit + und ⋮-Menü, 1-Fokus & Reset im Menü, flache Zwei-Zonen-Karten, 4-Sekunden-Rückgängig', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // Tasks-Sektion vorhanden
     const tasksHeading = page.locator('h3:has-text("Tasks")');
@@ -220,6 +248,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 4 – Einkauf (CartView): Globale Einkaufsliste öffnet, genau 1 Filterleiste, Preise sauber mit €, kein Überlauf', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // Über Drawer -> Apps -> Einkaufswagen navigieren
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -230,14 +259,15 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const cartHeading = page.locator('h3:has-text("Einkaufswagen")');
     await expect(cartHeading).toBeVisible();
 
-    // Genau eine gepinnte Filterleiste (sticky top-0) sichtbar
+    // Genau eine gepinnte Filterleiste (sticky top-0) sichtbar mit Register-/Dropdown-Auswahl
     const stickyFilterBars = page.locator('section:has(h3:has-text("Einkaufswagen")) div.sticky.top-0');
     await expect(stickyFilterBars).toHaveCount(1);
     await expect(stickyFilterBars).toBeVisible();
 
-    // Filterchips (z. B. Alle) vorhanden
-    const allChip = stickyFilterBars.locator('button:has-text("Alle")').first();
-    await expect(allChip).toBeVisible();
+    const projectSelect = stickyFilterBars.locator('[data-testid="cart-project-select"]');
+    await expect(projectSelect).toBeVisible();
+    await expect(projectSelect).toContainText('Alle Einkaufswagen');
+    await expect(page.locator('[data-testid="cart-filter-toggle-btn"]')).toBeVisible();
 
     // Preise sauber mit € formatiert
     const euroPrices = page.locator('section:has(h3:has-text("Einkaufswagen")) span.font-mono:has-text("€")');
@@ -253,6 +283,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 5 – Wissen & Abläufe (KnowledgeView): Geschlossene Karten schlank ohne Außen-Buttons, In-Place Aktionen aufklappbar', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // In Drawer Wissen für Pizza Bandit ansteuern
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -299,6 +330,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 6 – Block D Daumen-Steuerung & Sprach-KI: 3-Stufen-Morph, Schnellauswahl-Menü, Schwebender Einkaufswagen & Umschalten auf klassische Leiste', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // 1. Stufe 0: Präsenter Sechskant-Button (~72×72 px) sichtbar
     const hexBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
@@ -650,6 +682,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 8 – Deep-Links & Gesamt-Schalter: Aufgaben-⋮-Menü öffnet gezielt Fokus in Zentrale & Gesamt-Schalter verbirgt Gesamt-Tab', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // 1. Im Tasks-⋮-Menü den Button "Aufgaben-Einstellungen & ADHS" anklicken
     const moreMenuBtn = page.locator('button[aria-label="Weitere Aufgaben-Aktionen"]');
@@ -699,6 +732,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 9 – Werkzeuge / ExtrasView: 3 POS-Slots, touch-sichere Buttons, ⚙-Einstellungen, Katalog-Dropdown, lokale Überschreibung & Teigrechner-Einstellungen', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // In Extras navigieren (über Drawer -> Werkzeuge oder direkt Tab)
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -817,6 +851,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 10 – Wissen-Löschen mit 4s-Rückgängig & konsolidiertes DeepResearch/Beleg-Scanner-Modal (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // 1. Wissen-Ansicht über Drawer öffnen
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -886,6 +921,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 11 – Aufklappbare Sammel-Tasks: subTasks anlegen, Vorschau & Zähler (0/2 -> 1/2), Schritt-Rotation, Auto-Abschluss & Rückgängig', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
     await expect(tasksSection).toBeVisible();
@@ -957,6 +993,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.clock.resume();
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
     await expect(tasksSection).toBeVisible();
@@ -1125,6 +1162,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     const hexBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
     await expect(hexBtn).toBeVisible();
@@ -1182,6 +1220,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 15 – Zentrale v2: 5 Bereiche standardmäßig zugeklappt, 390-px-Hygiene in allen 5 Bereichen, 2-Stufen-Reset-Schutz & Knowledge-Deep-Link auf KI', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
 
     // 1. Zentrale normal öffnen -> alle 5 Überbereiche sind standardmäßig ZUGEKLAPPT, Build-Stempel sichtbar
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -1609,6 +1648,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 19 – Stiller Mitdenker & Nebenbei-Murmel-Autopilot: 2 Zentrale-Schalter, geschlossene Schublade, leere Bühne, Ja/Später/Nein-Freigabekarten & Hintergrund-Recherche (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // 1. Zentrale Bereich 4 öffnen -> beide neuen Schalter prüfen (min-h >= 44px, Default An) & ausschalten
@@ -1640,8 +1680,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
-    // Im Aus-Zustand: kein Vorarbeiter-Posteingang auf der Front-Bühne
+    // Im Aus-Zustand: kein Vorarbeiter-Posteingang auf der Front-Bühne & kein Vorarbeiter-Header-Button
     await expect(page.locator('[data-testid="foreman-inbox-header"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="header-foreman-btn"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 19 – Front im Aus-Zustand');
 
     // In Deep Research: Nebenbei-prüfen-Button komplett ausgeblendet
@@ -1670,6 +1711,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button:has-text("Bäckerei")').first().click();
     await expect(page.locator('h1')).toContainText('Bäckerei');
     await expect(page.locator('[data-testid="foreman-inbox-header"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="header-foreman-btn"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 19 – Leere Bühne bei 0 Hinweisen');
 
     // 3. Deterministische Widersprüche (Checks 1, 2, 3) für proj-baeckerei in IDB einspeisen
@@ -1793,17 +1835,18 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('button:has-text("Bäckerei")').first().click();
 
-    // 4. Zugeklappte Kopfzeile mit Mono-Zähler 3 sichtbar, Kartenliste noch eingeklappt
-    const inboxHeader = page.locator('[data-testid="foreman-inbox-header"]');
-    await expect(inboxHeader).toBeVisible({ timeout: 5000 });
-    await expect(inboxHeader).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('[data-testid="foreman-inbox-count"]')).toHaveText('3');
+    // 4. Kompakter Begleiter-Petrol-Vorarbeiter-Button mit Signal-Rot-Zähler 3 im Header sichtbar, Overlay noch zu
+    const foremanBtn = page.locator('[data-testid="header-foreman-btn"]');
+    await expect(foremanBtn).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[data-testid="header-foreman-notif-dot"]')).toBeVisible();
+    await expect(page.locator('[data-testid="header-foreman-count"]')).toHaveText('3');
+    await expect(page.locator('[data-testid="foreman-overlay-sheet"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="foreman-inbox-list"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 19 – Zugeklappte Vorarbeiter-Kopfzeile');
 
-    // Aufklappen -> 3 ruhige Freigabekarten sichtbar
-    await inboxHeader.click();
-    await expect(inboxHeader).toHaveAttribute('aria-expanded', 'true');
+    // Tippen -> Vorarbeiter-Overlay öffnet 3 ruhige Freigabekarten
+    await foremanBtn.click();
+    await expect(page.locator('[data-testid="foreman-overlay-sheet"]')).toBeVisible();
     const inboxList = page.locator('[data-testid="foreman-inbox-list"]');
     await expect(inboxList).toBeVisible();
     await expect(inboxList.locator('article')).toHaveCount(3);
@@ -1841,11 +1884,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       .click();
     await expect(page.locator('[data-testid="foreman-inbox-count"]')).toHaveText('1');
 
-    // Ja (Doppelten Einkaufsposten bereinigen) auf Check 1 -> Posteingang leert sich komplett
+    // Ja (Doppelten Einkaufsposten bereinigen) auf Check 1 -> Posteingang & Overlay leeren sich komplett
     await page
       .locator('[data-testid="foreman-accept-thinker:dedupe-cart:proj-baeckerei:silikon-kartusche"]')
       .click();
-    await expect(page.locator('[data-testid="foreman-inbox-header"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="foreman-overlay-sheet"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="header-foreman-btn"]')).toHaveCount(0);
 
     // Reload -> Snooze & Dismiss bleiben persistent unterdrückt
     await page.waitForTimeout(250);
@@ -1854,6 +1898,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('button:has-text("Bäckerei")').first().click();
     await expect(page.locator('[data-testid="foreman-inbox-header"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="header-foreman-btn"]')).toHaveCount(0);
 
     // 5. „Nebenbei-Murmel“-Autopilot in Deep Research testen
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -1880,9 +1925,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('button:has-text("Bäckerei")').first().click();
 
-    const researchInboxHeader = page.locator('[data-testid="foreman-inbox-header"]');
-    await expect(researchInboxHeader).toBeVisible({ timeout: 8000 });
-    await researchInboxHeader.click();
+    const researchForemanBtn = page.locator('[data-testid="header-foreman-btn"]');
+    await expect(researchForemanBtn).toBeVisible({ timeout: 8000 });
+    await researchForemanBtn.click();
+    await expect(page.locator('[data-testid="foreman-overlay-sheet"]')).toBeVisible();
 
     const researchCard = page.locator('[data-testid^="foreman-proposal-card-murmur:"]').first();
     await expect(researchCard).toBeVisible();
@@ -1890,7 +1936,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 19 – Murmel-Freigabekarte sichtbar');
 
     await researchCard.locator('[data-testid^="foreman-accept-murmur:"]').click();
-    await expect(page.locator('[data-testid="foreman-inbox-header"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="foreman-overlay-sheet"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="header-foreman-btn"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 19 – Abschluss');
   });
 
@@ -2183,6 +2230,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 22 – Wacher Begleiter, Antriebs-Würfel & Energie-Tagesplaner: 3 Zentrale-Schalter, geschlossene Schublade, Akku-Filter & Schweinehund-Pool im 1-Fokus (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // 1. Zentrale Bereich 2 & Bereich 4 öffnen -> 3 neue Schalter prüfen
@@ -2227,6 +2275,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForTimeout(250);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -2293,11 +2342,16 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 23 – Gastro- & TSA-Automatik: Einkaufswagen-Brücke, 1-Klick-HACCP-Protokoll & geschlossene Smart-Home-Schnellschalter (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     const openExtras = async () => {
       await page.locator('button[aria-label="Navigation öffnen"]').click();
       const extrasBtn = page.locator('button:has-text("Werkzeuge"), button:has-text("Extras")').first();
+      if ((await extrasBtn.count()) === 0) {
+        await page.locator('button:has-text("Pizza Bandit")').first().click();
+        await page.locator('button[aria-label="Navigation öffnen"]').click();
+      }
       await expect(extrasBtn).toBeVisible({ timeout: 5000 });
       await extrasBtn.click();
     };
@@ -2320,6 +2374,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await openAutomationSection();
@@ -2395,6 +2450,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForTimeout(250);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await openExtras();
@@ -2441,6 +2497,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 24 – Komfort-Politur: 4 Zentrale-Schalter, Task-Edit-Metadaten, Einzelpunkt-Vorlesen, Änderungs-Chronologie & zugeklappte aiLogs-Einsicht (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     const openZentrale = async () => {
@@ -2485,6 +2542,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await openZentrale();
@@ -2527,6 +2585,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     const reloadedCard = page.locator('#item-card-tsa-bg5-t1');
@@ -2608,6 +2667,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 25 – Taktil-Politur & opt-in A+C-„Jetzt-Vorbühne“: Zentrale-Schalter (Default Aus), Reload-Persistenz, Fokus-Blättern, Klapp-Riegel & sauberes Ausblenden (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     const openZentraleFocus = async () => {
@@ -2634,16 +2694,17 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await openZentraleFocus();
     await expect(page.locator('[data-testid="toggle-now-stage"]')).toHaveAttribute('aria-checked', 'true');
     await page.locator('button:has-text("Zurück")').click();
 
-    // 2. TasksView mit aktiver A+C-Jetzt-Vorbühne prüfen
+    // 2. TasksView mit aktiver A+C-Jetzt-Vorbühne prüfen (ohne redundantes "Jetzt im Fokus"-Label)
     const nowStage = page.locator('[data-testid="tasks-now-stage"]');
     await expect(nowStage).toBeVisible();
-    await expect(nowStage).toContainText('JETZT IM FOKUS');
+    await expect(nowStage).not.toContainText(/Jetzt im Fokus/i);
     const counter = nowStage.locator('[data-testid="now-stage-counter"]');
     await expect(counter).toContainText('1 / ');
 
@@ -2736,6 +2797,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForTimeout(250);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toContainText('Arbeit', { timeout: 10000 });
     await expect(page.locator('[data-testid="byok-onboarding-modal"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 26 – Neutrales Profil nach Reload');
@@ -2753,6 +2815,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     try {
       await stdPage.goto('./');
       await stdPage.waitForLoadState('domcontentloaded');
+      await enterFirstProjectFromHome(stdPage);
       await expect(stdPage.locator('h1')).toContainText('Pizza Bandit', { timeout: 10000 });
       await expect(stdPage.locator('[data-testid="byok-onboarding-modal"]')).toHaveCount(0);
 
@@ -2805,6 +2868,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 27 – Paket 1: Stufe-1-Sechseck rechts unten, 3-Stufen-Denktiefe, Zuhör-Lock, App-Werkstatt-Log & zugeklappte Zentrale-Schubladen (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // 1. Stufe 1 über HexThumbHub öffnen
@@ -2943,6 +3007,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 28 – Paket 2: Akku-Anzeige entfernt + Jetzt-Vorbühne aktiv, App-Deck, entschlackter Belegscanner & Projekt-Zahnrad (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // 1. In TasksView: Akku-Anzeige komplett weg, Jetzt-Vorbühne einschalten & prüfen
@@ -3006,11 +3071,17 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('button:has-text("Pizza Bandit")').first().click();
 
+    const moreMenuBtn = page.locator('[data-testid="header-more-menu-btn"]');
+    await expect(moreMenuBtn).toBeVisible();
+    const moreBox = await moreMenuBtn.boundingBox();
+    expect(moreBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(moreBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    await moreMenuBtn.click();
+
     const projectGearBtn = page.locator('[data-testid="project-settings-btn"]');
     await expect(projectGearBtn).toBeVisible();
     const gearBox = await projectGearBtn.boundingBox();
     expect(gearBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(gearBox?.width ?? 0).toBeGreaterThanOrEqual(44);
     await projectGearBtn.click();
 
     const sheet = page.locator('[data-testid="project-settings-sheet"]');
@@ -3030,6 +3101,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 29 – Paket 3: Einkaufsliste-Löschen & Erledigte entfernen, Bestandsverwaltung & Excel-CSV-Roundtrip, Betriebs-Modi, Ruhezeit & Begleiter-Regeln (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // ── 1. Einkaufsliste-Löschen & Sammel-Aktion "Erledigte entfernen" ──────────
@@ -3067,6 +3139,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const boughtCard = cartSection.locator('div[id^="item-card-"]:has-text("P3 Abgehakt Testartikel")');
     await boughtCard.locator('button[aria-label="Als besorgt markieren"]').click();
+
+    const cartMoreBtn = cartSection.locator('[data-testid="cart-more-menu-btn"]');
+    await expect(cartMoreBtn).toBeVisible({ timeout: 5000 });
+    expect((await cartMoreBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await cartMoreBtn.click();
 
     const clearBoughtBtn = cartSection.locator('[data-testid="cart-clear-bought-btn"]');
     await expect(clearBoughtBtn).toBeVisible({ timeout: 5000 });
@@ -3438,6 +3515,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // 1. Zentrale Bereich 4 -> toggle-google-calendar-sync ab Werk false (geschlossene Schublade)
@@ -3598,6 +3676,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // ── 1. Lazy-Loading-Navigation: App-Deck -> Wochenplan & Bestand, Projekt-Zahnrad, Zentrale ──
@@ -3616,7 +3695,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('button:has-text("Pizza Bandit")').first().click();
-    await page.locator('[data-testid="project-settings-btn"]').click();
+    await openProjectSettingsFromHeader(page);
     await expect(page.locator('[data-testid="project-settings-sheet"]')).toBeVisible({ timeout: 10000 });
     await assertNoHorizontalOverflow(page, 'Station 32 – Lazy Projekt-Zahnrad');
     await page.locator('[data-testid="project-settings-close-btn"]').click();
@@ -3692,11 +3771,13 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       'true',
       { timeout: 5000 }
     );
+    await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveCount(0);
 
-    await page.locator('[data-testid="drawer-mode-workshop"]').click();
-    await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveAttribute(
+    // Feierabend gezielt abwählen -> kehrt in neutralen Standard-Alltag zurück, auch nach Reload
+    await page.locator('[data-testid="drawer-mode-feierabend"]').click();
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'false'
     );
     await page.waitForTimeout(350);
     await page.reload();
@@ -3704,10 +3785,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute(
       'aria-pressed',
       'false'
@@ -3727,6 +3805,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
   test('Station 33 – Paket 1: Privat-Projektfarbe am Sechseck, Modul-Schalter ohne Einkauf, App-Werkstatt-Sammelliste, Tasks-Haken & Android-Zurück (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // 1. TasksView (Business-Startprojekt): genau ein Erledigt-Element pro Task + Jetzt-Vorbühne ohne doppelte Haken
@@ -3759,7 +3838,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(initialStroke.toUpperCase()).toBe('#0891B2');
 
     // 3. Projekt-Einstellungen: Dauerbegleiter / Einzelprojekt ohne Klammerzusatz, kein Einkauf-Modul, reaktives Modul-Schalten
-    await page.locator('[data-testid="project-settings-btn"]').click();
+    await openProjectSettingsFromHeader(page);
     const sheet = page.locator('[data-testid="project-settings-sheet"]');
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Dauerbegleiter', exact: true })).toBeVisible();
@@ -3783,7 +3862,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(sheet).toHaveCount(0);
     await expect(knowledgeHeading).toHaveCount(0);
 
-    await page.locator('[data-testid="project-settings-btn"]').click();
+    await openProjectSettingsFromHeader(page);
     await expect(sheet).toBeVisible();
     await sheet.locator('[data-testid="project-module-toggle-knowledge"]').click();
     await expect(sheet.locator('[data-testid="project-module-toggle-knowledge"]')).toHaveAttribute('aria-pressed', 'true');
@@ -3849,7 +3928,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const themeDiagnostics = await page.evaluate(() => {
       const rootStyle = getComputedStyle(document.documentElement);
       const bodyBg = getComputedStyle(document.body).backgroundColor;
-      const menuBtn = document.querySelector('button[aria-label="Navigation öffnen"]') as HTMLElement | null;
+      const menuBtn = document.querySelector('[data-testid="home-zentrale-btn"]') as HTMLElement | null;
       const hexBtn = document.querySelector('button[aria-label="Daumen-Steuerung"]') as HTMLElement | null;
       const micIcon = hexBtn?.querySelector('svg.lucide-mic') as HTMLElement | null;
       return {
@@ -3870,6 +3949,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(themeDiagnostics.micColor).toBe('rgb(45, 212, 191)');
     expect(themeDiagnostics.scrollWidth).toBeLessThanOrEqual(390);
     await assertNoHorizontalOverflow(page, 'Station 34 – Bühne');
+    await enterFirstProjectFromHome(page);
 
     // 2. Zentrale: Neptune-System-Header unabhängig von Projektfarbe, lesbare Kachel-Titel & einheitliches Salbei-Grün bei Schaltern
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -3926,7 +4006,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await backFromZentraleBtn.click();
 
     // 3. Projekt-Zahnrad: Echter visueller Farbkreis, >= 12 Presets, Live-Update & IndexedDB-Persistenz
-    await page.locator('[data-testid="project-settings-btn"]').click();
+    await openProjectSettingsFromHeader(page);
     const sheet = page.locator('[data-testid="project-settings-sheet"]');
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('text=Akzentfarbe:')).toBeVisible();
@@ -3961,12 +4041,206 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
     await expect(
       page.locator('button[aria-label="Daumen-Steuerung"] svg path').first()
     ).toHaveAttribute('stroke', /#2563eb/i);
 
     await assertNoHorizontalOverflow(page, 'Station 34 – Abschluss');
+    expect(capturedErrors).toEqual([]);
+  });
+
+  test('Station 35 – Paket 3: Homescreen inkl. Kaltstart-Impuls, entschlackter Header & Vorarbeiter-Button, aufgeräumte Seitenleiste, Vorbühne & entdoppelter Einkaufswagen (390px-Schutz)', async ({ page }) => {
+    // ── 1. Zentraler Homescreen beim Start inkl. 1× Kaltstart-Impuls & Android-Zurück ──
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+
+    const homeView = page.locator('[data-testid="home-screen-view"]');
+    await expect(homeView).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="home-brand-emblem"]')).toBeVisible();
+    await expect
+      .poll(async () => page.evaluate(() => sessionStorage.getItem('nf_cold_start_pulse_done')))
+      .toBe('1');
+
+    // Arbeit- & Privat-Projekt-Kacheln + App-Kacheln + erreichbares Sechseck
+    await expect(page.locator('[data-testid="home-section-work"]')).toBeVisible();
+    await expect(page.locator('[data-testid="home-section-private"]')).toBeVisible();
+    await expect(page.locator('[data-testid="home-apps-section"]')).toBeVisible();
+    await expect(page.locator('[data-testid="home-app-tile-cart"]')).toBeVisible();
+    await expect(page.locator('[data-testid="home-app-tile-weekly-plan"]')).toBeVisible();
+    await expect(page.locator('[data-testid="home-app-tile-workshop"]')).toBeVisible();
+    await expect(page.locator('button[aria-label="Daumen-Steuerung"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 35 – Homescreen Start');
+
+    // Mini-App direkt vom Homescreen öffnen -> Android-Zurück führt zurück auf den Homescreen
+    await page.locator('[data-testid="home-app-tile-weekly-plan"]').click();
+    await expect(page.locator('[data-testid="weekly-plan-view"]')).toBeVisible({ timeout: 10000 });
+    await page.goBack();
+    await expect(homeView).toBeVisible({ timeout: 5000 });
+
+    // Projekt-Kachel antippen -> Projekt-Bühne -> Android-Zurück führt sauber zurück auf den Homescreen
+    await enterFirstProjectFromHome(page);
+    await expect(homeView).toHaveCount(0);
+    await expect(page.locator('h1')).toContainText('Pizza Bandit');
+    await page.goBack();
+    await expect(homeView).toBeVisible({ timeout: 5000 });
+
+    // Wieder ins Projekt wechseln für Header- & Arbeitsbühnen-Prüfung
+    await enterFirstProjectFromHome(page);
+    await assertNoHorizontalOverflow(page, 'Station 35 – Projektbühne');
+
+    // ── 2. Entschlackter Header (Logo links, Projektname mitte, max 2 Kontrollen rechts inkl. ⋮-Menü) ──
+    const drawerLogoBtn = page.locator('[data-testid="header-drawer-logo-btn"]');
+    await expect(drawerLogoBtn).toBeVisible();
+    expect((await drawerLogoBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('header button[aria-label="Navigation öffnen"]')).toHaveCount(1);
+    await expect(page.locator('header button[aria-label="Projekt-Einstellungen"]')).toHaveCount(0);
+
+    const headerMoreBtn = page.locator('[data-testid="header-more-menu-btn"]');
+    await expect(headerMoreBtn).toBeVisible();
+    expect((await headerMoreBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await headerMoreBtn.click();
+
+    const moreMenu = page.locator('[data-testid="header-more-menu"]');
+    await expect(moreMenu).toBeVisible();
+    for (const testId of [
+      'project-settings-btn',
+      'header-menu-drive-dice',
+      'header-menu-reset-checklist',
+      'header-menu-search',
+      'header-menu-add-task'
+    ]) {
+      const item = moreMenu.locator(`[data-testid="${testId}"]`);
+      await expect(item).toBeVisible();
+      expect((await item.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    // Suche im ⋮-Menü einblenden, filtern & wieder schließen
+    await moreMenu.locator('[data-testid="header-menu-search"]').click();
+    const headerSearchBar = page.locator('[data-testid="header-search-bar"]');
+    await expect(headerSearchBar).toBeVisible();
+    await headerSearchBar.locator('input').fill('Pizza');
+    await headerSearchBar.locator('button[aria-label="Suche leeren"]').click();
+    await page.locator('[data-testid="header-more-menu-btn"]').click();
+    await page.locator('[data-testid="header-menu-search"]').click();
+    await expect(headerSearchBar).toHaveCount(0);
+
+    // ── 3. Kompakter Petrol-Vorarbeiter-Button mit Signal-Rot-Badge + Overlay ──
+    const foremanBtn = page.locator('[data-testid="header-foreman-btn"]');
+    await expect(foremanBtn).toBeVisible({ timeout: 8000 });
+    expect((await foremanBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('[data-testid="header-foreman-notif-dot"]')).toBeVisible();
+    await expect(page.locator('[data-testid="header-foreman-notif-dot"]')).toHaveCSS(
+      'background-color',
+      'rgb(239, 68, 68)'
+    );
+    await expect(page.locator('[data-testid="foreman-overlay-sheet"]')).toHaveCount(0);
+
+    await foremanBtn.click();
+    const foremanSheet = page.locator('[data-testid="foreman-overlay-sheet"]');
+    await expect(foremanSheet).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 35 – Vorarbeiter Overlay');
+
+    // Android-Zurück schließt das Vorarbeiter-Overlay sauber
+    await page.goBack();
+    await expect(foremanSheet).toHaveCount(0);
+
+    // Erneut öffnen & Vorschläge sauber abbauen -> Button + Overlay verschwinden
+    await foremanBtn.click();
+    await expect(foremanSheet).toBeVisible();
+    while ((await foremanSheet.locator('[data-testid^="foreman-dismiss-"]').count()) > 0) {
+      await foremanSheet.locator('[data-testid^="foreman-dismiss-"]').first().click();
+    }
+    await expect(foremanSheet).toHaveCount(0);
+    await expect(foremanBtn).toHaveCount(0);
+
+    // ── 4. Seitenleiste aufgeräumt & klare Reihenfolge (Projekte -> Apps -> Modi -> Zentrale) ──
+    await page.locator('[data-testid="header-drawer-logo-btn"]').click();
+    await expect(page.locator('text=BANDIT.OS Navigation')).toHaveCount(0);
+    await expect(page.locator('text=Projekt und Arbeitsbereich wählen')).toHaveCount(0);
+
+    const drawerHomeBtn = page.locator('[data-testid="drawer-home-btn"]');
+    await expect(drawerHomeBtn).toBeVisible();
+    expect((await drawerHomeBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    const drawerAppsBtn = page.locator('[data-testid="drawer-apps-btn"]');
+    const drawerModeSwitcher = page.locator('[data-testid="drawer-mode-switcher"]');
+    const drawerZentraleBtn = page.getByRole('button', { name: 'Zentrale', exact: true });
+    await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="drawer-mode-drive"]')).toBeVisible();
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toBeVisible();
+
+    const pizzaProjBox = await page.locator('button:has-text("Pizza Bandit")').first().boundingBox();
+    const appsBox = await drawerAppsBtn.boundingBox();
+    const modeBox = await drawerModeSwitcher.boundingBox();
+    const zentraleBox = await drawerZentraleBtn.boundingBox();
+    expect((pizzaProjBox?.y ?? 999) < (appsBox?.y ?? 0)).toBe(true);
+    expect((appsBox?.y ?? 999) < (modeBox?.y ?? 0)).toBe(true);
+    expect((modeBox?.y ?? 999) < (zentraleBox?.y ?? 0)).toBe(true);
+    await assertNoHorizontalOverflow(page, 'Station 35 – Aufgeräumte Seitenleiste');
+
+    // Antrieb ein- und wieder ausschalten -> Schnellstart-Würfel sichtbar
+    await page.locator('[data-testid="drawer-mode-drive"]').click();
+    await expect(page.locator('[data-testid="drawer-drive-dice-btn"]')).toBeVisible();
+    await page.locator('[data-testid="drawer-mode-drive"]').click();
+    await expect(page.locator('[data-testid="drawer-drive-dice-btn"]')).toHaveCount(0);
+
+    // ── 5. Vorbühne (TasksNowStage): kein „Jetzt im Fokus“-Text, einzelner Salbei-Haken ──
+    await drawerZentraleBtn.click();
+    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    const nowToggle = page.locator('[data-testid="toggle-now-stage"]');
+    if ((await nowToggle.getAttribute('aria-checked')) !== 'true') {
+      await nowToggle.click();
+    }
+    await page.locator('button:has-text("Zurück")').click();
+
+    const nowStage = page.locator('[data-testid="tasks-now-stage"]');
+    await expect(nowStage).toBeVisible();
+    await expect(nowStage).not.toContainText(/Jetzt im Fokus/i);
+    const nowComplete = nowStage.locator('[data-testid="now-stage-complete"]');
+    await expect(nowComplete).toBeVisible();
+    await expect(nowComplete).toHaveCSS('background-color', 'rgb(46, 158, 107)');
+    expect(((await nowComplete.textContent()) || '').trim()).toBe('');
+    expect(await nowComplete.locator('svg').count()).toBe(1);
+    await assertNoHorizontalOverflow(page, 'Station 35 – Vorbühne bereinigt');
+
+    // Vorbühne sauber zurücksetzen
+    await page.locator('[data-testid="header-drawer-logo-btn"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await page.locator('[data-testid="toggle-now-stage"]').click();
+    await page.locator('button:has-text("Zurück")').click();
+
+    // ── 6. Entdoppelter Einkaufswagen (1 Dropdown, kompaktes Filter-Icon & „Erledigte entfernen“ im ⋮-Menü) ──
+    await page.locator('[data-testid="header-drawer-logo-btn"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-cart"]').click();
+
+    const cartSection = page.locator('section:has(h3:has-text("Einkaufswagen"))');
+    await expect(cartSection).toBeVisible();
+    await expect(cartSection.locator('button:has-text("Alle (")')).toHaveCount(0);
+
+    const projectSelect = cartSection.locator('[data-testid="cart-project-select"]');
+    await expect(projectSelect).toBeVisible();
+    expect((await projectSelect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    const filterToggle = cartSection.locator('[data-testid="cart-filter-toggle-btn"]');
+    await expect(filterToggle).toBeVisible();
+    expect((await filterToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await filterToggle.click();
+    await expect(cartSection.locator('[data-testid="cart-filter-drawer"]')).toBeVisible();
+    await expect(cartSection.locator('[data-testid="cart-search-input"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 35 – Einkaufswagen Filter-Schublade');
+    await filterToggle.click();
+
+    await cartSection.locator('[data-testid="cart-more-menu-btn"]').click();
+    const cartMoreMenu = cartSection.locator('[data-testid="cart-more-menu"]');
+    await expect(cartMoreMenu).toBeVisible();
+    await expect(cartMoreMenu.locator('[data-testid="cart-clear-bought-btn"]')).toBeVisible();
+    await cartSection.locator('[data-testid="cart-more-menu-btn"]').click();
+
+    await assertNoHorizontalOverflow(page, 'Station 35 – Abschluss');
     expect(capturedErrors).toEqual([]);
   });
 });

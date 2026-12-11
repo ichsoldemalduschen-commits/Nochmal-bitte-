@@ -1,15 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Edit3,
+  MoreVertical,
   Plus,
   Scale,
+  Search,
   Settings,
   ShoppingCart,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import { CartItem, Project } from '../../types';
-import { BRAND_CONFIG } from '../../config/brandConfig';
+import { resolveProjectThemeColors } from '../../config/brandConfig';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import { ProcurementCheckPanel } from '../../plugins/procurementCheck';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import { ThemeColors } from './FrontHeader';
@@ -68,6 +72,10 @@ export const CartView: React.FC<CartViewProps> = ({
   const [newCartPrice, setNewCartPrice] = useState('');
   const [cartProjectFilter, setCartProjectFilter] = useState<string>('ALL');
   const [cartCategoryFilter, setCartCategoryFilter] = useState<'ALL' | 'open' | 'completed'>('ALL');
+  const [cartFilterOpen, setCartFilterOpen] = useState(false);
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const [cartMenuOpen, setCartMenuOpen] = useState(false);
+  const cartMenuRef = useRef<HTMLDivElement | null>(null);
   const [editingCartId, setEditingCartId] = useState<string | null>(null);
   const [editCartTitle, setEditCartTitle] = useState('');
   const [editCartQty, setEditCartQty] = useState('');
@@ -77,20 +85,46 @@ export const CartView: React.FC<CartViewProps> = ({
   const [glowItemId, setGlowItemId] = useState<string | null>(null);
   const [confirmClearBoughtOpen, setConfirmClearBoughtOpen] = useState(false);
 
+  useEffect(() => {
+    if (!cartMenuOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (cartMenuRef.current && !cartMenuRef.current.contains(e.target as Node)) {
+        setCartMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCartMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [cartMenuOpen]);
+
+  const effectiveSearch = (localSearchQuery || searchQuery).trim().toLowerCase();
+
   const toggleActionCard = (id: string) => {
     triggerHapticFeedback(10);
     setExpandedActionCards((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const displayedCart = useMemo(() => {
-    const sourceProjects =
+  const activeProjectsList = useMemo(
+    () =>
       allProjects.length > 0
         ? allProjects.filter((p) => !p.archived)
         : activeProject
-        ? [activeProject]
-        : [];
+          ? [activeProject]
+          : [],
+    [allProjects, activeProject]
+  );
+
+  const displayedCart = useMemo(() => {
     const items: Array<CartItem & { originProjectId: string; originProjectName: string }> =
-      sourceProjects.flatMap((p) =>
+      activeProjectsList.flatMap((p) =>
         p.cart.map((c) => ({
           ...c,
           originProjectId: p.id,
@@ -105,18 +139,17 @@ export const CartView: React.FC<CartViewProps> = ({
         }
         if (cartCategoryFilter === 'open' && c.completed) return false;
         if (cartCategoryFilter === 'completed' && !c.completed) return false;
-        if (searchQuery.trim() && !c.title.toLowerCase().includes(searchQuery.toLowerCase())) {
+        if (effectiveSearch && !c.title.toLowerCase().includes(effectiveSearch)) {
           return false;
         }
         return true;
       })
       .sort((a, b) => {
-        // While glowing, keep item at its current position to prevent jump
         if (a.id === glowItemId) return -1;
         if (b.id === glowItemId) return 1;
         return Number(a.completed) - Number(b.completed);
       });
-  }, [activeProject, allProjects, cartProjectFilter, cartCategoryFilter, searchQuery, glowItemId]);
+  }, [activeProjectsList, cartProjectFilter, cartCategoryFilter, effectiveSearch, glowItemId]);
 
   const boughtItemsInView = useMemo(
     () => displayedCart.filter((c) => c.completed),
@@ -230,170 +263,227 @@ export const CartView: React.FC<CartViewProps> = ({
     onNotify(`${removedCount} erledigte Artikel entfernt.`);
   };
 
+  const totalOpenAllProjects = activeProjectsList
+    .flatMap((p) => p.cart || [])
+    .filter((c) => !c.completed).length;
+
+  const hasActiveStatusOrSearch =
+    cartCategoryFilter !== 'ALL' || Boolean(localSearchQuery.trim());
+
   return (
     <section className="space-y-3.5">
-      {/* Sektions-Kopf ohne äußeren Kasten */}
-      <div className="flex items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-2.5">
-          <ShoppingCart
-            className="w-5 h-5"
-            style={{ color: themeColors.highlight }}
-          />
+      {/* Sektions-Kopf mit Filter/Suche, +, und ⋮-Menü (inkl. Erledigte entfernen) */}
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <ShoppingCart className="w-[18px] h-[18px] text-[#3B8B9E] shrink-0" />
           <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
             Einkaufswagen
           </h3>
-          <span className="text-xs font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#191C22] border border-white/5 font-mono">
+          <span className="text-xs font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#1C2028] border border-white/[0.07] font-mono shrink-0">
             {displayedCart.filter((c) => !c.completed).length} offen
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsAddingCart((v) => !v)}
-          className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer ${
-            isAddingCart
-              ? 'text-white border-white/30'
-              : 'bg-[#191C22] hover:bg-[#22262F] text-white border-white/5'
-          }`}
-          style={isAddingCart ? { backgroundColor: themeColors.primary } : {}}
-          aria-label="Artikel hinzufügen"
-          title="Artikel hinzufügen"
-        >
-          <Plus className="w-5 h-5 text-[#14B8A6]" />
-        </button>
-      </div>
-
-      {/* EINZIGE KLARE ANGEPINNTE FILTER-LEISTE (direkt auf Canvas mit sanftem Blur) */}
-      <div className="sticky top-0 z-20 py-2.5 bg-[#111317]/90 backdrop-blur-md space-y-2">
-        {/* Projekt-Filter-Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <div ref={cartMenuRef} className="relative flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => setCartProjectFilter('ALL')}
-            className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 transition active:scale-95 cursor-pointer ${
-              cartProjectFilter === 'ALL'
-                ? 'text-white border-white/20 shadow-sm'
-                : 'bg-[#191C22] text-[#94A3B8] border-white/5 hover:text-white'
+            data-testid="cart-filter-toggle-btn"
+            aria-label="Filter und Suche öffnen"
+            aria-expanded={cartFilterOpen}
+            title="Filter & Suche"
+            onClick={() => setCartFilterOpen((v) => !v)}
+            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              cartFilterOpen || hasActiveStatusOrSearch
+                ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                : 'bg-[#1C2028] hover:bg-[#252A34] text-[#3B8B9E] border-white/[0.07]'
             }`}
-            style={cartProjectFilter === 'ALL' ? { backgroundColor: themeColors.primary } : {}}
           >
-            Alle (
-            {
-              allProjects
-                .flatMap((p) => (p.archived ? [] : p.cart))
-                .filter((c) => !c.completed).length
-            }
-            )
+            <Search className="w-[18px] h-[18px]" />
           </button>
 
-          {allProjects
-            .filter((p) => !p.archived)
-            .map((proj) => {
-              const isActive = cartProjectFilter === proj.id;
-              const openCount = proj.cart.filter((c) => !c.completed).length;
-              const pColor =
-                (proj.customMeta?.customAccentColor as string) ||
-                proj.accentColor ||
-                BRAND_CONFIG.projects[proj.id]?.accentColor ||
-                '#0D9488';
+          <button
+            type="button"
+            onClick={() => setIsAddingCart((v) => !v)}
+            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              isAddingCart
+                ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]/50'
+                : 'bg-[#1C2028] hover:bg-[#252A34] text-[#3B8B9E] border-white/[0.07]'
+            }`}
+            aria-label="Artikel hinzufügen"
+            title="Artikel hinzufügen"
+          >
+            <Plus className={`w-[18px] h-[18px] ${isAddingCart ? 'text-white' : 'text-[#3B8B9E]'}`} />
+          </button>
 
-              return (
-                <button
-                  key={proj.id}
-                  type="button"
-                  onClick={() =>
-                    setCartProjectFilter((prev) => (prev === proj.id ? 'ALL' : proj.id))
-                  }
-                  className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 flex items-center gap-1.5 transition active:scale-95 cursor-pointer ${
-                    isActive
-                      ? 'text-white border-white/30 shadow-sm'
-                      : 'bg-[#191C22] text-[#94A3B8] border-white/5 hover:text-white'
-                  }`}
-                  style={isActive ? { backgroundColor: pColor } : {}}
-                >
-                  <span className="truncate max-w-[140px]">{proj.name}</span>
-                  <span className="font-mono text-xs px-1.5 py-0.5 rounded-md bg-black/30">
-                    {openCount}
-                  </span>
-                </button>
-              );
-            })}
-        </div>
+          <button
+            type="button"
+            data-testid="cart-more-menu-btn"
+            aria-label="Einkaufswagen-Aktionen"
+            aria-expanded={cartMenuOpen}
+            title="Weitere Aktionen"
+            onClick={() => setCartMenuOpen((v) => !v)}
+            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              cartMenuOpen
+                ? 'bg-[#252A34] text-white border-white/20'
+                : 'bg-[#1C2028] hover:bg-[#252A34] text-[#94A3B8] hover:text-white border-white/[0.07]'
+            }`}
+          >
+            <MoreVertical className="w-[18px] h-[18px]" />
+          </button>
 
-        {/* Status-Umschalter: sauber und kompakt ohne doppelte Labels */}
-        <div className="flex items-center gap-2 pt-1 border-t border-white/5 flex-wrap">
-          {(['ALL', 'open', 'completed'] as const).map((status) => {
-            const isSelected = cartCategoryFilter === status;
-            const label =
-              status === 'ALL'
-                ? `Alle (${displayedCart.length})`
-                : status === 'open'
-                ? `Offen (${displayedCart.filter((c) => !c.completed).length})`
-                : `Erledigt (${displayedCart.filter((c) => c.completed).length})`;
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setCartCategoryFilter(status)}
-                className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold transition active:scale-95 cursor-pointer ${
-                  isSelected
-                    ? 'bg-white/10 text-white border border-white/20'
-                    : 'text-[#94A3B8] hover:text-white'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Sammel-Aktion: Erledigte entfernen (nur sichtbar bei >= 1 abgehaktem Artikel) */}
-      {boughtItemsInView.length > 0 && (
-        <div className="space-y-2">
-          {!confirmClearBoughtOpen ? (
-            <div className="flex justify-end">
+          {cartMenuOpen && (
+            <div
+              role="menu"
+              data-testid="cart-more-menu"
+              aria-label="Einkaufswagen-Aktionen"
+              className="absolute right-0 top-12 z-40 w-60 p-1.5 rounded-2xl bg-[#1C2028] border border-white/10 shadow-2xl space-y-1 animate-fadeIn"
+            >
               <button
                 type="button"
+                role="menuitem"
                 data-testid="cart-clear-bought-btn"
+                disabled={boughtItemsInView.length === 0}
                 onClick={() => {
                   triggerHapticFeedback(10);
+                  setCartMenuOpen(false);
                   setConfirmClearBoughtOpen(true);
                 }}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 flex items-center gap-2 active:scale-95 transition cursor-pointer"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-[#EF4444]/10 text-[#EF4444] disabled:text-[#94A3B8]/50 disabled:hover:bg-transparent disabled:pointer-events-none active:scale-95 transition cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
                 <span>Erledigte entfernen ({boughtItemsInView.length})</span>
               </button>
+
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="cart-menu-settings-btn"
+                  onClick={() => {
+                    setCartMenuOpen(false);
+                    onOpenSettings();
+                  }}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-[#252A34] text-[#94A3B8] hover:text-[#F1F5F9] active:scale-95 transition cursor-pointer"
+                >
+                  <Settings className="w-4 h-4 text-[#3B8B9E] shrink-0" />
+                  <span>Einkauf-Einstellungen</span>
+                </button>
+              )}
             </div>
-          ) : (
+          )}
+        </div>
+      </div>
+
+      {/* EINZIGE KLARE REGISTER-/DROPDOWN-ZEILE (keine doppelten „Alle“-Reihen mehr) */}
+      <div className="sticky top-0 z-20 py-1.5 bg-[#14171D]/92 backdrop-blur-md">
+        <div className="p-2 rounded-2xl bg-[#1C2028] border border-white/[0.07] space-y-2 shadow-sm">
+          <select
+            data-testid="cart-project-select"
+            aria-label="Einkaufswagen-Bereich wählen"
+            value={cartProjectFilter}
+            onChange={(e) => setCartProjectFilter(e.target.value)}
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl text-sm font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/[0.07] focus:outline-none focus:border-[#3B8B9E] cursor-pointer"
+          >
+            <option value="ALL">
+              Alle Einkaufswagen ({totalOpenAllProjects} offen)
+            </option>
+            {activeProjectsList.map((proj) => {
+              const openCount = proj.cart.filter((c) => !c.completed).length;
+              return (
+                <option key={proj.id} value={proj.id}>
+                  {proj.name} ({openCount} offen)
+                </option>
+              );
+            })}
+          </select>
+
+          {cartFilterOpen && (
             <div
-              data-testid="cart-clear-bought-confirm"
-              className="p-3 rounded-2xl bg-[#191C22] border border-[#E5A93C]/30 flex flex-wrap items-center justify-between gap-2 animate-fadeIn"
+              data-testid="cart-filter-drawer"
+              className="space-y-2 pt-1.5 border-t border-white/[0.06] animate-fadeIn"
             >
-              <span className="text-xs font-semibold text-[#F1F5F9] min-w-0 flex-1 break-words">
-                {boughtItemsInView.length} erledigte Artikel endgültig entfernen?
-              </span>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  data-testid="cart-clear-bought-cancel-btn"
-                  onClick={() => setConfirmClearBoughtOpen(false)}
-                  className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-[#111317] text-[#94A3B8] hover:text-white border border-white/10 active:scale-95 transition cursor-pointer"
-                >
-                  Abbrechen
-                </button>
-                <button
-                  type="button"
-                  data-testid="cart-clear-bought-confirm-btn"
-                  onClick={handleConfirmClearBought}
-                  className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] active:scale-95 transition cursor-pointer"
-                >
-                  Ja, entfernen
-                </button>
+              <div className="flex items-center gap-2 px-3 rounded-2xl bg-[#14171D] border border-white/[0.07]">
+                <Search className="w-4 h-4 text-[#94A3B8] shrink-0" />
+                <input
+                  type="text"
+                  data-testid="cart-search-input"
+                  value={localSearchQuery}
+                  onChange={(e) => setLocalSearchQuery(e.target.value)}
+                  placeholder="Artikel suchen..."
+                  className="flex-1 min-h-[44px] bg-transparent text-sm text-[#F1F5F9] placeholder-[#94A3B8] focus:outline-none"
+                />
+                {localSearchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Suche leeren"
+                    onClick={() => setLocalSearchQuery('')}
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#94A3B8] hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(['open', 'completed', 'ALL'] as const).map((status) => {
+                  const isSelected = cartCategoryFilter === status;
+                  const label =
+                    status === 'open'
+                      ? 'Offen'
+                      : status === 'completed'
+                        ? 'Erledigt'
+                        : 'Alle Status';
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      data-testid={`cart-status-filter-${status}`}
+                      aria-pressed={isSelected}
+                      onClick={() => setCartCategoryFilter(status)}
+                      className={`min-h-[44px] px-3.5 rounded-2xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                          : 'bg-[#14171D] text-[#94A3B8] hover:text-white border-white/[0.07]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* 2-Schritt-Bestätigung für Erledigte entfernen (aus ⋮-Menü ausgelöst) */}
+      {confirmClearBoughtOpen && boughtItemsInView.length > 0 && (
+        <div
+          data-testid="cart-clear-bought-confirm"
+          className="p-3.5 rounded-2xl bg-[#1C2028] border border-[#EF4444]/35 flex flex-wrap items-center justify-between gap-2 animate-fadeIn shadow-md"
+        >
+          <span className="text-xs font-semibold text-[#F1F5F9] min-w-0 flex-1 break-words">
+            {boughtItemsInView.length} erledigte Artikel endgültig löschen?
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="cart-clear-bought-cancel-btn"
+              onClick={() => setConfirmClearBoughtOpen(false)}
+              className="min-h-[44px] px-3.5 rounded-2xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-white border border-white/10 active:scale-95 transition cursor-pointer"
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              data-testid="cart-clear-bought-confirm-btn"
+              onClick={handleConfirmClearBought}
+              className="min-h-[44px] px-3.5 rounded-2xl text-xs font-bold text-white active:scale-95 transition cursor-pointer"
+              style={{ backgroundColor: DESIGN_TOKENS.signalRed }}
+            >
+              Ja, entfernen
+            </button>
+          </div>
         </div>
       )}
 
@@ -418,7 +508,7 @@ export const CartView: React.FC<CartViewProps> = ({
             setIsAddingCart(false);
             onNotify('Artikel zum Einkaufswagen hinzugefügt.');
           }}
-          className="p-4 rounded-2xl bg-[#191C22] border border-white/10 space-y-3 shadow-lg"
+          className="p-4 rounded-2xl bg-[#1C2028] border border-white/[0.07] space-y-3 shadow-lg"
         >
           <input
             type="text"
@@ -426,7 +516,7 @@ export const CartView: React.FC<CartViewProps> = ({
             value={newCartTitle}
             onChange={(e) => setNewCartTitle(e.target.value)}
             placeholder="Material / Artikel beschreiben..."
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/20"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E]"
           />
           <div className="flex gap-2">
             <input
@@ -434,14 +524,14 @@ export const CartView: React.FC<CartViewProps> = ({
               value={newCartQty}
               onChange={(e) => setNewCartQty(e.target.value)}
               placeholder="Menge (z.B. 2x, 50kg)"
-              className="w-36 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/20 font-mono"
+              className="w-36 min-h-[44px] px-3.5 py-2.5 rounded-2xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E] font-mono"
             />
             <input
               type="text"
               value={newCartPrice}
               onChange={(e) => setNewCartPrice(e.target.value)}
               placeholder="Preis (opt., z.B. 45 €)"
-              className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/20 font-mono"
+              className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 rounded-2xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E] font-mono"
             />
           </div>
           <div className="flex justify-end gap-2 pt-1">
@@ -453,15 +543,15 @@ export const CartView: React.FC<CartViewProps> = ({
                 setNewCartQty('1x');
                 setNewCartPrice('');
               }}
-              className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white transition cursor-pointer"
+              className="min-h-[44px] px-4 rounded-2xl text-xs font-semibold text-[#94A3B8] hover:text-white transition cursor-pointer"
             >
               Abbrechen
             </button>
             <button
               type="submit"
               disabled={!newCartTitle.trim()}
-              className="min-h-[44px] px-5 rounded-xl text-xs font-bold text-white shadow-md active:scale-95 transition disabled:opacity-40 cursor-pointer"
-              style={{ backgroundColor: themeColors.primary }}
+              className="min-h-[44px] px-5 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 shadow-md active:scale-95 transition disabled:opacity-40 cursor-pointer"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             >
               Speichern
             </button>
@@ -477,11 +567,7 @@ export const CartView: React.FC<CartViewProps> = ({
           const isGlowing = glowItemId === item.id;
           const isEffectivelyCompleted = item.completed || isGlowing;
           const originProject = allProjects.find((p) => p.id === item.originProjectId) || activeProject;
-          const projColor =
-            (originProject?.customMeta?.customAccentColor as string) ||
-            originProject?.accentColor ||
-            BRAND_CONFIG.projects[item.originProjectId]?.accentColor ||
-            themeColors.primary;
+          const projColor = resolveProjectThemeColors(originProject, originProject?.domain || 'business').primary;
           const formattedPrice = item.price
             ? item.price.includes('€')
               ? item.price
@@ -496,10 +582,10 @@ export const CartView: React.FC<CartViewProps> = ({
                 item.completed && !isGlowing ? 'opacity-65' : ''
               }`}
               style={{
-                backgroundColor: '#191C22',
-                borderColor: isGlowing ? `${themeColors.primary}99` : 'rgba(255,255,255,0.04)',
+                backgroundColor: DESIGN_TOKENS.surface,
+                borderColor: isGlowing ? `${projColor}99` : DESIGN_TOKENS.borderSubtle,
                 borderLeft: `3px solid ${projColor}`,
-                boxShadow: isGlowing ? `0 0 16px ${themeColors.primary}44` : undefined
+                boxShadow: isGlowing ? `0 0 16px ${projColor}44` : undefined
               }}
             >
               {/* Karten-Ruhezustand: Abhaken + Titel + direkter ruhiger Löschen-Button */}
@@ -515,13 +601,13 @@ export const CartView: React.FC<CartViewProps> = ({
                     className="w-5 h-5 rounded-md flex items-center justify-center border transition-all duration-300 active:scale-90"
                     style={{
                       backgroundColor: isEffectivelyCompleted
-                        ? `${themeColors.primary}33`
-                        : 'rgba(17,19,23,0.8)',
+                        ? DESIGN_TOKENS.toggleSage
+                        : 'rgba(20, 23, 29, 0.85)',
                       borderColor: isEffectivelyCompleted
-                        ? themeColors.highlight
+                        ? DESIGN_TOKENS.toggleSageLight
                         : '#6B7280',
                       boxShadow: isGlowing
-                        ? `0 0 8px ${themeColors.highlight}`
+                        ? `0 0 8px ${DESIGN_TOKENS.toggleSageLight}`
                         : undefined
                     }}
                   >
@@ -534,7 +620,7 @@ export const CartView: React.FC<CartViewProps> = ({
                 {/* ZONE 2 (MITTE): Volle Breite für Titel & In-Place Aufklappen */}
                 <div
                   onClick={() => toggleActionCard(item.id)}
-                  className="flex-1 min-w-0 pt-2.5 pb-1 pr-1 cursor-pointer select-none"
+                  className="flex-1 min-w-0 pt-2 pb-1 pr-1 cursor-pointer select-none"
                 >
                   {/* Kein Durchstreichen für Mengen/Maße! Ruhiger Titel mit voller Breite */}
                   <span
@@ -546,23 +632,23 @@ export const CartView: React.FC<CartViewProps> = ({
                   </span>
 
                   <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                    <span className="text-xs font-mono font-medium text-[#94A3B8]">
+                    <span className="text-xs font-mono font-medium text-[#CBD5E1]">
                       Menge: {item.quantity}
                     </span>
 
                     {formattedPrice && (
-                      <span className="text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                      <span className="text-xs font-mono font-semibold text-[#34D399] bg-[#2E9E6B]/15 px-2 py-0.5 rounded-lg">
                         {formattedPrice}
                       </span>
                     )}
 
-                    <span className="text-xs font-medium text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#111317]">
+                    <span className="text-xs font-medium text-[#94A3B8] px-2 py-0.5 rounded-lg bg-[#14171D]">
                       {originProject.name}
                     </span>
 
                     {/* KI-Badge: Warmes Honig-Gold #E5A93C */}
                     {item.aiTouched && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5A93C] bg-[#E5A93C]/10 px-2 py-0.5 rounded-md border border-[#E5A93C]/20">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5A93C] bg-[#E5A93C]/10 px-2 py-0.5 rounded-lg border border-[#E5A93C]/20">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#E5A93C] animate-pulse" />
                         KI-Artikel
                       </span>
@@ -570,7 +656,7 @@ export const CartView: React.FC<CartViewProps> = ({
                   </div>
                 </div>
 
-                {/* ZONE 3 (RECHTS): Ruhiger Einzel-Löschen-Button (44×44 px) */}
+                {/* ZONE 3 (RECHTS): Ruhiger Einzel-Löschen-Button (44×44 px, Signal-Rot bei Hover) */}
                 <button
                   type="button"
                   data-testid="cart-delete-item-btn"
@@ -580,7 +666,7 @@ export const CartView: React.FC<CartViewProps> = ({
                   }}
                   aria-label={`„${item.title}“ löschen`}
                   title="Löschen"
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl text-[#94A3B8] hover:text-[#E5A93C] hover:bg-[#E5A93C]/10 flex items-center justify-center shrink-0 active:scale-95 transition cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-2xl text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 flex items-center justify-center shrink-0 active:scale-95 transition cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -588,16 +674,16 @@ export const CartView: React.FC<CartViewProps> = ({
 
               {/* In-Place aufgeklappter Bereich (Kontext-Infos + Kompakte Aktionsleiste) */}
               {isTrayOpen && (
-                <div className="px-4 pb-4 pt-2.5 border-t border-white/5 space-y-3 bg-[#111317]/80 animate-fadeIn">
+                <div className="px-4 pb-4 pt-2.5 border-t border-white/[0.06] space-y-3 bg-[#14171D]/80 animate-fadeIn">
                   {/* Inline-Bearbeitung für den Artikel */}
                   {editingCartId === item.id ? (
-                    <div className="p-3 rounded-2xl bg-[#191C22] border border-white/10 space-y-2.5">
+                    <div className="p-3 rounded-2xl bg-[#1C2028] border border-white/10 space-y-2.5">
                       <div className="text-xs font-bold text-[#F1F5F9]">Artikel bearbeiten</div>
                       <input
                         type="text"
                         value={editCartTitle}
                         onChange={(e) => setEditCartTitle(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                       />
                       <div className="flex gap-2">
                         <input
@@ -605,21 +691,21 @@ export const CartView: React.FC<CartViewProps> = ({
                           value={editCartQty}
                           onChange={(e) => setEditCartQty(e.target.value)}
                           placeholder="Menge (z. B. 2x)"
-                          className="w-36 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] font-mono"
+                          className="w-36 min-h-[44px] px-3.5 py-2 rounded-2xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] font-mono"
                         />
                         <input
                           type="text"
                           value={editCartPrice}
                           onChange={(e) => setEditCartPrice(e.target.value)}
                           placeholder="Preis (opt., z. B. 25 €)"
-                          className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] font-mono"
+                          className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-2xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] font-mono"
                         />
                       </div>
                       <div className="flex justify-end gap-2 pt-1">
                         <button
                           type="button"
                           onClick={() => setEditingCartId(null)}
-                          className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white cursor-pointer"
+                          className="min-h-[44px] px-4 rounded-2xl text-xs font-semibold text-[#94A3B8] hover:text-white cursor-pointer"
                         >
                           Abbrechen
                         </button>
@@ -635,8 +721,8 @@ export const CartView: React.FC<CartViewProps> = ({
                             setEditingCartId(null);
                             onNotify('Artikel aktualisiert.');
                           }}
-                          className="min-h-[44px] px-4 rounded-xl text-xs font-bold text-white shadow-md active:scale-95 transition cursor-pointer"
-                          style={{ backgroundColor: themeColors.primary }}
+                          className="min-h-[44px] px-4 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 shadow-md active:scale-95 transition cursor-pointer"
+                          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                         >
                           Speichern
                         </button>
@@ -652,7 +738,7 @@ export const CartView: React.FC<CartViewProps> = ({
                         onConfirmRedDot(item.originProjectId, 'cart', item.id);
                         toggleActionCard(item.id);
                       }}
-                      className="w-full min-h-[44px] px-4 rounded-xl text-xs font-bold bg-[#E5A93C]/15 hover:bg-[#E5A93C]/25 text-[#E5A93C] border border-[#E5A93C]/30 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                      className="w-full min-h-[44px] px-4 rounded-2xl text-xs font-bold bg-[#E5A93C]/15 hover:bg-[#E5A93C]/25 text-[#E5A93C] border border-[#E5A93C]/30 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                     >
                       <span className="w-2 h-2 rounded-full bg-[#E5A93C]" />
                       <span>KI-Änderung prüfen &amp; bestätigen</span>
@@ -669,9 +755,9 @@ export const CartView: React.FC<CartViewProps> = ({
                         setEditCartQty(item.quantity || '1x');
                         setEditCartPrice(item.price || '');
                       }}
-                      className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] hover:text-[#14B8A6] border border-white/5 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-3.5 rounded-2xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                     >
-                      <Edit3 className="w-4 h-4 text-[#14B8A6]" />
+                      <Edit3 className="w-4 h-4 text-[#3B8B9E]" />
                       <span>Bearbeiten</span>
                     </button>
 
@@ -684,14 +770,13 @@ export const CartView: React.FC<CartViewProps> = ({
                             [item.id]: !p[item.id]
                           }))
                         }
-                        className={`flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl text-xs font-semibold border flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer ${
+                        className={`flex-1 min-w-0 min-h-[44px] px-3.5 rounded-2xl text-xs font-semibold border flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer ${
                           isProcOpen
-                            ? 'text-white border-white/30'
-                            : 'bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] border-white/5'
+                            ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                            : 'bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border-white/[0.07]'
                         }`}
-                        style={isProcOpen ? { backgroundColor: themeColors.primary } : {}}
                       >
-                        <Scale className="w-4 h-4 text-[#14B8A6]" />
+                        <Scale className="w-4 h-4 text-[#3B8B9E]" />
                         <span>{isProcOpen ? 'Vergleich schließen' : 'Beschaffungs-Check'}</span>
                       </button>
                     )}
@@ -699,7 +784,7 @@ export const CartView: React.FC<CartViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteWithUndo(item)}
-                      className="min-h-[44px] px-4 rounded-xl text-xs font-semibold bg-[#E5A93C]/10 hover:bg-[#E5A93C]/20 text-[#E5A93C] border border-[#E5A93C]/25 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-4 rounded-2xl text-xs font-semibold bg-[#EF4444]/10 hover:bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/25 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                       <span>Löschen</span>
@@ -708,7 +793,7 @@ export const CartView: React.FC<CartViewProps> = ({
 
                   {/* Projektverschiebung */}
                   {allProjects.filter((p) => !p.archived && p.id !== item.originProjectId).length > 0 && (
-                    <div className="pt-1.5 border-t border-white/5">
+                    <div className="pt-1.5 border-t border-white/[0.06]">
                       <select
                         defaultValue=""
                         onChange={(e) => {
@@ -717,7 +802,7 @@ export const CartView: React.FC<CartViewProps> = ({
                             toggleActionCard(item.id);
                           }
                         }}
-                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] cursor-pointer"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] cursor-pointer"
                       >
                         <option value="" disabled>
                           In anderes Projekt verschieben...
@@ -737,7 +822,7 @@ export const CartView: React.FC<CartViewProps> = ({
 
               {/* Beschaffungs-Check Panel */}
               {isProcOpen && (
-                <div className="border-t border-white/5 bg-[#111317]">
+                <div className="border-t border-white/[0.06] bg-[#14171D]">
                   <ProcurementCheckPanel
                     title={item.title}
                     customCheck={item.procurementCheck}
@@ -747,18 +832,6 @@ export const CartView: React.FC<CartViewProps> = ({
             </div>
           );
         })}
-      </div>
-
-      {/* BEREICHS-EINSTELLUNGEN */}
-      <div className="pt-2">
-        <button
-          type="button"
-          onClick={() => onOpenSettings?.()}
-          className="w-full min-h-[44px] py-2.5 px-4 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#191C22]/60 hover:bg-[#191C22] border border-white/5 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-        >
-          <Settings className="w-4 h-4 text-[#14B8A6]" />
-          <span>Einkauf-Einstellungen &amp; Beschaffung</span>
-        </button>
       </div>
     </section>
   );
