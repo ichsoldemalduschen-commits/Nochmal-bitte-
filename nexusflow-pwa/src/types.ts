@@ -145,15 +145,16 @@ export interface AiVoiceSettings {
 }
 
 export const THEME = {
-  bgMain: '#111317',
-  bgCard: '#191C22',
-  bgSub: '#22262F',
-  accentPrimary: '#0D9488',
-  accentHighlight: '#14B8A6',
+  bgMain: '#14171D',
+  bgCard: '#1C2028',
+  bgSub: '#252A34',
+  accentPrimary: '#0F4C5C',
+  accentHighlight: '#3B8B9E',
   textMain: '#F1F5F9',
   textMeta: '#94A3B8',
   aiGold: '#E5A93C',
   aiRedDot: '#E5A93C',
+  signalRed: '#EF4444',
   banditRed: '#DC2626'
 } as const;
 

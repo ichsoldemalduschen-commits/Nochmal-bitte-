@@ -87,8 +87,8 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           key={proj.id}
           className="rounded-2xl border overflow-hidden transition-all shadow-sm"
           style={{
-            backgroundColor: '#191C22',
-            borderColor: isActive ? `${pColor}88` : 'rgba(255,255,255,0.04)'
+            backgroundColor: DESIGN_TOKENS.surface,
+            borderColor: isActive ? `${pColor}88` : DESIGN_TOKENS.borderSubtle
           }}
         >
           <button
@@ -104,22 +104,22 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           >
             <div className="flex items-center gap-3 min-w-0">
               <ProjectAvatar project={proj} sizeClass="w-7 h-7" />
-              <span className="text-sm font-bold text-white truncate">
+              <span className="text-sm font-bold text-[#F1F5F9] truncate">
                 {proj.name}
               </span>
             </div>
-            <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
+            <ChevronRight className="w-4 h-4 text-[#94A3B8] shrink-0" />
           </button>
 
           {isActive && (
-            <div className="p-2.5 pt-1.5 grid grid-cols-2 gap-2 border-t border-white/5 bg-[#111317]/80">
+            <div className="p-2.5 pt-1.5 grid grid-cols-2 gap-2 border-t border-white/[0.06] bg-[#14171D]/85">
               {proj.overviewEnabled !== false && (
                 <button
                   type="button"
                   onClick={() => onSelectProjectAndSection(proj, 'ALL')}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between ${viewAllSections
                     ? 'text-white'
-                    : 'bg-[#242930] text-[#9CA3AF] hover:text-white'
+                    : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
                   style={viewAllSections ? { backgroundColor: pColor } : {}}
                 >
@@ -133,7 +133,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   onClick={() => onSelectProjectAndSection(proj, 'tasks')}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between ${!viewAllSections && activeTab === 'tasks'
                     ? 'text-white'
-                    : 'bg-[#242930] text-[#9CA3AF] hover:text-white'
+                    : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
                   style={
                     !viewAllSections && activeTab === 'tasks'
@@ -154,7 +154,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between ${!viewAllSections &&
                     activeTab === 'knowledge'
                     ? 'text-white'
-                    : 'bg-[#242930] text-[#9CA3AF] hover:text-white'
+                    : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
                   style={
                     !viewAllSections && activeTab === 'knowledge'
@@ -174,7 +174,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   onClick={() => onSelectProjectAndSection(proj, 'extras')}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between ${!viewAllSections && activeTab === 'extras'
                     ? 'text-white'
-                    : 'bg-[#242930] text-[#9CA3AF] hover:text-white'
+                    : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
                   style={
                     !viewAllSections && activeTab === 'extras'
@@ -230,7 +230,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         className={`w-[85vw] max-w-sm h-full border-r border-white/10 flex flex-col justify-between overflow-y-auto shadow-2xl ${drawerDragX === 0 ? 'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''
           }`}
         style={{
-          backgroundColor: '#111317',
+          backgroundColor: DESIGN_TOKENS.canvas,
           transform: drawerOpen
             ? drawerDragX < 0
               ? `translateX(${drawerDragX}px)`
@@ -241,19 +241,19 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         }}
       >
         <div className="p-4 space-y-5">
-          <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+          <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5">
             <div>
-              <div className="text-sm font-extrabold uppercase tracking-wider text-white">
+              <div className="text-sm font-extrabold uppercase tracking-wider text-[#3B8B9E]">
                 {getActiveBrandMeta(starterProfile ?? loadUserPrefs().starterProfile).navigationTitle}
               </div>
-              <div className="text-xs text-[#9CA3AF]">
+              <div className="text-xs text-[#94A3B8]">
                 Projekt &amp; Arbeitsbereich wählen
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-[#9CA3AF] hover:text-white bg-[#242930] flex items-center justify-center border border-white/5 active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-[#94A3B8] hover:text-white bg-[#252A34] flex items-center justify-center border border-white/[0.07] active:scale-95 transition cursor-pointer"
               aria-label="Navigation schließen"
             >
               <X className="w-5 h-5" />
@@ -267,7 +267,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 data-testid="drawer-mode-switcher"
                 role="group"
                 aria-label="Betriebs-Modus"
-                className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#191C22] border border-white/10"
+                className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#1C2028] border border-white/[0.07]"
               >
                 {(
                   [
@@ -285,18 +285,18 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                       data-testid={`drawer-mode-${modeOpt.id}`}
                       aria-pressed={isSelected}
                       onClick={() => onChangeCompanionMode(modeOpt.id)}
-                      className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 cursor-pointer ${
+                      className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                         isFeierabendSelected
-                          ? 'text-[#111317] shadow-sm'
+                          ? 'text-[#111317] border-transparent shadow-sm'
                           : isSelected
-                            ? 'text-white shadow-sm'
-                            : 'text-[#94A3B8] hover:text-white'
+                            ? 'text-white border-[#3B8B9E] shadow-sm'
+                            : 'text-[#94A3B8] border-transparent hover:text-white'
                       }`}
                       style={
                         isFeierabendSelected
                           ? { backgroundColor: DESIGN_TOKENS.accentHoney }
                           : isSelected
-                            ? { backgroundColor: themeColors.primary }
+                            ? { backgroundColor: DESIGN_TOKENS.neptune.surface }
                             : undefined
                       }
                     >
@@ -326,7 +326,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               {companionMode === 'feierabend' && onSetQuietUntilIso && (
                 <div
                   data-testid="drawer-quiet-controls"
-                  className="p-2.5 rounded-2xl bg-[#191C22] border border-[#E5A93C]/25 space-y-2"
+                  className="p-2.5 rounded-2xl bg-[#1C2028] border border-[#E5A93C]/25 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#94A3B8] flex items-center gap-1.5">
@@ -347,7 +347,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                       type="button"
                       data-testid="quiet-10h-btn"
                       onClick={handleSetQuiet10h}
-                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
                     >
                       10 Std. Ruhe
                     </button>
@@ -355,7 +355,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                       type="button"
                       data-testid="quiet-tomorrow-btn"
                       onClick={handleSetQuietTomorrow7}
-                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
                     >
                       Bis morgen 07:00
                     </button>
@@ -364,7 +364,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                       data-testid="quiet-end-btn"
                       disabled={!isQuietActive}
                       onClick={() => onSetQuietUntilIso('')}
-                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#E5A93C] border border-[#E5A93C]/30 disabled:opacity-40 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#E5A93C] border border-[#E5A93C]/30 disabled:opacity-40 active:scale-95 transition cursor-pointer"
                     >
                       Ruhe beenden
                     </button>
@@ -385,14 +385,14 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               }}
               className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 active:scale-95 transition cursor-pointer ${
                 isAppDeckOpen
-                  ? 'bg-[#E5A93C]/15 border-[#E5A93C] text-[#F1F5F9]'
-                  : 'bg-[#191C22] hover:bg-[#22262F] text-[#F1F5F9] border-white/10'
+                  ? 'bg-[#163A44] border-[#3B8B9E] text-[#F1F5F9]'
+                  : 'bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border-white/[0.07]'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <LayoutGrid className="w-5 h-5 text-[#E5A93C] shrink-0" />
+                <LayoutGrid className="w-[18px] h-[18px] text-[#3B8B9E] shrink-0" />
                 <div className="text-left min-w-0">
-                  <div className="text-sm font-bold leading-snug">Apps</div>
+                  <div className="text-[15px] font-semibold leading-snug">Apps</div>
                   <div className="text-xs text-[#94A3B8] truncate">
                     Einkauf · Beleg-Scan · Research · Werkstatt
                   </div>
@@ -400,7 +400,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {totalOpenCartCount > 0 && (
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[#111317] text-[#14B8A6] border border-white/5">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[#14171D] text-[#3B8B9E] border border-white/[0.07]">
                     {totalOpenCartCount}
                   </span>
                 )}
@@ -411,7 +411,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
           {/* ARBEIT */}
           <div className="space-y-3">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#9CA3AF] px-1">
+            <div className="text-xs font-bold uppercase tracking-widest text-[#94A3B8] px-1">
               ARBEIT
             </div>
             {renderProjectList(workProjects, 'business')}
@@ -419,23 +419,23 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
           {/* PRIVAT */}
           <div className="space-y-3">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#9CA3AF] px-1">
+            <div className="text-xs font-bold uppercase tracking-widest text-[#94A3B8] px-1">
               PRIVAT
             </div>
             {renderProjectList(privateProjects, 'private')}
           </div>
         </div>
 
-        <div className="p-4 border-t border-white/10 space-y-2 bg-[#181A1E]">
+        <div className="p-4 border-t border-white/[0.07] space-y-2 bg-[#1C2028]">
           <button
             type="button"
             onClick={() => {
               onClose();
               onOpenNewProjectModal();
             }}
-            className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl text-xs font-semibold bg-[#242930] text-white border border-white/10 flex items-center gap-2.5 hover:bg-[#2A3038] active:scale-95 transition"
+            className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl text-xs font-semibold bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center gap-2.5 hover:bg-[#2E3440] active:scale-95 transition cursor-pointer"
           >
-            <FolderPlus className="w-4 h-4 text-[#14B8A6]" />
+            <FolderPlus className="w-4 h-4 text-[#3B8B9E]" />
             <span>Neues Projekt anlegen</span>
           </button>
 
@@ -445,8 +445,8 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               onClose();
               onOpenAddonsBackoffice();
             }}
-            className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl text-xs font-bold text-white flex items-center gap-2.5 shadow-lg active:scale-95 transition"
-            style={{ backgroundColor: themeColors.primary }}
+            className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center gap-2.5 shadow-lg active:scale-95 transition cursor-pointer"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
           >
             <Settings className="w-4 h-4" />
             <span>Zentrale</span>

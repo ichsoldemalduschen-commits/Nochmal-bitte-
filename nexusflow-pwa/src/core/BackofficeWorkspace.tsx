@@ -13,9 +13,9 @@ import {
   GoogleCalendarCacheState,
   Project,
   SelfCheckEntry,
-  SmartHomeSwitchItem,
-  THEME
+  SmartHomeSwitchItem
 } from '../types';
+import { DESIGN_TOKENS } from '../config/designTokens';
 import { getActiveBrandMeta } from '../config/brandConfig';
 import {
   loadAmbientLightMode,
@@ -206,11 +206,14 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
     <div className="max-w-lg mx-auto space-y-3.5 pb-24">
       {/* ════════ KOPFZEILE: ZENTRALE ════════ */}
       <div
-        className="p-4 rounded-3xl border border-white/5 flex items-center justify-between gap-3 shadow-lg"
-        style={{ backgroundColor: '#191C22' }}
+        className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-lg"
+        style={{
+          backgroundColor: DESIGN_TOKENS.surface,
+          borderColor: DESIGN_TOKENS.borderSubtle
+        }}
       >
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
+          <h2 className="text-[15px] font-extrabold uppercase tracking-wider text-[#3B8B9E]">
             {getActiveBrandMeta(prefs.starterProfile).zentraleTitle}
           </h2>
           <p className="text-xs text-[#94A3B8]">
@@ -220,8 +223,8 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         <button
           type="button"
           onClick={onCloseBackoffice}
-          className="min-h-[44px] px-4 py-2 rounded-2xl text-xs font-bold text-white flex items-center gap-2 active:scale-95 transition shadow-sm shrink-0 cursor-pointer"
-          style={{ backgroundColor: THEME.accentPrimary }}
+          className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center gap-2 active:scale-95 transition shadow-sm shrink-0 cursor-pointer"
+          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Zurück</span>

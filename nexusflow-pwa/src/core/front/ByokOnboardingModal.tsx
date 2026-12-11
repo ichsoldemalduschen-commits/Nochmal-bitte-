@@ -134,7 +134,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
         aria-modal="true"
         aria-label="Erststart-Assistent"
         data-testid="byok-onboarding-modal"
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl border shadow-2xl p-4 sm:p-5 space-y-4 bandit-reveal"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border shadow-2xl p-4 sm:p-5 space-y-4 bandit-reveal"
         style={{
           backgroundColor: DESIGN_TOKENS.surface,
           borderColor: DESIGN_TOKENS.borderSubtle,
@@ -178,7 +178,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                 borderColor: DESIGN_TOKENS.borderSubtle
               }}
             >
-              <div className="text-xs font-bold text-[#14B8A6] flex items-center gap-2">
+              <div className="text-xs font-bold text-[#3B8B9E] flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0" />
                 <span>Profil &amp; Ruhe (BYOK)</span>
               </div>
@@ -195,8 +195,8 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                 onClick={() => setProfileChoice('neutral')}
                 className={`w-full min-h-[44px] p-3.5 rounded-2xl border text-left transition cursor-pointer flex flex-wrap items-start justify-between gap-2 bandit-pressable ${
                   profileChoice === 'neutral'
-                    ? 'bg-[#0D9488]/20 border-[#14B8A6]'
-                    : 'bg-[#111317] border-white/10 hover:border-white/20'
+                    ? 'bg-[#163A44] border-[#3B8B9E]'
+                    : 'bg-[#14171D] border-white/10 hover:border-white/20'
                 }`}
               >
                 <div className="min-w-0 flex-1 space-y-1">
@@ -208,7 +208,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                   </div>
                 </div>
                 {profileChoice === 'neutral' && (
-                  <span className="min-h-[28px] px-2.5 py-1 rounded-lg bg-[#0D9488] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0">
+                  <span className="min-h-[28px] px-2.5 py-1 rounded-lg bg-[#0F4C5C] border border-[#3B8B9E]/40 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0">
                     <Check className="w-3.5 h-3.5 shrink-0" />
                     <span>Gewählt</span>
                   </span>
@@ -224,8 +224,8 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                 }}
                 className={`w-full min-h-[44px] p-3.5 rounded-2xl border text-left transition cursor-pointer flex flex-wrap items-start justify-between gap-2 bandit-pressable ${
                   profileChoice === 'keep'
-                    ? 'bg-[#0D9488]/20 border-[#14B8A6]'
-                    : 'bg-[#111317] border-white/10 hover:border-white/20'
+                    ? 'bg-[#163A44] border-[#3B8B9E]'
+                    : 'bg-[#14171D] border-white/10 hover:border-white/20'
                 }`}
               >
                 <div className="min-w-0 flex-1 space-y-1">
@@ -237,7 +237,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                   </div>
                 </div>
                 {profileChoice === 'keep' && (
-                  <span className="min-h-[28px] px-2.5 py-1 rounded-lg bg-[#0D9488] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0">
+                  <span className="min-h-[28px] px-2.5 py-1 rounded-lg bg-[#0F4C5C] border border-[#3B8B9E]/40 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0">
                     <Check className="w-3.5 h-3.5 shrink-0" />
                     <span>Standard</span>
                   </span>
@@ -287,7 +287,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                 htmlFor="onboarding-gemini-key"
                 className="text-xs font-bold text-[#F1F5F9] flex items-center gap-2"
               >
-                <Key className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                <Key className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                 <span>Gemini API-Key (optional)</span>
               </label>
               <div className="flex items-center gap-2">
@@ -299,13 +299,13 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                   onChange={(e) => setGeminiApiKey(e.target.value)}
                   placeholder="AIzaSy..."
                   autoComplete="off"
-                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowGeminiKey((v) => !v)}
                   aria-label={showGeminiKey ? 'Gemini API-Key verbergen' : 'Gemini API-Key anzeigen'}
-                  className="min-h-[44px] min-w-[44px] rounded-xl bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 flex items-center justify-center shrink-0 cursor-pointer bandit-pressable"
+                  className="min-h-[44px] min-w-[44px] rounded-xl bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 flex items-center justify-center shrink-0 cursor-pointer bandit-pressable"
                 >
                   {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -314,7 +314,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                 href="https://aistudio.google.com/apikey"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#14B8A6] hover:underline break-words"
+                className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-semibold text-[#3B8B9E] hover:underline break-words"
               >
                 <span>Eigenen Key bei Google AI Studio holen</span>
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -322,7 +322,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
             </div>
 
             {/* Progressive Disclosure: Azure Speech Key & Region standardmäßig zugeklappt */}
-            <div className="rounded-2xl bg-[#111317] border border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[#14171D] border border-white/10 overflow-hidden">
               <button
                 type="button"
                 aria-expanded={azureOpen}
@@ -341,7 +341,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
               </button>
 
               {azureOpen && (
-                <div className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-2.5">
+                <div className="px-3.5 pb-3.5 pt-2 border-t border-white/[0.06] space-y-2.5">
                   <div className="flex items-center gap-2">
                     <input
                       type={showAzureKey ? 'text' : 'password'}
@@ -349,13 +349,13 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                       onChange={(e) => setAzureSpeechKey(e.target.value)}
                       placeholder="Azure Speech Key..."
                       aria-label="Azure Speech Key"
-                      className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#191C22] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                      className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowAzureKey((v) => !v)}
                       aria-label={showAzureKey ? 'Azure Key verbergen' : 'Azure Key anzeigen'}
-                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[#191C22] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 flex items-center justify-center shrink-0 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[#1C2028] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 flex items-center justify-center shrink-0 cursor-pointer"
                     >
                       {showAzureKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -366,7 +366,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                     onChange={(e) => setAzureSpeechRegion(e.target.value)}
                     placeholder="Azure Region (z. B. germanywestcentral)"
                     aria-label="Azure Region"
-                    className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#191C22] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                    className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                   />
                 </div>
               )}
@@ -410,8 +410,8 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                       onClick={() => setThumbHubPosition(pos.id)}
                       className={`flex-1 min-w-[90px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bandit-pressable ${
                         active
-                          ? 'bg-[#0D9488] text-white border-[#14B8A6]'
-                          : 'bg-[#111317] text-[#94A3B8] border-white/10 hover:text-[#F1F5F9]'
+                          ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                          : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-[#F1F5F9]'
                       }`}
                     >
                       {pos.label}
@@ -433,8 +433,8 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                   onClick={() => setCompanionStartExpanded(false)}
                   className={`flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bandit-pressable ${
                     !companionStartExpanded
-                      ? 'bg-[#0D9488] text-white border-[#14B8A6]'
-                      : 'bg-[#111317] text-[#94A3B8] border-white/10 hover:text-[#F1F5F9]'
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-[#F1F5F9]'
                   }`}
                 >
                   Kompakt Stufe 1
@@ -445,8 +445,8 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                   onClick={() => setCompanionStartExpanded(true)}
                   className={`flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bandit-pressable ${
                     companionStartExpanded
-                      ? 'bg-[#0D9488] text-white border-[#14B8A6]'
-                      : 'bg-[#111317] text-[#94A3B8] border-white/10 hover:text-[#F1F5F9]'
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-[#F1F5F9]'
                   }`}
                 >
                   Direkt Kontext-Chat Stufe 2
@@ -457,14 +457,14 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
         )}
 
         {/* ── Fußzeile: Navigation & Abschluss ── */}
-        <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2">
+        <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
           {step > 1 ? (
             <button
               key="onboarding-back"
               type="button"
               data-testid="onboarding-back-btn"
               onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#111317] border border-white/10 inline-flex items-center gap-1.5 cursor-pointer bandit-pressable"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#14171D] border border-white/10 inline-flex items-center gap-1.5 cursor-pointer bandit-pressable"
             >
               <ChevronLeft className="w-4 h-4 shrink-0" />
               <span>Zurück</span>
@@ -480,7 +480,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
               data-testid="onboarding-next-btn"
               disabled={step === 1 && !canProceedFromStep1}
               onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
-              className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#0D9488] disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ml-auto cursor-pointer bandit-pressable"
+              className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#0F4C5C] border border-[#3B8B9E]/40 disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center gap-1.5 ml-auto cursor-pointer bandit-pressable"
             >
               <span>Weiter</span>
               <ChevronRight className="w-4 h-4 shrink-0" />
@@ -491,7 +491,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
               type="button"
               data-testid="onboarding-finish-btn"
               onClick={handleFinish}
-              className="flex-1 sm:flex-initial min-h-[46px] px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0D9488] inline-flex items-center justify-center gap-1.5 ml-auto cursor-pointer bandit-pressable"
+              className="flex-1 sm:flex-initial min-h-[46px] px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0F4C5C] border border-[#3B8B9E]/40 inline-flex items-center justify-center gap-1.5 ml-auto cursor-pointer bandit-pressable"
             >
               <span>Einrichtung abschließen ✓</span>
             </button>

@@ -68,7 +68,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
       {/* Obere A-Fokus-Karte */}
       <div
         key={currentTask.id}
-        className="relative rounded-2xl bg-[#191C22] border border-white/[0.06] overflow-hidden shadow-md bandit-reveal"
+        className="relative rounded-2xl bg-[#1C2028] border border-white/[0.07] overflow-hidden shadow-md bandit-reveal"
         style={
           isCompleting
             ? {
@@ -92,14 +92,14 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
             </span>
             <span
               data-testid="now-stage-counter"
-              className="text-xs font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#111317] border border-white/5"
+              className="text-xs font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]"
             >
               {safeIndex + 1} / {openTasks.length}
             </span>
           </div>
 
           {/* Voller mehrzeiliger Aufgabentitel */}
-          <h4 className="text-base font-semibold text-[#F1F5F9] leading-snug break-words">
+          <h4 className="text-[17px] sm:text-lg font-semibold text-[#F1F5F9] leading-snug break-words">
             {displayTitle}
           </h4>
 
@@ -109,38 +109,39 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
             currentTask.estimatedMinutes ||
             currentTask.dayBlock ||
             nextOpenSub) && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#94A3B8]">
                 {displayGroup && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#111317] border border-white/5">
+                  <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
                     {displayGroup}
                   </span>
                 )}
                 {currentTask.priority && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#111317] border border-white/5">
+                  <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
                     {currentTask.priority}
                   </span>
                 )}
                 {currentTask.estimatedMinutes ? (
-                  <span className="px-2 py-0.5 rounded-md bg-[#111317] border border-white/5 font-mono">
+                  <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07] font-mono">
                     {Math.round(currentTask.estimatedMinutes * timeBufferMultiplier)} Min.
                   </span>
                 ) : null}
                 {currentTask.dayBlock && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#111317] border border-white/5">
+                  <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
                     {DAY_BLOCK_LABELS[currentTask.dayBlock]}
                   </span>
                 )}
               </div>
 
               {nextOpenSub && (
-                <div className="flex items-center gap-2 text-xs text-[#94A3B8] leading-snug break-words">
+                <div className="flex items-start gap-2 text-sm text-[#CBD5E1] leading-relaxed break-words">
                   <span
-                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    className="w-1.5 h-1.5 rounded-full shrink-0 mt-2"
                     style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
                   />
                   <span className="min-w-0 break-words">
-                    Nächster: <span className="text-[#F1F5F9]/90">{nextOpenSub.title}</span>
+                    <span className="text-[#94A3B8]">Nächster:</span>{' '}
+                    <span className="text-[#E2E8F0]">{nextOpenSub.title}</span>
                   </span>
                 </div>
               )}
@@ -156,7 +157,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
               onClick={() =>
                 setFocusIndex((prev) => (prev - 1 + openTasks.length) % openTasks.length)
               }
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
             >
               <ChevronLeft className="w-4 h-4 shrink-0" />
               <span>Zurück</span>
@@ -167,7 +168,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
               data-testid="now-stage-next"
               disabled={!canBrowse}
               onClick={() => setFocusIndex((prev) => (prev + 1) % openTasks.length)}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
             >
               <span>Weiter</span>
               <ChevronRight className="w-4 h-4 shrink-0" />
@@ -178,7 +179,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
                 type="button"
                 data-testid="now-stage-focus"
                 onClick={() => onStartSingleFocus(currentTask.id)}
-                className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#14B8A6] border border-white/10 flex items-center gap-1.5 cursor-pointer bandit-pressable"
+                className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] border border-[#3B8B9E]/35 flex items-center gap-1.5 cursor-pointer bandit-pressable"
               >
                 <Eye className="w-4 h-4 shrink-0" />
                 <span>1-Fokus</span>
@@ -189,8 +190,8 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
               type="button"
               data-testid="now-stage-complete"
               onClick={() => onCompleteTask(currentTask)}
-              className="ml-auto min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm flex items-center gap-1.5 cursor-pointer bandit-pressable"
-              style={{ backgroundColor: projectColor }}
+              className="ml-auto min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 shadow-sm flex items-center gap-1.5 cursor-pointer bandit-pressable"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             >
               <Check className="w-4 h-4 shrink-0" />
               <span>Erledigt</span>
@@ -205,7 +206,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
         aria-expanded={listExpanded}
         data-testid="now-stage-toggle-list"
         onClick={onToggleListExpanded}
-        className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/[0.06] flex items-center justify-between gap-2 text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer bandit-pressable"
+        className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#1C2028] hover:bg-[#252A34] border border-white/[0.07] flex items-center justify-between gap-2 text-xs font-semibold text-[#CBD5E1] hover:text-[#F1F5F9] cursor-pointer bandit-pressable"
       >
         <span className="min-w-0 break-words text-left">
           {listExpanded

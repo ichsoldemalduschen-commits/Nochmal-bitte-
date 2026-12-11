@@ -7,18 +7,12 @@ import {
 } from 'lucide-react';
 import { Project } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { PLUGIN_REGISTRY } from '../../plugins/registry';
 import { downloadProjectJson } from '../../services/storage';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 import { ZentraleToggleRow } from '../backoffice/ZentralePrimitives';
-
-const PROJECT_COLOR_PRESETS = [
-  { hex: DESIGN_TOKENS.projectPresets.pizzaBandit, label: 'Petrol' },
-  { hex: DESIGN_TOKENS.projectPresets.backstube, label: 'Terrakotta' },
-  { hex: DESIGN_TOKENS.projectPresets.privat, label: 'Rauch-Violett' },
-  { hex: DESIGN_TOKENS.projectPresets.olive, label: 'Oliv-Moos' },
-  { hex: DESIGN_TOKENS.projectPresets.sand, label: 'Kalk-Sand' }
-];
+import { ProjectColorPicker } from './ProjectColorPicker';
 
 interface ProjectSettingsFieldsProps {
   project: Project;
@@ -79,13 +73,15 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
     input.click();
   };
 
+  const resolvedProjectTheme = resolveProjectThemeColors(project, project.domain);
+
   return (
-    <div className="space-y-3 text-xs">
+    <div className="space-y-3.5 text-xs">
       <div className="flex items-center gap-1.5 flex-wrap">
         <span
           className={`px-2 py-0.5 rounded font-semibold ${
             isPermanent
-              ? 'bg-emerald-500/15 text-emerald-300'
+              ? 'bg-[#2E9E6B]/15 text-[#34D399]'
               : 'bg-[#E5A93C]/15 text-[#E5A93C]'
           }`}
         >
@@ -95,8 +91,8 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
         <span
           className={`px-2 py-0.5 rounded font-semibold ${
             isPrivate
-              ? 'bg-purple-500/15 text-purple-300'
-              : 'bg-teal-500/15 text-teal-300'
+              ? 'bg-[#8B7EC8]/20 text-[#C4B5FD]'
+              : 'bg-[#163A44] text-[#3B8B9E]'
           }`}
         >
           {isPrivate ? 'Privat' : 'Business'}
@@ -108,16 +104,16 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
         <button
           type="button"
           onClick={handleProjectLogoUpload}
-          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-2 active:scale-95 transition border border-white/10 bg-[#242930] hover:bg-[#2A3038] cursor-pointer"
+          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] flex items-center gap-2 active:scale-95 transition border border-white/10 bg-[#252A34] hover:bg-[#2E3440] cursor-pointer"
         >
-          <Camera className="w-4 h-4 text-[#14B8A6]" />
+          <Camera className="w-4 h-4 text-[#3B8B9E]" />
           <span>Bild ändern</span>
         </button>
         {onResetProjectLogo && (
           <button
             type="button"
             onClick={() => onResetProjectLogo(project.id)}
-            className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#242930] border border-white/5 active:scale-95 transition cursor-pointer"
+            className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#252A34] border border-white/[0.07] active:scale-95 transition cursor-pointer"
           >
             Standard-Logo
           </button>
@@ -132,40 +128,18 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
           data-testid={`project-settings-name-${project.id}`}
           value={project.name}
           onChange={(e) => onUpdateProject?.(project.id, { name: e.target.value })}
-          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#181A1B] text-white border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
         />
       </div>
 
-      {/* Farbe bearbeiten */}
-      <div className="space-y-1">
+      {/* Farbe bearbeiten über echten visuellen Farbkreis */}
+      <div className="space-y-1.5">
         <label className="text-[#94A3B8] font-medium block">Akzentfarbe:</label>
-        <div className="flex items-center gap-2 flex-wrap">
-          <input
-            type="text"
-            value={project.accentColor || '#14B8A6'}
-            onChange={(e) =>
-              onUpdateProject?.(project.id, { accentColor: e.target.value })
-            }
-            className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-white border border-white/10 focus:outline-none focus:border-[#14B8A6]"
-          />
-        </div>
-        <div className="flex items-center gap-1.5 flex-wrap pt-1">
-          {PROJECT_COLOR_PRESETS.map((c) => (
-            <button
-              type="button"
-              key={c.hex}
-              onClick={() => onUpdateProject?.(project.id, { accentColor: c.hex })}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center bg-[#181A1B] border border-white/10 active:scale-95 transition cursor-pointer"
-              title={`${c.label} ${c.hex}`}
-              aria-label={`${c.label} ${c.hex}`}
-            >
-              <span
-                className="w-5 h-5 rounded-full border border-white/30"
-                style={{ backgroundColor: c.hex }}
-              />
-            </button>
-          ))}
-        </div>
+        <ProjectColorPicker
+          value={resolvedProjectTheme.primary}
+          projectName={project.name}
+          onChange={(nextHex) => onUpdateProject?.(project.id, { accentColor: nextHex })}
+        />
       </div>
 
       {/* Lifecycle */}
@@ -179,8 +153,8 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
             onClick={() => onUpdateProject?.(project.id, { lifecycle: 'permanent' })}
             className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
               isPermanent
-                ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
             }`}
           >
             Dauerbegleiter
@@ -190,8 +164,8 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
             onClick={() => onUpdateProject?.(project.id, { lifecycle: 'project' })}
             className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
               !isPermanent
-                ? 'bg-[#D97706] text-white border-[#F59E0B]'
-                : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
             }`}
           >
             Einzelprojekt
@@ -215,8 +189,8 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
             }
             className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
               !isPrivate
-                ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
             }`}
           >
             Business (Gewerblich)
@@ -231,8 +205,8 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
             }
             className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
               isPrivate
-                ? 'bg-[#4F46E5] text-white border-[#818CF8]'
-                : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
             }`}
           >
             Privat (Persönlich)
@@ -257,8 +231,8 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
                 onClick={() => onToggleTabForProject?.(project.id, m.id)}
                 className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center transition active:scale-95 cursor-pointer ${
                   isEnabled
-                    ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                    : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                    ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                    : 'bg-[#2C3340] text-[#94A3B8] border-white/10 hover:text-white'
                 }`}
               >
                 {m.label}
@@ -285,7 +259,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
         onLabel="Aktiviert"
         offLabel="Deaktiviert"
         ariaLabel="Gesamt-Übersicht für dieses Projekt umschalten"
-        containerClassName="p-3 rounded-2xl bg-[#181A1B] border border-white/5"
+        containerClassName="p-3 rounded-2xl bg-[#14171D] border border-white/[0.07]"
       />
 
       {/* Vorschriften-Wächter */}
@@ -304,14 +278,14 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
         }
         onLabel="An"
         offLabel="Aus"
-        containerClassName="p-3 rounded-2xl bg-[#181A1B] border border-white/5"
+        containerClassName="p-3 rounded-2xl bg-[#14171D] border border-white/[0.07]"
       />
 
       {/* Projekt-Werkzeuge / Plugins */}
       {includePlugins && onTogglePluginForProject && (
         <div className="space-y-1.5">
           <label className="text-[#94A3B8] font-medium flex items-center gap-1.5">
-            <Puzzle className="w-3.5 h-3.5 text-[#14B8A6]" />
+            <Puzzle className="w-4 h-4 text-[#3B8B9E]" />
             <span>Projekt-Werkzeuge / Plugins:</span>
           </label>
           <div className="flex flex-wrap gap-2">
@@ -325,8 +299,8 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
                   onClick={() => onTogglePluginForProject(project.id, plugin.id)}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                     isPluginActive
-                      ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                      : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                      ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                      : 'bg-[#2C3340] text-[#94A3B8] border-white/10 hover:text-white'
                   }`}
                 >
                   {plugin.name}
@@ -346,10 +320,10 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
             downloadProjectJson(project);
             onNotify(`Projekt "${project.name}" als JSON heruntergeladen.`);
           }}
-          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#242930] hover:bg-[#2A3038] text-white border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#252A34] hover:bg-[#2E3440] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
           title="Einzelnes Projekt als JSON sichern"
         >
-          <Download className="w-3.5 h-3.5 text-[#14B8A6]" />
+          <Download className="w-4 h-4 text-[#3B8B9E]" />
           <span>JSON</span>
         </button>
         <button
@@ -360,8 +334,8 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
           }}
           className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border active:scale-95 transition cursor-pointer ${
             project.archived
-              ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-              : 'bg-[#242930] text-[#94A3B8] hover:text-white border-white/10'
+              ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+              : 'bg-[#252A34] text-[#94A3B8] hover:text-white border-white/10'
           }`}
         >
           {project.archived ? 'Reaktivieren' : 'Archivieren'}
@@ -408,14 +382,14 @@ export const ProjectSettingsSheet: React.FC<ProjectSettingsSheetProps> = ({
         aria-modal="true"
         aria-label={`Projekt-Einstellungen: ${project.name}`}
         data-testid="project-settings-sheet"
-        className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#191C22] border border-white/10 shadow-2xl overflow-hidden"
+        className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#1C2028] border border-white/[0.07] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 bg-[#111317]/60 shrink-0">
+        <div className="px-4 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-3 bg-[#14171D]/75 shrink-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <ProjectAvatar project={project} sizeClass="w-9 h-9" />
             <div className="min-w-0">
-              <div className="text-sm font-bold text-[#F1F5F9] break-words">
+              <div className="text-[15px] font-semibold text-[#F1F5F9] break-words">
                 {project.name}
               </div>
               <div className="text-xs text-[#94A3B8]">Projekt-Einstellungen</div>
@@ -426,9 +400,9 @@ export const ProjectSettingsSheet: React.FC<ProjectSettingsSheetProps> = ({
             data-testid="project-settings-close-btn"
             onClick={onClose}
             aria-label="Projekt-Einstellungen schließen"
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#22262F] text-[#94A3B8] hover:text-white border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] text-[#94A3B8] hover:text-white border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -436,12 +410,12 @@ export const ProjectSettingsSheet: React.FC<ProjectSettingsSheetProps> = ({
           <ProjectSettingsFields project={project} includePlugins {...fieldProps} />
         </div>
 
-        <div className="px-4 py-3 border-t border-white/5 bg-[#111317]/40 flex justify-end shrink-0">
+        <div className="px-4 py-3 border-t border-white/[0.07] bg-[#14171D]/60 flex justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-5 rounded-xl text-xs font-bold text-[#111317] active:scale-95 transition cursor-pointer"
-            style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
+            className="min-h-[44px] px-5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
           >
             Fertig
           </button>

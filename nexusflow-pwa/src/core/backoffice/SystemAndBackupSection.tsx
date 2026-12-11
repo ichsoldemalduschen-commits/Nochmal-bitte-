@@ -18,9 +18,9 @@ import {
   AppStateSnapshot,
   BanditUserPreferences,
   EventSalesLog,
-  Project,
-  THEME
+  Project
 } from '../../types';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import {
   STORAGE_KEYS,
   downloadFullBackupV2,
@@ -276,7 +276,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
       title="Daten, Backup & System"
       subtitle="Import/Export, Vorlagen-Tresor & Cloud-Sync"
       statusText="Backup v2"
-      icon={<Database className="w-5 h-5 text-[#14B8A6]" />}
+      icon={<Database className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       isOpen={isOpen}
       onToggle={onToggle}
     >
@@ -319,12 +319,12 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
               });
               onNotify('Vollständiges Backup gespeichert (v2).');
             }}
-            className="flex-1 min-w-[140px] min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-[#242930] text-white border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+            className="flex-1 min-w-[140px] min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
           >
-            <Download className="w-4 h-4 text-[#14B8A6] shrink-0" />
+            <Download className="w-4 h-4 text-[#3B8B9E] shrink-0" />
             <span>Backup speichern</span>
           </button>
-          <label className="flex-1 min-w-[140px] min-h-[44px] cursor-pointer py-2 px-3 rounded-xl text-xs font-semibold bg-[#242930] text-[#14B8A6] border border-[#14B8A6]/40 flex items-center justify-center gap-2 active:scale-95 transition">
+          <label className="flex-1 min-w-[140px] min-h-[44px] cursor-pointer py-2 px-3 rounded-xl text-xs font-semibold bg-[#252A34] text-[#3B8B9E] border border-[#3B8B9E]/45 flex items-center justify-center gap-2 active:scale-95 transition">
             <Upload className="w-4 h-4 shrink-0" />
             <span>Backup laden</span>
             <input
@@ -336,7 +336,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           </label>
         </div>
 
-        <label className="w-full min-h-[44px] cursor-pointer py-2 px-3 rounded-xl text-xs font-semibold bg-[#242930] text-[#E5A93C] border border-[#E5A93C]/40 flex items-center justify-center gap-2 active:scale-95 transition">
+        <label className="w-full min-h-[44px] cursor-pointer py-2 px-3 rounded-xl text-xs font-semibold bg-[#252A34] text-[#E5A93C] border border-[#E5A93C]/40 flex items-center justify-center gap-2 active:scale-95 transition">
           <FileUp className="w-4 h-4 shrink-0" />
           <span>Projekt importieren</span>
           <input
@@ -351,14 +351,14 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           <button
             type="button"
             onClick={() => exportSalesLogsCsv(eventSalesLogs)}
-            className="w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-[#242930] text-[#14B8A6] border border-white/10 active:scale-95 transition cursor-pointer"
+            className="w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-[#252A34] text-[#3B8B9E] border border-white/10 active:scale-95 transition cursor-pointer"
           >
             POS-Abrechnungen als CSV exportieren ({eventSalesLogs.length})
           </button>
         )}
 
         {backupReceipt && (
-          <div className="p-3.5 rounded-2xl bg-[#242930] border border-[#E5A93C]/30 space-y-2 animate-fadeIn">
+          <div className="p-3.5 rounded-2xl bg-[#252A34] border border-[#E5A93C]/30 space-y-2 animate-fadeIn">
             <div className="flex items-center justify-between gap-2">
               <div className="text-xs font-bold text-[#E5A93C] min-w-0 break-words">
                 {backupReceipt.type === 'export'
@@ -437,14 +437,14 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
         <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
           Vorlagen-Tresor (Blueprints)
         </div>
-        <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-2.5">
-          <div className="text-xs font-bold text-white">
+        <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
+          <div className="text-sm font-semibold text-[#F1F5F9]">
             Aktuelles Projekt als wiederverwendbare Vorlage sichern
           </div>
           <select
             value={selectedBlueprintProjectId}
             onChange={(e) => setSelectedBlueprintProjectId(e.target.value)}
-            className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10"
+            className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10"
           >
             {activeProjects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -458,13 +458,13 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
               value={newBlueprintName}
               onChange={(e) => setNewBlueprintName(e.target.value)}
               placeholder="Name der Vorlage (z. B. Sommer-Event Packliste)..."
-              className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10"
+              className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
             <button
               type="button"
               onClick={handleSaveCurrentProjectAsBlueprint}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white transition active:scale-95 shrink-0 cursor-pointer"
-              style={{ backgroundColor: THEME.accentPrimary }}
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 transition active:scale-95 shrink-0 cursor-pointer"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             >
               Sichern
             </button>
@@ -475,10 +475,10 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           {blueprints.map((bp) => (
             <div
               key={bp.id}
-              className="p-3 rounded-2xl bg-[#242930] border border-white/5 flex items-center justify-between gap-2 flex-wrap"
+              className="p-3 rounded-2xl bg-[#252A34] border border-white/[0.07] flex items-center justify-between gap-2 flex-wrap"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-white break-words">{bp.name}</div>
+                <div className="text-sm font-semibold text-[#F1F5F9] break-words">{bp.name}</div>
                 <div className="text-xs text-[#94A3B8]">
                   {bp.tasks.length} Tasks • {bp.cart.length} Einkaufs-Artikel
                 </div>
@@ -498,8 +498,8 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                       onNotify(`Vorlage "${bp.name}" in Projekt-Infos hinterlegt.`);
                     }
                   }}
-                  className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white shrink-0 active:scale-95 transition cursor-pointer"
-                  style={{ backgroundColor: THEME.accentPrimary }}
+                  className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 shrink-0 active:scale-95 transition cursor-pointer"
+                  style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                 >
                   Einspielen
                 </button>
@@ -507,7 +507,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                   type="button"
                   aria-label={`Vorlage ${bp.name} löschen`}
                   onClick={() => handleDeleteBlueprint(bp.id, bp.name)}
-                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 shrink-0 active:scale-95 transition cursor-pointer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-[#EF4444] border border-white/10 shrink-0 active:scale-95 transition cursor-pointer"
                 >
                   Löschen
                 </button>
@@ -567,7 +567,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           {prefs.aiLogsViewerEnabled === true && (
             <div
               data-testid="ai-logs-viewer-card"
-              className="rounded-2xl bg-[#242930] border border-white/5 overflow-hidden"
+              className="rounded-2xl bg-[#252A34] border border-white/[0.07] overflow-hidden"
             >
               <button
                 type="button"
@@ -602,7 +602,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                         {aiLogs.slice(0, 30).map((log) => (
                           <div
                             key={log.id}
-                            className="p-2.5 rounded-xl bg-[#181A1B] border border-white/5 space-y-1"
+                            className="p-2.5 rounded-xl bg-[#14171D] border border-white/[0.07] space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2 flex-wrap">
                               <span className="text-xs font-mono text-[#94A3B8]">
@@ -610,7 +610,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                               </span>
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {(log.engineUsed || log.engine) && (
-                                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#242930] text-[#14B8A6] border border-white/5">
+                                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#252A34] text-[#3B8B9E] border border-white/[0.07]">
                                     {log.engineUsed || log.engine}
                                   </span>
                                 )}
@@ -640,7 +640,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setConfirmClearLogs(false)}
-                                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#181A1B] border border-white/10 cursor-pointer"
+                                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#14171D] border border-white/10 cursor-pointer"
                               >
                                 Abbrechen
                               </button>
@@ -651,8 +651,8 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                                   onClearAiLogs();
                                   setConfirmClearLogs(false);
                                 }}
-                                className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold text-[#111317] cursor-pointer"
-                                style={{ backgroundColor: '#E5A93C' }}
+                                className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold text-white cursor-pointer"
+                                style={{ backgroundColor: DESIGN_TOKENS.signalRed }}
                               >
                                 Ja, Protokoll leeren
                               </button>
@@ -662,7 +662,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                               type="button"
                               data-testid="btn-clear-ai-logs"
                               onClick={() => setConfirmClearLogs(true)}
-                              className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#E5A93C] border border-[#E5A93C]/30 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                              className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-[#EF4444]/10 hover:bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/30 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4 shrink-0" />
                               <span>Protokoll leeren</span>
@@ -685,7 +685,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           App-Werkstatt &amp; Bug-Log
         </div>
 
-        <div className="rounded-2xl bg-[#242930] border border-white/5 overflow-hidden">
+        <div className="rounded-2xl bg-[#252A34] border border-white/[0.07] overflow-hidden">
           <button
             type="button"
             aria-expanded={feedbackOpen}
@@ -695,7 +695,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           >
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <Bug className="w-4 h-4 text-[#E5A93C] shrink-0" />
-              <span className="text-xs font-bold text-[#F1F5F9] break-words">
+              <span className="text-sm font-semibold text-[#F1F5F9] break-words">
                 App-Werkstatt &amp; Bug-Log ({openFeedbackCount} offen
                 {feedbackEntries.length > openFeedbackCount
                   ? ` · ${feedbackEntries.length} gesamt`
@@ -757,7 +757,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           {prefs.byokStarterToolsEnabled !== false && (
             <div
               data-testid="byok-starter-drawer"
-              className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-2.5"
+              className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5"
             >
               <div className="flex flex-wrap gap-2">
                 {onOpenByokOnboarding && (
@@ -765,8 +765,8 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                     type="button"
                     data-testid="btn-open-byok-onboarding"
                     onClick={onOpenByokOnboarding}
-                    className="flex-1 min-w-[170px] min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer bandit-pressable"
-                    style={{ backgroundColor: THEME.accentPrimary }}
+                    className="flex-1 min-w-[170px] min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer bandit-pressable"
+                    style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                   >
                     <Sparkles className="w-4 h-4 shrink-0" />
                     <span>Erststart-Assistent öffnen</span>
@@ -778,9 +778,9 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                     type="button"
                     data-testid="btn-export-neutral-starter"
                     onClick={onExportNeutralStarterJson}
-                    className="flex-1 min-w-[170px] min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer bandit-pressable"
+                    className="flex-1 min-w-[170px] min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer bandit-pressable"
                   >
-                    <Download className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                    <Download className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                     <span>Neutrale Starter-JSON exportieren</span>
                   </button>
                 )}
@@ -795,7 +795,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                       onClick={() => setConfirmNeutralSwitch(true)}
                       className="w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer bandit-pressable"
                       style={{
-                        backgroundColor: '#181A1B',
+                        backgroundColor: '#14171D',
                         color: '#E5A93C',
                         borderColor: 'rgba(229,169,60,0.35)'
                       }}
@@ -817,7 +817,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                           type="button"
                           data-testid="btn-cancel-neutral-switch"
                           onClick={() => setConfirmNeutralSwitch(false)}
-                          className="flex-1 min-w-[110px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#181A1B] text-[#F1F5F9] border border-white/15 active:scale-95 transition cursor-pointer"
+                          className="flex-1 min-w-[110px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/15 active:scale-95 transition cursor-pointer"
                         >
                           Abbrechen
                         </button>

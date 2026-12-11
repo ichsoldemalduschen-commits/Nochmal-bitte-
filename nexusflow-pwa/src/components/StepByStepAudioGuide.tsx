@@ -150,7 +150,7 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
               stopSpeaking();
               onClose();
             }}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#181A1B] text-[#9CA3AF] hover:text-white"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#14171D] text-[#94A3B8] hover:text-white"
             aria-label="Schließen"
           >
             <X className="w-5 h-5" />
@@ -159,13 +159,13 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
 
         {/* Fortschrittsanzeige */}
         <div className="space-y-1.5">
-          <div className="flex justify-between text-xs font-bold text-[#9CA3AF]">
+          <div className="flex justify-between text-xs font-bold text-[#94A3B8]">
             <span>
               Schritt {currentIndex + 1} von {steps.length}
             </span>
             <span>{Math.round(((currentIndex + 1) / steps.length) * 100)} %</span>
           </div>
-          <div className="w-full h-2 bg-[#181A1B] rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-[#14171D] rounded-full overflow-hidden">
             <div
               className="h-full transition-all duration-300 rounded-full"
               style={{
@@ -177,15 +177,15 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
         </div>
 
         {/* Großes Schritt-Display für Baustelle / Backstube */}
-        <div className="p-5 rounded-2xl bg-[#181A1B] border border-white/10 min-h-[150px] flex items-center justify-center text-center">
+        <div className="p-5 rounded-2xl bg-[#14171D] border border-white/10 min-h-[150px] flex items-center justify-center text-center">
           <p className="text-base sm:text-lg font-bold text-white leading-relaxed">
             {steps[currentIndex]}
           </p>
         </div>
 
         {/* Sprachsteuerungs-Hinweis */}
-        <div className="p-3 rounded-xl bg-[#24292E] border border-white/10 flex items-center justify-between gap-2">
-          <div className="text-xs text-[#9CA3AF]">
+        <div className="p-3 rounded-xl bg-[#252A34] border border-white/10 flex items-center justify-between gap-2">
+          <div className="text-xs text-[#94A3B8]">
             Sprachbefehle: <strong className="text-white">„Weiter“</strong>,{' '}
             <strong className="text-white">„Wiederholen“</strong>,{' '}
             <strong className="text-white">„Zurück“</strong>
@@ -198,10 +198,10 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
           <button
             type="button"
             onClick={() => setVoiceControlActive((v) => !v)}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition ${
               voiceControlActive
-                ? 'bg-[#0A9396] text-white'
-                : 'bg-[#181A1B] text-[#9CA3AF]'
+                ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                : 'bg-[#2C3340] text-[#CBD5E1] border-white/10'
             }`}
           >
             {voiceControlActive ? (
@@ -219,7 +219,7 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
             type="button"
             disabled={currentIndex === 0}
             onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-            className="min-h-[44px] py-3 rounded-xl bg-[#181A1B] text-white text-xs font-bold border border-white/10 disabled:opacity-40 flex items-center justify-center gap-1 active:scale-95 transition"
+            className="min-h-[44px] py-3 rounded-xl bg-[#14171D] text-white text-xs font-bold border border-white/10 disabled:opacity-40 flex items-center justify-center gap-1 active:scale-95 transition"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Zurück</span>
@@ -228,7 +228,7 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
           <button
             type="button"
             onClick={() => readStepAloud(currentIndex)}
-            className="min-h-[44px] py-3 rounded-xl bg-[#181A1B] text-[#14B8A6] text-xs font-bold border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition"
+            className="min-h-[44px] py-3 rounded-xl bg-[#14171D] text-[#3B8B9E] text-xs font-bold border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Nochmal</span>

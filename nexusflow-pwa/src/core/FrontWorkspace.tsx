@@ -65,7 +65,7 @@ const ProjectSettingsSheet = React.lazy(() =>
 );
 
 const LazyPanelFallback = (
-  <div className="min-h-[180px] rounded-3xl bg-[#111317] flex items-center justify-center text-xs text-[#94A3B8]">
+  <div className="min-h-[180px] rounded-2xl bg-[#14171D] flex items-center justify-center text-xs text-[#94A3B8]">
     Ansicht wird geladen…
   </div>
 );
@@ -425,6 +425,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     return {
       primary: resolved.primary,
       highlight: resolved.highlight,
+      readableText: resolved.readableText,
+      glow: resolved.glow,
       label: resolved.label
     };
   }, [activeDomain, activeProject]);
@@ -644,9 +646,9 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         </div>
       )}
 
-      {/* Weicher dunkler Fade-Out-Verlauf am unteren Bildschirmrand (transparent → #111317) */}
+      {/* Weicher dunkler Fade-Out-Verlauf am unteren Bildschirmrand (transparent → #14171D) */}
       <div
-        className="pointer-events-none fixed bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-[#111317] via-[#111317]/85 to-transparent z-20"
+        className="pointer-events-none fixed bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-[#14171D] via-[#14171D]/85 to-transparent z-20"
         aria-hidden="true"
       />
 
@@ -656,7 +658,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           role="alert"
           className="fixed top-5 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[420px] min-h-[44px] px-4 py-3 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
           style={{
-            backgroundColor: '#191C22',
+            backgroundColor: '#1C2028',
             borderColor: 'rgba(229,169,60,0.35)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.6), 0 0 16px rgba(229,169,60,0.12)'
           }}
@@ -688,7 +690,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           data-testid="undo-toast-bar"
           className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[47] w-[92%] max-w-[420px] min-h-[44px] px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
           style={{
-            backgroundColor: '#191C22',
+            backgroundColor: '#1C2028',
             borderColor: 'rgba(255,255,255,0.08)'
           }}
         >
@@ -707,11 +709,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               onClearExternalUndo?.();
               triggerHapticFeedback(10);
             }}
-            className="min-h-[44px] min-w-[44px] px-3.5 rounded-xl text-xs font-bold shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center"
-            style={{
-              color: themeColors.highlight,
-              backgroundColor: `${themeColors.primary}22`
-            }}
+            className="min-h-[44px] min-w-[44px] px-3.5 rounded-xl text-xs font-bold bg-[#163A44] text-[#3B8B9E] border border-[#3B8B9E]/40 shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center"
           >
             Rückgängig
           </button>
@@ -723,10 +721,10 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         prefs.adhdFocusAnchor &&
         prefs.activeFocusTaskTitle && (
           <div
-            className="p-4 rounded-3xl border flex items-center justify-between gap-3 shadow-xl transition-all duration-300"
+            className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-xl transition-all duration-300"
             style={{
-              backgroundColor: '#191C22',
-              borderColor: `${themeColors.highlight}33`
+              backgroundColor: '#1C2028',
+              borderColor: 'rgba(59, 139, 158, 0.35)'
             }}
           >
             <div
@@ -737,23 +735,14 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                 }
               }}
             >
-              <div
-                className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border"
-                style={{
-                  backgroundColor: `${themeColors.primary}22`,
-                  borderColor: `${themeColors.highlight}44`
-                }}
-              >
-                <Crosshair
-                  className="w-5 h-5 animate-pulse"
-                  style={{ color: themeColors.highlight }}
-                />
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-[#163A44] border border-[#3B8B9E]/45">
+                <Crosshair className="w-[18px] h-[18px] text-[#3B8B9E] animate-pulse" />
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8]">
                   Aktiver Fokus-Anker (Gerade dran)
                 </div>
-                <div className="text-sm font-semibold text-[#F1F5F9] truncate">
+                <div className="text-[15px] font-semibold text-[#F1F5F9] truncate">
                   {prefs.activeFocusTaskTitle}
                 </div>
               </div>
@@ -767,7 +756,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   activeFocusProjectId: null
                 })
               }
-              className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-white shrink-0 border border-white/5 active:scale-95 transition cursor-pointer"
+              className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#94A3B8] hover:text-white shrink-0 border border-white/[0.07] active:scale-95 transition cursor-pointer"
             >
               Lösen
             </button>

@@ -198,7 +198,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
       title={'KI & Stimme „Gisela"'}
       subtitle="Gemini API-Key, Modellwahl, KI-Stil & Azure Neural TTS"
       statusText={statusText}
-      icon={<Key className="w-5 h-5 text-[#14B8A6]" />}
+      icon={<Key className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       isOpen={isOpen}
       onToggle={onToggle}
     >
@@ -209,7 +209,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           value={userApiKey}
           onChange={(e) => onChangeApiKey(e.target.value)}
           placeholder="Gemini API-Key eintragen (AIzaSy...)"
-          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-white border border-white/10"
+          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
         />
 
         {/* Primäre Auswahl: 3-Stufen-Denktiefe */}
@@ -263,8 +263,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                         ? 'bg-purple-900/40 text-purple-100 border-purple-400/70'
                         : id === 'blitz'
                           ? 'bg-[#E5A93C]/20 text-[#E5A93C] border-[#E5A93C]/70'
-                          : 'bg-[#0A9396] text-white border-[#14B8A6]'
-                      : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                          : 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                   }`}
                 >
                   <div className="flex items-center gap-1.5">
@@ -279,7 +279,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         </div>
 
         {/* Standardmäßig zugeklappter Unterbereich: Erweitert: Modell-Fallback */}
-        <div className="rounded-2xl bg-[#181A1B] border border-white/10 overflow-hidden">
+        <div className="rounded-2xl bg-[#14171D] border border-white/[0.07] overflow-hidden">
           <button
             type="button"
             aria-expanded={advancedFallbackOpen}
@@ -310,7 +310,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                   onUpdateAiSettings(patch);
                 }}
                 aria-label="Intelligenz-Modus wählen"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#242930] text-white border border-white/10"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#252A34] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               >
                 <option value="SMART_PRO">
                   Smart-Mix (Flash für Sortierung + Höchstes Pro-Modell für Fragen/Fotos)
@@ -338,8 +338,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           type="button"
           disabled={apiTestStatus.loading}
           onClick={handleTestKey}
-          className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-          style={{ backgroundColor: THEME.accentPrimary }}
+          className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
         >
           {apiTestStatus.loading ? (
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -353,7 +353,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           <div
             className={`p-3 rounded-2xl text-xs border break-words ${
               apiTestStatus.ok
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                ? 'bg-[#2E9E6B]/12 border-[#34D399]/35 text-[#34D399]'
                 : 'bg-[#E5A93C]/10 border-[#E5A93C]/30 text-[#E5A93C]'
             }`}
           >
@@ -363,7 +363,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
       </div>
 
       {/* Persönlicher KI-Antwortstil & Quick-Commands (umgezogen aus Bereich 2) */}
-      <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-3">
+      <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3">
         <div className="space-y-1.5">
           <label className="text-xs text-[#94A3B8] block font-medium">
             Persönlicher KI-Antwortstil:
@@ -382,10 +382,9 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                 }
                 className={`flex-1 min-w-[100px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                   prefs.aiTone === t.id
-                    ? 'text-white border-white/30'
-                    : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                    : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                 }`}
-                style={prefs.aiTone === t.id ? { backgroundColor: THEME.accentPrimary } : {}}
               >
                 {t.label}
               </button>
@@ -393,7 +392,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           </div>
         </div>
 
-        <div className="space-y-1.5 pt-1 border-t border-white/5">
+        <div className="space-y-1.5 pt-1 border-t border-white/[0.06]">
           <label className="text-xs text-[#94A3B8] block font-medium">
             Eigene 1-Tipp-Schnellbefehle im KI-Fenster:
           </label>
@@ -403,7 +402,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
               value={newQuickCmd}
               onChange={(e) => setNewQuickCmd(e.target.value)}
               placeholder="Neuer Schnellbefehl..."
-              className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10"
+              className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
             <button
               type="button"
@@ -414,8 +413,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                 });
                 setNewQuickCmd('');
               }}
-              className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center active:scale-95 transition shrink-0 cursor-pointer"
-              style={{ backgroundColor: THEME.accentPrimary }}
+              className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center active:scale-95 transition shrink-0 cursor-pointer"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
               aria-label="Schnellbefehl hinzufügen"
             >
               <Plus className="w-4 h-4" />
@@ -425,7 +424,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             {prefs.quickCommands.map((cmd, idx) => (
               <div
                 key={idx}
-                className="p-2.5 rounded-xl bg-[#181A1B] border border-white/5 flex items-center justify-between gap-2 text-xs text-white"
+                className="p-2.5 rounded-xl bg-[#14171D] border border-white/[0.07] flex items-center justify-between gap-2 text-xs text-[#F1F5F9]"
               >
                 <span className="min-w-0 flex-1 break-words">{cmd}</span>
                 <button
@@ -435,7 +434,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                       quickCommands: prefs.quickCommands.filter((_, i) => i !== idx)
                     })
                   }
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#94A3B8] hover:text-[#E5A93C] shrink-0 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#94A3B8] hover:text-[#EF4444] shrink-0 cursor-pointer"
                   aria-label="Löschen"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -447,14 +446,16 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
       </div>
 
       {/* STIMME GISELA (AZURE NEURAL TTS) */}
-      <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-2.5">
+      <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="text-xs font-bold text-white flex items-center gap-2 min-w-0">
-            <Volume2 className="w-4 h-4 text-[#14B8A6] shrink-0" />
+          <div className="text-sm font-semibold text-[#F1F5F9] flex items-center gap-2 min-w-0">
+            <Volume2 className="w-4 h-4 text-[#3B8B9E] shrink-0" />
             <span className="break-words">Stimme „Gisela" (Microsoft Azure Neural TTS)</span>
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={currentAiSettings.ttsEnabled}
             aria-label="Sprachausgabe umschalten"
             onClick={() => {
               const nextTts = !currentAiSettings.ttsEnabled;
@@ -463,8 +464,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             }}
             className={`min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition shrink-0 active:scale-95 cursor-pointer ${
               currentAiSettings.ttsEnabled
-                ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                : 'bg-[#181A1B] text-[#94A3B8] border-white/10'
+                ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                : 'bg-[#2C3340] text-[#CBD5E1] border-white/10'
             }`}
           >
             {currentAiSettings.ttsEnabled ? 'Stimme An' : 'Stumm'}
@@ -495,8 +496,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                 }}
                 className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                   currentAiSettings.voiceProvider === opt.id
-                    ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                    : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                    : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                 }`}
               >
                 {opt.label}
@@ -511,21 +512,21 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             value={currentAiSettings.azureSpeechKey}
             onChange={(e) => onUpdateAiSettings({ azureSpeechKey: e.target.value })}
             placeholder="Azure Speech API-Key (optional)..."
-            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-white border border-white/10"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
           />
           <input
             type="text"
             value={currentAiSettings.azureSpeechRegion}
             onChange={(e) => onUpdateAiSettings({ azureSpeechRegion: e.target.value })}
             placeholder="Azure Region (z. B. germanywestcentral oder westeurope)"
-            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
           />
           <button
             type="button"
             disabled={giselaTesting}
             onClick={handleTestGiselaVoice}
-            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-            style={{ backgroundColor: THEME.accentPrimary }}
+            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
           >
             {giselaTesting ? (
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -538,7 +539,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             <div
               className={`p-3 rounded-2xl text-xs border break-words ${
                 giselaTestStatus.engine === 'azure-gisela'
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  ? 'bg-[#2E9E6B]/12 border-[#34D399]/35 text-[#34D399]'
                   : 'bg-[#E5A93C]/10 border-[#E5A93C]/30 text-[#E5A93C]'
               }`}
             >
@@ -642,8 +643,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
       </div>
 
       {/* BEGLEITER-OBERFLÄCHE (Stetiger Begleiter v2) */}
-      <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-2.5">
-        <div className="text-xs font-bold text-[#F1F5F9]">Begleiter-Oberfläche</div>
+      <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
+        <div className="text-sm font-semibold text-[#F1F5F9]">Begleiter-Oberfläche</div>
 
         <ZentraleToggleRow
           title="Nachrichten-Werkzeuge (Kopieren, Neu verarbeiten & Export)"
@@ -710,10 +711,10 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
       {/* BETRIEBS-MODUS & FEIERABEND */}
       <div
         data-testid="zentrale-operating-mode-section"
-        className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-3"
+        className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3"
       >
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="text-xs font-bold text-[#F1F5F9] flex items-center gap-2">
+          <div className="text-sm font-semibold text-[#F1F5F9] flex items-center gap-2">
             <Moon className="w-4 h-4 text-[#E5A93C] shrink-0" />
             <span>Betriebs-Modus &amp; Feierabend</span>
           </div>
@@ -751,8 +752,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                   isFeierabend
                     ? 'bg-[#E5A93C] text-[#111317] border-[#E5A93C]'
                     : isSelected
-                      ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                      : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -820,7 +821,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
               data-testid="input-feierabend-auto-time"
               value={prefs.feierabendAutoTime || ''}
               onChange={(e) => onUpdatePrefs({ feierabendAutoTime: e.target.value })}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-white border border-white/10"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10"
             />
             {prefs.feierabendAutoTime && (
               <button
@@ -830,7 +831,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                   onUpdatePrefs({ feierabendAutoTime: '' });
                   onNotify('Automatische Feierabend-Zeit ausgeschaltet.');
                 }}
-                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#94A3B8] hover:text-white border border-white/10 cursor-pointer"
+                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-white border border-white/10 cursor-pointer"
               >
                 Aus
               </button>
@@ -838,7 +839,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           </div>
         </div>
 
-        <div className="pt-2 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
+        <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 flex-wrap">
           <span className="text-xs text-[#94A3B8]">
             {isQuietActive
               ? `Ruhezeit aktiv bis ${quietTimeLabel} Uhr`
@@ -853,7 +854,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                 onUpdatePrefs({ companionMode: 'feierabend', quietUntilIso: iso });
                 onNotify('10 Stunden Ruhezeit aktiviert.');
               }}
-              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#181A1B] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 cursor-pointer"
+              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#1C2028] text-[#F1F5F9] border border-white/10 cursor-pointer"
             >
               10 Std. Ruhe
             </button>
@@ -875,7 +876,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
       </div>
 
       {/* ZUGEKLAPPTER UNTERBEREICH: GISELAS GEMERKTE REGELN */}
-      <div className="rounded-2xl bg-[#181A1B] border border-white/10 overflow-hidden">
+      <div className="rounded-2xl bg-[#14171D] border border-white/[0.07] overflow-hidden">
         <button
           type="button"
           aria-expanded={companionRulesOpen}
@@ -897,7 +898,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         {companionRulesOpen && (
           <div
             data-testid="companion-rules-panel"
-            className="px-3.5 pb-3.5 pt-2.5 border-t border-white/5 space-y-3"
+            className="px-3.5 pb-3.5 pt-2.5 border-t border-white/[0.06] space-y-3"
           >
             <p className="text-xs text-[#94A3B8] leading-snug">
               Persönliche Regeln werden automatisch in Giselas System-Prompt berücksichtigt (per Sprache oder hier pflegbar).
@@ -911,7 +912,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                 value={newRuleText}
                 onChange={(e) => setNewRuleText(e.target.value)}
                 placeholder="Neue Regel (z. B. Nach 19 Uhr lockerer Ton)..."
-                className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#242930] text-white placeholder-[#94A3B8] border border-white/10"
+                className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#252A34] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
               <div className="flex items-center gap-2 flex-wrap">
                 <select
@@ -920,7 +921,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                   onChange={(e) =>
                     setNewRuleScope(e.target.value as CompanionRule['scope'])
                   }
-                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#242930] text-white border border-white/10"
+                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#252A34] text-[#F1F5F9] border border-white/10"
                 >
                   <option value="always">Immer</option>
                   <option value="workshop">Werkstatt</option>
@@ -945,8 +946,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                     setNewRuleText('');
                     onNotify('Begleiter-Regel gespeichert.');
                   }}
-                  className="flex-1 min-w-[140px] min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 cursor-pointer"
-                  style={{ backgroundColor: DESIGN_TOKENS.projectPresets.pizzaBandit }}
+                  className="flex-1 min-w-[140px] min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 cursor-pointer"
+                  style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                 >
                   <Plus className="w-4 h-4 shrink-0" />
                   <span>+ Regel hinzufügen</span>
@@ -956,7 +957,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 
             {/* Liste gemerkter Regeln */}
             {companionRules.length === 0 ? (
-              <div className="p-3 rounded-xl bg-[#242930] border border-white/5 text-xs text-[#94A3B8]">
+              <div className="p-3 rounded-xl bg-[#252A34] border border-white/[0.07] text-xs text-[#94A3B8]">
                 Noch keine persönlichen Regeln hinterlegt.
               </div>
             ) : (
@@ -965,7 +966,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                   <div
                     key={rule.id}
                     data-testid="companion-rule-item"
-                    className="p-2.5 rounded-xl bg-[#242930] border border-white/5 space-y-2"
+                    className="p-2.5 rounded-xl bg-[#252A34] border border-white/[0.07] space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-1">
@@ -973,7 +974,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                           {SCOPE_LABELS[rule.scope] || 'Immer'}
                         </span>
                         <div
-                          className={`text-xs break-words leading-snug ${
+                          className={`text-sm break-words leading-snug ${
                             rule.enabled ? 'text-[#F1F5F9]' : 'text-[#94A3B8] line-through'
                           }`}
                         >
@@ -981,7 +982,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-white/5">
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-white/[0.06]">
                       <button
                         type="button"
                         role="switch"
@@ -996,8 +997,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                         }}
                         className={`min-h-[44px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${
                           rule.enabled
-                            ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                            : 'bg-[#181A1B] text-[#94A3B8] border-white/10'
+                            ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                            : 'bg-[#2C3340] text-[#CBD5E1] border-white/10'
                         }`}
                       >
                         {rule.enabled ? 'An' : 'Aus'}
@@ -1010,7 +1011,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                           updateRules(companionRules.filter((r) => r.id !== rule.id));
                           onNotify('Regel gelöscht.');
                         }}
-                        className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-[#EF4444] border border-white/10 flex items-center gap-1.5 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Löschen</span>

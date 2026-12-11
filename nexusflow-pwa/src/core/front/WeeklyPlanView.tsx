@@ -422,8 +422,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
       >
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[#111317] border border-white/10 flex items-center justify-center shrink-0">
-              <Calendar className="w-5 h-5 text-[#E5A93C]" />
+            <div className="w-10 h-10 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-center shrink-0">
+              <Calendar className="w-[18px] h-[18px] text-[#3B8B9E]" />
             </div>
             <div className="min-w-0">
               <h3 className="text-base font-bold text-[#F1F5F9] leading-snug">
@@ -440,16 +440,17 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               type="button"
               data-testid="weekly-plan-ics-btn"
               onClick={handleExportIcs}
-              className="min-h-[44px] px-3 py-2 rounded-2xl text-xs font-bold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-2xl text-xs font-bold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
             >
-              <Download className="w-4 h-4 text-[#E5A93C] shrink-0" />
+              <Download className="w-4 h-4 text-[#3B8B9E] shrink-0" />
               <span>Kalender (.ics)</span>
             </button>
             <button
               type="button"
               data-testid="weekly-plan-add-btn"
               onClick={() => (formOpen && !editingId ? closeForm() : openAddForm())}
-              className="min-h-[44px] px-3.5 py-2 rounded-2xl text-xs font-bold text-[#111317] bg-[#E5A93C] flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer"
+              className="min-h-[44px] px-3.5 py-2 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             >
               <Plus className="w-4 h-4 shrink-0" />
               <span>+ Block</span>
@@ -460,7 +461,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                 data-testid="weekly-plan-push-gcal-btn"
                 disabled={gcalBusy !== null}
                 onClick={() => void handlePushToGoogle()}
-                className="min-h-[44px] px-3 py-2 rounded-2xl text-xs font-bold bg-[#111317] hover:bg-[#22262F] text-[#14B8A6] border border-[#14B8A6]/40 disabled:opacity-50 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                className="min-h-[44px] px-3 py-2 rounded-2xl text-xs font-bold bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] border border-[#3B8B9E]/45 disabled:opacity-50 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
               >
                 <Upload className="w-4 h-4 shrink-0" />
                 <span>
@@ -478,7 +479,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
             data-testid="weekly-plan-gcal-receipt"
             className={`px-3 py-2 rounded-2xl border text-xs flex items-center justify-between gap-2 flex-wrap ${
               gcalReceipt.tone === 'petrol'
-                ? 'bg-[#0D9488]/12 border-[#14B8A6]/35 text-[#14B8A6]'
+                ? 'bg-[#2E9E6B]/12 border-[#34D399]/35 text-[#34D399]'
                 : 'bg-[#E5A93C]/12 border-[#E5A93C]/35 text-[#E5A93C]'
             }`}
           >
@@ -565,7 +566,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
         <form
           onSubmit={handleSaveForm}
           data-testid="weekly-plan-form"
-          className="p-4 rounded-3xl bg-[#191C22] border border-[#E5A93C]/35 space-y-3 shadow-lg"
+          className="p-4 rounded-2xl bg-[#1C2028] border border-[#3B8B9E]/35 space-y-3 shadow-lg"
         >
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-sm font-bold text-[#F1F5F9]">
@@ -574,7 +575,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
             <button
               type="button"
               onClick={closeForm}
-              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#111317] border border-white/10 cursor-pointer"
+              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#14171D] border border-white/10 cursor-pointer"
             >
               Abbrechen
             </button>
@@ -593,7 +594,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                 data-testid="weekly-form-weekday"
                 value={formWeekday}
                 onChange={(e) => setFormWeekday(e.target.value as WeekdayId)}
-                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#111317] text-sm text-[#F1F5F9] border border-white/10"
+                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-sm text-[#F1F5F9] border border-white/10"
               >
                 {WEEKDAY_ORDER.map((day) => (
                   <option key={day} value={day}>
@@ -617,7 +618,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                   type="time"
                   value={formStartTime}
                   onChange={(e) => setFormStartTime(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#111317] text-sm font-mono text-[#F1F5F9] border border-white/10"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-sm font-mono text-[#F1F5F9] border border-white/10"
                 />
               </div>
               <div className="min-w-0">
@@ -633,7 +634,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                   type="time"
                   value={formEndTime}
                   onChange={(e) => setFormEndTime(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#111317] text-sm font-mono text-[#F1F5F9] border border-white/10"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-sm font-mono text-[#F1F5F9] border border-white/10"
                 />
               </div>
             </div>
@@ -652,7 +653,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder="z. B. Werkstatt-Block, Fokuszeit, Feierabend"
-                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#111317] text-sm text-[#F1F5F9] placeholder-[#64748B] border border-white/10"
+                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-sm text-[#F1F5F9] placeholder-[#64748B] border border-white/10"
               />
             </div>
 
@@ -669,7 +670,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                   data-testid="weekly-form-project"
                   value={formProjectId}
                   onChange={(e) => setFormProjectId(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#111317] text-xs text-[#F1F5F9] border border-white/10"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-xs text-[#F1F5F9] border border-white/10"
                 >
                   <option value="">Kein Projekt</option>
                   {activeProjects.map((p) => (
@@ -693,7 +694,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                   onChange={(e) =>
                     setFormTargetMode(e.target.value as '' | CompanionOperatingMode)
                   }
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#111317] text-xs text-[#F1F5F9] border border-white/10"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-xs text-[#F1F5F9] border border-white/10"
                 >
                   <option value="">Kein Wechsel</option>
                   <option value="workshop">Werkstatt</option>
@@ -711,8 +712,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               onClick={() => setFormAutoQuiet((prev) => !prev)}
               className={`w-full min-h-[44px] px-3 py-2 rounded-2xl border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
                 formAutoQuiet
-                  ? 'bg-[#E5A93C]/12 border-[#E5A93C]/40 text-[#F1F5F9]'
-                  : 'bg-[#111317] border-white/10 text-[#94A3B8]'
+                  ? 'bg-[#2E9E6B]/12 border-[#34D399]/40 text-[#F1F5F9]'
+                  : 'bg-[#14171D] border-white/10 text-[#94A3B8]'
               }`}
             >
               <span className="text-xs font-medium flex items-center gap-2 min-w-0">
@@ -720,10 +721,10 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                 <span>Erinnerungen während Block stummschalten (Ruhezeit)</span>
               </span>
               <span
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold shrink-0 ${
+                className={`px-2.5 py-1 rounded-xl text-xs font-bold shrink-0 border ${
                   formAutoQuiet
-                    ? 'bg-[#E5A93C] text-[#111317]'
-                    : 'bg-[#191C22] text-[#94A3B8] border border-white/10'
+                    ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                    : 'bg-[#2C3340] text-[#CBD5E1] border-white/10'
                 }`}
               >
                 {formAutoQuiet ? 'An' : 'Aus'}
@@ -744,14 +745,15 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                 value={formNotes}
                 onChange={(e) => setFormNotes(e.target.value)}
                 placeholder="Kurzer Hinweis für diesen Block"
-                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#111317] text-xs text-[#F1F5F9] placeholder-[#64748B] border border-white/10"
+                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-xs text-[#F1F5F9] placeholder-[#64748B] border border-white/10"
               />
             </div>
 
             <button
               type="submit"
               data-testid="weekly-form-save-btn"
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl text-sm font-bold text-[#111317] bg-[#E5A93C] shadow-sm active:scale-95 transition cursor-pointer"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl text-sm font-bold text-white border border-[#3B8B9E]/40 shadow-sm active:scale-95 transition cursor-pointer"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             >
               {editingId ? 'Änderungen speichern' : 'Wochenblock speichern'}
             </button>
@@ -761,7 +763,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
 
       {/* Zugeklappte Google-Kalender-Termine (nächste 7 Tage) */}
       {googleCalendarSyncEnabled && (
-        <div className="rounded-3xl bg-[#191C22] border border-white/5 overflow-hidden shadow-md">
+        <div className="rounded-2xl bg-[#1C2028] border border-white/[0.07] overflow-hidden shadow-md">
           <button
             type="button"
             data-testid="weekly-plan-gcal-events-accordion"
@@ -770,13 +772,13 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
             className="w-full min-h-[44px] p-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <Calendar className="w-4 h-4 text-[#14B8A6] shrink-0" />
-              <span className="text-xs font-bold text-[#F1F5F9] break-words">
+              <Calendar className="w-4 h-4 text-[#3B8B9E] shrink-0" />
+              <span className="text-sm font-semibold text-[#F1F5F9] break-words">
                 Google-Kalender-Termine (nächste 7 Tage)
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[#111317] text-[#14B8A6] border border-[#14B8A6]/30">
+              <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[#14171D] text-[#3B8B9E] border border-[#3B8B9E]/35">
                 {nextSevenGoogleEvents.length}
               </span>
               {gcalAccordionOpen ? (
@@ -790,7 +792,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
           {gcalAccordionOpen && (
             <div
               data-testid="weekly-plan-gcal-events-panel"
-              className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-2.5"
+              className="px-3.5 pb-3.5 pt-2 border-t border-white/[0.06] space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-mono text-[#94A3B8]">
@@ -806,7 +808,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                   data-testid="weekly-plan-gcal-refresh-btn"
                   disabled={gcalBusy !== null}
                   onClick={() => void handleRefreshGoogleEvents()}
-                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#111317] hover:bg-[#22262F] text-[#14B8A6] border border-white/10 disabled:opacity-50 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] border border-white/10 disabled:opacity-50 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                 >
                   <RefreshCw
                     className={`w-3.5 h-3.5 shrink-0 ${gcalBusy === 'sync' ? 'animate-spin' : ''}`}
@@ -816,7 +818,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               </div>
 
               {nextSevenGoogleEvents.length === 0 ? (
-                <div className="p-3 rounded-2xl bg-[#111317] border border-white/5 text-xs text-[#94A3B8] leading-relaxed">
+                <div className="p-3 rounded-2xl bg-[#14171D] border border-white/[0.07] text-xs text-[#94A3B8] leading-relaxed">
                   Keine anstehenden Google-Kalender-Termine in den nächsten 7 Tagen im Cache.
                 </div>
               ) : (
@@ -825,9 +827,9 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                     <div
                       key={ev.id}
                       data-testid="weekly-plan-gcal-event-item"
-                      className="p-3 rounded-2xl bg-[#111317] border border-white/10 space-y-1"
+                      className="p-3 rounded-2xl bg-[#14171D] border border-white/10 space-y-1"
                     >
-                      <div className="text-xs font-mono font-bold text-[#14B8A6]">
+                      <div className="text-xs font-mono font-bold text-[#3B8B9E]">
                         {formatGoogleEventWindow(ev)}
                       </div>
                       <div className="text-sm font-semibold text-[#F1F5F9] leading-snug break-words">
@@ -850,7 +852,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
       {/* Wochentags-Streifen */}
       <div
         data-testid="weekly-plan-day-filter"
-        className="p-3 rounded-3xl bg-[#191C22] border border-white/5 flex flex-wrap gap-1.5"
+        className="p-3 rounded-2xl bg-[#1C2028] border border-white/[0.07] flex flex-wrap gap-1.5"
       >
         <button
           type="button"
@@ -858,8 +860,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
           onClick={() => setDayFilter('ALL')}
           className={`min-h-[44px] px-3 py-1.5 rounded-2xl text-xs font-bold border transition cursor-pointer ${
             dayFilter === 'ALL'
-              ? 'bg-[#E5A93C] text-[#111317] border-[#E5A93C]'
-              : 'bg-[#111317] text-[#94A3B8] hover:text-white border-white/10'
+              ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+              : 'bg-[#14171D] text-[#94A3B8] hover:text-white border-white/10'
           }`}
         >
           Alle
@@ -876,10 +878,10 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               onClick={() => setDayFilter(day)}
               className={`min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-2xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1 ${
                 isSelected
-                  ? 'bg-[#E5A93C] text-[#111317] border-[#E5A93C]'
+                  ? 'bg-[#163A44] text-white border-[#3B8B9E]'
                   : isToday
-                    ? 'bg-[#111317] text-[#E5A93C] border-[#E5A93C]/40'
-                    : 'bg-[#111317] text-[#94A3B8] hover:text-white border-white/10'
+                    ? 'bg-[#14171D] text-[#E5A93C] border-[#E5A93C]/40'
+                    : 'bg-[#14171D] text-[#94A3B8] hover:text-white border-white/10'
               }`}
             >
               <span>{WEEKDAY_SHORT_LABELS[day]}</span>
@@ -895,7 +897,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
       {visibleBlocks.length === 0 ? (
         <div
           data-testid="weekly-plan-empty"
-          className="p-6 rounded-3xl bg-[#191C22] border border-white/5 text-center space-y-2"
+          className="p-6 rounded-2xl bg-[#1C2028] border border-white/[0.07] text-center space-y-2"
         >
           <p className="text-sm font-semibold text-[#F1F5F9]">
             Noch keine Blöcke in dieser Ansicht
@@ -908,18 +910,18 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
         <div className="space-y-2.5">
           {visibleBlocks.map((block) => {
             const proj = block.projectId ? projectById.get(block.projectId) : undefined;
-            const accentColor = proj?.accentColor || themeColors.primary || '#14B8A6';
+            const accentColor = proj?.accentColor || themeColors.primary || DESIGN_TOKENS.neptune.base;
             const isCurrentlyActive = activeMatch?.block.id === block.id;
             return (
               <div
                 key={block.id}
                 data-testid="weekly-plan-card"
-                className={`p-3.5 rounded-3xl bg-[#191C22] border space-y-2.5 transition ${
+                className={`p-3.5 rounded-2xl bg-[#1C2028] border space-y-2.5 transition ${
                   block.enabled === false
-                    ? 'opacity-60 border-white/5'
+                    ? 'opacity-60 border-white/[0.06]'
                     : isCurrentlyActive
                       ? 'border-[#E5A93C]/50'
-                      : 'border-white/5'
+                      : 'border-white/[0.07]'
                 }`}
                 style={
                   proj
@@ -930,7 +932,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10">
+                      <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10">
                         {WEEKDAY_SHORT_LABELS[block.weekday]}
                       </span>
                       <span className="text-xs font-mono font-bold text-[#E5A93C]">
@@ -942,7 +944,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                         </span>
                       )}
                     </div>
-                    <h4 className="text-sm font-bold text-[#F1F5F9] leading-snug break-words">
+                    <h4 className="text-[15px] font-semibold text-[#F1F5F9] leading-snug break-words">
                       {block.title}
                     </h4>
                   </div>
@@ -955,8 +957,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                     onClick={() => handleToggleEnabled(block)}
                     className={`min-h-[44px] px-3 rounded-2xl text-xs font-bold border shrink-0 cursor-pointer transition ${
                       block.enabled !== false
-                        ? 'bg-[#E5A93C]/15 text-[#E5A93C] border-[#E5A93C]/35'
-                        : 'bg-[#111317] text-[#94A3B8] border-white/10'
+                        ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                        : 'bg-[#2C3340] text-[#CBD5E1] border-white/10'
                     }`}
                   >
                     {block.enabled !== false ? 'Aktiv' : 'Pause'}
@@ -967,35 +969,35 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {proj && (
-                        <span className="text-xs px-2 py-0.5 rounded-lg bg-[#111317] text-[#F1F5F9] border border-white/10">
+                        <span className="text-xs px-2 py-0.5 rounded-lg bg-[#14171D] text-[#F1F5F9] border border-white/10">
                           {proj.name}
                         </span>
                       )}
                       {block.targetMode && (
-                        <span className="text-xs px-2 py-0.5 rounded-lg bg-[#111317] text-[#E5A93C] border border-[#E5A93C]/25">
+                        <span className="text-xs px-2 py-0.5 rounded-lg bg-[#14171D] text-[#E5A93C] border border-[#E5A93C]/25">
                           {MODE_LABELS[block.targetMode]}
                         </span>
                       )}
                       {block.autoQuiet && (
-                        <span className="text-xs px-2 py-0.5 rounded-lg bg-[#111317] text-[#E5A93C] border border-[#E5A93C]/25 flex items-center gap-1">
+                        <span className="text-xs px-2 py-0.5 rounded-lg bg-[#14171D] text-[#E5A93C] border border-[#E5A93C]/25 flex items-center gap-1">
                           <BellOff className="w-3.5 h-3.5 shrink-0" />
                           <span>Ruhezeit</span>
                         </span>
                       )}
                     </div>
                     {block.notes && (
-                      <p className="text-xs text-[#94A3B8] break-words">{block.notes}</p>
+                      <p className="text-xs text-[#CBD5E1] break-words">{block.notes}</p>
                     )}
                   </div>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-1 border-t border-white/5 flex-wrap">
+                <div className="flex items-center justify-end gap-2 pt-1 border-t border-white/[0.06] flex-wrap">
                   <button
                     type="button"
                     data-testid="weekly-block-edit-btn"
                     aria-label={`${block.title} bearbeiten`}
                     onClick={() => openEditForm(block)}
-                    className="min-h-[44px] min-w-[44px] px-3 rounded-2xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-white border border-white/10 flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-2xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#94A3B8] hover:text-white border border-white/10 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Edit3 className="w-4 h-4 shrink-0" />
                     <span>Bearbeiten</span>
@@ -1005,7 +1007,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                     data-testid="weekly-block-delete-btn"
                     aria-label={`${block.title} löschen`}
                     onClick={() => handleDeleteBlock(block)}
-                    className="min-h-[44px] min-w-[44px] px-3 rounded-2xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-2xl text-xs font-semibold bg-[#EF4444]/10 hover:bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/25 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4 shrink-0" />
                     <span>Löschen</span>

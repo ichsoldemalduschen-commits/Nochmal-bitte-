@@ -18,13 +18,13 @@ export const PizzaBanditRaccoonSvg: React.FC<{ className?: string }> = ({
   className = 'w-8 h-8'
 }) => (
   <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-    <circle cx="60" cy="60" r="56" fill="#1E2327" stroke="#0A9396" strokeWidth="4" />
+    <circle cx="60" cy="60" r="56" fill="#1C2028" stroke="#0F4C5C" strokeWidth="4" />
     <circle
       cx="60"
       cy="60"
       r="50"
-      fill="#24292E"
-      stroke="#14B8A6"
+      fill="#252A34"
+      stroke="#3B8B9E"
       strokeWidth="1.2"
       strokeDasharray="4 3"
     />
@@ -67,16 +67,16 @@ export const PizzaBanditRaccoonSvg: React.FC<{ className?: string }> = ({
     />
     <path
       d="M21 52 C28 41 44 42 60 45 C76 42 92 41 99 52 C97 64 82 67 70 63 C64 61 56 61 50 63 C38 67 23 64 21 52 Z"
-      fill="#111315"
-      stroke="#0A9396"
+      fill="#14171D"
+      stroke="#3B8B9E"
       strokeWidth="1.5"
     />
     <ellipse cx="42" cy="53" rx="6.5" ry="5.5" fill="#F8F9FA" />
     <ellipse cx="43" cy="53" rx="3.2" ry="3.2" fill="#181A1B" />
-    <circle cx="41.5" cy="51.5" r="1.3" fill="#14B8A6" />
+    <circle cx="41.5" cy="51.5" r="1.3" fill="#3B8B9E" />
     <ellipse cx="78" cy="53" rx="6.5" ry="5.5" fill="#F8F9FA" />
     <ellipse cx="77" cy="53" rx="3.2" ry="3.2" fill="#181A1B" />
-    <circle cx="75.5" cy="51.5" r="1.3" fill="#14B8A6" />
+    <circle cx="75.5" cy="51.5" r="1.3" fill="#3B8B9E" />
     <ellipse cx="60" cy="69" rx="13" ry="10" fill="#F9FAFB" stroke="#374151" strokeWidth="1.5" />
     <ellipse cx="60" cy="66" rx="6" ry="4.2" fill="#181A1B" />
     <path
@@ -117,7 +117,7 @@ export const ProjectAvatar: React.FC<{ project?: Project; sizeClass?: string }> 
         src={project.customLogoUrl}
         alt={project.name}
         onError={() => setImgError(true)}
-        className={`${sizeClass} rounded-lg object-cover border border-[#14B8A6]`}
+        className={`${sizeClass} rounded-lg object-cover border border-[#3B8B9E]/60`}
       />
     );
   }
@@ -130,7 +130,7 @@ export const ProjectAvatar: React.FC<{ project?: Project; sizeClass?: string }> 
   const IconComp = (project && ICON_MAP[project.icon]) || FolderKanban;
   return (
     <div
-      className={`${sizeClass} rounded-lg bg-[#2F363D] border border-white/10 flex items-center justify-center text-[#14B8A6]`}
+      className={`${sizeClass} rounded-lg bg-[#252A34] border border-white/10 flex items-center justify-center text-[#3B8B9E]`}
     >
       <IconComp className="w-4 h-4" />
     </div>

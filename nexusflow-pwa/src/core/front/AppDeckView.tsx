@@ -58,7 +58,7 @@ const WeeklyPlanView = React.lazy(() =>
 );
 
 const LazyDeckPanelFallback = (
-  <div className="min-h-[220px] rounded-3xl bg-[#111317] flex items-center justify-center text-xs text-[#94A3B8]">
+  <div className="min-h-[220px] rounded-2xl bg-[#14171D] flex items-center justify-center text-xs text-[#94A3B8]">
     Ansicht wird geladen…
   </div>
 );
@@ -257,23 +257,23 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
     return (
       <div data-testid="app-deck-subview" className="space-y-3.5 animate-fadeIn">
         <div
-          className="p-3 rounded-3xl border flex items-center justify-between gap-2 shadow-lg"
+          className="p-3 rounded-2xl border flex items-center justify-between gap-2 shadow-lg"
           style={{
-            backgroundColor: '#191C22',
-            borderColor: 'rgba(255,255,255,0.04)'
+            backgroundColor: DESIGN_TOKENS.surface,
+            borderColor: DESIGN_TOKENS.borderSubtle
           }}
         >
           <button
             type="button"
             data-testid="app-deck-back-btn"
             onClick={() => onSelectApp(null)}
-            className="min-h-[44px] px-3.5 rounded-2xl bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition cursor-pointer shrink-0"
+            className="min-h-[44px] px-3.5 rounded-2xl bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition cursor-pointer shrink-0"
           >
-            <ArrowLeft className="w-4 h-4 text-[#E5A93C] shrink-0" />
+            <ArrowLeft className="w-4 h-4 text-[#3B8B9E] shrink-0" />
             <span>App-Deck</span>
           </button>
 
-          <h2 className="text-sm font-bold text-[#F1F5F9] truncate text-center flex-1 min-w-0">
+          <h2 className="text-[15px] font-semibold text-[#F1F5F9] truncate text-center flex-1 min-w-0">
             {APP_TITLES[activeAppId]}
           </h2>
 
@@ -281,7 +281,8 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             type="button"
             onClick={onOpenDrawer}
             aria-label="Navigation öffnen"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-white border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white border border-[#3B8B9E]/40 flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -385,11 +386,11 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
         {activeAppId === 'workshop' && (
           <div
             data-testid="app-deck-workshop-view"
-            className="p-4 rounded-3xl bg-[#191C22] border border-white/5 space-y-3 shadow-lg"
+            className="p-4 rounded-2xl bg-[#1C2028] border border-white/[0.07] space-y-3 shadow-lg"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-[#F1F5F9]">App-Werkstatt &amp; Bug-Log</h3>
+                <h3 className="text-[15px] font-semibold text-[#F1F5F9]">App-Werkstatt &amp; Bug-Log</h3>
                 <p className="text-xs text-[#94A3B8]">
                   Synchron mit Zentrale (Bereich 5) · {openFeedbackCount} offen
                 </p>
@@ -397,7 +398,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSettings('system')}
-                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#111317] text-[#94A3B8] hover:text-white border border-white/10 cursor-pointer"
+                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-white border border-white/10 cursor-pointer"
               >
                 Zentrale
               </button>
@@ -425,9 +426,9 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
                 onDismissProposal={onDismissForemanProposal}
               />
             ) : (
-              <div className="p-5 rounded-3xl bg-[#191C22] border border-white/5 text-center space-y-2">
-                <Inbox className="w-7 h-7 text-[#E5A93C] mx-auto" />
-                <div className="text-sm font-bold text-[#F1F5F9]">
+              <div className="p-5 rounded-2xl bg-[#1C2028] border border-white/[0.07] text-center space-y-2">
+                <Inbox className="w-7 h-7 text-[#14B8A6] mx-auto" />
+                <div className="text-sm font-semibold text-[#F1F5F9]">
                   Vorarbeiter-Posteingang leer
                 </div>
                 <p className="text-xs text-[#94A3B8]">
@@ -447,15 +448,15 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               onSwitchTriggered={onTriggerSmartHomeSwitch || (() => {})}
             />
             {smartHomeSwitches.length === 0 && (
-              <div className="p-4 rounded-3xl bg-[#191C22] border border-white/5 space-y-2 text-center">
+              <div className="p-4 rounded-2xl bg-[#1C2028] border border-white/[0.07] space-y-2 text-center">
                 <p className="text-xs text-[#94A3B8]">
                   Noch keine Smart-Home-Schalter angelegt.
                 </p>
                 <button
                   type="button"
                   onClick={() => onOpenSettings('focus')}
-                  className="min-h-[44px] px-4 rounded-xl text-xs font-bold text-[#111317] cursor-pointer"
-                  style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
+                  className="min-h-[44px] px-4 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 cursor-pointer"
+                  style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                 >
                   In Zentrale einrichten
                 </button>
@@ -482,7 +483,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
       title: 'Einkaufswagen',
       counter: `${openCartCount} offen`,
       subtitle: 'Alle Projekte',
-      icon: <ShoppingCart className="w-5 h-5 text-[#14B8A6]" />
+      icon: <ShoppingCart className="w-[18px] h-[18px] text-[#3B8B9E]" />
     },
     {
       id: 'inventory',
@@ -491,7 +492,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
       counter: `${inventoryItems.length} Artikel`,
       subtitle: lowStockCount > 0 ? `${lowStockCount} niedrig` : 'Lager & Excel-CSV',
       highlightHoney: lowStockCount > 0,
-      icon: <Package className="w-5 h-5 text-[#E5A93C]" />
+      icon: <Package className={`w-[18px] h-[18px] ${lowStockCount > 0 ? 'text-[#E5A93C]' : 'text-[#3B8B9E]'}`} />
     },
     {
       id: 'weekly-plan',
@@ -504,7 +505,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
         ? `Aktiv: ${activeWeeklyMatch.block.title}`
         : 'Mo–So & Kalender (.ics)',
       highlightHoney: Boolean(activeWeeklyMatch),
-      icon: <Calendar className="w-5 h-5 text-[#E5A93C]" />
+      icon: <Calendar className={`w-[18px] h-[18px] ${activeWeeklyMatch ? 'text-[#E5A93C]' : 'text-[#3B8B9E]'}`} />
     },
     {
       id: 'receipt',
@@ -512,7 +513,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
       title: 'Beleg- & Rechnungsscanner',
       counter: `${receiptCount} Belege`,
       subtitle: 'Kassenbon & CSV',
-      icon: <Camera className="w-5 h-5 text-[#E5A93C]" />
+      icon: <Camera className="w-[18px] h-[18px] text-[#3B8B9E]" />
     },
     {
       id: 'research',
@@ -520,7 +521,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
       title: 'Deep Research',
       counter: `${dossierCount} Dossiers`,
       subtitle: 'Quellen & Technik',
-      icon: <Sparkles className="w-5 h-5 text-[#14B8A6]" />
+      icon: <Sparkles className="w-[18px] h-[18px] text-[#14B8A6]" />
     },
     {
       id: 'workshop',
@@ -528,7 +529,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
       title: 'App-Werkstatt',
       counter: `${openFeedbackCount} offen`,
       subtitle: 'Bugs & Ideen',
-      icon: <Bug className="w-5 h-5 text-[#E5A93C]" />
+      icon: <Bug className="w-[18px] h-[18px] text-[#3B8B9E]" />
     }
   ];
 
@@ -539,7 +540,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
       title: 'Vorarbeiter-Posteingang',
       counter: `${openForemanCount} offen`,
       subtitle: 'Mitdenker & Tipps',
-      icon: <Inbox className="w-5 h-5 text-[#E5A93C]" />
+      icon: <Inbox className="w-[18px] h-[18px] text-[#14B8A6]" />
     });
   }
 
@@ -550,31 +551,31 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
       title: 'Smart Home',
       counter: `${smartHomeSwitches.length} Schalter`,
       subtitle: 'Direktsteuerung',
-      icon: <Home className="w-5 h-5 text-[#14B8A6]" />
+      icon: <Home className="w-[18px] h-[18px] text-[#3B8B9E]" />
     });
   }
 
   return (
     <div data-testid="app-deck-view" className="space-y-4 animate-fadeIn">
       <div
-        className="p-4 rounded-3xl border flex items-center justify-between gap-3 shadow-lg"
+        className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-lg"
         style={{
-          backgroundColor: '#191C22',
-          borderColor: 'rgba(255,255,255,0.04)'
+          backgroundColor: DESIGN_TOKENS.surface,
+          borderColor: DESIGN_TOKENS.borderSubtle
         }}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white shrink-0 flex items-center justify-center active:scale-95 transition shadow-sm cursor-pointer"
-            style={{ backgroundColor: themeColors.primary }}
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white border border-[#3B8B9E]/40 shrink-0 flex items-center justify-center active:scale-95 transition shadow-sm cursor-pointer"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             aria-label="Navigation öffnen"
           >
             <Menu className="w-5 h-5" />
           </button>
-          <div className="w-9 h-9 rounded-2xl bg-[#111317] border border-white/10 flex items-center justify-center shrink-0">
-            <LayoutGrid className="w-5 h-5 text-[#E5A93C]" />
+          <div className="w-9 h-9 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-center shrink-0">
+            <LayoutGrid className="w-[18px] h-[18px] text-[#3B8B9E]" />
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-base sm:text-lg font-bold text-[#F1F5F9] leading-snug">
@@ -594,24 +595,24 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             type="button"
             data-testid={card.testId}
             onClick={() => onSelectApp(card.id)}
-            className="min-h-[88px] p-3.5 rounded-2xl bg-[#191C22] hover:bg-[#22262F] border border-white/10 flex flex-col justify-between gap-2.5 text-left active:scale-95 transition shadow-md cursor-pointer"
+            className="min-h-[92px] p-3.5 rounded-2xl bg-[#1C2028] hover:bg-[#252A34] border border-white/[0.07] flex flex-col justify-between gap-2.5 text-left active:scale-95 transition shadow-md cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2 w-full">
-              <span className="w-9 h-9 rounded-xl bg-[#111317] border border-white/5 flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-xl bg-[#14171D] border border-white/[0.07] flex items-center justify-center shrink-0">
                 {card.icon}
               </span>
               <span
                 className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-lg border ${
                   card.highlightHoney
                     ? 'bg-[#E5A93C]/12 text-[#E5A93C] border-[#E5A93C]/30'
-                    : 'bg-[#111317] text-[#94A3B8] border-white/5'
+                    : 'bg-[#14171D] text-[#94A3B8] border-white/[0.07]'
                 }`}
               >
                 {card.counter}
               </span>
             </div>
             <div className="min-w-0 w-full">
-              <div className="text-xs font-bold text-[#F1F5F9] leading-snug break-words">
+              <div className="text-[15px] font-semibold text-[#F1F5F9] leading-snug break-words">
                 {card.title}
               </div>
               <div

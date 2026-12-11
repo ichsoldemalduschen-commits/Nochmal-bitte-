@@ -29,10 +29,10 @@ export const ZentraleAccordion: React.FC<ZentraleAccordionProps> = ({
   children
 }) => (
   <div
-    className="rounded-3xl border overflow-hidden shadow-md"
+    className="rounded-2xl border overflow-hidden shadow-md transition-colors"
     style={{
       backgroundColor: DESIGN_TOKENS.surface,
-      borderColor: DESIGN_TOKENS.borderSubtle
+      borderColor: isOpen ? DESIGN_TOKENS.neptune.border : DESIGN_TOKENS.borderSubtle
     }}
   >
     <button
@@ -40,11 +40,12 @@ export const ZentraleAccordion: React.FC<ZentraleAccordionProps> = ({
       aria-expanded={isOpen}
       onClick={onToggle}
       className="w-full min-h-[56px] p-4 flex items-center justify-between gap-2 text-left active:bg-white/5 transition cursor-pointer"
+      style={isOpen ? { backgroundColor: DESIGN_TOKENS.neptune.surface } : undefined}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {icon && <span className="shrink-0">{icon}</span>}
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2 flex-wrap">
+          <div className="text-[15px] font-semibold text-[#F1F5F9] flex items-center gap-2 flex-wrap">
             <span className="break-words">
               {number}. {title}
             </span>
@@ -68,7 +69,7 @@ export const ZentraleAccordion: React.FC<ZentraleAccordionProps> = ({
     </button>
 
     {isOpen && (
-      <div className="px-4 pb-4 pt-2 border-t border-white/5 space-y-4 bg-[#191C22]/70">
+      <div className="px-4 pb-4 pt-3 border-t border-white/[0.07] space-y-4 bg-[#14171D]/55">
         {children}
       </div>
     )}
@@ -103,16 +104,16 @@ export const ZentraleToggleRow: React.FC<ZentraleToggleRowProps> = ({
   icon,
   ariaLabel,
   testId,
-  containerClassName = 'p-3.5 rounded-2xl bg-[#242930] border border-white/5'
+  containerClassName = 'p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07]'
 }) => {
-  const activeBg =
-    tone === 'honey' ? DESIGN_TOKENS.accentHoney : DESIGN_TOKENS.projectPresets.pizzaBandit;
-  const activeText = tone === 'honey' ? '#111317' : '#F1F5F9';
+  void tone;
+  const activeBg = DESIGN_TOKENS.toggleSage;
+  const activeText = '#FFFFFF';
 
   return (
     <div className={`${containerClassName} flex items-center justify-between gap-3 flex-wrap`}>
       <div className="min-w-0 flex-1">
-        <div className="text-xs font-bold text-[#F1F5F9] flex items-center gap-2">
+        <div className="text-sm font-semibold text-[#F1F5F9] flex items-center gap-2">
           {icon}
           <span className="break-words">{title}</span>
         </div>
@@ -131,12 +132,10 @@ export const ZentraleToggleRow: React.FC<ZentraleToggleRowProps> = ({
         onClick={onToggle}
         className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition shrink-0 cursor-pointer bandit-pressable"
         style={{
-          backgroundColor: checked ? activeBg : '#181A1B',
-          color: checked ? activeText : DESIGN_TOKENS.textMeta,
+          backgroundColor: checked ? activeBg : DESIGN_TOKENS.toggleOff,
+          color: checked ? activeText : '#CBD5E1',
           borderColor: checked
-            ? tone === 'honey'
-              ? 'rgba(229,169,60,0.6)'
-              : '#14B8A6'
+            ? 'rgba(52, 211, 153, 0.55)'
             : 'rgba(255,255,255,0.1)'
         }}
       >
@@ -183,7 +182,7 @@ export const ZentraleFooter: React.FC = () => {
       <button
         type="button"
         onClick={handleReload}
-        className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#242930] hover:bg-[#2A3038] border border-white/5 active:scale-95 transition shrink-0 cursor-pointer"
+        className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold text-[#CBD5E1] hover:text-white bg-[#252A34] hover:bg-[#2E3440] border border-white/[0.07] active:scale-95 transition shrink-0 cursor-pointer"
       >
         Neu laden
       </button>

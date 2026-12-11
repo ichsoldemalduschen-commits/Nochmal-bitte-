@@ -173,13 +173,13 @@ const Flip7CoverView = React.lazy(() =>
 );
 
 const LazyFullScreenFallback = (
-  <div className="min-h-screen bg-[#111317] flex items-center justify-center text-xs text-[#94A3B8]">
+  <div className="min-h-screen bg-[#14171D] flex items-center justify-center text-xs text-[#94A3B8]">
     Ansicht wird geladen…
   </div>
 );
 
 const LazyOverlayFallback = (
-  <div className="fixed inset-0 z-50 bg-[#111317]/90 flex items-center justify-center text-xs text-[#94A3B8]">
+  <div className="fixed inset-0 z-50 bg-[#14171D]/90 flex items-center justify-center text-xs text-[#94A3B8]">
     Ansicht wird geladen…
   </div>
 );
@@ -4538,7 +4538,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#111317] flex justify-center">
+    <div className="min-h-screen bg-[#14171D] flex justify-center">
       <div
         className="w-full max-w-[440px] min-h-screen flex flex-col relative sm:border-x sm:border-white/5 sm:shadow-2xl"
         style={{ backgroundColor: THEME.bgMain, color: THEME.textMain }}
@@ -4989,13 +4989,13 @@ export default function App() {
               <div className="max-w-[440px] mx-auto px-3">
                 <form
                   onSubmit={handleBottomAiSubmit}
-                  className="pointer-events-auto rounded-3xl border border-white/10 p-1.5 shadow-2xl flex items-center gap-1.5"
-                  style={{ backgroundColor: '#1C2026' }}
+                  className="pointer-events-auto rounded-2xl border border-white/10 p-1.5 shadow-2xl flex items-center gap-1.5"
+                  style={{ backgroundColor: '#1C2028' }}
                 >
                   <button
                     type="button"
                     onClick={() => setDeepResearchModalOpen(true)}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-2xl text-[#94A3B8] hover:text-white bg-[#242930] border border-white/5 active:scale-95 transition shrink-0"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#3B8B9E] hover:text-white bg-[#252A34] border border-white/[0.07] active:scale-95 transition shrink-0"
                     aria-label="Deep Research"
                   >
                     <Scale className="w-4 h-4" />
@@ -5342,20 +5342,20 @@ export default function App() {
                 value={newProjName}
                 onChange={(e) => setNewProjName(e.target.value)}
                 placeholder="Projektname..."
-                className="w-full px-3 py-2 rounded-lg text-xs bg-[#181A1B] text-white border border-white/10"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
               <input
                 type="text"
                 value={newProjSubtitle}
                 onChange={(e) => setNewProjSubtitle(e.target.value)}
                 placeholder="Kurzbeschreibung..."
-                className="w-full px-3 py-2 rounded-lg text-xs bg-[#181A1B] text-white border border-white/10"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setNewProjectModalOpen(false)}
-                  className="px-3 py-1.5 text-xs text-[#9CA3AF]"
+                  className="min-h-[44px] px-3 py-1.5 text-xs text-[#94A3B8] hover:text-white cursor-pointer"
                 >
                   Abbrechen
                 </button>
@@ -5392,8 +5392,8 @@ export default function App() {
                     setNewProjectModalOpen(false);
                     notify('Projekt angelegt.');
                   }}
-                  className="px-4 py-1.5 rounded-lg text-xs font-bold text-white"
-                  style={{ backgroundColor: activeVisualTheme.primary }}
+                  className="min-h-[44px] px-4 py-1.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 cursor-pointer"
+                  style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                 >
                   Anlegen
                 </button>
@@ -5422,13 +5422,13 @@ export default function App() {
               </div>
 
               {previewAttachment.type === 'image' && (
-                <div className="px-4 py-2 border-b border-white/10 bg-[#181A1B] flex items-center gap-2">
+                <div className="px-4 py-2 border-b border-white/10 bg-[#14171D] flex items-center gap-2">
                   <input
                     type="text"
                     value={newPinLabel}
                     onChange={(e) => setNewPinLabel(e.target.value)}
                     placeholder="Maß-Label (z.B. 'Breite: 85cm')... dann Foto anklicken"
-                    className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-[#24292E] text-white border border-white/10 placeholder-[#9CA3AF]"
+                    className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-[#252A34] text-white border border-white/10 placeholder-[#94A3B8]"
                   />
                   <span className="text-xs text-[#9CA3AF] shrink-0">Klick = Pin setzen</span>
                 </div>
@@ -5486,7 +5486,7 @@ export default function App() {
                   />
                 )}
                 {previewAttachment.type === 'text' && (
-                  <pre className="p-3 rounded-lg bg-[#181A1B] text-xs font-mono text-white whitespace-pre-wrap">
+                  <pre className="p-3 rounded-lg bg-[#14171D] text-xs font-mono text-[#F1F5F9] whitespace-pre-wrap">
                     {previewAttachment.textContent || 'Kein Textinhalt.'}
                   </pre>
                 )}
@@ -5599,7 +5599,7 @@ export default function App() {
                   dismissActiveReminder(firedKey);
                   notify(`Erinnerung verschoben auf ${formatReminderBadge(snoozed)}.`);
                 }}
-                className="min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer flex items-center justify-center"
+                className="min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer flex items-center justify-center"
               >
                 +30 Min
               </button>
@@ -5624,7 +5624,7 @@ export default function App() {
                   }
                   dismissActiveReminder(firedKey);
                 }}
-                className="min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer flex items-center justify-center"
+                className="min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer flex items-center justify-center"
               >
                 OK
               </button>
@@ -5634,8 +5634,8 @@ export default function App() {
 
         {toast && (
           <div
-            className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-white text-xs font-bold shadow-2xl flex items-center gap-2 border border-white/20 max-w-[90vw]"
-            style={{ backgroundColor: activeVisualTheme.primary }}
+            className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-white text-xs font-bold shadow-2xl flex items-center gap-2 border border-[#3B8B9E]/45 max-w-[90vw]"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span className="truncate">{toast}</span>

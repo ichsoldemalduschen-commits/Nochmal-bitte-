@@ -7,6 +7,8 @@ import {
   Settings
 } from 'lucide-react';
 import { DomainType, Project } from '../../types';
+import { DESIGN_TOKENS } from '../../config/designTokens';
+import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { ZentraleAccordion } from './ZentralePrimitives';
 import { ProjectSettingsFields } from '../front/ProjectSettingsSheet';
 
@@ -80,7 +82,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
       title="Projekte & Werkzeuge"
       subtitle={`${projects.length} Projekte · Module, Farben & Export`}
       statusText={`${activeProjects.length} aktiv`}
-      icon={<Settings className="w-5 h-5 text-[#14B8A6]" />}
+      icon={<Settings className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       isOpen={isOpen}
       onToggle={onToggle}
     >
@@ -90,16 +92,16 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
           <button
             type="button"
             onClick={() => setCreateOpen((v) => !v)}
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#242930] hover:bg-[#2A3038] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#252A34] hover:bg-[#2E3440] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-[#14B8A6]" />
+            <Plus className="w-4 h-4 text-[#3B8B9E]" />
             <span>+ Neues Projekt</span>
           </button>
 
           {createOpen && (
             <form
               onSubmit={handleCreateSubmit}
-              className="p-3.5 rounded-2xl bg-[#111317] border border-white/10 space-y-2.5 animate-fadeIn"
+              className="p-3.5 rounded-2xl bg-[#14171D] border border-white/[0.07] space-y-2.5 animate-fadeIn"
             >
               <div className="text-xs font-bold text-[#F1F5F9]">Neues Projekt anlegen</div>
               <input
@@ -107,14 +109,14 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Projektname..."
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#181A1B] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
               <input
                 type="text"
                 value={newSubtitle}
                 onChange={(e) => setNewSubtitle(e.target.value)}
                 placeholder="Kurzbeschreibung (optional)..."
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#181A1B] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -122,8 +124,8 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                   onClick={() => setNewDomain('business')}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                     newDomain === 'business'
-                      ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                      : 'bg-[#181A1B] text-[#94A3B8] border-white/10'
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#1C2028] text-[#94A3B8] border-white/10'
                   }`}
                 >
                   Business
@@ -133,8 +135,8 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                   onClick={() => setNewDomain('private')}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                     newDomain === 'private'
-                      ? 'bg-[#8B7EC8] text-white border-[#A79AE0]'
-                      : 'bg-[#181A1B] text-[#94A3B8] border-white/10'
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#1C2028] text-[#94A3B8] border-white/10'
                   }`}
                 >
                   Privat
@@ -144,14 +146,15 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] bg-[#181A1B] border border-white/10 cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] bg-[#1C2028] border border-white/10 cursor-pointer"
                 >
                   Abbrechen
                 </button>
                 <button
                   type="submit"
                   disabled={!newName.trim()}
-                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0D9488] disabled:opacity-50 cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 disabled:opacity-50 cursor-pointer"
+                  style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                 >
                   Anlegen
                 </button>
@@ -161,19 +164,20 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
         </div>
       )}
 
-      {/* ── Verschlankte Projektliste mit Direkt-Editor (shared ProjectSettingsFields) ── */}
+      {/* ── Verschlankte Projektliste mit Direkt-Editor (shared ProjectSettingsFields + Farbkreis) ── */}
       <div className="space-y-3">
         {projects.map((proj) => {
           const isExpanded = !!expandedProjectIds[proj.id];
           const isPrivate = proj.domain === 'private';
+          const resolvedColor = resolveProjectThemeColors(proj, proj.domain).primary;
 
           return (
             <div
               key={proj.id}
               className={`rounded-2xl border transition-all overflow-hidden ${
                 proj.archived
-                  ? 'bg-[#181A1B]/70 border-white/5 opacity-85'
-                  : 'bg-[#111317] border-white/10'
+                  ? 'bg-[#14171D]/70 border-white/[0.05] opacity-85'
+                  : 'bg-[#14171D] border-white/[0.07]'
               }`}
             >
               <button
@@ -184,11 +188,11 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span
-                    className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/20"
-                    style={{ backgroundColor: proj.accentColor || '#14B8A6' }}
+                    className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/25"
+                    style={{ backgroundColor: resolvedColor }}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-[#F1F5F9] break-words">
+                    <div className="text-[15px] font-semibold text-[#F1F5F9] break-words">
                       {proj.name}
                       {proj.archived && (
                         <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-[#E5A93C]/20 text-[#E5A93C] font-semibold border border-[#E5A93C]/30">
@@ -203,7 +207,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#242930] text-[#94A3B8] border border-white/5">
+                  <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#252A34] text-[#CBD5E1] border border-white/[0.07]">
                     Bearbeiten
                   </span>
                   {isExpanded ? (
@@ -215,7 +219,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
               </button>
 
               {isExpanded && (
-                <div className="px-3.5 pb-4 pt-3 border-t border-white/5 animate-fadeIn">
+                <div className="px-3.5 pb-4 pt-3 border-t border-white/[0.06] animate-fadeIn">
                   <ProjectSettingsFields
                     project={proj}
                     includePlugins

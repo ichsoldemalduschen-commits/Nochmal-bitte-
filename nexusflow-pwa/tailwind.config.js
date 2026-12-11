@@ -8,16 +8,25 @@ export default {
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
       },
       colors: {
-        canvas: '#111317',
-        surface: '#191C22',
+        canvas: '#14171D',
+        surface: '#1C2028',
         anthracite: {
-          main: '#111317',
-          card: '#191C22',
-          sub: '#22262F'
+          main: '#14171D',
+          card: '#1C2028',
+          sub: '#252A34'
+        },
+        neptune: {
+          base: '#0F4C5C',
+          surface: '#163A44',
+          highlight: '#3B8B9E'
         },
         petrol: {
-          primary: '#0D9488',
-          highlight: '#14B8A6'
+          primary: '#14B8A6',
+          highlight: '#2DD4BF'
+        },
+        sage: {
+          base: '#2E9E6B',
+          light: '#34D399'
         },
         honey: '#E5A93C'
       }

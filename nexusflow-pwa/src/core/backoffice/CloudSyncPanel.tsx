@@ -25,7 +25,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
   fullState,
   onReplaceFullStateFromCloud,
   onNotify,
-  accentColor = DESIGN_TOKENS.projectPresets.pizzaBandit
+  accentColor = DESIGN_TOKENS.neptune.base
 }) => {
   const [cloudCfg, setCloudCfg] = useState<CloudSyncConfig>(loadCloudConfig);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
@@ -44,10 +44,10 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
   }, []);
 
   return (
-    <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-3">
+    <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="text-xs font-bold text-[#F1F5F9] flex items-center gap-2 min-w-0">
-          <Cloud className="w-4 h-4 text-[#14B8A6] shrink-0" />
+        <div className="text-sm font-semibold text-[#F1F5F9] flex items-center gap-2 min-w-0">
+          <Cloud className="w-4 h-4 text-[#3B8B9E] shrink-0" />
           <span className="break-words">Echtzeit-Cloud-Sync (Galaxy Z Flip 7 &lt;-&gt; PC)</span>
         </div>
         <button
@@ -62,9 +62,14 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
             saveCloudConfig(next);
             onNotify(next.enabled ? 'Cloud-Sync aktiviert.' : 'Cloud-Sync deaktiviert.');
           }}
-          className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white active:scale-95 transition cursor-pointer shrink-0"
+          className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white border active:scale-95 transition cursor-pointer shrink-0"
           style={{
-            backgroundColor: cloudCfg.enabled ? accentColor : '#374151'
+            backgroundColor: cloudCfg.enabled
+              ? DESIGN_TOKENS.toggleSage
+              : DESIGN_TOKENS.toggleOff,
+            borderColor: cloudCfg.enabled
+              ? 'rgba(52, 211, 153, 0.55)'
+              : 'rgba(255, 255, 255, 0.1)'
           }}
         >
           {cloudCfg.enabled ? 'Aktiv' : 'Aus'}
@@ -83,7 +88,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
               saveCloudConfig(next);
             }}
             placeholder="https://sync.example.com/api/v1/sync oder Firebase .json"
-            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
           />
         </div>
 
@@ -98,7 +103,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
               saveCloudConfig(next);
             }}
             placeholder="ws_bandit_geheim oder Bearer-Token..."
-            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
           />
         </div>
 
@@ -119,7 +124,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
           onLabel="An"
           offLabel="Aus"
           testId="toggle-auto-sync-on-change"
-          containerClassName="p-3 rounded-xl bg-[#181A1B] border border-white/5"
+          containerClassName="p-3 rounded-xl bg-[#14171D] border border-white/[0.07]"
         />
       </div>
 
@@ -162,7 +167,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
             }
             onNotify(res.message);
           }}
-          className="min-h-[44px] min-w-0 py-2.5 px-2.5 rounded-xl text-xs font-bold bg-[#181A1B] text-[#14B8A6] border border-[#14B8A6]/40 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+          className="min-h-[44px] min-w-0 py-2.5 px-2.5 rounded-xl text-xs font-bold bg-[#14171D] text-[#3B8B9E] border border-[#3B8B9E]/45 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
         >
           {isSyncingCloud ? (
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />

@@ -87,8 +87,8 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
       <div
         key={entry.id}
         data-testid={`app-feedback-item-${entry.id}`}
-        className={`p-2.5 rounded-xl bg-[#181A1B] border border-white/5 space-y-1.5 transition ${
-          isDone ? 'opacity-60' : ''
+        className={`p-3 rounded-2xl bg-[#14171D] border border-white/[0.07] space-y-1.5 transition ${
+          isDone ? 'opacity-65' : ''
         }`}
       >
         <div className="flex items-start justify-between gap-2">
@@ -108,8 +108,8 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
             }}
             className={`min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition ${
               isDone
-                ? 'bg-[#14B8A6]/15 border-[#14B8A6]/40 text-[#14B8A6]'
-                : 'bg-[#242930] border-white/10 text-[#94A3B8] hover:text-white'
+                ? 'bg-[#2E9E6B]/20 border-[#34D399]/45 text-[#34D399]'
+                : 'bg-[#252A34] border-white/10 text-[#CBD5E1] hover:text-white'
             }`}
           >
             <Check className="w-3.5 h-3.5 shrink-0" />
@@ -118,7 +118,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
 
           <div className="min-w-0 flex-1 pt-1">
             <span
-              className={`text-xs font-semibold block break-words ${
+              className={`text-sm font-semibold block break-words leading-snug ${
                 isDone ? 'line-through text-[#94A3B8]' : 'text-[#F1F5F9]'
               }`}
             >
@@ -126,8 +126,8 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
             </span>
             {entry.details && entry.details !== entry.title && (
               <p
-                className={`text-xs mt-1 leading-snug break-words ${
-                  isDone ? 'line-through text-[#94A3B8]/70' : 'text-[#94A3B8]'
+                className={`text-xs mt-1 leading-relaxed break-words ${
+                  isDone ? 'line-through text-[#94A3B8]/70' : 'text-[#CBD5E1]'
                 }`}
               >
                 {entry.details}
@@ -146,7 +146,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
               onUpdateEntries(entries.filter((it) => it.id !== entry.id));
               onNotify('App-Feedback gelöscht.');
             }}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#E5A93C] shrink-0 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 shrink-0 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -170,14 +170,14 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
             }
           }}
           placeholder="Bug, Idee oder UX-Punkt für die Sammelliste..."
-          className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10"
+          className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
         />
         <button
           type="button"
           data-testid="btn-add-app-feedback"
           disabled={!newFeedbackTitle.trim()}
           onClick={handleAddFeedbackManual}
-          className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center active:scale-95 transition shrink-0 cursor-pointer disabled:opacity-40"
+          className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center active:scale-95 transition shrink-0 cursor-pointer disabled:opacity-40"
           style={{ backgroundColor: THEME.accentPrimary }}
           aria-label="App-Feedback hinzufügen"
         >
@@ -191,7 +191,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
           type="button"
           data-testid="btn-copy-feedback-markdown"
           onClick={() => void handleCopyFeedbackMarkdown()}
-          className="flex-1 min-w-[160px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#14B8A6] border border-[#14B8A6]/40 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+          className="flex-1 min-w-[160px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#3B8B9E] border border-[#3B8B9E]/40 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
         >
           <Copy className="w-4 h-4 shrink-0" />
           <span>Report als Markdown kopieren</span>
@@ -204,7 +204,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
             onUpdateEntries(entries.filter((e) => e.status !== 'done'));
             onNotify('Erledigte Feedback-Einträge geleert.');
           }}
-          className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#181A1B] text-[#E5A93C] border border-[#E5A93C]/30 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-40"
+          className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#EF4444]/10 text-[#EF4444] border border-[#EF4444]/25 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-40"
         >
           <Trash2 className="w-4 h-4 shrink-0" />
           <span>Erledigte leeren</span>
@@ -231,7 +231,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
                 data-testid="btn-toggle-done-feedback-section"
                 aria-expanded={showDoneEntries}
                 onClick={() => setShowDoneEntries((v) => !v)}
-                className="w-full min-h-[44px] px-3 py-1.5 rounded-xl bg-[#181A1B] border border-white/5 text-xs font-semibold text-[#94A3B8] hover:text-white flex items-center justify-between cursor-pointer transition"
+                className="w-full min-h-[44px] px-3 py-1.5 rounded-xl bg-[#14171D] border border-white/[0.07] text-xs font-semibold text-[#94A3B8] hover:text-white flex items-center justify-between cursor-pointer transition"
               >
                 <span>Erledigt ({doneEntries.length})</span>
                 {showDoneEntries ? (

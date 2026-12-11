@@ -2,6 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --nf-canvas: #14171D;
+  --nf-surface: #1C2028;
+  --nf-surface-elevated: #252A34;
+  --nf-border-subtle: rgba(255, 255, 255, 0.07);
+  --nf-neptune-base: #0F4C5C;
+  --nf-neptune-surface: #163A44;
+  --nf-neptune-highlight: #3B8B9E;
+  --nf-companion-petrol: #14B8A6;
+  --nf-companion-glow: #2DD4BF;
+  --nf-sage: #2E9E6B;
+  --nf-sage-light: #34D399;
+  --nf-toggle-off: #2C3340;
+  --nf-signal-red: #EF4444;
+  --nf-honey: #E5A93C;
+  --nf-text-primary: #F1F5F9;
+  --nf-text-secondary: #CBD5E1;
+  --nf-text-meta: #94A3B8;
+  --ease-bandit-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 html[data-density="compact"] {
   font-size: 15px;
 }
@@ -15,8 +36,8 @@ html[data-density="large"] {
 }
 
 body {
-  background-color: #111317;
-  color: #F1F5F9;
+  background-color: var(--nf-canvas);
+  color: var(--nf-text-primary);
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -29,14 +50,14 @@ code, kbd, samp, pre, .font-mono {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #111317;
+  background: var(--nf-canvas);
 }
 ::-webkit-scrollbar-thumb {
-  background: #242930;
+  background: var(--nf-surface-elevated);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #0D9488;
+  background: var(--nf-neptune-highlight);
 }
 
 /* Sanftes organisches Schimmern (GPU-Animation, 18–22s langsamer Zyklus) */
@@ -207,9 +228,6 @@ code, kbd, samp, pre, .font-mono {
 }
 
 /* ── Ticket 6.1b: Taktil-Politur, samtige Übergänge & 4-Balken-Stimmwelle ── */
-:root {
-  --ease-bandit-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-}
 
 .bandit-pressable {
   transition:

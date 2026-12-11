@@ -22,10 +22,10 @@ import {
 import {
   BanditUserPreferences,
   GoogleCalendarCacheState,
-  SmartHomeSwitchItem,
-  THEME
+  SmartHomeSwitchItem
 } from '../../types';
 import { requestPushNotificationPermission } from '../../services/cloudSyncAndPush';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import {
   AutoAuditSettings,
   loadAuditSettings,
@@ -246,7 +246,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
       title="Erinnerungen, Vorarbeiter & Smart Home"
       subtitle="Proaktive Erinnerungen, Beleg-Vorarbeiter, Vorschriften & Smart Home"
       statusText={sectionStatusText}
-      icon={<Bell className="w-5 h-5 text-[#E5A93C]" />}
+      icon={<Bell className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       isOpen={isOpen}
       onToggle={onToggle}
     >
@@ -314,7 +314,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         {prefs.shoulderTapEnabled === true && (
           <div
             data-testid="shoulder-tap-settings-drawer"
-            className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-3 animate-fadeIn"
+            className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3 animate-fadeIn"
           >
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1 min-w-0">
@@ -326,7 +326,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   data-testid="input-quiet-start"
                   value={prefs.shoulderTapQuietStart || '22:00'}
                   onChange={(e) => onUpdatePrefs({ shoulderTapQuietStart: e.target.value })}
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#E5A93C] [color-scheme:dark]"
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
                 />
               </div>
               <div className="space-y-1 min-w-0">
@@ -338,7 +338,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   data-testid="input-quiet-end"
                   value={prefs.shoulderTapQuietEnd || '08:00'}
                   onChange={(e) => onUpdatePrefs({ shoulderTapQuietEnd: e.target.value })}
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#E5A93C] [color-scheme:dark]"
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
                 />
               </div>
             </div>
@@ -361,10 +361,9 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                       onClick={() => onUpdatePrefs({ shoulderTapTone: toneOpt.id })}
                       className={`flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                         isActive
-                          ? 'text-[#111317] border-transparent'
-                          : 'bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                          ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                          : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
                       }`}
-                      style={isActive ? { backgroundColor: '#E5A93C' } : {}}
                     >
                       {toneOpt.label}
                     </button>
@@ -377,9 +376,9 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
       </div>
 
       {/* Browser-Push-Freigabe (390-px-Fix mit flex-wrap) */}
-      <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 flex items-center justify-between gap-2 flex-wrap">
+      <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] flex items-center justify-between gap-2 flex-wrap">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-bold text-[#F1F5F9]">
+          <div className="text-sm font-semibold text-[#F1F5F9]">
             Browser-Push-Benachrichtigungen
           </div>
           <div className="text-xs text-[#94A3B8] leading-snug">
@@ -399,9 +398,14 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 : 'Bitte Benachrichtigungen in den Browser-Einstellungen erlauben.'
             );
           }}
-          className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white shrink-0 active:scale-95 transition cursor-pointer"
+          className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white border shrink-0 active:scale-95 transition cursor-pointer"
           style={{
-            backgroundColor: pushGranted ? THEME.accentPrimary : '#374151'
+            backgroundColor: pushGranted
+              ? DESIGN_TOKENS.toggleSage
+              : DESIGN_TOKENS.toggleOff,
+            borderColor: pushGranted
+              ? 'rgba(52, 211, 153, 0.55)'
+              : 'rgba(255, 255, 255, 0.1)'
           }}
         >
           {pushGranted ? 'Push Aktiv' : 'Freigeben'}
@@ -432,7 +436,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         }}
         onLabel="An"
         offLabel="Aus"
-        icon={<Scale className="w-4 h-4 text-[#14B8A6] shrink-0" />}
+        icon={<Scale className="w-4 h-4 text-[#3B8B9E] shrink-0" />}
         testId="toggle-audit-settings"
       />
 
@@ -452,7 +456,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         }}
         onLabel="An"
         offLabel="Aus"
-        icon={<Receipt className="w-4 h-4 text-[#14B8A6] shrink-0" />}
+        icon={<Receipt className="w-4 h-4 text-[#3B8B9E] shrink-0" />}
         ariaLabel="Beleg- & Rechnungs-Vorarbeiter umschalten"
         testId="toggle-receipt-foreman"
       />
@@ -553,7 +557,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         {prefs.googleCalendarSyncEnabled === true && (
           <div
             data-testid="google-calendar-settings-drawer"
-            className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-3 animate-fadeIn"
+            className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3 animate-fadeIn"
           >
             <div className="space-y-1">
               <label
@@ -569,7 +573,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 value={prefs.googleCalendarClientId || ''}
                 onChange={(e) => onUpdatePrefs({ googleCalendarClientId: e.target.value })}
                 placeholder="123456789-xxxx.apps.googleusercontent.com"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#E5A93C]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -592,12 +596,12 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   }
                 }}
                 placeholder="primary"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
             {/* Aufklappbare 3-Schritte-Kurzhilfe & Origin */}
-            <div className="rounded-xl bg-[#181A1B] border border-white/10 overflow-hidden">
+            <div className="rounded-xl bg-[#14171D] border border-white/10 overflow-hidden">
               <button
                 type="button"
                 aria-expanded={gcalHelpOpen}
@@ -620,7 +624,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                     <li>Unter Anmeldedaten eine OAuth-Client-ID vom Typ „Webanwendung“ anlegen.</li>
                     <li>Unten stehende Herkunfts-URL unter „Autorisierte JavaScript-Quellen“ eintragen.</li>
                   </ol>
-                  <div className="p-2.5 rounded-xl bg-[#111317] border border-white/10 space-y-2">
+                  <div className="p-2.5 rounded-xl bg-[#1C2028] border border-white/[0.07] space-y-2">
                     <div className="text-xs font-mono text-[#F1F5F9] break-all">
                       {currentOriginUrl}
                     </div>
@@ -628,7 +632,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                       type="button"
                       data-testid="google-calendar-copy-origin-btn"
                       onClick={() => void handleCopyOrigin()}
-                      className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#242930] hover:bg-[#2A3038] text-[#E5A93C] border border-[#E5A93C]/30 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#252A34] hover:bg-[#2E3440] text-[#3B8B9E] border border-[#3B8B9E]/35 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                     >
                       {gcalOriginCopied ? (
                         <Check className="w-3.5 h-3.5 shrink-0" />
@@ -647,14 +651,14 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
               data-testid="google-calendar-status-box"
               className={`p-3 rounded-xl border space-y-1 ${
                 googleCalendarTokenValid
-                  ? 'bg-[#0D9488]/12 border-[#14B8A6]/40'
+                  ? 'bg-[#2E9E6B]/12 border-[#34D399]/35'
                   : 'bg-[#E5A93C]/10 border-[#E5A93C]/35'
               }`}
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span
                   className={`text-xs font-bold ${
-                    googleCalendarTokenValid ? 'text-[#14B8A6]' : 'text-[#E5A93C]'
+                    googleCalendarTokenValid ? 'text-[#34D399]' : 'text-[#E5A93C]'
                   }`}
                 >
                   {googleCalendarTokenValid
@@ -682,7 +686,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 data-testid="google-calendar-connect-btn"
                 disabled={gcalBusy !== null}
                 onClick={() => void handleGcalConnect()}
-                className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#111317] bg-[#E5A93C] disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
               >
                 <Calendar className="w-4 h-4 shrink-0" />
                 <span>{gcalBusy === 'connect' ? 'Verbindet...' : 'Mit Google verbinden'}</span>
@@ -693,8 +698,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 data-testid="google-calendar-sync-btn"
                 disabled={gcalBusy !== null}
                 onClick={() => void handleGcalSync()}
-                className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                style={{ backgroundColor: THEME.accentPrimary }}
+                className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] bg-[#163A44] border border-[#3B8B9E] disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
               >
                 <RefreshCw
                   className={`w-4 h-4 shrink-0 ${gcalBusy === 'sync' ? 'animate-spin' : ''}`}
@@ -707,7 +711,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 data-testid="google-calendar-disconnect-btn"
                 disabled={gcalBusy !== null}
                 onClick={() => void handleGcalDisconnect()}
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#181A1B] hover:bg-[#22262F] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#1C2028] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
               >
                 <Unlink className="w-4 h-4 shrink-0" />
                 <span>Verbindung trennen</span>
@@ -718,7 +722,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
               <div
                 data-testid="google-calendar-feedback-msg"
                 className={`text-xs font-medium leading-snug break-words ${
-                  gcalStatusMsg.tone === 'petrol' ? 'text-[#14B8A6]' : 'text-[#E5A93C]'
+                  gcalStatusMsg.tone === 'petrol' ? 'text-[#34D399]' : 'text-[#E5A93C]'
                 }`}
               >
                 {gcalStatusMsg.text}
@@ -749,12 +753,12 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           }}
           onLabel="An"
           offLabel="Aus"
-          icon={<Webhook className="w-4 h-4 text-[#14B8A6] shrink-0" />}
+          icon={<Webhook className="w-4 h-4 text-[#3B8B9E] shrink-0" />}
           testId="toggle-smart-home"
         />
 
         {prefs.smartHomeEnabled === true && (
-          <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-3 animate-fadeIn">
+          <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3 animate-fadeIn">
             <div className="space-y-1">
               <label className="text-xs text-[#94A3B8] block font-medium">
                 Home-Assistant Webhook URL:
@@ -765,7 +769,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 onChange={(e) => onChangeHaWebhook?.(e.target.value)}
                 placeholder="http://homeassistant.local:8123/api/webhook/..."
                 data-testid="input-ha-webhook-url"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -779,7 +783,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 onChange={(e) => onChangeHaEmbed?.(e.target.value)}
                 placeholder="http://homeassistant.local:8123/lovelace/0"
                 data-testid="input-ha-embed-url"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -794,7 +798,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   type="button"
                   data-testid="btn-insert-tsa-switches"
                   onClick={handleInsertTsaTemplates}
-                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#181A1B] hover:bg-[#22262F] text-[#E5A93C] border border-[#E5A93C]/30 active:scale-95 transition cursor-pointer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#14171D] hover:bg-[#1C2028] text-[#3B8B9E] border border-[#3B8B9E]/35 active:scale-95 transition cursor-pointer"
                 >
                   TSA-Vorlagen einfügen
                 </button>
@@ -806,7 +810,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                     <div
                       key={sw.id}
                       data-testid={`manage-smart-switch-${sw.id}`}
-                      className="p-2.5 rounded-xl bg-[#181A1B] border border-white/10 space-y-2"
+                      className="p-2.5 rounded-xl bg-[#14171D] border border-white/10 space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
@@ -822,7 +826,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleTestSmartSwitch(sw)}
-                          className="flex-1 min-w-[100px] min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#242930] hover:bg-[#2A3038] text-[#14B8A6] border border-white/10 active:scale-95 transition cursor-pointer"
+                          className="flex-1 min-w-[100px] min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#252A34] hover:bg-[#2E3440] text-[#3B8B9E] border border-white/10 active:scale-95 transition cursor-pointer"
                         >
                           Testen
                         </button>
@@ -830,7 +834,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                           type="button"
                           aria-label={`Schalter ${sw.label} löschen`}
                           onClick={() => handleDeleteSmartSwitch(sw.id)}
-                          className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#242930] hover:bg-[#2A3038] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#252A34] hover:bg-[#EF4444]/15 text-[#94A3B8] hover:text-[#EF4444] border border-white/10 flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5 shrink-0" />
                           <span>Löschen</span>
@@ -842,14 +846,14 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
               )}
 
               {/* Neuen Schalter anlegen */}
-              <div className="p-2.5 rounded-xl bg-[#111317] border border-white/10 space-y-2">
+              <div className="p-2.5 rounded-xl bg-[#1C2028] border border-white/10 space-y-2">
                 <input
                   type="text"
                   data-testid="input-smart-switch-label"
                   value={newSwitchLabel}
                   onChange={(e) => setNewSwitchLabel(e.target.value)}
                   placeholder="Name (z. B. TSA Arbeitslicht)"
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#181A1B] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                 />
                 <input
                   type="text"
@@ -857,7 +861,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   value={newSwitchUrl}
                   onChange={(e) => setNewSwitchUrl(e.target.value)}
                   placeholder="URL / Webhook-Pfad (z. B. http://192.168.30.88/relay/0?turn=toggle)"
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                 />
                 <div className="flex flex-wrap gap-2">
                   <select
@@ -867,7 +871,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                     onChange={(e) =>
                       setNewSwitchMethod(e.target.value === 'GET' ? 'GET' : 'POST')
                     }
-                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#181A1B] text-[#F1F5F9] border border-white/10"
+                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10"
                   >
                     <option value="POST">POST</option>
                     <option value="GET">GET</option>
@@ -877,8 +881,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                     data-testid="btn-add-smart-switch"
                     disabled={!newSwitchLabel.trim() || !newSwitchUrl.trim()}
                     onClick={handleAddSmartSwitch}
-                    className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                    style={{ backgroundColor: THEME.accentPrimary }}
+                    className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                    style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                   >
                     <Plus className="w-4 h-4 shrink-0" />
                     <span>Schalter anlegen</span>

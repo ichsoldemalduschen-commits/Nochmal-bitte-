@@ -71,13 +71,13 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
           onClick={() => setIsParkedAsPill(false)}
           className="min-h-[44px] px-3.5 py-2 rounded-full border shadow-2xl flex items-center gap-2 active:scale-95 transition cursor-pointer select-none"
           style={{
-            backgroundColor: '#191C22',
-            borderColor: `${themeColors.highlight}55`,
-            boxShadow: `0 8px 32px rgba(0,0,0,0.6), 0 0 12px ${themeColors.glow}`
+            backgroundColor: '#1C2028',
+            borderColor: 'rgba(59, 139, 158, 0.45)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.6), 0 0 12px rgba(15, 76, 92, 0.28)'
           }}
           aria-label="Einkaufswagen Pill wiederherstellen"
         >
-          <ShoppingCart className="w-4 h-4" style={{ color: themeColors.highlight }} />
+          <ShoppingCart className="w-4 h-4 text-[#3B8B9E]" />
           <span className="text-xs font-bold text-white font-mono">
             🛒 {openCount} offen
           </span>
@@ -100,25 +100,19 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
       />
 
       <div
-        className="relative w-full max-w-[480px] h-[75vh] max-h-[660px] rounded-[26px] border border-white/10 shadow-2xl flex flex-col overflow-hidden animate-fadeIn"
+        className="relative w-full max-w-[480px] h-[75vh] max-h-[660px] rounded-2xl border border-white/10 shadow-2xl flex flex-col overflow-hidden animate-fadeIn"
         style={{
-          backgroundColor: 'rgba(25, 28, 34, 0.94)',
+          backgroundColor: 'rgba(28, 32, 40, 0.96)',
           backdropFilter: 'blur(16px)',
           WebkitBackdropFilter: 'blur(16px)',
           boxShadow: '0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(255, 255, 255, 0.03)'
         }}
       >
         {/* Kopfzeile mit 3 ruhigen Kontrollen (44×44 px) */}
-        <div className="p-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0 bg-[#14171D]/80">
+        <div className="p-3 border-b border-white/[0.07] flex items-center justify-between gap-2 shrink-0 bg-[#14171D]/85">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border"
-              style={{
-                backgroundColor: `${themeColors.primary}22`,
-                borderColor: `${themeColors.highlight}44`
-              }}
-            >
-              <ShoppingCart className="w-4 h-4" style={{ color: themeColors.highlight }} />
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-[#163A44] border border-[#3B8B9E]/45">
+              <ShoppingCart className="w-4 h-4 text-[#3B8B9E]" />
             </div>
             <div className="min-w-0">
               <div className="text-xs font-extrabold uppercase tracking-wider text-white truncate">
@@ -135,7 +129,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
             <button
               type="button"
               onClick={() => setIsParkedAsPill(true)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#242930] hover:bg-[#2A3038] text-[#9CA3AF] hover:text-white border border-white/5 flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2E3440] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="Als Pill parken"
               aria-label="Einkaufswagen minimieren"
             >
@@ -149,7 +143,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
                 onClose();
                 onSwitchToFullScreen();
               }}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#242930] hover:bg-[#2A3038] text-[#9CA3AF] hover:text-white border border-white/5 flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2E3440] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="In Vollbild öffnen"
               aria-label="Einkaufswagen Vollbild"
             >
@@ -160,7 +154,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#242930] hover:bg-[#2A3038] text-[#9CA3AF] hover:text-white border border-white/5 flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2E3440] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="Schließen"
               aria-label="Einkaufswagen schließen"
             >

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Eye, LayoutGrid, Loader2, Mic, Scale, Send, Settings, ShoppingCart, Volume2, X } from 'lucide-react';
 import { CartOpenMode, Project, ProjectTabId } from '../../types';
 import { resolveProjectThemeColors } from '../../config/brandConfig';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import { unlockAudioPlayback } from '../../services/azureSpeech';
 import { triggerHapticFeedback } from '../../services/storage';
 
@@ -229,13 +230,13 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
           style={{ transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
         >
           <div
-            className="w-full rounded-3xl border border-white/10 p-3.5 shadow-2xl space-y-3"
+            className="w-full rounded-2xl border border-white/[0.08] p-3.5 shadow-2xl space-y-3"
             style={{
-              backgroundColor: '#191C22',
+              backgroundColor: DESIGN_TOKENS.surface,
               boxShadow: '0 12px 40px rgba(0,0,0,0.7), 0 0 20px rgba(255,255,255,0.03)'
             }}
           >
-            {/* 1. Sprechen-Direktknopf (weckt Begleiter in Stufe 1) */}
+            {/* 1. Sprechen-Direktknopf (exklusives Begleiter-Petrol) */}
             <button
               type="button"
               onClick={() => {
@@ -245,8 +246,8 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
               }}
               className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition shadow-lg cursor-pointer"
               style={{
-                backgroundColor: themeColors.primary,
-                boxShadow: `0 4px 16px ${themeColors.glow}`
+                backgroundColor: DESIGN_TOKENS.companionPetrol,
+                boxShadow: '0 4px 16px rgba(20, 184, 166, 0.35)'
               }}
               aria-label="Sofort sprechen"
             >
@@ -271,8 +272,8 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                         setIsFanOpen(false);
                       }}
                       className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 border transition shrink-0 active:scale-95 cursor-pointer ${isActive
-                        ? 'bg-white/10 text-white border-white/30'
-                        : 'bg-[#111317] text-[#94A3B8] border-white/5 hover:text-white'
+                        ? 'bg-[#252A34] text-white border-white/25'
+                        : 'bg-[#14171D] text-[#94A3B8] border-white/[0.07] hover:text-white'
                         }`}
                     >
                       <span
@@ -312,10 +313,9 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                           setIsFanOpen(false);
                         }}
                         className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center transition active:scale-95 cursor-pointer ${isActive
-                          ? 'text-white border-white/30'
-                          : 'bg-[#111317] text-[#94A3B8] border-white/5 hover:text-white'
+                          ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                          : 'bg-[#14171D] text-[#94A3B8] border-white/[0.07] hover:text-white'
                           }`}
-                        style={isActive ? { backgroundColor: themeColors.primary } : {}}
                       >
                         {tab.label}
                       </button>
@@ -337,10 +337,10 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                     setIsFanOpen(false);
                     onOpenSingleFocus();
                   }}
-                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                   title="1-Fokus-Modus öffnen"
                 >
-                  <Eye className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                  <Eye className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                   <span>1-Fokus</span>
                 </button>
 
@@ -355,14 +355,14 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                       onChangeTab('cart');
                     }
                   }}
-                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                   title={
                     cartOpenMode === 'tab'
                       ? 'Einkaufswagen als Tab öffnen'
                       : 'Einkaufswagen schwebend öffnen'
                   }
                 >
-                  <ShoppingCart className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                  <ShoppingCart className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                   <span className="truncate">
                     {cartOpenMode === 'tab' ? 'Einkauf (Tab)' : 'Einkauf (Schwebend)'}
                   </span>
@@ -376,10 +376,10 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                       setIsFanOpen(false);
                       onOpenDeepResearch();
                     }}
-                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                     title="Vorschriften-Wächter &amp; Deep Research"
                   >
-                    <Scale className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                    <Scale className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                     <span>Wächter ⚖️</span>
                   </button>
                 )}
@@ -390,16 +390,16 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                     setIsFanOpen(false);
                     onOpenZentrale();
                   }}
-                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] hover:bg-[#22262F] text-[#F1F5F9] border border-white/5 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                   title="Zentrale öffnen"
                 >
-                  <Settings className="w-4 h-4 text-[#94A3B8] shrink-0" />
+                  <Settings className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                   <span>Zentrale</span>
                 </button>
               </div>
             </div>
 
-            {/* 5. „⌨ Kurz tippen…“ (Lautlos-Ausweg) */}
+            {/* 5. „⌨ Kurz tippen…“ (Lautlos-Ausweg an Begleiter) */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -407,20 +407,20 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                 onSubmitBottomAi(e);
                 setIsFanOpen(false);
               }}
-              className="pt-1.5 border-t border-white/5 flex items-center gap-1.5"
+              className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1.5"
             >
               <input
                 type="text"
                 value={bottomAiText}
                 onChange={(e) => onSetBottomAiText(e.target.value)}
                 placeholder="⌨ Kurz tippen…"
-                className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#111317] text-xs text-white placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#14B8A6]/60 transition"
+                className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#14171D] text-xs text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#14B8A6]/60 transition"
               />
               <button
                 type="submit"
                 disabled={!bottomAiText.trim()}
                 className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center shrink-0 disabled:opacity-35 active:scale-95 transition cursor-pointer"
-                style={{ backgroundColor: themeColors.primary }}
+                style={{ backgroundColor: DESIGN_TOKENS.companionPetrol }}
                 aria-label="Befehl senden"
               >
                 <Send className="w-4 h-4" />
@@ -527,22 +527,28 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
             )}
           </svg>
 
-          {/* Icon im Zentrum */}
+          {/* Icon im Zentrum (exklusives Begleiter-Petrol) */}
           <div className="relative z-10 flex items-center justify-center pointer-events-none">
             {isCompanionActive && companionIsListening ? (
-              <Mic className="w-6 h-6 animate-pulse" style={{ color: themeColors.highlight }} />
+              <Mic
+                className="w-6 h-6 animate-pulse"
+                style={{ color: DESIGN_TOKENS.companionHighlight }}
+              />
             ) : isCompanionActive && companionIsProcessing ? (
               <Loader2 className="w-6 h-6 text-[#E5A93C] animate-spin" />
             ) : isCompanionActive && companionIsSpeaking ? (
               <Volume2 className="w-6 h-6 text-[#14B8A6] hex-speak-anim" />
             ) : isCompanionActive ? (
-              <Mic className="w-6 h-6 stroke-[2.2]" style={{ color: themeColors.highlight }} />
+              <Mic
+                className="w-6 h-6 stroke-[2.2]"
+                style={{ color: DESIGN_TOKENS.companionHighlight }}
+              />
             ) : isFanOpen ? (
               <X className="w-6 h-6 text-white stroke-[2.2]" />
             ) : (
               <Mic
                 className="w-6 h-6 stroke-[2.2]"
-                style={{ color: themeColors.highlight }}
+                style={{ color: DESIGN_TOKENS.companionHighlight }}
               />
             )}
           </div>

@@ -238,28 +238,132 @@ export function getActiveBrandMeta(starterProfile?: 'bandit' | 'neutral'): Activ
   };
 }
 
-function hexToRgba(hex: string, alpha: number): string {
+function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
   const clean = String(hex || '').trim().replace(/^#/, '');
-  let r = 13;
-  let g = 148;
-  let b = 136;
   if (/^[0-9a-f]{3}$/i.test(clean)) {
-    r = parseInt(clean[0] + clean[0], 16);
-    g = parseInt(clean[1] + clean[1], 16);
-    b = parseInt(clean[2] + clean[2], 16);
-  } else if (/^[0-9a-f]{6}$/i.test(clean)) {
-    r = parseInt(clean.slice(0, 2), 16);
-    g = parseInt(clean.slice(2, 4), 16);
-    b = parseInt(clean.slice(4, 6), 16);
-  } else {
-    return `rgba(13, 148, 136, ${alpha})`;
+    return {
+      r: parseInt(clean[0] + clean[0], 16),
+      g: parseInt(clean[1] + clean[1], 16),
+      b: parseInt(clean[2] + clean[2], 16)
+    };
   }
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  if (/^[0-9a-f]{6}$/i.test(clean)) {
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16)
+    };
+  }
+  return null;
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const toByte = (v: number) =>
+    Math.min(255, Math.max(0, Math.round(v))).toString(16).padStart(2, '0').toUpperCase();
+  return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
+}
+
+function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case rn:
+        h = (gn - bn) / d + (gn < bn ? 6 : 0);
+        break;
+      case gn:
+        h = (bn - rn) / d + 2;
+        break;
+      default:
+        h = (rn - gn) / d + 4;
+        break;
+    }
+    h /= 6;
+  }
+  return { h: h * 360, s: s * 100, l: l * 100 };
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const hn = (((h % 360) + 360) % 360) / 360;
+  const sn = Math.min(100, Math.max(0, s)) / 100;
+  const ln = Math.min(100, Math.max(0, l)) / 100;
+  if (sn === 0) {
+    const v = ln * 255;
+    return rgbToHex(v, v, v);
+  }
+  const hue2rgb = (p: number, q: number, t: number) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  const q = ln < 0.5 ? ln * (1 + sn) : ln + sn - ln * sn;
+  const p = 2 * ln - q;
+  return rgbToHex(
+    hue2rgb(p, q, hn + 1 / 3) * 255,
+    hue2rgb(p, q, hn) * 255,
+    hue2rgb(p, q, hn - 1 / 3) * 255
+  );
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return `rgba(13, 148, 136, ${alpha})`;
+  return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+}
+
+export interface ProjectColorVariants {
+  accent: string;
+  highlight: string;
+  readableText: string;
+  subgroupBg: string;
+  subgroupBorder: string;
+  subgroupText: string;
+  glow: string;
+}
+
+/**
+ * Berechnet aus jeder frei gewählten Projekt-Hex-Farbe abgestimmte Kontur-,
+ * lesbare Header-Text-, Untergruppen- und Glow-Varianten für die 5-Farben-Charta.
+ */
+export function deriveProjectColorVariants(hex: string): ProjectColorVariants {
+  const parsed = parseHexRgb(hex) || parseHexRgb(DESIGN_TOKENS.projectPresets.pizzaBandit)!;
+  const accent = rgbToHex(parsed.r, parsed.g, parsed.b);
+  const { h, s, l } = rgbToHsl(parsed.r, parsed.g, parsed.b);
+
+  const highlight = hslToHex(h, Math.min(88, Math.max(s, 36)), Math.min(72, Math.max(l + 12, 56)));
+  const readableText = hslToHex(h, Math.min(88, Math.max(s * 0.9, 32)), Math.min(80, Math.max(l + 10, 64)));
+  const subgroupText = hslToHex(h, Math.min(78, Math.max(s * 0.78, 26)), Math.min(78, Math.max(l + 14, 66)));
+
+  return {
+    accent,
+    highlight,
+    readableText,
+    subgroupBg: hexToRgba(accent, 0.16),
+    subgroupBorder: hexToRgba(accent, 0.38),
+    subgroupText,
+    glow: hexToRgba(accent, 0.36)
+  };
 }
 
 export interface ResolvedProjectThemeColors {
   primary: string;
   highlight: string;
+  readableText: string;
+  subgroupBg: string;
+  subgroupBorder: string;
+  subgroupText: string;
   glow: string;
   label: string;
 }
@@ -283,18 +387,23 @@ export function resolveProjectThemeColors(
       : BRAND_CONFIG.domainColors.business;
 
   const primary = customAccent || savedAccent || brandAccent || domainDefaults.primary;
+  const variants = deriveProjectColorVariants(primary);
   const highlight =
     brandProj && brandAccent === primary && brandProj.highlightColor
       ? brandProj.highlightColor
       : domainDefaults.primary === primary
         ? domainDefaults.highlight
-        : primary;
+        : variants.highlight;
   const label = brandProj?.domainLabel || (domain === 'private' ? 'PRIVAT' : 'ARBEIT');
 
   return {
-    primary,
+    primary: variants.accent,
     highlight,
-    glow: hexToRgba(primary, 0.38),
+    readableText: variants.readableText,
+    subgroupBg: variants.subgroupBg,
+    subgroupBorder: variants.subgroupBorder,
+    subgroupText: variants.subgroupText,
+    glow: variants.glow,
     label
   };
 }

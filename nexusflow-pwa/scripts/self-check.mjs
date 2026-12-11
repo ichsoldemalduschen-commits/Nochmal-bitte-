@@ -9,7 +9,7 @@
  *   3. Keine hardcoded Projekt-IDs (`proj-foodtruck`, `proj-baeckerei`) außerhalb BrandConfig/Seeds/Migration
  *   4. Keine BYOK-Marken-Leaks (`pizza-bandit`, `BANDIT.OS`, `Brotopie`, `Wakenitz`, `Bäckerei`) + kein Akku-Filter-Rückfall
  *   5. Design-DNA-Wächter: Keine Mini-Schriften `< 12px` (`text-[8px]`..`text-[11px]`)
- *   6. Alarm-Rot-Wächter: Keine unerwarteten `red-400/500/600` / `#EF4444` außerhalb Lösch-Aktionen
+ *   6. Signal-Rot-Wächter: Signal-Rot (#EF4444 / red-*) nur für Notifications/Warnungen/Löschen erlaubt; keine Überfälligkeits-Schuld-Badges
  *   7. Repo-Hygiene: Keine versehentlichen Hilfsdateien (`commit*.txt`, `merge*.txt`, `output.txt`)
  *   8. Lazy-Loading (`BackofficeWorkspace`) & `ObjectURL`-Hygiene (`createObjectURL` + `revokeObjectURL`)
  *
@@ -491,26 +491,41 @@ function runPreBuildChecks() {
     }
   }
 
-  // ── 6. Alarm-Rot-Wächter ──────────────────────────────────────────────────
-  const ALLOWED_RED_FILES = new Set([
-    'src/core/front/CartView.tsx',
-    'src/core/front/TasksView.tsx',
-    'src/core/front/KnowledgeView.tsx',
-    'src/core/front/DeepResearchView.tsx',
-    'src/data/pizzaBanditTsaSeed.ts'
+  // ── 6. Signal-Rot-Wächter (Charta: Notifications/Warnungen/Löschen erlaubt; keine Überfälligkeits-Schuld-Badges) ──
+  const ALLOWED_SIGNAL_RED_FILES = new Set([
+    'src/config/designTokens.ts',
+    'src/types.ts',
+    'src/data/pizzaBanditTsaSeed.ts',
+    'src/components/RaccoonAvatar.tsx'
   ]);
+  const SIGNAL_RED_CONTEXT_REGEX =
+    /(?:lösch|loesch|delete|remove|trash|clear|leeren|verwerf|dismiss|warn|alert|role="alert"|fehler|error|notif|unread|ungelesen|neuigkeit|badge|dot|reset|zurücksetz|cancel|abbrech)/i;
+  const OVERDUE_GUILT_REGEX =
+    /(?:überfällig|ueberfaellig|overdue|verpasst|versäumt|frist\s*abgelaufen|schuld)/i;
   for (const [file, content] of fileContents.entries()) {
     const rel = toPosixRel(file);
-    if (ALLOWED_RED_FILES.has(rel)) continue;
     const codeOnly = stripCommentsPreserveLines(content);
+    const codeLines = codeOnly.split('\n');
     const hits = findPatternLines(
       codeOnly,
-      /\b(?:text|bg|border|ring|from|to|via)-red-(?:400|500|600|700)\b|#EF4444/i
+      /\b(?:text|bg|border|ring|from|to|via)-red-(?:400|500|600|700)\b|#EF4444|signalRed/i
     );
     for (const h of hits) {
-      errors.push(
-        `[6-AlarmRed] ${rel}:${h.line} — Alarm-Rot außerhalb destruktiver Allowlist: ${h.match}`
-      );
+      const ctxSlice = codeLines
+        .slice(Math.max(0, h.line - 5), Math.min(codeLines.length, h.line + 4))
+        .join(' ');
+      if (OVERDUE_GUILT_REGEX.test(ctxSlice)) {
+        errors.push(
+          `[6-SignalRed] ${rel}:${h.line} — verbotenes Überfälligkeits-/Schuld-Alarm-Rot: ${h.match}`
+        );
+        continue;
+      }
+      if (ALLOWED_SIGNAL_RED_FILES.has(rel)) continue;
+      if (!SIGNAL_RED_CONTEXT_REGEX.test(ctxSlice)) {
+        errors.push(
+          `[6-SignalRed] ${rel}:${h.line} — Signal-Rot ohne Kontext (Notification/Warnung/Löschen): ${h.match}`
+        );
+      }
     }
   }
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Brain, ChevronDown, ChevronUp, Compass, HeartHandshake } from 'lucide-react';
-import { AmbientLightMode, BanditUserPreferences, DayBlockId, Project, SelfCheckEntry, THEME } from '../../types';
+import { AmbientLightMode, BanditUserPreferences, DayBlockId, Project, SelfCheckEntry } from '../../types';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
 import { exportDayPlanIcs } from '../../services/exportBridge';
 import { SelfCheckHistoryPanel } from '../../plugins/mindfulChecks';
@@ -64,11 +65,12 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
       title="Fokus, Bedienung & Smartphone"
       subtitle="ADHS, Optik, Daumen-Steuerung, Tagesplaner & Cover-Display"
       statusText={prefs.adhdMasterEnabled ? 'ADHS aktiv' : 'Standard'}
-      icon={<Brain className="w-5 h-5 text-[#14B8A6]" />}
+      icon={<Brain className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       badge={
         prefs.adhdMasterEnabled ? (
           <span
-            className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+            className="w-2 h-2 rounded-full shrink-0"
+            style={{ backgroundColor: DESIGN_TOKENS.toggleSageLight }}
             title="ADHS-Helfer aktiv"
           />
         ) : undefined
@@ -123,7 +125,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                 onToggle={() => onUpdatePrefs({ [item.key]: !prefs[item.key] })}
                 onLabel="An"
                 offLabel="Aus"
-                containerClassName="p-3 rounded-2xl bg-[#242930] border border-white/5"
+                containerClassName="p-3 rounded-2xl bg-[#252A34] border border-white/[0.07]"
               />
             ))}
           </div>
@@ -197,12 +199,9 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                   onClick={() => onUpdatePrefs({ uiDensity: d.id as BanditUserPreferences['uiDensity'] })}
                   className={`flex-1 min-w-[104px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                     isSelected
-                      ? 'text-white border-white/30'
-                      : 'bg-[#242930] text-[#94A3B8] border-white/5'
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#252A34] text-[#94A3B8] border-white/[0.07] hover:text-white'
                   }`}
-                  style={
-                    isSelected ? { backgroundColor: THEME.accentPrimary } : {}
-                  }
                 >
                   {d.label}
                 </button>
@@ -221,9 +220,9 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           testId="toggle-organic-motion"
         />
 
-        <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-2.5">
+        <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="text-xs text-white font-bold">
+            <div className="text-sm text-[#F1F5F9] font-semibold">
               Organische Hintergrundbeleuchtung
             </div>
             <span className="text-xs text-[#94A3B8] font-mono">
@@ -255,8 +254,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                 onClick={() => onChangeAmbientLightMode(m.id)}
                 className={`flex-1 min-w-[88px] min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                   ambientLightMode === m.id
-                    ? 'bg-[#0A9396] text-white border-[#14B8A6]'
-                    : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                    : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                 }`}
               >
                 {m.label}
@@ -265,7 +264,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           </div>
           <div className="text-xs text-[#94A3B8] leading-snug">
             {ambientLightMode === 'off' &&
-              'Komplett ruhiger #111317-Hintergrund ohne Beleuchtung.'}
+              'Komplett ruhiger Schiefer-Hintergrund ohne Beleuchtung.'}
             {ambientLightMode === 'static' &&
               'Sehr dezenter Grundschimmer (~8–10 % Deckkraft) ohne Bewegung.'}
             {ambientLightMode === 'shimmer' &&
@@ -291,7 +290,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         />
 
         {thumbHubEnabled && (
-          <div className="space-y-1.5 p-3.5 rounded-2xl bg-[#242930] border border-white/5">
+          <div className="space-y-1.5 p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07]">
             <label className="text-xs text-[#94A3B8] block font-medium">
               Parkplatz für Einhand-Bedienung:
             </label>
@@ -309,14 +308,9 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                   }
                   className={`min-h-[44px] py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                     thumbHubPosition === pos.id
-                      ? 'text-white border-white/30'
-                      : 'bg-[#181A1B] text-[#94A3B8] border-white/5 hover:text-white'
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                   }`}
-                  style={
-                    thumbHubPosition === pos.id
-                      ? { backgroundColor: THEME.accentPrimary }
-                      : {}
-                  }
                 >
                   {pos.label}
                 </button>
@@ -335,7 +329,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           testId="toggle-haptics-enabled"
         />
 
-        <div className="p-3.5 rounded-2xl bg-[#242930] border border-white/5 space-y-2">
+        <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2">
           <label className="text-xs text-[#94A3B8] block font-medium">
             Einkaufswagen-Startmodus:
           </label>
@@ -353,10 +347,9 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                   onClick={() => onUpdatePrefs({ cartOpenMode: modeOpt.id })}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                     isSelected
-                      ? 'text-white border-white/30'
-                      : 'bg-[#181A1B] text-[#94A3B8] border-white/10 hover:text-white'
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                   }`}
-                  style={isSelected ? { backgroundColor: THEME.accentPrimary } : {}}
                 >
                   {modeOpt.label}
                 </button>
@@ -375,15 +368,15 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           <button
             type="button"
             onClick={onAutoStructureDay}
-            className="flex-1 min-w-[170px] min-h-[44px] py-2 px-3.5 rounded-xl text-xs font-bold text-white active:scale-95 transition cursor-pointer"
-            style={{ backgroundColor: THEME.accentPrimary }}
+            className="flex-1 min-w-[170px] min-h-[44px] py-2 px-3.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
           >
             Tag automatisch strukturieren
           </button>
           <button
             type="button"
             onClick={() => exportDayPlanIcs(projects)}
-            className="min-h-[44px] py-2 px-4 rounded-xl text-xs font-semibold bg-[#242930] text-white border border-white/10 active:scale-95 transition cursor-pointer"
+            className="min-h-[44px] py-2 px-4 rounded-xl text-xs font-semibold bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
           >
             .ics Export
           </button>
@@ -392,13 +385,13 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           {allOpenTasks.map(({ project, task }) => (
             <div
               key={task.id}
-              className="p-3 rounded-2xl bg-[#242930] border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              className="p-3 rounded-2xl bg-[#252A34] border border-white/[0.07] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-xs text-[#14B8A6] font-bold break-words">
+                <div className="text-xs text-[#3B8B9E] font-bold break-words">
                   {project.name}
                 </div>
-                <div className="text-xs text-white font-medium break-words">
+                <div className="text-sm text-[#F1F5F9] font-medium break-words">
                   {task.title}
                 </div>
               </div>
@@ -412,7 +405,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                   )
                 }
                 aria-label={`Tagesblock für ${task.title}`}
-                className="w-full sm:w-auto min-h-[44px] px-3 py-1.5 rounded-xl text-xs bg-[#181A1B] text-white border border-white/10 shrink-0"
+                className="w-full sm:w-auto min-h-[44px] px-3 py-1.5 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 shrink-0"
               >
                 <option value="">Kein Block</option>
                 <option value="morning">Morgen</option>
@@ -433,8 +426,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         <button
           type="button"
           onClick={onOpenFlip7Cover}
-          className="w-full min-h-[44px] py-2.5 rounded-xl text-xs font-bold text-white active:scale-95 transition cursor-pointer"
-          style={{ backgroundColor: THEME.accentPrimary }}
+          className="w-full min-h-[44px] py-2.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer"
+          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
         >
           Frontdisplay-Kompaktansicht öffnen
         </button>
@@ -505,9 +498,9 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
               type="button"
               disabled={!realityCheckEnabled}
               onClick={onOpenRealityModal}
-              className="min-h-[44px] p-2.5 rounded-xl bg-[#242930] border border-white/5 text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="min-h-[44px] p-2.5 rounded-xl bg-[#252A34] border border-white/[0.07] text-xs font-bold text-[#F1F5F9] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              <Compass className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              <Compass className="w-4 h-4 text-[#3B8B9E] shrink-0" />
               <span>Reality-Check</span>
             </button>
           )}
@@ -515,16 +508,16 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
             <button
               type="button"
               onClick={onOpenSelfCheckModal}
-              className="min-h-[44px] p-2.5 rounded-xl bg-[#242930] border border-white/5 text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+              className="min-h-[44px] p-2.5 rounded-xl bg-[#252A34] border border-white/[0.07] text-xs font-bold text-[#F1F5F9] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
             >
-              <HeartHandshake className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              <HeartHandshake className="w-4 h-4 text-[#3B8B9E] shrink-0" />
               <span>Selbst-Check</span>
             </button>
           )}
         </div>
 
         {/* Standardmäßig zugeklappte Unterkarte für Selbst-Check-Verlauf */}
-        <div className="rounded-2xl bg-[#242930] border border-white/5 overflow-hidden">
+        <div className="rounded-2xl bg-[#252A34] border border-white/[0.07] overflow-hidden">
           <button
             type="button"
             aria-expanded={historyOpen}
