@@ -225,13 +225,13 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
   return (
     <div
       data-testid="haccp-protocol-plugin"
-      className="p-3.5 rounded-xl border bg-[#191C22] space-y-3"
+      className="p-3.5 rounded-2xl border bg-[#1C2028] space-y-3"
       style={{ borderColor: DESIGN_TOKENS.borderSubtle }}
     >
       {/* Kopfzeile */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
-          <ClipboardCheck className="w-4 h-4 shrink-0 text-[#14B8A6]" />
+          <ClipboardCheck className="w-4 h-4 shrink-0 text-[#3B8B9E]" />
           <h4 className="text-base font-bold text-[#F1F5F9] leading-snug break-words">
             1-Klick-HACCP-Protokoll
           </h4>
@@ -250,14 +250,14 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
           value={eventLabel}
           onChange={(e) => setEventLabel(e.target.value)}
           placeholder={todayISO}
-          className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+          className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
         />
       </div>
 
       {/* Temperatur-Schnelleingabe */}
-      <div className="p-3 rounded-xl bg-[#111317] border border-white/5 space-y-2.5">
+      <div className="p-3 rounded-2xl bg-[#14171D] border border-white/5 space-y-2.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F9]">
-          <Thermometer className="w-4 h-4 text-[#14B8A6] shrink-0" />
+          <Thermometer className="w-4 h-4 text-[#3B8B9E] shrink-0" />
           <span>Temperatur-Kontrolle</span>
         </div>
 
@@ -274,7 +274,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
               value={fridgeTempInput}
               onChange={(e) => setFridgeTempInput(e.target.value)}
               placeholder="z. B. 3.5"
-              className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#191C22] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+              className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
           <div className="min-w-0 space-y-1">
@@ -289,7 +289,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
               value={saladetteTempInput}
               onChange={(e) => setSaladetteTempInput(e.target.value)}
               placeholder="z. B. 5.5"
-              className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#191C22] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+              className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
         </div>
@@ -316,8 +316,8 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
           onClick={() => setHotWaterOk((prev) => !prev)}
           className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-between gap-2 transition active:scale-[0.99] cursor-pointer ${
             hotWaterOk
-              ? 'bg-[#0D9488]/20 border-[#14B8A6]/60 text-[#F1F5F9]'
-              : 'bg-[#191C22] border-white/10 text-[#94A3B8]'
+              ? 'bg-[#2E9E6B]/20 border-[#2E9E6B]/60 text-[#F1F5F9]'
+              : 'bg-[#1C2028] border-white/10 text-[#94A3B8]'
           }`}
         >
           <span className="flex items-center gap-2 min-w-0 text-left break-words">
@@ -356,15 +356,15 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
                 onClick={() => handleToggleCheck(item.key)}
                 className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border flex items-center gap-2 text-left transition active:scale-[0.99] cursor-pointer ${
                   active
-                    ? 'bg-[#0D9488]/20 border-[#14B8A6]/60 text-[#F1F5F9]'
-                    : 'bg-[#111317] border-white/10 text-[#94A3B8]'
+                    ? 'bg-[#2E9E6B]/20 border-[#2E9E6B]/60 text-[#F1F5F9]'
+                    : 'bg-[#14171D] border-white/10 text-[#94A3B8]'
                 }`}
               >
                 <span
                   className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border ${
                     active
-                      ? 'bg-[#14B8A6] border-[#14B8A6] text-[#111317]'
-                      : 'bg-[#191C22] border-white/20 text-transparent'
+                      ? 'bg-[#2E9E6B] border-[#2E9E6B] text-[#14171D]'
+                      : 'bg-[#1C2028] border-white/20 text-transparent'
                   }`}
                 >
                   <Check className="w-3.5 h-3.5" />
@@ -383,7 +383,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         placeholder="Optionale Notiz (z. B. Reinigung / Maßnahme)..."
-        className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6]"
+        className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
       />
 
       <button
@@ -408,7 +408,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
           data-testid="haccp-history-toggle"
           aria-expanded={historyOpen}
           onClick={() => setHistoryOpen((o) => !o)}
-          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#111317] border border-white/10 flex items-center justify-between gap-2 text-xs font-semibold text-[#F1F5F9] cursor-pointer"
+          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-between gap-2 text-xs font-semibold text-[#F1F5F9] cursor-pointer"
         >
           <span>Protokoll-Verlauf ({projectLogs.length})</span>
           {historyOpen ? (
@@ -424,16 +424,16 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
               type="button"
               data-testid="haccp-export-csv"
               onClick={handleExportCsv}
-              className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#22262F] hover:bg-[#2A2F3A] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#252A34] hover:bg-[#2C3340] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
             >
-              <Download className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              <Download className="w-4 h-4 text-[#3B8B9E] shrink-0" />
               <span>HACCP-CSV exportieren</span>
             </button>
             <button
               type="button"
               data-testid="haccp-copy-proof"
               onClick={handleCopyProof}
-              className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#22262F] hover:bg-[#2A2F3A] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#252A34] hover:bg-[#2C3340] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
             >
               <Copy className="w-4 h-4 text-[#E5A93C] shrink-0" />
               <span>Nachweis kopieren</span>
@@ -444,7 +444,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
         {historyOpen && (
           <div data-testid="haccp-history-list" className="space-y-2">
             {projectLogs.length === 0 ? (
-              <div className="p-3 rounded-xl bg-[#111317] border border-white/5 text-xs text-[#94A3B8]">
+              <div className="p-3 rounded-2xl bg-[#14171D] border border-white/5 text-xs text-[#94A3B8]">
                 Noch keine Tagesprotokolle für dieses Projekt gespeichert.
               </div>
             ) : (
@@ -454,7 +454,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
                   <div
                     key={entry.id}
                     data-testid={`haccp-entry-${entry.id}`}
-                    className="p-3 rounded-xl bg-[#111317] border border-white/10 flex items-start justify-between gap-2"
+                    className="p-3 rounded-2xl bg-[#14171D] border border-white/10 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="text-xs font-bold text-[#F1F5F9] break-words">
@@ -466,7 +466,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
                         {entry.fridgeTempC !== null && entry.fridgeTempC !== undefined && (
                           <span
                             className={
-                              entry.fridgeTempC > 4 ? 'text-[#E5A93C]' : 'text-[#14B8A6]'
+                              entry.fridgeTempC > 4 ? 'text-[#E5A93C]' : 'text-[#34D399]'
                             }
                           >
                             Kühlung: {formatGermanTemp(entry.fridgeTempC)} °C
@@ -475,7 +475,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
                         {entry.saladetteTempC !== null && entry.saladetteTempC !== undefined && (
                           <span
                             className={
-                              entry.saladetteTempC > 7 ? 'text-[#E5A93C]' : 'text-[#14B8A6]'
+                              entry.saladetteTempC > 7 ? 'text-[#E5A93C]' : 'text-[#34D399]'
                             }
                           >
                             Saladette: {formatGermanTemp(entry.saladetteTempC)} °C
@@ -491,7 +491,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
                       type="button"
                       aria-label="Protokoll-Eintrag löschen"
                       onClick={() => handleDeleteEntry(entry.id)}
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#191C22] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 shrink-0 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#1C2028] text-[#94A3B8] hover:text-[#E5A93C] border border-white/10 shrink-0 active:scale-95 transition cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

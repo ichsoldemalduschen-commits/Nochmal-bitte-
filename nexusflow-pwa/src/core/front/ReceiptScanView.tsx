@@ -44,6 +44,7 @@ import {
 } from '../../services/receiptForeman';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
 import { ThemeColors } from './FrontHeader';
 import type { ZentraleSectionId } from '../BackofficeWorkspace';
 
@@ -53,7 +54,6 @@ interface ReceiptScanViewProps {
   themeColors: ThemeColors;
   userApiKey?: string;
   receiptForemanEnabled?: boolean;
-  generalVisionEnabled?: boolean;
   onReconcileReceiptWithCart: (
     projectId: string,
     storeName: string,
@@ -107,6 +107,10 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
   const [expandedReceiptIds, setExpandedReceiptIds] = useState<Record<string, boolean>>({});
   const [prefsForemanEnabled, setPrefsForemanEnabled] = useState<boolean>(
     () => loadUserPrefs().receiptForemanEnabled !== false
+  );
+  const brandMeta = useMemo(
+    () => getActiveBrandMeta(loadUserPrefs().starterProfile),
+    []
   );
 
   // Vorarbeiter- & Steuerberater-State (standardmäßig eingeklappt unten)
@@ -435,7 +439,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
     const link = document.createElement('a');
     link.href = url;
     const suffix = monthFilter === 'all' ? 'alle' : monthFilter;
-    link.download = `banditos-belege-${suffix}.csv`;
+    link.download = `${brandMeta.exportPrefix}-belege-${suffix}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     onNotify(`CSV-Monatspaket (${taxSummary.count} Belege) geladen.`);
@@ -478,7 +482,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             </p>
           </div>
         </div>
-        <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#191C22] border border-white/5 font-mono shrink-0">
+        <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#1C2028] border border-white/5 font-mono shrink-0">
           {receipts.length} erfasst
         </span>
       </div>
@@ -497,7 +501,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             aria-label="Ziel-Projekt für Abrechnung"
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-white/20 cursor-pointer"
+            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-white/20 cursor-pointer"
           >
             {activeProjects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -511,13 +515,13 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           data-testid="receipt-upload-btn"
           className={`w-full min-h-[56px] px-4 py-3.5 rounded-2xl border border-dashed flex items-center justify-center gap-2.5 text-sm font-bold transition active:scale-98 cursor-pointer shadow-sm ${
             isScanning
-              ? 'bg-[#111317] text-[#94A3B8] border-white/20 cursor-not-allowed'
-              : 'bg-[#14B8A6]/12 hover:bg-[#14B8A6]/18 text-[#14B8A6] border-[#14B8A6]/45'
+              ? 'bg-[#14171D] text-[#94A3B8] border-white/20 cursor-not-allowed'
+              : 'bg-[#163A44]/70 hover:bg-[#0F4C5C]/70 text-[#3B8B9E] border-[#3B8B9E]/45'
           }`}
         >
           {isScanning ? (
             <>
-              <Loader2 className="w-5 h-5 animate-spin text-[#14B8A6] shrink-0" />
+              <Loader2 className="w-5 h-5 animate-spin text-[#3B8B9E] shrink-0" />
               <span>Beleg wird durch KI analysiert...</span>
             </>
           ) : (
@@ -540,7 +544,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             role="alert"
             className="p-3 rounded-2xl border text-xs flex items-start gap-2"
             style={{
-              backgroundColor: '#111317',
+              backgroundColor: '#14171D',
               borderColor: 'rgba(229,169,60,0.45)',
               color: '#E5A93C'
             }}
@@ -557,7 +561,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           role="alert"
           className="p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs"
           style={{
-            backgroundColor: '#191C22',
+            backgroundColor: '#1C2028',
             borderColor: 'rgba(229,169,60,0.35)'
           }}
         >
@@ -570,7 +574,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenSettings?.('ai')}
-            className="min-h-[44px] px-3.5 rounded-xl font-bold text-[#111317] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
+            className="min-h-[44px] px-3.5 rounded-xl font-bold text-[#14171D] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
             style={{ backgroundColor: '#E5A93C' }}
           >
             Zentrale (KI)
@@ -585,7 +589,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           data-testid="receipt-pending-review"
           className="p-4 rounded-3xl border space-y-3 shadow-md"
           style={{
-            backgroundColor: '#191C22',
+            backgroundColor: '#1C2028',
             borderColor: 'rgba(229,169,60,0.45)'
           }}
         >
@@ -627,7 +631,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                     : null
                 );
               }}
-              className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10"
+              className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10"
             >
               {activeProjects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -658,7 +662,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                   };
                 });
               }}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono font-bold bg-[#111317] text-[#F1F5F9] border border-white/10"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10"
             >
               <option value="19">19 % MwSt</option>
               <option value="7">7 % MwSt</option>
@@ -670,7 +674,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             <button
               type="button"
               onClick={handleConfirmPendingReview}
-              className="flex-1 min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-[#111317] active:scale-95 transition cursor-pointer"
+              className="flex-1 min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-[#14171D] active:scale-95 transition cursor-pointer"
               style={{ backgroundColor: '#E5A93C' }}
             >
               Trotzdem sichern
@@ -678,7 +682,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             <button
               type="button"
               onClick={handleDiscardPendingReview}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#111317] border border-white/10 active:scale-95 transition cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#14171D] border border-white/10 active:scale-95 transition cursor-pointer"
             >
               Verwerfen
             </button>
@@ -714,7 +718,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <div className="text-base font-mono font-bold text-[#14B8A6]">
+                <div className="text-base font-mono font-bold text-[#3B8B9E]">
                   {check ? formatEuroDe(check.grossAmount) : latestReceipt.totalAmount} €
                 </div>
                 {check && (
@@ -735,7 +739,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           data-testid="receipt-duplicate-banner"
           className="p-3.5 rounded-2xl border space-y-2"
           style={{
-            backgroundColor: '#191C22',
+            backgroundColor: '#1C2028',
             borderColor: 'rgba(229,169,60,0.4)'
           }}
         >
@@ -768,12 +772,12 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           data-testid="foreman-cart-reconcile-card"
           className="p-4 rounded-3xl border space-y-3 shadow-md"
           style={{
-            backgroundColor: '#191C22',
-            borderColor: 'rgba(20,184,166,0.3)'
+            backgroundColor: '#1C2028',
+            borderColor: 'rgba(59,139,158,0.35)'
           }}
         >
           <div className="flex items-start gap-2.5 min-w-0">
-            <ShoppingCart className="w-5 h-5 text-[#14B8A6] shrink-0 mt-0.5" />
+            <ShoppingCart className="w-5 h-5 text-[#3B8B9E] shrink-0 mt-0.5" />
             <div className="min-w-0">
               <div className="text-base font-bold text-[#F1F5F9] break-words">
                 Vorarbeiter: {activeReconcileCandidate.matches.length} offene Artikel im Einkaufswagen gefunden
@@ -801,8 +805,8 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                   }}
                   className="w-full min-h-[44px] p-2.5 pl-3.5 rounded-2xl border relative overflow-hidden flex items-center justify-between gap-3 text-left transition active:scale-[0.99] cursor-pointer"
                   style={{
-                    backgroundColor: '#111317',
-                    borderColor: checked ? 'rgba(20,184,166,0.45)' : 'rgba(255,255,255,0.06)'
+                    backgroundColor: '#14171D',
+                    borderColor: checked ? 'rgba(46,158,107,0.55)' : 'rgba(255,255,255,0.06)'
                   }}
                 >
                   <div
@@ -823,15 +827,15 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {match.receiptPrice && (
-                      <span className="text-xs font-mono text-[#14B8A6]">
+                      <span className="text-xs font-mono text-[#3B8B9E]">
                         {match.receiptPrice} €
                       </span>
                     )}
                     <span
                       className="w-6 h-6 rounded-lg border flex items-center justify-center"
                       style={{
-                        backgroundColor: checked ? '#0D9488' : '#191C22',
-                        borderColor: checked ? '#14B8A6' : 'rgba(255,255,255,0.15)'
+                        backgroundColor: checked ? DESIGN_TOKENS.toggleSage : '#1C2028',
+                        borderColor: checked ? DESIGN_TOKENS.toggleSageLight : 'rgba(255,255,255,0.15)'
                       }}
                     >
                       {checked && <Check className="w-3.5 h-3.5 text-white" />}
@@ -875,7 +879,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-2 text-left active:bg-white/5 transition cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <FileSpreadsheet className="w-5 h-5 text-[#14B8A6] shrink-0" />
+            <FileSpreadsheet className="w-5 h-5 text-[#3B8B9E] shrink-0" />
             <div className="min-w-0">
               <div className="text-sm font-bold text-[#F1F5F9] break-words">
                 Steuerberater-Monatspaket (CSV) &amp; Belege
@@ -886,7 +890,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-mono text-[#14B8A6]">
+            <span className="text-xs font-mono text-[#3B8B9E]">
               {formatEuroDe(taxSummary.totalGross)} €
             </span>
             {taxPackageOpen ? (
@@ -898,7 +902,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
         </button>
 
         {taxPackageOpen && (
-          <div className="px-4 pb-4 pt-3 border-t border-white/5 space-y-4 bg-[#111317]/40">
+          <div className="px-4 pb-4 pt-3 border-t border-white/5 space-y-4 bg-[#14171D]/40">
             {/* STEUERBERATER-MONATSPAKET */}
             {foremanEnabled && (
               <div data-testid="tax-advisor-package-card" className="space-y-3">
@@ -908,7 +912,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                     data-testid="select-tax-month"
                     value={monthFilter}
                     onChange={(e) => setMonthFilter(e.target.value)}
-                    className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] cursor-pointer"
+                    className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] cursor-pointer"
                   >
                     <option value="all">Alle Monate</option>
                     {taxSummary.availableMonths.map((mk) => (
@@ -923,7 +927,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                     data-testid="select-tax-project"
                     value={projectFilter}
                     onChange={(e) => setProjectFilter(e.target.value)}
-                    className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#111317] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#14B8A6] cursor-pointer"
+                    className="min-h-[44px] min-w-0 flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] cursor-pointer"
                   >
                     <option value="all">Alle Projekte</option>
                     {activeProjects.map((p) => (
@@ -935,7 +939,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
+                  <div className="p-2.5 rounded-2xl bg-[#1C2028] border border-white/5 min-w-0">
                     <div className="text-xs text-[#94A3B8]">Belege</div>
                     <div
                       data-testid="tax-summary-count"
@@ -944,7 +948,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                       {taxSummary.count}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
+                  <div className="p-2.5 rounded-2xl bg-[#1C2028] border border-white/5 min-w-0">
                     <div className="text-xs text-[#94A3B8]">Netto</div>
                     <div
                       data-testid="tax-summary-net"
@@ -953,7 +957,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                       {formatEuroDe(taxSummary.totalNet)} €
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
+                  <div className="p-2.5 rounded-2xl bg-[#1C2028] border border-white/5 min-w-0">
                     <div className="text-xs text-[#94A3B8]">MwSt</div>
                     <div
                       data-testid="tax-summary-vat"
@@ -962,11 +966,11 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                       {formatEuroDe(taxSummary.totalVat)} €
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-2xl bg-[#191C22] border border-white/5 min-w-0">
+                  <div className="p-2.5 rounded-2xl bg-[#1C2028] border border-white/5 min-w-0">
                     <div className="text-xs text-[#94A3B8]">Brutto</div>
                     <div
                       data-testid="tax-summary-gross"
-                      className="text-sm font-mono font-bold text-[#14B8A6]"
+                      className="text-sm font-mono font-bold text-[#3B8B9E]"
                     >
                       {formatEuroDe(taxSummary.totalGross)} €
                     </div>
@@ -989,10 +993,10 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                     type="button"
                     data-testid="btn-copy-tax-summary"
                     onClick={handleCopySummary}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] bg-[#191C22] hover:bg-[#22262F] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] bg-[#1C2028] hover:bg-[#252A34] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                   >
                     {copiedSummary ? (
-                      <Check className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                      <Check className="w-4 h-4 text-[#34D399] shrink-0" />
                     ) : (
                       <Copy className="w-4 h-4 text-[#94A3B8] shrink-0" />
                     )}
@@ -1004,7 +1008,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
 
             {/* BELEG-HISTORIE */}
             {receipts.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-[#191C22] border border-white/5 text-center space-y-1.5">
+              <div className="p-6 rounded-2xl bg-[#1C2028] border border-white/5 text-center space-y-1.5">
                 <Receipt className="w-7 h-7 text-[#94A3B8] mx-auto opacity-50" />
                 <div className="text-sm font-bold text-[#F1F5F9]">Noch keine Belege erfasst</div>
                 <p className="text-xs text-[#94A3B8]">
@@ -1017,10 +1021,9 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                   const isExpanded = !!expandedReceiptIds[rcpt.id];
                   const targetProj =
                     allProjects.find((p) => p.id === rcpt.projectId) || activeProject;
-                  const projColor =
-                    (targetProj?.customMeta?.customAccentColor as string) ||
-                    targetProj?.accentColor ||
-                    themeColors.primary;
+                  const projColor = targetProj
+                    ? resolveProjectThemeColors(targetProj, targetProj.domain).primary
+                    : themeColors.primary;
                   const check = plausibilityById.get(rcpt.id);
                   const hasWarning =
                     foremanEnabled &&
@@ -1032,7 +1035,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                       data-testid={`receipt-card-${rcpt.id}`}
                       className="rounded-2xl border relative overflow-hidden transition-all shadow-sm"
                       style={{
-                        backgroundColor: '#191C22',
+                        backgroundColor: '#1C2028',
                         borderColor: hasWarning
                           ? 'rgba(229,169,60,0.35)'
                           : isExpanded
@@ -1071,7 +1074,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                               </span>
                             )}
                             {foremanEnabled && (rcpt.reconciledAt || rcpt.reconciled) && (
-                              <span className="text-xs px-2 py-0.5 rounded-md bg-[#14B8A6]/15 text-[#14B8A6] font-medium">
+                              <span className="text-xs px-2 py-0.5 rounded-md bg-[#2E9E6B]/15 text-[#34D399] font-medium">
                                 Abgeglichen ✓
                               </span>
                             )}
@@ -1082,7 +1085,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono text-sm font-bold text-[#14B8A6]">
+                          <span className="font-mono text-sm font-bold text-[#3B8B9E]">
                             {check ? formatEuroDe(check.grossAmount) : rcpt.totalAmount} €
                           </span>
                           {isExpanded ? (
@@ -1094,12 +1097,12 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                       </button>
 
                       {isExpanded && (
-                        <div className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-3 bg-[#111317]/60">
+                        <div className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-3 bg-[#14171D]/60">
                           {hasWarning && check && (
                             <div
-                              className="p-2.5 rounded-xl border text-xs space-y-1"
+                              className="p-2.5 rounded-2xl border text-xs space-y-1"
                               style={{
-                                backgroundColor: '#191C22',
+                                backgroundColor: '#1C2028',
                                 borderColor: 'rgba(229,169,60,0.35)',
                                 color: '#E5A93C'
                               }}
@@ -1128,7 +1131,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                                       projectName: nextProj?.name || rcpt.projectName
                                     });
                                   }}
-                                  className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
+                                  className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1C2028] text-[#F1F5F9] border border-white/10"
                                 >
                                   {activeProjects.map((p) => (
                                     <option key={p.id} value={p.id}>
@@ -1143,7 +1146,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                                   onChange={(e) =>
                                     handleUpdateSavedReceipt(rcpt.id, { category: e.target.value })
                                   }
-                                  className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
+                                  className="min-h-[44px] min-w-0 flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1C2028] text-[#F1F5F9] border border-white/10"
                                 >
                                   {RECEIPT_CATEGORIES.map((cat) => (
                                     <option key={cat} value={cat}>
@@ -1160,7 +1163,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                                       vatRate: Number(e.target.value)
                                     })
                                   }
-                                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-[#191C22] text-[#F1F5F9] border border-white/10"
+                                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-[#1C2028] text-[#F1F5F9] border border-white/10"
                                 >
                                   <option value="19">19 %</option>
                                   <option value="7">7 %</option>
@@ -1183,7 +1186,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                             <div className="text-xs font-semibold text-[#94A3B8] px-0.5">
                               Erkannte Positionen:
                             </div>
-                            <div className="space-y-1 rounded-xl bg-[#191C22] p-2 border border-white/5">
+                            <div className="space-y-1 rounded-2xl bg-[#1C2028] p-2 border border-white/5">
                               {rcpt.items.map((item, idx) => (
                                 <div
                                   key={idx}
@@ -1196,7 +1199,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                                     {item.quantity}
                                   </span>
                                   {item.price && (
-                                    <span className="font-mono text-[#14B8A6] font-semibold shrink-0">
+                                    <span className="font-mono text-[#3B8B9E] font-semibold shrink-0">
                                       {item.price} €
                                     </span>
                                   )}
@@ -1219,7 +1222,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleDeleteReceipt(rcpt.id)}
-                              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#191C22] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] bg-[#1C2028] border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                               title="Beleg löschen"
                             >
                               <Trash2 className="w-4 h-4 shrink-0" />

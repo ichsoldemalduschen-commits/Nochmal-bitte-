@@ -1,5 +1,6 @@
 import { InventoryItem, Project } from '../types';
 import { normalizeCartComparisonText } from './gastroInventoryBridge';
+import { getActiveExportPrefix } from './storage';
 
 export interface InventoryCsvImportResult {
   mergedItems: InventoryItem[];
@@ -129,7 +130,7 @@ export function exportInventoryToGermanCsv(
 export function downloadInventoryCsv(
   items: InventoryItem[],
   projects: Project[],
-  filename = 'banditos-bestand.csv'
+  filename = `${getActiveExportPrefix()}-bestand.csv`
 ): void {
   const csvContent = exportInventoryToGermanCsv(items, projects);
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });

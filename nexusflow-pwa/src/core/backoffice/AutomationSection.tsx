@@ -26,6 +26,7 @@ import {
 } from '../../types';
 import { requestPushNotificationPermission } from '../../services/cloudSyncAndPush';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { getActiveBrandMeta } from '../../config/brandConfig';
 import {
   AutoAuditSettings,
   loadAuditSettings,
@@ -259,7 +260,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           onToggle={() => onToggleRemindersEnabled(!remindersEnabled)}
           onLabel="Erinnerungen An"
           offLabel="Erinnerungen Aus"
-          tone="honey"
           icon={<Bell className="w-4 h-4 text-[#E5A93C] shrink-0" />}
           testId="toggle-reminders-enabled"
         />
@@ -285,7 +285,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         }}
         onLabel="An"
         offLabel="Aus"
-        tone="honey"
         testId="toggle-reminder-system-push"
       />
 
@@ -306,7 +305,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           }}
           onLabel="An"
           offLabel="Aus"
-          tone="honey"
           icon={<Clock className="w-4 h-4 text-[#E5A93C] shrink-0" />}
           testId="toggle-shoulder-tap"
         />
@@ -477,7 +475,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         }}
         onLabel="An"
         offLabel="Aus"
-        tone="honey"
         icon={<BrainCircuit className="w-4 h-4 text-[#E5A93C] shrink-0" />}
         ariaLabel="Stillen Mitdenker umschalten"
         testId="toggle-silent-thinker"
@@ -499,7 +496,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         }}
         onLabel="An"
         offLabel="Aus"
-        tone="honey"
         icon={<Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0" />}
         ariaLabel="Nebenbei-Murmel-Autopilot umschalten"
         testId="toggle-murmur-autopilot"
@@ -521,7 +517,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         }}
         onLabel="An"
         offLabel="Aus"
-        tone="honey"
         icon={<ShoppingCart className="w-4 h-4 text-[#E5A93C] shrink-0" />}
         ariaLabel="Gastro-Einkaufswagen-Brücke umschalten"
         testId="toggle-gastro-cart-bridge"
@@ -533,7 +528,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           title="Google Kalender 2-Wege-Anbindung"
           description={
             prefs.googleCalendarSyncEnabled === true
-              ? 'Browser-OAuth2 aktiv: Gisela liest Termine & Wochenplan kann zurückschreiben'
+              ? `Browser-OAuth2 aktiv: ${getActiveBrandMeta(prefs.starterProfile).companionName} liest Termine & Wochenplan kann zurückschreiben`
               : 'Geschlossene Schublade – Google Kalender (OAuth2 ohne Server) bei Bedarf aktivieren'
           }
           checked={prefs.googleCalendarSyncEnabled === true}
@@ -548,7 +543,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           }}
           onLabel="An"
           offLabel="Aus"
-          tone="honey"
           icon={<Calendar className="w-4 h-4 text-[#E5A93C] shrink-0" />}
           ariaLabel="Google Kalender 2-Wege-Anbindung umschalten"
           testId="toggle-google-calendar-sync"
@@ -632,7 +626,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                       type="button"
                       data-testid="google-calendar-copy-origin-btn"
                       onClick={() => void handleCopyOrigin()}
-                      className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#252A34] hover:bg-[#2E3440] text-[#3B8B9E] border border-[#3B8B9E]/35 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                      className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#252A34] hover:bg-[#2C3340] text-[#3B8B9E] border border-[#3B8B9E]/35 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                     >
                       {gcalOriginCopied ? (
                         <Check className="w-3.5 h-3.5 shrink-0" />
@@ -826,7 +820,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleTestSmartSwitch(sw)}
-                          className="flex-1 min-w-[100px] min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#252A34] hover:bg-[#2E3440] text-[#3B8B9E] border border-white/10 active:scale-95 transition cursor-pointer"
+                          className="flex-1 min-w-[100px] min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#252A34] hover:bg-[#2C3340] text-[#3B8B9E] border border-white/10 active:scale-95 transition cursor-pointer"
                         >
                           Testen
                         </button>

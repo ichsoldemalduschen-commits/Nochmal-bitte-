@@ -35,6 +35,7 @@ import {
 } from '../../services/storage';
 import { buildProposalFromResearchResult } from '../../services/silentThinker';
 import { triggerHapticFeedback } from '../../services/aiRouter';
+import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { ThemeColors } from './FrontHeader';
 import type { ZentraleSectionId } from '../BackofficeWorkspace';
 
@@ -296,7 +297,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
             </p>
           </div>
         </div>
-        <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#191C22] border border-white/5 font-mono shrink-0">
+        <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#1C2028] border border-white/5 font-mono shrink-0">
           {dossiers.length} Dossiers
         </span>
       </div>
@@ -307,7 +308,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
           role="alert"
           className="p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs"
           style={{
-            backgroundColor: '#191C22',
+            backgroundColor: '#1C2028',
             borderColor: 'rgba(229,169,60,0.35)'
           }}
         >
@@ -320,7 +321,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenSettings?.('ai')}
-            className="min-h-[44px] px-3.5 rounded-xl font-bold text-[#111317] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
+            className="min-h-[44px] px-3.5 rounded-xl font-bold text-[#14171D] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
             style={{ backgroundColor: '#E5A93C' }}
           >
             Zentrale (KI)
@@ -332,7 +333,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
       <div
         className="p-4 rounded-3xl border space-y-3 shadow-md"
         style={{
-          backgroundColor: '#191C22',
+          backgroundColor: '#1C2028',
           borderColor: 'rgba(255,255,255,0.04)'
         }}
       >
@@ -345,7 +346,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
             value={searchTopic}
             onChange={(e) => setSearchTopic(e.target.value)}
             placeholder="z. B. 'DVGW G 607 Gasanlagenprüfung, DIN-Normen oder Abnahme-Vorschriften'..."
-            className="w-full min-h-[52px] p-3 rounded-2xl text-xs bg-[#111317] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/20"
+            className="w-full min-h-[52px] p-3 rounded-2xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-white/20"
           />
         </div>
 
@@ -355,7 +356,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
             <select
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] text-[#F1F5F9] border border-white/10 cursor-pointer"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 cursor-pointer"
             >
               {activeProjects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -370,7 +371,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
             <select
               value={researchDepth}
               onChange={(e) => setResearchDepth(e.target.value as any)}
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#111317] text-[#F1F5F9] border border-white/10 cursor-pointer"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 cursor-pointer"
             >
               <option value="full_dossier">Voll-Dossier (Gesetze, Zitate &amp; To-dos)</option>
               <option value="quick">Kompakter Schnell-Beleg</option>
@@ -407,7 +408,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
               onClick={handleStartMurmurResearch}
               className="min-h-[48px] px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-40 active:scale-95 transition cursor-pointer border"
               style={{
-                backgroundColor: '#111317',
+                backgroundColor: '#14171D',
                 color: '#E5A93C',
                 borderColor: 'rgba(229,169,60,0.35)'
               }}
@@ -424,7 +425,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
             data-testid="murmur-background-notice"
             className="p-3 rounded-2xl border flex items-center gap-2.5 text-xs text-[#F1F5F9]"
             style={{
-              backgroundColor: '#111317',
+              backgroundColor: '#14171D',
               borderColor: 'rgba(229,169,60,0.35)'
             }}
           >
@@ -439,7 +440,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
         <div
           className="p-3.5 rounded-2xl border space-y-2.5"
           style={{
-            backgroundColor: '#191C22',
+            backgroundColor: '#1C2028',
             borderColor: 'rgba(255,255,255,0.04)'
           }}
         >
@@ -453,7 +454,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
             {openWatchlistItems.slice(0, 3).map((item) => (
               <div
                 key={item.id}
-                className="p-2.5 rounded-xl bg-[#111317] border border-white/5 flex items-center justify-between gap-2 text-xs"
+                className="p-2.5 rounded-2xl bg-[#14171D] border border-white/5 flex items-center justify-between gap-2 text-xs"
               >
                 <div className="min-w-0 flex-1">
                   <div className="text-[#F1F5F9] font-medium truncate">{item.topic}</div>
@@ -465,7 +466,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                   type="button"
                   disabled={isResearching}
                   onClick={() => handleStartResearch(item.topic, item.id)}
-                  className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold text-[#14B8A6] bg-[#14B8A6]/10 hover:bg-[#14B8A6]/20 border border-[#14B8A6]/30 flex items-center gap-1.5 active:scale-95 transition shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold text-[#3B8B9E] bg-[#163A44] hover:bg-[#0F4C5C] border border-[#3B8B9E]/35 flex items-center gap-1.5 active:scale-95 transition shrink-0 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Prüfen</span>
@@ -481,7 +482,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
         <div
           className="p-8 rounded-3xl border text-center space-y-2 shadow-sm"
           style={{
-            backgroundColor: '#191C22',
+            backgroundColor: '#1C2028',
             borderColor: 'rgba(255,255,255,0.04)'
           }}
         >
@@ -497,17 +498,14 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
           {dossiers.map((dos) => {
             const isExpanded = !!expandedDossierIds[dos.id];
             const targetProj = allProjects.find((p) => p.id === dos.projectId) || activeProject;
-            const projColor =
-              (targetProj.customMeta?.customAccentColor as string) ||
-              targetProj.accentColor ||
-              themeColors.primary;
+            const projColor = resolveProjectThemeColors(targetProj, targetProj.domain).primary;
 
             return (
               <div
                 key={dos.id}
                 className="rounded-2xl border relative overflow-hidden transition-all shadow-sm"
                 style={{
-                  backgroundColor: '#191C22',
+                  backgroundColor: '#1C2028',
                   borderColor: isExpanded ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)'
                 }}
               >
@@ -536,7 +534,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                         {dos.createdAt}
                       </span>
                       {dos.sources && dos.sources.length > 0 && (
-                        <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-white/5 text-[#14B8A6] font-semibold">
+                        <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-white/5 text-[#3B8B9E] font-semibold">
                           {dos.sources.length} {dos.sources.length === 1 ? 'Quelle' : 'Quellen'}
                         </span>
                       )}
@@ -554,9 +552,9 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
 
                 {/* AUFGEKLAPPTER DOSSIER-INHALT */}
                 {isExpanded && (
-                  <div className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-3.5 bg-[#111317]/60">
+                  <div className="px-3.5 pb-3.5 pt-2 border-t border-white/5 space-y-3.5 bg-[#14171D]/60">
                     {/* Markdown Dossier Fließtext */}
-                    <div className="p-3.5 rounded-xl bg-[#191C22] border border-white/5 space-y-2 text-xs text-[#F1F5F9] leading-relaxed max-h-[50vh] overflow-y-auto whitespace-pre-wrap select-text">
+                    <div className="p-3.5 rounded-2xl bg-[#1C2028] border border-white/5 space-y-2 text-xs text-[#F1F5F9] leading-relaxed max-h-[50vh] overflow-y-auto whitespace-pre-wrap select-text">
                       {dos.markdownContent}
                     </div>
 
@@ -573,7 +571,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                               href={src.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#191C22] hover:bg-[#22262F] border border-white/5 flex items-center justify-between gap-2 text-xs text-[#14B8A6] transition"
+                              className="min-h-[44px] px-3 py-2 rounded-xl bg-[#1C2028] hover:bg-[#252A34] border border-white/5 flex items-center justify-between gap-2 text-xs text-[#3B8B9E] transition"
                             >
                               <span className="truncate">{src.title || src.url}</span>
                               <ExternalLink className="w-3.5 h-3.5 shrink-0 text-[#94A3B8]" />
@@ -595,7 +593,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                             return (
                               <div
                                 key={tIdx}
-                                className="min-h-[44px] p-2.5 rounded-xl bg-[#191C22] border border-white/5 flex items-center justify-between gap-2 text-xs"
+                                className="min-h-[44px] p-2.5 rounded-2xl bg-[#1C2028] border border-white/5 flex items-center justify-between gap-2 text-xs"
                               >
                                 <span className="text-[#F1F5F9] flex-1 min-w-0 break-words">
                                   {todo}
@@ -606,18 +604,18 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                                   onClick={() => handleAdoptTodo(dos, todo, tIdx)}
                                   className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer ${
                                     isAdded
-                                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                                      : 'bg-[#242930] hover:bg-[#2A3038] text-white border-white/10'
+                                      ? 'bg-[#2E9E6B]/20 text-[#34D399] border-[#2E9E6B]/40'
+                                      : 'bg-[#252A34] hover:bg-[#2C3340] text-white border-white/10'
                                   }`}
                                 >
                                   {isAdded ? (
                                     <>
-                                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                      <Check className="w-3.5 h-3.5 text-[#34D399]" />
                                       <span>Übernommen</span>
                                     </>
                                   ) : (
                                     <>
-                                      <Plus className="w-3.5 h-3.5 text-[#14B8A6]" />
+                                      <Plus className="w-3.5 h-3.5 text-[#3B8B9E]" />
                                       <span>Als Task</span>
                                     </>
                                   )}
@@ -649,7 +647,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                           onClick={() => handleParkDossierAsProposal(dos)}
                           className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer border disabled:opacity-60"
                           style={{
-                            backgroundColor: '#111317',
+                            backgroundColor: '#14171D',
                             color: '#E5A93C',
                             borderColor: 'rgba(229,169,60,0.35)'
                           }}

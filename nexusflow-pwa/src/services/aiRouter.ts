@@ -192,14 +192,6 @@ export function setPreferredModelMode(mode: string): void {
   saveIdbItem(STORAGE_KEYS.PREFERRED_MODEL, mode);
 }
 
-export function getTtsEnabled(): boolean {
-  return getIdbItemSync<boolean>(STORAGE_KEYS.TTS_ENABLED, true);
-}
-
-export function setTtsEnabled(enabled: boolean): void {
-  saveIdbItem(STORAGE_KEYS.TTS_ENABLED, enabled);
-}
-
 interface StructuredAiActionPlan {
   actionType: AiActionType;
   knowledgeKind?: KnowledgeKind;
@@ -2089,7 +2081,7 @@ Setze stattdessen STRIKT:
 und stelle in "spokenFeedback" und "directAnswer" eine kurze, präzise Rückfrage nach dem gewünschten Projekt.`
       : BRAND_CONFIG.systemPromptProjectContext;
 
-  const dynamicSystemPrompt = `Du bist Gisela, der autonome System-Begleiter von ${brandMeta.appName}.
+  const dynamicSystemPrompt = `Du bist ${brandMeta.companionName}, der autonome System-Begleiter von ${brandMeta.appName}.
 Verwende KEINE Emojis. ${activeOperatingMode === 'feierabend' ? '' : toneInstruction}
 ${modePromptBlock}
 ${adhdInstruction}${rulesSection}

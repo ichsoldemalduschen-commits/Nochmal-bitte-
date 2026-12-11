@@ -14,8 +14,6 @@ import {
   distillCompanionChat,
   enforceMaxSixWords,
   getPreferredModelMode,
-  getTtsEnabled,
-  setTtsEnabled,
   speakText,
   stopAllSpeech,
   triggerHapticFeedback,
@@ -33,11 +31,13 @@ import {
   type SavedScannedReceipt,
   formatNow,
   getActiveAiMode,
+  getActiveExportPrefix,
   getAutoModeDetection,
   getAzureSpeechKey,
   getAzureSpeechRegion,
   getContinuousListening,
   getIdbItemSync,
+  getTtsEnabled,
   getVoiceProvider,
   loadIdbItem,
   loadOfflineAudioMemos,
@@ -46,7 +46,8 @@ import {
   saveActiveAiMode,
   saveIdbItem,
   saveOfflineAudioMemos,
-  saveScannedReceipts
+  saveScannedReceipts,
+  saveTtsEnabled
 } from '../../services/storage';
 import {
   API_TIMEOUT_BLITZ_MS,
@@ -107,7 +108,6 @@ export interface VoiceModalProps {
   companionMessageToolsEnabled?: boolean;
   companionQuickChipsEnabled?: boolean;
   feierabendQuickChipEnabled?: boolean;
-  companionMode?: import('../../types').CompanionOperatingMode;
   onTriggerFeierabend?: () => void;
   activeProjectId?: string;
   userApiKey?: string;
@@ -173,7 +173,6 @@ export interface VoiceModalProps {
     isErrorFallback?: boolean;
     errorReason?: 'timeout' | 'network' | 'api';
   } | void;
-  onAskQuestion: (question: string, attachment: Attachment | null) => Promise<string>;
   onSaveAnswerToInfos: (
     question: string,
     answer: string,
@@ -305,7 +304,6 @@ export interface UseVoiceSessionReturn {
   wakeLockActive: boolean;
   attachment: Attachment | null;
   currentStage: 1 | 2;
-  showStage1TextInput: boolean;
   ttsActive: boolean;
   aiMode: 'flash' | 'research';
   thinkingDepth: ThinkingDepth;
@@ -336,13 +334,10 @@ export interface UseVoiceSessionReturn {
   updateStage: (newStage: 1 | 2 | 0) => void;
   handleManualMicToggle: () => void;
   handleStage1HexAction: () => void;
-  handleToggleStage1TextInput: () => void;
   handleTranscriptChange: (value: string) => void;
   handleSubmitTranscript: (overrideText?: string) => void;
   handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   clearAttachment: () => void;
-  handleToggleAiMode: () => void;
-  handleCycleThinkingDepth: () => void;
   handleSelectThinkingDepth: (depth: ThinkingDepth) => void;
   handleToggleListenLock: () => void;
   handleToggleTts: () => void;
@@ -516,7 +511,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   const [currentStage, setCurrentStage] = useState<1 | 2>(stage);
   const currentStageRef = useRef<1 | 2>(currentStage);
   currentStageRef.current = currentStage;
-  const [showStage1TextInput, setShowStage1TextInput] = useState(false);
 
   useEffect(() => {
     if (stage) setCurrentStage(stage);
@@ -1089,7 +1083,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         transcriptRef.current = cleanPrefill;
         accumulatedPrefixRef.current = cleanPrefill;
         isTypingPausedRef.current = true;
-        setShowStage1TextInput(true);
         setShareIntakeNotice('Geteilter Inhalt übernommen – kurz prüfen & absenden');
         sessionActiveRef.current = false;
       } else {
@@ -1262,8 +1255,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
           engine === 'browser-fallback' &&
           fallbackReason
         ) {
+          const companionLabel = getActiveBrandMeta(loadUserPrefs().starterProfile).companionName;
           setVoiceStatusNotice(
-            `Gisela nicht erreichbar (${fallbackReason}) – Browser-Stimme aktiv (Auswahl bleibt gespeichert).`
+            `${companionLabel} nicht erreichbar (${fallbackReason}) – Browser-Stimme aktiv (Auswahl bleibt gespeichert).`
           );
         } else if (engine === 'azure-gisela') {
           setVoiceStatusNotice(null);
@@ -1369,7 +1363,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     if (overrideAttachment === undefined) {
       setAttachment(null);
     }
-    setShowStage1TextInput(false);
     setShareIntakeNotice(null);
 
     const displayUserText =
@@ -1613,15 +1606,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     setAttachment(null);
   };
 
-  const handleToggleStage1TextInput = () => {
-    const willOpen = !showStage1TextInput;
-    if (willOpen) {
-      isTypingPausedRef.current = true;
-      clearVoiceTimers();
-    }
-    setShowStage1TextInput(willOpen);
-  };
-
   const handleTranscriptChange = (value: string) => {
     isTypingPausedRef.current = true;
     clearVoiceTimers();
@@ -1681,13 +1665,14 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       return copyTextToClipboard(plain);
     }
     const dateStamp = new Date().toISOString().slice(0, 10);
+    const prefix = getActiveExportPrefix();
     if (format === 'markdown') {
       const md = formatChatAsMarkdown(currentMsgs, activeProjectName);
-      triggerTextDownload(`banditos-chat-${dateStamp}.md`, md, 'text/markdown;charset=utf-8');
+      triggerTextDownload(`${prefix}-chat-${dateStamp}.md`, md, 'text/markdown;charset=utf-8');
       return true;
     }
     const txt = formatChatAsPlainText(currentMsgs, activeProjectName);
-    triggerTextDownload(`banditos-chat-${dateStamp}.txt`, txt, 'text/plain;charset=utf-8');
+    triggerTextDownload(`${prefix}-chat-${dateStamp}.txt`, txt, 'text/plain;charset=utf-8');
     return true;
   };
 
@@ -1766,17 +1751,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     triggerHapticFeedback(12);
   };
 
-  const handleCycleThinkingDepth = () => {
-    const order: ThinkingDepth[] = ['blitz', 'standard', 'deep'];
-    const current = thinkingDepthRef.current;
-    const next = order[(order.indexOf(current) + 1) % order.length];
-    handleSelectThinkingDepth(next);
-  };
-
-  const handleToggleAiMode = () => {
-    handleCycleThinkingDepth();
-  };
-
   const handleToggleListenLock = () => {
     const next = !listenLockRef.current;
     setListenLock(next);
@@ -1842,7 +1816,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       onUpdateAiVoiceSettings({ ttsEnabled: next });
     } else {
       setLocalTtsActive(next);
-      setTtsEnabled(next);
+      saveTtsEnabled(next);
     }
     if (!next) {
       stopAllSpeech();
@@ -2081,7 +2055,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     wakeLockActive,
     attachment,
     currentStage,
-    showStage1TextInput,
     ttsActive,
     aiMode,
     thinkingDepth,
@@ -2106,13 +2079,10 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     updateStage,
     handleManualMicToggle,
     handleStage1HexAction,
-    handleToggleStage1TextInput,
     handleTranscriptChange,
     handleSubmitTranscript,
     handleFileUpload,
     clearAttachment,
-    handleToggleAiMode,
-    handleCycleThinkingDepth,
     handleSelectThinkingDepth,
     handleToggleListenLock,
     handleToggleTts,

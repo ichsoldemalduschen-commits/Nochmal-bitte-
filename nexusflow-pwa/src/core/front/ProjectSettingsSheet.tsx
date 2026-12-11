@@ -104,7 +104,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
         <button
           type="button"
           onClick={handleProjectLogoUpload}
-          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] flex items-center gap-2 active:scale-95 transition border border-white/10 bg-[#252A34] hover:bg-[#2E3440] cursor-pointer"
+          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] flex items-center gap-2 active:scale-95 transition border border-white/10 bg-[#252A34] hover:bg-[#2C3340] cursor-pointer"
         >
           <Camera className="w-4 h-4 text-[#3B8B9E]" />
           <span>Bild ändern</span>
@@ -320,7 +320,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
             downloadProjectJson(project);
             onNotify(`Projekt "${project.name}" als JSON heruntergeladen.`);
           }}
-          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#252A34] hover:bg-[#2E3440] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#252A34] hover:bg-[#2C3340] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
           title="Einzelnes Projekt als JSON sichern"
         >
           <Download className="w-4 h-4 text-[#3B8B9E]" />

@@ -97,7 +97,6 @@ export interface BanditUserPreferences {
   receiptForemanEnabled?: boolean;
   silentThinkerEnabled?: boolean;
   murmurAutopilotEnabled?: boolean;
-  generalVisionEnabled?: boolean;
   offlineAudioBufferEnabled?: boolean;
   gastroCartBridgeEnabled?: boolean;
   companionMessageToolsEnabled?: boolean;
@@ -501,7 +500,6 @@ export interface FullBackupV2 {
   savedDossiers: any[];
   foremanProposals?: ForemanProposal[];
   dismissedThinkerIds?: string[];
-  visionCaptures?: VisionCaptureItem[];
   offlineAudioMemos?: OfflineAudioMemo[];
   haccpLogs?: HaccpLogEntry[];
   smartHomeSwitches?: SmartHomeSwitchItem[];
@@ -572,21 +570,6 @@ export interface ForemanProposal {
   createdAt: string;
   snoozedUntil?: string;
   actions: ForemanProposalAction[];
-}
-
-export type VisionCaptureCategory = 'nameplate' | 'sketch' | 'site-photo';
-
-export interface VisionCaptureItem {
-  id: string;
-  projectId: string;
-  category: VisionCaptureCategory;
-  title: string;
-  summary: string;
-  extractedSpecs: string[];
-  suggestedCartItems?: string[];
-  suggestedTaskTitle?: string;
-  thumbnailDataUrl?: string;
-  createdAt: string;
 }
 
 export interface OfflineAudioMemo {

@@ -58,11 +58,11 @@ export const ProcurementCheckPanel: React.FC<{
   };
 
   return (
-    <div className="px-3 pb-3 pt-2 border-t border-white/10 bg-[#181A1B]/85 space-y-2.5 text-xs">
+    <div className="px-3 pb-3 pt-2 border-t border-white/10 bg-[#14171D]/85 space-y-2.5 text-xs">
       <div className="flex items-start gap-2">
-        <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+        <Lightbulb className="w-3.5 h-3.5 text-[#E5A93C] shrink-0 mt-0.5" />
         <div className="min-w-0 flex-1">
-          <span className="text-xs font-bold uppercase text-[#14B8A6] block">
+          <span className="text-xs font-bold uppercase text-[#3B8B9E] block">
             Ausführungsideen &amp; Abwägung
           </span>
           <p className="text-xs text-[#F8F9FA]/90 leading-relaxed break-words">{proc.ideas}</p>
@@ -70,9 +70,9 @@ export const ProcurementCheckPanel: React.FC<{
       </div>
 
       <div className="flex items-start gap-2">
-        <Store className="w-3.5 h-3.5 text-[#14B8A6] shrink-0 mt-0.5" />
+        <Store className="w-3.5 h-3.5 text-[#3B8B9E] shrink-0 mt-0.5" />
         <div className="min-w-0 flex-1">
-          <span className="text-xs font-bold uppercase text-[#14B8A6] block">
+          <span className="text-xs font-bold uppercase text-[#3B8B9E] block">
             Regional vs. Online
           </span>
           <p className="text-xs text-[#F8F9FA]/90 leading-relaxed break-words">{proc.regionalVsOnline}</p>
@@ -87,7 +87,7 @@ export const ProcurementCheckPanel: React.FC<{
           <button
             type="button"
             onClick={() => openSearch('https://www.bauhaus.info/suche/produkte?text=')}
-            className="min-w-0 py-1.5 px-1.5 rounded-lg bg-[#24292E] hover:bg-[#0A9396] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
+            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#0F4C5C] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
           >
             <span className="truncate">Bauhaus</span>
             <ExternalLink className="w-3 h-3 shrink-0" />
@@ -95,7 +95,7 @@ export const ProcurementCheckPanel: React.FC<{
           <button
             type="button"
             onClick={() => openSearch('https://www.hornbach.de/s/')}
-            className="min-w-0 py-1.5 px-1.5 rounded-lg bg-[#24292E] hover:bg-[#0A9396] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
+            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#0F4C5C] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
           >
             <span className="truncate">Hornbach</span>
             <ExternalLink className="w-3 h-3 shrink-0" />
@@ -103,7 +103,7 @@ export const ProcurementCheckPanel: React.FC<{
           <button
             type="button"
             onClick={() => openSearch('https://www.amazon.de/s?k=')}
-            className="min-w-0 py-1.5 px-1.5 rounded-lg bg-[#24292E] hover:bg-[#0A9396] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
+            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#0F4C5C] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
           >
             <span className="truncate">Amazon</span>
             <ExternalLink className="w-3 h-3 shrink-0" />

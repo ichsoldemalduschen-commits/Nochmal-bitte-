@@ -7,9 +7,12 @@
  *   1. Kein doppeltes `BanditUserPreferences`-Interface außerhalb `src/types.ts` + Prefs-Schema-Sync (`DEFAULT_USER_PREFS` & `normalizeUserPrefs`)
  *   2. Voll-Backup-v2-Vollständigkeit (alle STORAGE_KEYS in Export & Import)
  *   3. Keine hardcoded Projekt-IDs (`proj-foodtruck`, `proj-baeckerei`) außerhalb BrandConfig/Seeds/Migration
- *   4. Keine BYOK-Marken-Leaks (`pizza-bandit`, `BANDIT.OS`, `Brotopie`, `Wakenitz`, `Bäckerei`) + kein Akku-Filter-Rückfall
+ *   4. Keine BYOK-Marken-Leaks (`pizza-bandit`, `BANDIT.OS`, `Brotopie`, `Wakenitz`, `Bäckerei`) + erweiterter case-insensitiver BYOK-Check (`banditos`, `pizza-bandit`, `baeckerei`, `brotopie`, `gisela` inkl. `index.html` / `vite.config.ts`) + kein Akku-Filter-Rückfall
+ *   4b/c. Prefs-Schema-Sync (`DEFAULT_USER_PREFS` & `normalizeUserPrefs`) + `BanditUserPreferences`-Boolean-UI-Parität in `src/core/backoffice/`
  *   5. Design-DNA-Wächter: Keine Mini-Schriften `< 12px` (`text-[8px]`..`text-[11px]`)
  *   6. Signal-Rot-Wächter: Signal-Rot (#EF4444 / red-*) nur für Notifications/Warnungen/Löschen erlaubt; keine Überfälligkeits-Schuld-Badges
+ *   6b. Alt-Canvas/Surface-Hex-Wächter: Verbietet `#111317`, `#191C22`, `#181A1B`, `#0E1011` außerhalb SVG-Artwork-Allowlist
+ *   6c. Begleiter-Petrol-Wächter: `#14B8A6`, `#2DD4BF`, `#0D9488`, `#0A9396` nur in erlaubten KI-/Begleiter-/Vorarbeiter-Dateien
  *   7. Repo-Hygiene: Keine versehentlichen Hilfsdateien (`commit*.txt`, `merge*.txt`, `output.txt`)
  *   8. Lazy-Loading (`BackofficeWorkspace`) & `ObjectURL`-Hygiene (`createObjectURL` + `revokeObjectURL`)
  *
@@ -415,6 +418,16 @@ function runPreBuildChecks() {
     'src/config/brandConfig.ts',
     'src/data/pizzaBanditTsaSeed.ts'
   ]);
+  const ALLOWED_EXTENDED_BYOK_FILES = new Set([
+    'src/config/brandConfig.ts',
+    'src/data/pizzaBanditTsaSeed.ts',
+    'src/services/azureSpeech.ts',
+    'src/plugins/posTapClicker.tsx'
+  ]);
+  // Technische Key-/Event-/Provider-/Helper-Namen (Storage-Keys bleiben für Backup-Abwärtskompatibilität erhalten)
+  const TECH_IDENTIFIER_MASK_REGEX =
+    /\b(?:banditos_[a-z0-9_]+|banditos:[a-z0-9-]+|azure-gisela|testGiselaVoice|handleTestGiselaVoice|giselaTesting|giselaTestStatus)\b/g;
+
   for (const [file, content] of fileContents.entries()) {
     const rel = toPosixRel(file);
     const codeOnly = stripCommentsPreserveLines(content);
@@ -427,21 +440,69 @@ function runPreBuildChecks() {
       errors.push(`[4-Legacy] ${rel}:${h.line} — verbotener Akku-Regressions-Treffer "${h.match}"`);
     }
 
-    if (ALLOWED_BRAND_FILES.has(rel)) continue;
-    const brandHits = findPatternLines(
-      codeOnly,
-      /(?:pizza[- ]bandit|bandit\.os|brotopie|wakenitz|bäckerei)/i
-    );
-    for (const h of brandHits) {
-      if (
-        rel === 'src/services/storage.ts' &&
-        migrationBlock &&
-        h.line >= migrationBlock.startLine &&
-        h.line <= migrationBlock.endLine
-      ) {
-        continue;
+    const inStorageMigration = (lineNo) =>
+      rel === 'src/services/storage.ts' &&
+      Boolean(migrationBlock) &&
+      lineNo >= migrationBlock.startLine &&
+      lineNo <= migrationBlock.endLine;
+
+    if (!ALLOWED_BRAND_FILES.has(rel)) {
+      const brandHits = findPatternLines(
+        codeOnly,
+        /(?:pizza[- ]bandit|bandit\.os|brotopie|wakenitz|bäckerei)/i
+      );
+      for (const h of brandHits) {
+        if (inStorageMigration(h.line)) continue;
+        errors.push(`[4-BYOK] ${rel}:${h.line} — harter Marken-Leak "${h.match}" (${h.text})`);
       }
-      errors.push(`[4-BYOK] ${rel}:${h.line} — harter Marken-Leak "${h.match}" (${h.text})`);
+    }
+
+    if (!ALLOWED_EXTENDED_BYOK_FILES.has(rel)) {
+      const maskedCode = codeOnly.replace(TECH_IDENTIFIER_MASK_REGEX, (m) => '_'.repeat(m.length));
+      const extHits = findPatternLines(
+        maskedCode,
+        /\b(?:banditos|pizza[- ]bandit|baeckerei|brotopie|gisela)\b/i
+      );
+      for (const h of extHits) {
+        if (inStorageMigration(h.line)) continue;
+        errors.push(`[4-BYOK-Ext] ${rel}:${h.line} — erweiterter Marken-/Stimmen-Treffer "${h.match}" (${h.text})`);
+      }
+    }
+  }
+
+  // index.html & vite.config.ts BYOK-Neutralitäts-Check
+  const indexHtmlPath = path.join(PROJECT_ROOT, 'index.html');
+  if (fs.existsSync(indexHtmlPath)) {
+    const htmlContent = fs.readFileSync(indexHtmlPath, 'utf8');
+    const htmlHits = findPatternLines(
+      htmlContent,
+      /\b(?:banditos|pizza[- ]bandit|bandit\.os|baeckerei|bäckerei|brotopie|wakenitz|gisela)\b/i
+    );
+    for (const h of htmlHits) {
+      errors.push(`[4-BYOK-Ext] index.html:${h.line} — Marken-Leak "${h.match}" (${h.text})`);
+    }
+  }
+
+  const viteConfigPath = path.join(PROJECT_ROOT, 'vite.config.ts');
+  if (fs.existsSync(viteConfigPath)) {
+    const viteSrc = stripCommentsPreserveLines(fs.readFileSync(viteConfigPath, 'utf8'));
+    const hasNeutralGuard =
+      viteSrc.includes("process.env.VITE_STARTER_PROFILE === 'neutral'") &&
+      /isNeutralBuild\s*\?/.test(viteSrc);
+    if (!hasNeutralGuard) {
+      errors.push(
+        '[4-BYOK-Ext] vite.config.ts — fehlender `VITE_STARTER_PROFILE === "neutral"`-Manifest-Guard'
+      );
+    }
+    const viteLines = viteSrc.split('\n');
+    for (let i = 0; i < viteLines.length; i += 1) {
+      if (/(?:banditos|pizza[- ]bandit|baeckerei|brotopie|gisela)/i.test(viteLines[i])) {
+        if (!viteLines[i].includes('isNeutralBuild')) {
+          errors.push(
+            `[4-BYOK-Ext] vite.config.ts:${i + 1} — ungeschützter BYOK-Treffer außerhalb isNeutralBuild-Branch`
+          );
+        }
+      }
     }
   }
 
@@ -477,6 +538,29 @@ function runPreBuildChecks() {
       if (!new RegExp(`\\b${field}\\b`).test(normalizePrefsBlock.body)) {
         errors.push(
           `[4b-PrefsSync] src/services/storage.ts — Feld "${field}" fehlt in normalizeUserPrefs`
+        );
+      }
+    }
+
+    // ── 4c. BanditUserPreferences Boolean-UI-Parität (Zentrale) ───────────────
+    const BACKOFFICE_UI_ALLOWLIST = new Set([
+      'onboardingCompleted' // Interner Erststart-Status (wird durch ByokOnboardingModal & System-Reset gesteuert)
+    ]);
+    let backofficeCombinedCode = '';
+    for (const [file, content] of fileContents.entries()) {
+      const rel = toPosixRel(file);
+      if (rel.startsWith('src/core/backoffice/') && rel.endsWith('.tsx')) {
+        backofficeCombinedCode += `\n${stripCommentsPreserveLines(content)}`;
+      }
+    }
+    const booleanPrefFields = [
+      ...prefsInterfaceBlock.body.matchAll(/^\s*([a-zA-Z0-9_]+)\s*\??\s*:\s*boolean\b/gm)
+    ].map((m) => m[1]);
+    for (const field of booleanPrefFields) {
+      if (BACKOFFICE_UI_ALLOWLIST.has(field)) continue;
+      if (!new RegExp(`\\b${field}\\b`).test(backofficeCombinedCode)) {
+        errors.push(
+          `[4c-PrefsParity] Boolean-Schalter "${field}" in BanditUserPreferences hat keinen sichtbaren Toggle unter src/core/backoffice/`
         );
       }
     }
@@ -526,6 +610,51 @@ function runPreBuildChecks() {
           `[6-SignalRed] ${rel}:${h.line} — Signal-Rot ohne Kontext (Notification/Warnung/Löschen): ${h.match}`
         );
       }
+    }
+  }
+
+  // ── 6b. Alt-Canvas/Surface-Hex-Wächter (#111317, #191C22, #181A1B, #0E1011) ──
+  const ALLOWED_OLD_HEX_FILES = new Set([
+    'src/components/RaccoonAvatar.tsx', // SVG-Illustration Maskottchen (#181A1B)
+    'src/data/pizzaBanditTsaSeed.ts' // SVG-Riss/Seed-Artwork (#181A1B)
+  ]);
+  const styleAndSrcFiles = collectFiles(SRC_DIR, ['.ts', '.tsx', '.css']);
+  for (const file of styleAndSrcFiles) {
+    const rel = toPosixRel(file);
+    if (ALLOWED_OLD_HEX_FILES.has(rel)) continue;
+    const content = fs.readFileSync(file, 'utf8');
+    const codeOnly = stripCommentsPreserveLines(content);
+    const oldHexHits = findPatternLines(codeOnly, /#(?:111317|191C22|181A1B|0E1011)\b/i);
+    for (const h of oldHexHits) {
+      errors.push(`[6b-OldHex] ${rel}:${h.line} — veralteter Surface-Hexcode ${h.match} (${h.text})`);
+    }
+  }
+
+  // ── 6c. Begleiter-Petrol-Wächter (nur KI-, Begleiter- & Vorarbeiter-Flächen) ──
+  const ALLOWED_PETROL_FILES = new Set([
+    'src/config/designTokens.ts',
+    'src/config/brandConfig.ts',
+    'src/index.css',
+    'src/core/front/HexThumbHub.tsx',
+    'src/core/VoiceModal.tsx',
+    'src/core/front/FrontHeader.tsx',
+    'src/core/front/ForemanInboxCard.tsx',
+    'src/core/front/AppDeckView.tsx',
+    'src/core/front/MiniAppGrid.tsx',
+    'src/core/front/HomeScreenView.tsx', // Begleiter-Sechseck-Logo im Kopfemblem (SVG)
+    'src/core/front/ProjectColorPicker.tsx',
+    'src/data/pizzaBanditTsaSeed.ts'
+  ]);
+  for (const file of styleAndSrcFiles) {
+    const rel = toPosixRel(file);
+    if (rel.startsWith('src/core/companion/') || ALLOWED_PETROL_FILES.has(rel)) continue;
+    const content = fs.readFileSync(file, 'utf8');
+    const codeOnly = stripCommentsPreserveLines(content);
+    const petrolHits = findPatternLines(codeOnly, /#(?:14B8A6|2DD4BF|0D9488|0A9396)\b/i);
+    for (const h of petrolHits) {
+      errors.push(
+        `[6c-Petrol] ${rel}:${h.line} — Begleiter-Petrol ${h.match} auf Nicht-KI-Element unzulässig (${h.text})`
+      );
     }
   }
 

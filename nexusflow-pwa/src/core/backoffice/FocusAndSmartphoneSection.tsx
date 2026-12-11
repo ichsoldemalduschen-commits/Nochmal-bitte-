@@ -140,7 +140,6 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           }
           onLabel="An"
           offLabel="Aus"
-          tone="honey"
           testId="toggle-drive-dice"
         />
 
@@ -169,7 +168,6 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           }
           onLabel="An"
           offLabel="Aus"
-          tone="honey"
           testId="toggle-now-stage"
         />
       </div>

@@ -11,6 +11,8 @@ import {
   X
 } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { getActiveBrandMeta } from '../../config/brandConfig';
+import { loadUserPrefs } from '../../services/storage';
 import { Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
 import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
 import { CompanionDepthDropdown } from './CompanionDepthDropdown';
@@ -161,7 +163,7 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
           placeholder={
             isListening
               ? 'Höre zu – einfach sprechen...'
-              : 'Gisela fragen, notieren oder Foto anhängen...'
+              : `${getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} fragen, notieren oder Foto anhängen...`
           }
           className="w-full min-w-0 min-h-[44px] max-h-[112px] px-2.5 py-2 bg-transparent text-sm text-[#F1F5F9] placeholder-[#94A3B8] resize-none focus:outline-none leading-snug"
         />
@@ -205,7 +207,7 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
               className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 ${
                 listenLockEnabled
                   ? 'bg-[#2E9E6B]/20 border-[#2E9E6B] text-[#34D399]'
-                  : 'bg-[#252A34] hover:bg-[#2F3542] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
+                  : 'bg-[#252A34] hover:bg-[#2C3340] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
               {listenLockEnabled ? (
@@ -240,7 +242,7 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
                   ? 'bg-[#14B8A6] hover:bg-[#0D9488] text-[#14171D] shadow-md'
                   : isListening
                     ? 'bg-[#14B8A6] text-[#14171D]'
-                    : 'bg-[#252A34] hover:bg-[#2F3542] border border-[#14B8A6]/50 text-[#2DD4BF]'
+                    : 'bg-[#252A34] hover:bg-[#2C3340] border border-[#14B8A6]/50 text-[#2DD4BF]'
               }`}
               aria-label={canSend ? 'Senden' : 'Mikrofon umschalten'}
               title={canSend ? 'Nachricht senden' : 'Mikrofon starten/stoppen'}

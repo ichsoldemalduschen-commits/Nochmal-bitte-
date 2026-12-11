@@ -83,7 +83,6 @@ interface ZentraleToggleRowProps {
   onToggle: () => void;
   onLabel?: string;
   offLabel?: string;
-  tone?: 'petrol' | 'honey';
   icon?: React.ReactNode;
   ariaLabel?: string;
   testId?: string;
@@ -100,13 +99,11 @@ export const ZentraleToggleRow: React.FC<ZentraleToggleRowProps> = ({
   onToggle,
   onLabel = 'An',
   offLabel = 'Aus',
-  tone = 'petrol',
   icon,
   ariaLabel,
   testId,
   containerClassName = 'p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07]'
 }) => {
-  void tone;
   const activeBg = DESIGN_TOKENS.toggleSage;
   const activeText = '#FFFFFF';
 
@@ -182,7 +179,7 @@ export const ZentraleFooter: React.FC = () => {
       <button
         type="button"
         onClick={handleReload}
-        className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold text-[#CBD5E1] hover:text-white bg-[#252A34] hover:bg-[#2E3440] border border-white/[0.07] active:scale-95 transition shrink-0 cursor-pointer"
+        className="min-h-[44px] px-3.5 rounded-xl text-xs font-semibold text-[#CBD5E1] hover:text-white bg-[#252A34] hover:bg-[#2C3340] border border-white/[0.07] active:scale-95 transition shrink-0 cursor-pointer"
       >
         Neu laden
       </button>

@@ -234,7 +234,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
       {/* ── Backdrop-Blur bei geöffneter Schnellauswahl ── */}
       {isFanOpen && (
         <div
-          className="fixed inset-0 bg-[#0B0D11]/80 backdrop-blur-md z-40 transition-opacity duration-240 cursor-pointer"
+          className="fixed inset-0 bg-[#14171D]/80 backdrop-blur-md z-40 transition-opacity duration-240 cursor-pointer"
           style={{ transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
           onClick={() => setIsFanOpen(false)}
           aria-hidden="true"

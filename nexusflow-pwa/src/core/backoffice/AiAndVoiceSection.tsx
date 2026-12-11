@@ -26,6 +26,7 @@ import {
   VoiceProvider
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { getActiveBrandMeta } from '../../config/brandConfig';
 import {
   getPreferredModelMode,
   setPreferredModelMode,
@@ -83,6 +84,10 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
   onUpdateCompanionRules,
   onNotify
 }) => {
+  const brandMeta = getActiveBrandMeta(prefs.starterProfile);
+  const companionName = brandMeta.companionName;
+  const companionGenitive = companionName.endsWith('s') ? companionName : `${companionName}s`;
+
   const currentAiSettings: AiVoiceSettings = aiVoiceSettings || {
     ttsEnabled: getTtsEnabled(),
     voiceProvider: getVoiceProvider(),
@@ -189,13 +194,13 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
   const statusText = !currentAiSettings.ttsEnabled
     ? 'Stumm'
     : currentAiSettings.voiceProvider === 'azure-gisela'
-      ? 'Gisela'
+      ? companionName
       : 'Browser';
 
   return (
     <ZentraleAccordion
       number={3}
-      title={'KI & Stimme „Gisela"'}
+      title={`KI & Stimme „${companionName}"`}
       subtitle="Gemini API-Key, Modellwahl, KI-Stil & Azure Neural TTS"
       statusText={statusText}
       icon={<Key className="w-[18px] h-[18px] text-[#3B8B9E]" />}
@@ -450,7 +455,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="text-sm font-semibold text-[#F1F5F9] flex items-center gap-2 min-w-0">
             <Volume2 className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-            <span className="break-words">Stimme „Gisela" (Microsoft Azure Neural TTS)</span>
+            <span className="break-words">Stimme „{companionName}" (Microsoft Azure Neural TTS)</span>
           </div>
           <button
             type="button"
@@ -479,7 +484,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                { id: 'azure-gisela', label: 'Gisela (Azure Neural)' },
+                { id: 'azure-gisela', label: `${companionName} (Azure Neural)` },
                 { id: 'browser', label: 'Browser-Stimme' }
               ] as Array<{ id: VoiceProvider; label: string }>
             ).map((opt) => (
@@ -490,7 +495,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                   onUpdateAiSettings({ voiceProvider: opt.id });
                   onNotify(
                     opt.id === 'azure-gisela'
-                      ? 'Stimme auf Gisela (Azure Neural) gesetzt.'
+                      ? `Stimme auf ${companionName} (Azure Neural) gesetzt.`
                       : 'Stimme auf Browser-Sprachausgabe gesetzt.'
                   );
                 }}
@@ -533,7 +538,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             ) : (
               <Volume2 className="w-4 h-4 shrink-0" />
             )}
-            <span>Stimme Gisela testen</span>
+            <span>Stimme {companionName} testen</span>
           </button>
           {giselaTestStatus && (
             <div
@@ -552,7 +557,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         <div className="pt-2 border-t border-white/5">
           <ZentraleToggleRow
             title="Durchgehendes Gespräch (Auto-Re-Listen)"
-            description="Hört nach Giselas Antwort automatisch wieder zu (Stopp per „Danke, reicht“)"
+            description={`Hört nach ${companionGenitive} Antwort automatisch wieder zu (Stopp per „Danke, reicht“)`}
             checked={!!currentAiSettings.continuousListening}
             onToggle={() => {
               const next = !currentAiSettings.continuousListening;
@@ -610,7 +615,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             }}
             onLabel="An"
             offLabel="Aus"
-            tone="honey"
             icon={<WifiOff className="w-4 h-4 text-[#E5A93C] shrink-0" />}
             ariaLabel="Offline-Audio-Puffer umschalten"
             testId="toggle-offline-audio-buffer"
@@ -750,7 +754,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                 }}
                 className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
                   isFeierabend
-                    ? 'bg-[#E5A93C] text-[#111317] border-[#E5A93C]'
+                    ? 'bg-[#E5A93C] text-[#14171D] border-[#E5A93C]'
                     : isSelected
                       ? 'bg-[#163A44] text-white border-[#3B8B9E]'
                       : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
@@ -779,7 +783,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             }}
             onLabel="An"
             offLabel="Aus"
-            tone="honey"
             testId="toggle-feierabend-quick-chip"
             containerClassName="py-1"
           />
@@ -801,7 +804,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             }}
             onLabel="An"
             offLabel="Aus"
-            tone="honey"
             testId="toggle-weekly-plan-auto-mode"
             containerClassName="py-1"
           />
@@ -885,7 +887,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-[#F1F5F9] hover:text-white transition cursor-pointer"
         >
           <span className="break-words">
-            Giselas gemerkte Regeln ({companionRules.filter((r) => r.enabled).length}/
+            {companionGenitive} gemerkte Regeln ({companionRules.filter((r) => r.enabled).length}/
             {companionRules.length})
           </span>
           {companionRulesOpen ? (
@@ -901,7 +903,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             className="px-3.5 pb-3.5 pt-2.5 border-t border-white/[0.06] space-y-3"
           >
             <p className="text-xs text-[#94A3B8] leading-snug">
-              Persönliche Regeln werden automatisch in Giselas System-Prompt berücksichtigt (per Sprache oder hier pflegbar).
+              Persönliche Regeln werden automatisch in {companionGenitive} System-Prompt berücksichtigt (per Sprache oder hier pflegbar).
             </p>
 
             {/* Neue Regel hinzufügen */}

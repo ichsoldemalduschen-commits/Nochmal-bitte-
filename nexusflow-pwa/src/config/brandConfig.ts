@@ -23,6 +23,8 @@ export interface NeutralBrandMeta {
   zentraleSubtitle: string;
   defaultProjectId: string;
   defaultProjectName: string;
+  exportPrefix: string;
+  companionName: string;
 }
 
 export const NEUTRAL_BRAND_META: NeutralBrandMeta = {
@@ -31,7 +33,9 @@ export const NEUTRAL_BRAND_META: NeutralBrandMeta = {
   zentraleTitle: 'FOCUS.OS Zentrale',
   zentraleSubtitle: 'Projekte, Fokus, KI, Automation & System',
   defaultProjectId: 'proj-work',
-  defaultProjectName: 'Mein Projekt'
+  defaultProjectName: 'Mein Projekt',
+  exportPrefix: 'focusos',
+  companionName: 'Begleiter'
 };
 
 export interface ActiveBrandMeta {
@@ -44,10 +48,14 @@ export interface ActiveBrandMeta {
   defaultProjectId: string;
   defaultProjectName: string;
   defaultWorkspaceId: string;
+  exportPrefix: string;
+  companionName: string;
 }
 
 export interface BrandConfig {
   appName: string;
+  exportPrefix: string;
+  companionName: string;
   defaultProjectId: string;
   defaultWorkspaceId: string;
   defaultDomain: DomainType;
@@ -73,6 +81,8 @@ export interface BrandConfig {
 
 export const BRAND_CONFIG: BrandConfig = {
   appName: 'BANDIT.OS',
+  exportPrefix: 'banditos',
+  companionName: 'Gisela',
   defaultProjectId: 'proj-foodtruck',
   defaultWorkspaceId: 'pizza-bandit-main',
   defaultDomain: 'business',
@@ -221,7 +231,9 @@ export function getActiveBrandMeta(starterProfile?: 'bandit' | 'neutral'): Activ
       researchTitle: `${NEUTRAL_BRAND_META.appName} Deep Research, Scanner & Cloud`,
       defaultProjectId: NEUTRAL_BRAND_META.defaultProjectId,
       defaultProjectName: NEUTRAL_BRAND_META.defaultProjectName,
-      defaultWorkspaceId: 'focus-os-main'
+      defaultWorkspaceId: 'focus-os-main',
+      exportPrefix: NEUTRAL_BRAND_META.exportPrefix,
+      companionName: NEUTRAL_BRAND_META.companionName
     };
   }
   return {
@@ -234,7 +246,9 @@ export function getActiveBrandMeta(starterProfile?: 'bandit' | 'neutral'): Activ
     defaultProjectId: BRAND_CONFIG.defaultProjectId,
     defaultProjectName:
       BRAND_CONFIG.projects[BRAND_CONFIG.defaultProjectId]?.name || BRAND_CONFIG.appName,
-    defaultWorkspaceId: BRAND_CONFIG.defaultWorkspaceId
+    defaultWorkspaceId: BRAND_CONFIG.defaultWorkspaceId,
+    exportPrefix: BRAND_CONFIG.exportPrefix,
+    companionName: BRAND_CONFIG.companionName
   };
 }
 

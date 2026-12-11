@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'child_process';
 
 const now = new Date();
+const isNeutralBuild = process.env.VITE_STARTER_PROFILE === 'neutral';
 const buildTimestamp = `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}. · ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 let buildCommit = 'dev';
 try {
@@ -41,8 +42,8 @@ export default defineConfig({
       includeAssets: ['pwa-192x192.png', 'pwa-512x512.png', 'raccoon-logo.png'],
       manifest: {
         id: '/Nochmal-bitte-/',
-        name: 'BANDIT.OS Workspace',
-        short_name: 'BANDIT.OS',
+        name: isNeutralBuild ? 'FOCUS.OS Workspace' : 'BANDIT.OS Workspace',
+        short_name: isNeutralBuild ? 'FOCUS.OS' : 'BANDIT.OS',
         description: 'Modulares Arbeits-, Projekt- und Fokus-System mit autonomer Sprach-KI',
         theme_color: '#14171D',
         background_color: '#14171D',
@@ -78,7 +79,7 @@ export default defineConfig({
         ],
         shortcuts: [
           {
-            name: 'Sprechen (Gisela)',
+            name: isNeutralBuild ? 'Sprechen (Begleiter)' : 'Sprechen (Gisela)',
             short_name: 'Sprechen',
             description: 'Sprach-Begleiter sofort öffnen',
             url: './?action=voice',

@@ -137,7 +137,7 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div>
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#14B8A6]">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-[#3B8B9E]">
               Freihändiger Vorlesemodus (Audio-Guide)
             </div>
             <h3 className="text-sm font-bold text-white truncate max-w-[260px]">
@@ -190,7 +190,7 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
             <strong className="text-white">„Wiederholen“</strong>,{' '}
             <strong className="text-white">„Zurück“</strong>
             {lastHeardCommand && (
-              <div className="text-xs text-[#14B8A6] mt-0.5">
+              <div className="text-xs text-[#3B8B9E] mt-0.5">
                 Erkannt: „{lastHeardCommand}“
               </div>
             )}

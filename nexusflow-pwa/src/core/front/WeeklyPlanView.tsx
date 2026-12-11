@@ -21,7 +21,8 @@ import {
   WeeklyPlanBlock
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
-import { resolveProjectThemeColors } from '../../config/brandConfig';
+import { getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
+import { loadUserPrefs } from '../../services/storage';
 import {
   WEEKDAY_FULL_LABELS,
   WEEKDAY_ORDER,
@@ -406,7 +407,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
       onNotify('Keine aktiven Wochenblöcke für den Kalender-Export vorhanden.');
       return;
     }
-    const res = downloadWeeklyPlanIcs(blocks, allProjects, new Date());
+    const prefix = getActiveBrandMeta(loadUserPrefs().starterProfile).exportPrefix;
+    const res = downloadWeeklyPlanIcs(blocks, allProjects, new Date(), prefix);
     setIcsExportNotice(`${res.count} Termin(e) als ${res.filename} exportiert`);
     onNotify(`Kalender-Datei ${res.filename} (${res.count} Blöcke) heruntergeladen.`);
   };
@@ -490,7 +492,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleQuickConnectGoogle()}
-                  className="min-h-[44px] px-3 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] cursor-pointer"
                 >
                   Verbinden
                 </button>
@@ -543,17 +545,17 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
           </p>
           <div className="flex items-center gap-1.5 flex-wrap">
             {activeMatch.block.projectId && projectById.get(activeMatch.block.projectId) && (
-              <span className="text-xs px-2 py-0.5 rounded-lg bg-[#111317] text-[#F1F5F9] border border-white/10">
+              <span className="text-xs px-2 py-0.5 rounded-lg bg-[#14171D] text-[#F1F5F9] border border-white/10">
                 {projectById.get(activeMatch.block.projectId)!.name}
               </span>
             )}
             {activeMatch.block.targetMode && (
-              <span className="text-xs px-2 py-0.5 rounded-lg bg-[#111317] text-[#E5A93C] border border-[#E5A93C]/30">
+              <span className="text-xs px-2 py-0.5 rounded-lg bg-[#14171D] text-[#E5A93C] border border-[#E5A93C]/30">
                 Modus: {MODE_LABELS[activeMatch.block.targetMode]}
               </span>
             )}
             {activeMatch.block.autoQuiet && (
-              <span className="text-xs px-2 py-0.5 rounded-lg bg-[#111317] text-[#E5A93C] border border-[#E5A93C]/30 flex items-center gap-1">
+              <span className="text-xs px-2 py-0.5 rounded-lg bg-[#14171D] text-[#E5A93C] border border-[#E5A93C]/30 flex items-center gap-1">
                 <BellOff className="w-3.5 h-3.5 shrink-0" />
                 <span>Ruhezeit</span>
               </span>

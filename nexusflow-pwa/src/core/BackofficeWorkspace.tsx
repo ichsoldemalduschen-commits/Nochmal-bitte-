@@ -270,7 +270,7 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onOpenSelfCheckModal={onOpenSelfCheckModal}
       />
 
-      {/* 3. KI & Stimme „Gisela“ */}
+      {/* 3. KI & Stimme */}
       <AiAndVoiceSection
         isOpen={openSection === 'ai'}
         onToggle={() => toggleSection('ai')}
