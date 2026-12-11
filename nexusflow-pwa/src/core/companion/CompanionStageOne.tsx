@@ -1,41 +1,39 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
-  Brain,
   Check,
   LayoutGrid,
   Loader2,
   Lock,
   Maximize2,
-  MessageSquare,
   Mic,
   Moon,
+  Paperclip,
+  Plus,
   Send,
   Square,
   Unlock,
   Volume2,
-  X,
-  Zap
+  VolumeX,
+  X
 } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
-import { AiExecutedAction, OfflineAudioMemo, ThinkingDepth } from '../../types';
+import { AiExecutedAction, Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
 import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
+import { CompanionDepthDropdown } from './CompanionDepthDropdown';
 import { ConversationMessage } from './useVoiceSession';
 import { VoiceWaveformBars } from './VoiceWaveformBars';
 
 export interface CompanionStageOneProps {
-  activeProjectName: string;
   resolvedProjectId: string;
   userApiKey?: string;
   offlineAudioBufferEnabled: boolean;
   effectiveOfflineMemos: OfflineAudioMemo[];
   onSaveOfflineMemos: (next: OfflineAudioMemo[]) => void;
   projectColor: string;
-  accentColor: string;
-  glowColor: string;
-  silenceLineColor: string;
   progressPercent: number;
   hasSpokenText: boolean;
   transcript: string;
+  attachment: Attachment | null;
   isListening: boolean;
   isProcessing: boolean;
   isSpeaking: boolean;
@@ -43,6 +41,7 @@ export interface CompanionStageOneProps {
   organicMotion?: boolean;
   thinkingDepth: ThinkingDepth;
   listenLockEnabled: boolean;
+  ttsActive: boolean;
   feierabendQuickChipEnabled?: boolean;
   onTriggerFeierabend?: () => void;
   showSlowThinkingNotice: boolean;
@@ -54,9 +53,13 @@ export interface CompanionStageOneProps {
   canUndoLastAction: boolean;
   onUpdateStage: (stage: 1 | 2 | 0) => void;
   onStage1HexAction: () => void;
-  onCycleThinkingDepth: () => void;
+  onSelectThinkingDepth: (depth: ThinkingDepth) => void;
   onToggleListenLock: () => void;
+  onToggleTts: () => void;
   onOpenQuickFan?: () => void;
+  onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
+  onClearAttachment: () => void;
+  onJumpToAction?: (act: AiExecutedAction) => void;
   onUndoLastAction: () => void;
   onConfirmLastAction?: () => void;
   onTranscriptChange: (value: string) => void;
@@ -65,41 +68,21 @@ export interface CompanionStageOneProps {
   onTouchEndY: (clientY: number) => void;
 }
 
-const DEPTH_META: Record<
-  ThinkingDepth,
-  { label: string; title: string; badgeClass: string }
-> = {
-  blitz: {
-    label: 'Blitz',
-    title: 'Denktiefe: Blitz (sofort, Flash ohne Thinking) – Tippen für Standard',
-    badgeClass: 'bg-[#E5A93C]/15 border-[#E5A93C]/50 text-[#E5A93C]'
-  },
-  standard: {
-    label: 'Standard',
-    title: 'Denktiefe: Standard (ausgewogener Dialog) – Tippen für Tief',
-    badgeClass: 'bg-[#111317] border-white/15 text-[#F1F5F9]'
-  },
-  deep: {
-    label: 'Tief',
-    title: 'Denktiefe: Tief (Pro-Analyse & Planung) – Tippen für Blitz',
-    badgeClass: 'bg-purple-900/35 border-purple-400/60 text-purple-200'
-  }
-};
-
+/**
+ * Begleiter Stufe 1: Kompakte, einspaltige Sprech- & Direktquittungs-Karte.
+ * Bewahrt die ruhige Bedienung ohne automatisches Vollbild-Aufspringen.
+ */
 export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
-  activeProjectName,
   resolvedProjectId,
   userApiKey = '',
   offlineAudioBufferEnabled,
   effectiveOfflineMemos,
   onSaveOfflineMemos,
   projectColor,
-  accentColor,
-  glowColor,
-  silenceLineColor,
   progressPercent,
   hasSpokenText,
   transcript,
+  attachment,
   isListening,
   isProcessing,
   isSpeaking,
@@ -107,6 +90,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
   organicMotion = true,
   thinkingDepth,
   listenLockEnabled,
+  ttsActive,
   feierabendQuickChipEnabled = true,
   onTriggerFeierabend,
   showSlowThinkingNotice,
@@ -118,9 +102,13 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
   canUndoLastAction,
   onUpdateStage,
   onStage1HexAction,
-  onCycleThinkingDepth,
+  onSelectThinkingDepth,
   onToggleListenLock,
+  onToggleTts,
   onOpenQuickFan,
+  onFileUpload,
+  onClearAttachment,
+  onJumpToAction,
   onUndoLastAction,
   onConfirmLastAction,
   onTranscriptChange,
@@ -128,9 +116,20 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
   onTouchStartY,
   onTouchEndY
 }) => {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Automatisches Mitscrollen der einzigen Transkript-/Eingabezeile bei längerer Spracheingabe
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (isListening || transcript.length > 24) {
+      el.scrollLeft = el.scrollWidth;
+    }
+  }, [transcript, isListening]);
+
   const statusLabel = isListening
     ? listenLockEnabled
-      ? 'Dauer-Ohr...'
+      ? 'Dauer-Aufnahme...'
       : 'Höre zu...'
     : isProcessing
       ? 'Denkt nach...'
@@ -140,23 +139,24 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
           ? 'Bereit...'
           : 'Bereit';
 
-  const depthInfo = DEPTH_META[thinkingDepth] || DEPTH_META.standard;
-  const showSendAction = !isProcessing && !isSpeaking && (isListening || hasSpokenText);
+  const canSendNow = !isProcessing && !isSpeaking && (hasSpokenText || Boolean(attachment));
 
   const hexAriaLabel = isProcessing
     ? 'Eingabe wird verarbeitet'
     : isSpeaking
       ? 'Sprachausgabe stoppen'
-      : showSendAction
+      : canSendNow
         ? 'Jetzt absenden'
-        : 'Spracheingabe starten';
+        : isListening
+          ? 'Mikrofon stoppen'
+          : 'Spracheingabe starten';
 
   const hexStrokeColor = isProcessing
-    ? '#E5A93C'
-    : showSendAction
-      ? accentColor
-      : isSpeaking
-        ? '#E5A93C'
+    ? DESIGN_TOKENS.accentHoney
+    : isSpeaking
+      ? DESIGN_TOKENS.accentHoney
+      : canSendNow || isListening
+        ? DESIGN_TOKENS.companionHighlight
         : projectColor;
 
   return (
@@ -166,59 +166,100 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
       className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 pointer-events-none px-3"
     >
       <div
-        className="max-w-[440px] mx-auto pointer-events-auto rounded-[24px] border shadow-2xl p-3 space-y-2 stage1-organic-grow transition-all duration-300 relative overflow-hidden"
+        className="max-w-[440px] mx-auto pointer-events-auto rounded-2xl border shadow-2xl p-3 space-y-2 stage1-organic-grow transition-all duration-300 relative overflow-visible"
         style={{
-          backgroundColor: 'rgba(25, 28, 34, 0.96)',
-          borderColor: 'rgba(255,255,255,0.08)',
+          backgroundColor: 'rgba(28, 32, 40, 0.96)',
+          borderColor: DESIGN_TOKENS.borderSubtle,
           backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          boxShadow: `0 16px 45px rgba(0,0,0,0.72), 0 0 18px ${glowColor}`
+          WebkitBackdropFilter: 'blur(16px)'
         }}
         onTouchStart={(e) => onTouchStartY(e.touches[0].clientY)}
         onTouchEnd={(e) => onTouchEndY(e.changedTouches[0].clientY)}
       >
+        {/* Feine 2-px-Abbau-Linie am oberen Rand während aktiver Aufnahme */}
+        <div className="absolute top-0 inset-x-3 h-[2px] rounded-full overflow-hidden bg-white/[0.04] pointer-events-none">
+          {isListening && !listenLockEnabled && (
+            <div
+              data-testid="companion-stage1-countdown-line"
+              className="h-full transition-all duration-150 rounded-full"
+              style={{
+                width: `${progressPercent}%`,
+                backgroundColor: DESIGN_TOKENS.companionHighlight
+              }}
+            />
+          )}
+          {isListening && listenLockEnabled && (
+            <div
+              className="h-full w-full rounded-full"
+              style={{ backgroundColor: DESIGN_TOKENS.companionPetrol }}
+            />
+          )}
+        </div>
+
         {/* Oberer Zieh-Griff zum Hochziehen in Stufe 2 */}
         <div
           onClick={() => onUpdateStage(2)}
           className="w-12 h-1 rounded-full bg-white/20 mx-auto cursor-pointer hover:bg-white/40 transition"
-          title="Nach oben ziehen für volles Gespräch"
+          title="Nach oben ziehen für vollen Begleiter-Chat"
           aria-label="Nach oben ziehen für volles Gespräch"
         />
 
-        {/* Aufgeräumte Kopfzeile: Status links, kompakt [⊞] [⤢] [✕] rechts */}
+        {/* Projektfreier Kopf: Status links, [Ton/Stumm] [⊞] [⤢] [✕] rechts */}
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div
             className="flex items-center gap-2 text-xs min-w-0 flex-1 cursor-pointer"
             onClick={() => onUpdateStage(2)}
           >
             <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                 isListening || isProcessing ? 'animate-pulse' : ''
               }`}
               style={{
-                backgroundColor: isProcessing ? DESIGN_TOKENS.accentHoney : projectColor
+                backgroundColor: isProcessing
+                  ? DESIGN_TOKENS.accentHoney
+                  : DESIGN_TOKENS.companionPetrol
               }}
             />
             <span
-              className="font-semibold shrink-0"
+              className="font-semibold text-sm shrink-0"
               style={{
                 color: isProcessing
                   ? DESIGN_TOKENS.accentHoney
                   : isListening
-                    ? accentColor
+                    ? DESIGN_TOKENS.companionHighlight
                     : DESIGN_TOKENS.textPrimary
               }}
             >
               {statusLabel}
             </span>
-            {isListening && <VoiceWaveformBars color={accentColor} organicMotion={organicMotion} />}
-            <span className="text-[#94A3B8] truncate">{activeProjectName}</span>
+            {isListening && (
+              <VoiceWaveformBars
+                color={DESIGN_TOKENS.companionHighlight}
+                organicMotion={organicMotion}
+              />
+            )}
             {wakeLockActive && (
               <span className="text-xs text-[#94A3B8] shrink-0 hidden sm:inline">· Wach</span>
             )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="companion-mute-toggle"
+              onClick={onToggleTts}
+              aria-pressed={!ttsActive}
+              aria-label={ttsActive ? 'Stimme stummschalten' : 'Stimme einschalten'}
+              title={ttsActive ? 'Stimme stummschalten' : 'Stimme einschalten'}
+              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${
+                ttsActive
+                  ? 'bg-[#14B8A6]/15 border-[#14B8A6]/50 text-[#F1F5F9]'
+                  : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8]'
+              }`}
+            >
+              {ttsActive ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+
             {onOpenQuickFan && (
               <button
                 type="button"
@@ -226,7 +267,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                   onUpdateStage(0);
                   onOpenQuickFan();
                 }}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#22262F] hover:bg-[#2A3038] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.06] flex items-center justify-center active:scale-95 transition cursor-pointer"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2F3542] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
                 title="Schnellauswahl öffnen"
                 aria-label="Schnellauswahl öffnen"
               >
@@ -237,7 +278,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             <button
               type="button"
               onClick={() => onUpdateStage(2)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#22262F] hover:bg-[#2A3038] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.06] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2F3542] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="Vergrößern"
               aria-label="Vergrößern zu Vollbild"
             >
@@ -247,7 +288,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             <button
               type="button"
               onClick={() => onUpdateStage(0)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#22262F] hover:bg-[#2A3038] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.06] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2F3542] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               title="Schließen"
               aria-label="Begleiter schließen"
             >
@@ -256,46 +297,35 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
           </div>
         </div>
 
-        {/* Status-/Antwort-/Quittungs-Bereich (Text-Quittung erscheint sofort, nie blockiert durch TTS) */}
+        {/* Schlichter Quittungs- & Status-Bereich (keine doppelte Transkript-Leiste!) */}
         <div
-          className="min-w-0 cursor-pointer select-none rounded-2xl bg-[#111317]/80 border border-white/[0.04] px-3 py-2 space-y-1.5"
+          className="min-w-0 cursor-pointer select-none rounded-2xl bg-[#14171D]/90 border border-white/[0.06] px-3 py-2"
           onClick={() => onUpdateStage(2)}
-          title="Antippen für volles Gespräch"
+          title="Antippen für vollen Gesprächsverlauf"
         >
-          {isListening ? (
-            <p className="text-xs sm:text-sm text-[#F1F5F9] leading-snug break-words line-clamp-2">
-              {transcript || 'Sprechen – oder unten direkt tippen...'}
-            </p>
-          ) : isProcessing ? (
-            <div className="flex items-center gap-2 min-w-0">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E5A93C] shrink-0" />
+          {isProcessing ? (
+            <div className="flex items-center gap-2 min-w-0 min-h-[28px]">
+              <Loader2 className="w-4 h-4 animate-spin text-[#E5A93C] shrink-0" />
               <span
                 data-testid={showSlowThinkingNotice ? 'slow-thinking-notice' : undefined}
-                className="text-xs text-[#94A3B8] break-words"
+                className="text-sm text-[#CBD5E1] truncate"
               >
-                {showSlowThinkingNotice ? 'Gisela denkt noch kurz nach…' : 'Eingabe wird verarbeitet'}
+                {showSlowThinkingNotice ? 'Gisela denkt noch kurz nach…' : 'Eingabe wird verarbeitet…'}
               </span>
             </div>
           ) : lastAction ? (
-            <div className="space-y-1">
-              {isSpeaking && (
-                <div className="text-xs font-semibold text-[#14B8A6] flex items-center gap-1.5">
-                  <Volume2 className="w-3.5 h-3.5 animate-pulse shrink-0" />
-                  <span>Gisela antwortet…</span>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-[#14B8A6] flex items-center gap-1.5 min-w-0">
-                    <Check className="w-3.5 h-3.5 shrink-0" />
-                    <span className="break-words line-clamp-1">
-                      {lastAction.shortCheckableTitle}
-                    </span>
-                  </div>
-                  <div className="text-xs text-[#94A3B8] truncate">
-                    {lastAction.targetProjectName} / {lastAction.targetSubTab}
-                  </div>
-                </div>
+            <div
+              data-testid="companion-stage1-receipt"
+              className="flex items-center justify-between gap-2 min-w-0"
+            >
+              <div className="min-w-0 flex-1 flex items-center gap-2">
+                <Check className="w-4 h-4 text-[#2E9E6B] shrink-0" />
+                <span className="text-sm font-medium text-[#F1F5F9] truncate">
+                  {lastAction.shortCheckableTitle}
+                  {lastAction.targetProjectName ? ` · ${lastAction.targetProjectName}` : ''}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
                 {lastAction.confirmationPending && !lastAction.undone && onConfirmLastAction ? (
                   <button
                     type="button"
@@ -303,7 +333,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                       e.stopPropagation();
                       onConfirmLastAction();
                     }}
-                    className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#111317] shrink-0 active:scale-95 transition flex items-center justify-center cursor-pointer"
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#E5A93C] text-[#14171D] shrink-0 active:scale-95 transition flex items-center justify-center cursor-pointer"
                   >
                     Jetzt leeren
                   </button>
@@ -315,24 +345,35 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                         e.stopPropagation();
                         onUndoLastAction();
                       }}
-                      className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#E5A93C]/15 text-[#E5A93C] border border-[#E5A93C]/30 shrink-0 active:scale-95 transition flex items-center justify-center cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#E5A93C]/15 text-[#E5A93C] border border-[#E5A93C]/30 shrink-0 active:scale-95 transition flex items-center justify-center cursor-pointer"
                       aria-label="Rückgängig"
                     >
                       Rückgängig
                     </button>
                   )
                 )}
+                {onJumpToAction && !lastAction.undone && (
+                  <button
+                    type="button"
+                    data-testid="companion-receipt-open-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onJumpToAction(lastAction);
+                      onUpdateStage(0);
+                    }}
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#163A44] hover:bg-[#0F4C5C] text-[#F1F5F9] border border-[#3B8B9E]/60 shrink-0 active:scale-95 transition flex items-center justify-center cursor-pointer"
+                  >
+                    Öffnen
+                  </button>
+                )}
               </div>
             </div>
           ) : isSpeaking ? (
-            <div className="space-y-0.5">
-              <div className="text-xs font-semibold text-[#14B8A6] flex items-center gap-1.5">
-                <Volume2 className="w-3.5 h-3.5 animate-pulse shrink-0" />
-                <span>Gisela antwortet:</span>
-              </div>
-              <p className="text-xs text-[#F1F5F9] leading-snug break-words line-clamp-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Volume2 className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              <span className="text-sm text-[#F1F5F9] truncate">
                 {lastAssistantMsg?.text || 'Sprachausgabe läuft...'}
-              </p>
+              </span>
             </div>
           ) : isCooldown ? (
             <p className="text-xs text-[#94A3B8] leading-snug">
@@ -348,39 +389,21 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               </div>
             </div>
           ) : lastAssistantMsg?.text ? (
-            <p className="text-xs text-[#F1F5F9] leading-snug break-words line-clamp-2">
+            <p className="text-sm text-[#F1F5F9] leading-snug line-clamp-2 break-words">
               {lastAssistantMsg.text}
+            </p>
+          ) : isListening ? (
+            <p className="text-xs text-[#94A3B8] leading-snug">
+              Sprich frei – Live-Text läuft unten mit…
             </p>
           ) : (
             <p className="text-xs text-[#94A3B8] leading-snug">
-              Begleiter bereit – sprechen oder unten direkt eintippen
+              Begleiter bereit – sprechen, Foto wählen oder eintippen
             </p>
           )}
-
-          {/* Feine 2-px-Fortschrittslinie (pausiert im Dauer-Ohr-Lock) */}
-          <div className="w-full h-[2px] bg-white/5 rounded-full overflow-hidden">
-            {isListening && hasSpokenText && !listenLockEnabled && (
-              <div
-                className="h-full transition-all duration-150 rounded-full"
-                style={{
-                  width: `${progressPercent}%`,
-                  backgroundColor: silenceLineColor
-                }}
-              />
-            )}
-            {isListening && listenLockEnabled && (
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: '100%',
-                  backgroundColor: DESIGN_TOKENS.accentHoney
-                }}
-              />
-            )}
-          </div>
         </div>
 
-        {/* Ruhiger Honig-Gold-Hinweis bei geteilten Inhalten */}
+        {/* Ruhige Hinweis-Leisten */}
         {shareIntakeNotice && (
           <div
             data-testid="share-intake-notice"
@@ -390,10 +413,35 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
           </div>
         )}
 
-        {/* Ruhiger Honig-Gold-Statushinweis (Fallback / API-Timeout) */}
         {voiceStatusNotice && (
           <div className="px-3 py-1.5 rounded-xl bg-[#E5A93C]/10 border border-[#E5A93C]/30 text-[#E5A93C] text-xs leading-snug">
             {voiceStatusNotice}
+          </div>
+        )}
+
+        {/* Optionale Bild-/Datei-Vorschau für Vollautomatik */}
+        {attachment && (
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#14171D] border border-white/[0.07] min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {attachment.type === 'image' && attachment.dataUrl ? (
+                <img
+                  src={attachment.dataUrl}
+                  alt={attachment.name}
+                  className="w-8 h-8 rounded-lg object-cover shrink-0"
+                />
+              ) : (
+                <Paperclip className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              )}
+              <span className="text-xs text-[#F1F5F9] truncate">{attachment.name}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClearAttachment}
+              aria-label="Anhang entfernen"
+              className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
@@ -408,66 +456,70 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
           compact
         />
 
-        {/* Direkt ansprechbares Textfeld (kein extra Tastatur-Button mehr nötig) */}
+        {/* EINZIGE Auto-Scroll-Transkript-/Eingabezeile */}
         <input
+          ref={inputRef}
           type="text"
           value={transcript}
           disabled={isProcessing}
           onChange={(e) => onTranscriptChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && transcript.trim() && !isProcessing) {
+            if (e.key === 'Enter' && (transcript.trim() || attachment) && !isProcessing) {
               onSubmitTranscript(transcript);
             }
           }}
           placeholder="Befehl oder Notiz tippen..."
           aria-label="Befehl oder Notiz eingeben"
-          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#111317] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#14B8A6] disabled:opacity-50"
+          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/[0.08] focus:outline-none focus:border-[#14B8A6] disabled:opacity-50"
         />
 
-        {/* Untere Daumen-Zeile: Links [Denktiefe] + [Zuhör-Lock], Rechts [Interaktives Sechseck] */}
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-            <button
-              type="button"
-              data-testid="depth-toggle-btn"
-              onClick={onCycleThinkingDepth}
-              title={depthInfo.title}
-              aria-label={`Denktiefe wechseln (aktuell: ${depthInfo.label})`}
-              className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 ${depthInfo.badgeClass}`}
+        {/* Einspaltig saubere Werkzeugzeile: Links [Foto] [Denktiefe-Dropdown] [Schloss], Rechts [Hex-Mikro/Senden] */}
+        <div className="flex items-center justify-between gap-2 pt-0.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <label
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] border border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer shrink-0 flex items-center justify-center active:scale-95 transition"
+              title="Foto oder Beleg automatisch erkennen"
+              aria-label="Foto oder Datei anhängen"
             >
-              {thinkingDepth === 'blitz' ? (
-                <Zap className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
-              ) : thinkingDepth === 'deep' ? (
-                <Brain className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-              ) : (
-                <MessageSquare className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
-              )}
-              <span>{depthInfo.label}</span>
-            </button>
+              <Plus className="w-4 h-4" />
+              <input
+                type="file"
+                data-testid="stage1-file-input"
+                accept="image/*,.heic,.heif,application/pdf"
+                className="hidden"
+                onChange={onFileUpload}
+              />
+            </label>
+
+            <CompanionDepthDropdown
+              thinkingDepth={thinkingDepth}
+              onSelectDepth={onSelectThinkingDepth}
+              disabled={isProcessing}
+              roundedClass="rounded-xl"
+            />
 
             <button
               type="button"
-              data-testid="listen-lock-btn"
+              data-testid="companion-listen-lock-btn"
               onClick={onToggleListenLock}
               aria-pressed={listenLockEnabled}
-              aria-label="Zuhör-Lock umschalten"
+              aria-label={listenLockEnabled ? 'Dauer-Aufnahme aktiv' : 'Dauer-Aufnahme einschalten'}
               title={
                 listenLockEnabled
-                  ? 'Dauer-Ohr aktiv (Auto-Send pausiert) – Tippen zum Beenden'
-                  : 'Dauer-Ohr aktivieren (Pause ohne Auto-Send zum Nachdenken)'
+                  ? 'Dauer-Aufnahme aktiv (Schloss zu) – Tippen zum Beenden'
+                  : 'Dauer-Aufnahme einschalten (Schloss auf)'
               }
-              className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 ${
+              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 ${
                 listenLockEnabled
-                  ? 'bg-[#E5A93C]/20 border-[#E5A93C] text-[#E5A93C]'
-                  : 'bg-[#22262F] hover:bg-[#2A3038] border-white/[0.06] text-[#94A3B8] hover:text-[#F1F5F9]'
+                  ? 'bg-[#2E9E6B]/20 border-[#2E9E6B] text-[#34D399]'
+                  : 'bg-[#252A34] hover:bg-[#2F3542] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
               {listenLockEnabled ? (
-                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <Lock className="w-4 h-4 shrink-0" />
               ) : (
-                <Unlock className="w-3.5 h-3.5 shrink-0" />
+                <Unlock className="w-4 h-4 shrink-0" />
               )}
-              <span>Dauer-Ohr</span>
             </button>
 
             {feierabendQuickChipEnabled && onTriggerFeierabend && (
@@ -476,16 +528,16 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                 data-testid="feierabend-quick-chip"
                 disabled={isProcessing}
                 onClick={onTriggerFeierabend}
-                className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[#E5A93C]/35 bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 text-[#E5A93C] flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 disabled:opacity-50"
-                title="Feierabend-Modus aktivieren & Tagesabschluss starten"
+                aria-label="Feierabend-Modus aktivieren"
+                title="Feierabend-Modus aktivieren"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-[#E5A93C]/35 bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 text-[#E5A93C] flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 disabled:opacity-50"
               >
-                <Moon className="w-3.5 h-3.5 shrink-0" />
-                <span>Feierabend</span>
+                <Moon className="w-4 h-4 shrink-0" />
               </button>
             )}
           </div>
 
-          {/* Unten rechts (Daumen-Zone): Einziges interaktives Sechseck */}
+          {/* Unten rechts (Daumen-Zone): Kombinierter Sechseck Mikro-/Senden-Button (exakte SVG-Kontur) */}
           <button
             type="button"
             data-testid="stage1-hex-action"
@@ -493,44 +545,39 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             onClick={onStage1HexAction}
             aria-label={hexAriaLabel}
             title={hexAriaLabel}
-            className={`w-14 h-14 min-w-[56px] min-h-[56px] rounded-2xl flex items-center justify-center relative cursor-pointer active:scale-95 transition shrink-0 disabled:opacity-75 ${
-              organicMotion && isListening ? 'hex-active-listening' : ''
-            }`}
+            className="w-14 h-14 min-w-[56px] min-h-[56px] bg-transparent border-0 flex items-center justify-center relative cursor-pointer active:scale-95 transition shrink-0 disabled:opacity-75 overflow-visible"
             style={
               {
-                '--hex-glow': glowColor,
-                boxShadow: `0 6px 20px rgba(0,0,0,0.65), 0 0 14px ${glowColor}`
+                '--hex-glow': 'rgba(20, 184, 166, 0.48)'
               } as React.CSSProperties
             }
           >
-            <svg width="56" height="56" viewBox="0 0 56 56" className="absolute inset-0 pointer-events-none">
-              <path
-                d="M28 4 L49 16 L49 40 L28 52 L7 40 L7 16 Z"
+            <svg
+              width="56"
+              height="56"
+              viewBox="0 0 56 56"
+              overflow="visible"
+              className={`w-full h-full pointer-events-none ${
+                organicMotion && isListening ? 'hex-active-listening' : ''
+              }`}
+            >
+              <polygon
+                points="28,4 49,16 49,40 28,52 7,40 7,16"
                 fill="#14171D"
                 stroke={hexStrokeColor}
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M28 7.5 L46 18 L46 38 L28 48.5 L10 38 L10 18 Z"
-                fill="none"
-                stroke="rgba(255, 255, 255, 0.2)"
-                strokeWidth="1"
+                strokeWidth="2.4"
                 strokeLinejoin="round"
               />
             </svg>
-            <div className="relative z-10 flex items-center justify-center">
+            <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
               {isProcessing ? (
                 <Loader2 className="w-5 h-5 animate-spin text-[#E5A93C]" />
               ) : isSpeaking ? (
                 <Square className="w-4 h-4 fill-current text-[#E5A93C]" />
-              ) : showSendAction ? (
-                <Send
-                  className={`w-5 h-5 ${isListening && organicMotion ? 'animate-pulse' : ''}`}
-                  style={{ color: accentColor }}
-                />
+              ) : canSendNow ? (
+                <Send className="w-5 h-5" style={{ color: DESIGN_TOKENS.companionHighlight }} />
               ) : (
-                <Mic className="w-5 h-5" style={{ color: accentColor }} />
+                <Mic className="w-5 h-5" style={{ color: DESIGN_TOKENS.companionHighlight }} />
               )}
             </div>
           </button>

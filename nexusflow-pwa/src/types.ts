@@ -209,6 +209,9 @@ export interface TaskItem {
   source: string;
   assemblyGroup?: string;
   subTasks?: SubTaskItem[];
+  description?: string;
+  capturedAt?: string;
+  captureContext?: string;
   updatedAt?: string;
   changeLog?: ChangeLogEntry[];
   customMeta: CustomMeta;
@@ -223,6 +226,8 @@ export interface KnowledgeItem {
   content: string;
   stepsText?: string;
   attachments?: Attachment[];
+  capturedAt?: string;
+  captureContext?: string;
   lastModified: string;
   changeReason: string;
   source: string;

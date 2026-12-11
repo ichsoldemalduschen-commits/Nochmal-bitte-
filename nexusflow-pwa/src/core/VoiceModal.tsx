@@ -18,19 +18,16 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
   if (session.currentStage === 1) {
     return (
       <CompanionStageOne
-        activeProjectName={props.activeProjectName}
         resolvedProjectId={session.resolvedProjectId}
         userApiKey={props.userApiKey}
         offlineAudioBufferEnabled={props.offlineAudioBufferEnabled !== false}
         effectiveOfflineMemos={session.effectiveOfflineMemos}
         onSaveOfflineMemos={session.handleSaveOfflineMemos}
         projectColor={session.projectColor}
-        accentColor={session.accentColor}
-        glowColor={session.glowColor}
-        silenceLineColor={session.silenceLineColor}
         progressPercent={session.progressPercent}
         hasSpokenText={session.hasSpokenText}
         transcript={session.transcript}
+        attachment={session.attachment}
         isListening={session.isListening}
         isProcessing={session.isProcessing}
         isSpeaking={session.isSpeaking}
@@ -38,6 +35,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
         organicMotion={Boolean(session.prefs.organicMotion)}
         thinkingDepth={session.thinkingDepth}
         listenLockEnabled={session.listenLockEnabled}
+        ttsActive={session.ttsActive}
         feierabendQuickChipEnabled={session.feierabendQuickChipEnabled}
         onTriggerFeierabend={session.handleTriggerFeierabend}
         showSlowThinkingNotice={session.showSlowThinkingNotice}
@@ -54,9 +52,13 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
         )}
         onUpdateStage={session.updateStage}
         onStage1HexAction={session.handleStage1HexAction}
-        onCycleThinkingDepth={session.handleCycleThinkingDepth}
+        onSelectThinkingDepth={session.handleSelectThinkingDepth}
         onToggleListenLock={session.handleToggleListenLock}
+        onToggleTts={session.handleToggleTts}
         onOpenQuickFan={props.onOpenQuickFan}
+        onFileUpload={session.handleFileUpload}
+        onClearAttachment={session.clearAttachment}
+        onJumpToAction={props.onJumpToAction}
         onUndoLastAction={() => {
           if (session.lastAssistantMsg?.logId && session.lastAction) {
             session.handleUndoAction(
@@ -85,7 +87,6 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
 
   return (
     <CompanionChatSheet
-      activeProjectName={props.activeProjectName}
       activeProjects={session.activeProjects}
       resolvedProjectId={session.resolvedProjectId}
       userApiKey={props.userApiKey}
@@ -99,6 +100,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       isListening={session.isListening}
       isProcessing={session.isProcessing}
       isSpeaking={session.isSpeaking}
+      isDistilling={session.isDistilling}
       showSlowThinkingNotice={session.showSlowThinkingNotice}
       wakeLockActive={session.wakeLockActive}
       thinkingDepth={session.thinkingDepth}
@@ -116,12 +118,11 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       onTriggerFeierabend={session.handleTriggerFeierabend}
       projectColor={session.projectColor}
       progressPercent={session.progressPercent}
-      silenceLineColor={session.silenceLineColor}
       scrollEndRef={session.scrollEndRef}
       onUpdateStage={session.updateStage}
       onHeaderTouchStart={session.handleHeaderTouchStart}
       onHeaderTouchEnd={session.handleHeaderTouchEnd}
-      onCycleThinkingDepth={session.handleCycleThinkingDepth}
+      onSelectThinkingDepth={session.handleSelectThinkingDepth}
       onToggleListenLock={session.handleToggleListenLock}
       onToggleTts={session.handleToggleTts}
       onClearMessages={session.handleClearMessages}
@@ -149,6 +150,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       }
       onExportChatTranscript={session.exportChatTranscript}
       onSaveChatAsKnowledge={session.saveChatAsProjectKnowledge}
+      onDistillAndResetChat={session.distillAndResetChat}
     />
   );
 };

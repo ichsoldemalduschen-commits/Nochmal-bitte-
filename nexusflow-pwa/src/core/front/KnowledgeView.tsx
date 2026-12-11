@@ -21,6 +21,7 @@ import {
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { speakText, stopAllSpeech, stopSpeaking, triggerHapticFeedback, unlockAudioPlayback } from '../../services/aiRouter';
+import { formatCaptureTimestamp } from '../../services/storage';
 import { extractKnowledgeBlocks } from '../../services/knowledgeBlocks';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
 import { ThemeColors } from './FrontHeader';
@@ -226,11 +227,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
         <button
           type="button"
           onClick={() => setIsAddingKnowledge((v) => !v)}
-          className={`min-h-[44px] min-w-[44px] px-3.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
-            isAddingKnowledge
-              ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]/50'
-              : 'bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border-white/[0.07]'
-          }`}
+          className={`min-h-[44px] min-w-[44px] px-3.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${isAddingKnowledge
+            ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]/50'
+            : 'bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border-white/[0.07]'
+            }`}
           aria-label="Wissenseintrag hinzufügen"
           title="Wissenseintrag hinzufügen"
         >
@@ -244,11 +244,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
         <button
           type="button"
           onClick={() => setKnowledgeFilter('ALL')}
-          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 transition active:scale-95 cursor-pointer ${
-            knowledgeFilter === 'ALL'
-              ? 'bg-[#163A44] text-white border-[#3B8B9E] shadow-sm'
-              : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
-          }`}
+          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 transition active:scale-95 cursor-pointer ${knowledgeFilter === 'ALL'
+            ? 'bg-[#163A44] text-white border-[#3B8B9E] shadow-sm'
+            : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
+            }`}
         >
           Alle ({projectKnowledge.length})
         </button>
@@ -257,11 +256,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
           onClick={() =>
             setKnowledgeFilter((prev) => (prev === 'explanation' ? 'ALL' : 'explanation'))
           }
-          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 transition active:scale-95 cursor-pointer ${
-            knowledgeFilter === 'explanation'
-              ? 'bg-[#163A44] text-white border-[#3B8B9E] shadow-sm'
-              : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
-          }`}
+          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 transition active:scale-95 cursor-pointer ${knowledgeFilter === 'explanation'
+            ? 'bg-[#163A44] text-white border-[#3B8B9E] shadow-sm'
+            : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
+            }`}
         >
           Abläufe ({projectKnowledge.filter((k) => k.kind === 'explanation').length})
         </button>
@@ -270,11 +268,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
           onClick={() =>
             setKnowledgeFilter((prev) => (prev === 'info' ? 'ALL' : 'info'))
           }
-          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 transition active:scale-95 cursor-pointer ${
-            knowledgeFilter === 'info'
-              ? 'bg-[#163A44] text-white border-[#3B8B9E] shadow-sm'
-              : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
-          }`}
+          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border shrink-0 transition active:scale-95 cursor-pointer ${knowledgeFilter === 'info'
+            ? 'bg-[#163A44] text-white border-[#3B8B9E] shadow-sm'
+            : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
+            }`}
         >
           Infos ({projectKnowledge.filter((k) => k.kind !== 'explanation').length})
         </button>
@@ -303,22 +300,20 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
             <button
               type="button"
               onClick={() => setNewKnowledgeKind('explanation')}
-              className={`min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${
-                newKnowledgeKind === 'explanation'
-                  ? 'bg-[#163A44] text-white border border-[#3B8B9E]/60 shadow'
-                  : 'text-[#94A3B8] hover:text-white'
-              }`}
+              className={`min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${newKnowledgeKind === 'explanation'
+                ? 'bg-[#163A44] text-white border border-[#3B8B9E]/60 shadow'
+                : 'text-[#94A3B8] hover:text-white'
+                }`}
             >
               Ablauf / Checkliste
             </button>
             <button
               type="button"
               onClick={() => setNewKnowledgeKind('info')}
-              className={`min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${
-                newKnowledgeKind === 'info'
-                  ? 'bg-[#163A44] text-white border border-[#3B8B9E]/60 shadow'
-                  : 'text-[#94A3B8] hover:text-white'
-              }`}
+              className={`min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${newKnowledgeKind === 'info'
+                ? 'bg-[#163A44] text-white border border-[#3B8B9E]/60 shadow'
+                : 'text-[#94A3B8] hover:text-white'
+                }`}
             >
               Info / Maße / Notiz
             </button>
@@ -496,7 +491,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                                 key={blockKey}
                                 className="rounded-xl bg-[#1C2028] border border-white/[0.07] p-3 flex items-start justify-between gap-2.5"
                               >
-                                <div className="text-sm text-[#E2E8F0] leading-relaxed break-words min-w-0 flex-1">
+                                <div className="text-sm text-[#E2E8F0] leading-relaxed whitespace-pre-line break-words min-w-0 flex-1">
                                   {block}
                                 </div>
                                 <button
@@ -506,11 +501,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                                     e.stopPropagation();
                                     handleSpeakBlock(item.id, idx, block);
                                   }}
-                                  className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 border shrink-0 active:scale-95 transition cursor-pointer ${
-                                    isBlockSpeaking
-                                      ? 'bg-[#163A44] text-white border-[#3B8B9E] animate-pulse'
-                                      : 'bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] hover:text-white border-white/10'
-                                  }`}
+                                  className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 border shrink-0 active:scale-95 transition cursor-pointer ${isBlockSpeaking
+                                    ? 'bg-[#163A44] text-white border-[#3B8B9E] animate-pulse'
+                                    : 'bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] hover:text-white border-white/10'
+                                    }`}
                                   aria-label={
                                     isBlockSpeaking
                                       ? `Vorlesen von Punkt ${idx + 1} stoppen`
@@ -536,6 +530,16 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                       ) : (
                         <div className="text-sm text-[#E2E8F0] leading-relaxed whitespace-pre-line py-2">
                           {item.content}
+                        </div>
+                      )}
+
+                      {(item.capturedAt || item.captureContext) && (
+                        <div
+                          data-testid={`knowledge-captured-meta-${item.id}`}
+                          className="text-xs font-mono text-[#94A3B8] flex items-center flex-wrap gap-x-2 gap-y-0.5 pb-1"
+                        >
+                          {item.capturedAt && <span>{formatCaptureTimestamp(item.capturedAt)}</span>}
+                          {item.captureContext && <span>· {item.captureContext}</span>}
                         </div>
                       )}
 
@@ -573,17 +577,16 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                                 handleSpeakKnowledge(item);
                               }
                             }}
-                            className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 border active:scale-95 transition cursor-pointer ${
-                              isSpeaking
-                                ? 'bg-[#163A44] text-white border-[#3B8B9E] animate-pulse'
-                                : 'bg-[#1C2028] hover:bg-[#252A34] text-[#3B8B9E] hover:text-white border-white/[0.07]'
-                            }`}
+                            className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 border active:scale-95 transition cursor-pointer ${isSpeaking
+                              ? 'bg-[#163A44] text-white border-[#3B8B9E] animate-pulse'
+                              : 'bg-[#1C2028] hover:bg-[#252A34] text-[#3B8B9E] hover:text-white border-white/[0.07]'
+                              }`}
                             title={
                               item.kind === 'explanation'
                                 ? 'Freihändigen Audio-Guide starten'
                                 : isSpeaking
-                                ? 'Vorlesen anhalten'
-                                : 'Text flüssig vorlesen'
+                                  ? 'Vorlesen anhalten'
+                                  : 'Text flüssig vorlesen'
                             }
                           >
                             {isSpeaking ? (

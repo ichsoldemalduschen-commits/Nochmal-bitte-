@@ -32,7 +32,7 @@ import {
   toLocalDateTimeInputValue
 } from '../../services/cloudSyncAndPush';
 import { rollHurdleTask } from '../../services/adhsDriveEngine';
-import { triggerHapticFeedback } from '../../services/storage';
+import { formatCaptureTimestamp, triggerHapticFeedback } from '../../services/storage';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { CHECK_GLOW_MS } from '../../config/runtimeConfig';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
@@ -931,6 +931,32 @@ export const TasksView: React.FC<TasksViewProps> = ({
               {/* In-Place aufgeklappter Bereich (Kontext-Infos + Arbeitsschritte + Kompakte Aktionsleiste) */}
               {isTrayOpen && (
                 <div className="px-4 pb-4 pt-2.5 border-t border-white/[0.06] space-y-3 bg-[#14171D]/75 animate-fadeIn">
+                  {(task.description || task.capturedAt || task.captureContext) && (
+                    <div
+                      data-testid={`task-captured-details-${task.id}`}
+                      className="rounded-xl bg-[#1C2028] border border-white/[0.07] p-3 space-y-1.5"
+                    >
+                      {task.description && (
+                        <div className="text-sm text-[#CBD5E1] leading-relaxed whitespace-pre-line break-words">
+                          {task.description}
+                        </div>
+                      )}
+                      {(task.capturedAt || task.captureContext) && (
+                        <div className="text-xs font-mono text-[#94A3B8] flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                          {task.capturedAt && (
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>{formatCaptureTimestamp(task.capturedAt)}</span>
+                            </span>
+                          )}
+                          {task.captureContext && (
+                            <span>· {task.captureContext}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Arbeitsschritte (Sammel-Task / Arbeitsblock) */}
                   <div className="space-y-2">
                     {hasSubTasks && (

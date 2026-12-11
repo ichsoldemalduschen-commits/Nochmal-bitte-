@@ -1,21 +1,19 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  Brain,
   Loader2,
   Lock,
-  MessageSquare,
   Mic,
   MicOff,
   Paperclip,
   Plus,
   Send,
   Unlock,
-  X,
-  Zap
+  X
 } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
-import { Attachment, OfflineAudioMemo, THEME, ThinkingDepth } from '../../types';
+import { Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
 import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
+import { CompanionDepthDropdown } from './CompanionDepthDropdown';
 
 export interface CompanionComposerProps {
   offlineAudioBufferEnabled: boolean;
@@ -31,40 +29,21 @@ export interface CompanionComposerProps {
   organicMotion: boolean;
   thinkingDepth: ThinkingDepth;
   listenLockEnabled: boolean;
-  projectColor: string;
   progressPercent: number;
-  silenceLineColor: string;
   speechNotice: string;
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   onClearAttachment: () => void;
-  onCycleThinkingDepth: () => void;
+  onSelectThinkingDepth: (depth: ThinkingDepth) => void;
   onToggleListenLock: () => void;
   onTranscriptChange: (value: string) => void;
   onSubmitTranscript: (overrideText?: string) => void;
   onManualMicToggle: () => void;
 }
 
-const DEPTH_CONFIG: Record<
-  ThinkingDepth,
-  { label: string; title: string; className: string }
-> = {
-  blitz: {
-    label: 'Blitz',
-    title: 'Aktuell: Blitz (maximales Tempo, kein Thinking) – Tippen für Standard',
-    className: 'bg-[#E5A93C]/15 border-[#E5A93C]/50 text-[#E5A93C]'
-  },
-  standard: {
-    label: 'Standard',
-    title: 'Aktuell: Standard (ausgewogener Dialog) – Tippen für Tief',
-    className: 'bg-[#111317] border-white/10 text-[#F1F5F9]'
-  },
-  deep: {
-    label: 'Tief',
-    title: 'Aktuell: Tief (Pro-Analyse & Planung) – Tippen für Blitz',
-    className: 'bg-purple-900/35 border-purple-400/70 text-purple-200'
-  }
-};
-
+/**
+ * Eingabe-Kapsel für Begleiter Stufe 2: vereinheitlicht mit Denktiefe-Dropdown,
+ * Schloss-Button für Dauer-Aufnahme und kombiniertem Mikro-/Senden-Button.
+ */
 export const CompanionComposer: React.FC<CompanionComposerProps> = ({
   offlineAudioBufferEnabled,
   resolvedProjectId,
@@ -79,13 +58,11 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
   organicMotion,
   thinkingDepth,
   listenLockEnabled,
-  projectColor,
   progressPercent,
-  silenceLineColor,
   speechNotice,
   onFileUpload,
   onClearAttachment,
-  onCycleThinkingDepth,
+  onSelectThinkingDepth,
   onToggleListenLock,
   onTranscriptChange,
   onSubmitTranscript,
@@ -93,18 +70,20 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const canSend = hasSpokenText || Boolean(attachment);
-  const depthInfo = DEPTH_CONFIG[thinkingDepth] || DEPTH_CONFIG.standard;
 
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(112, Math.max(44, el.scrollHeight))}px`;
-  }, [transcript]);
+    if (isListening || transcript.length > 40) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [transcript, isListening]);
 
   return (
     <div className="shrink-0 space-y-2 pt-1">
-      {/* Isolierter Offline-Audio-Puffer fürs Funkloch (über der Eingabe-Kapsel) */}
+      {/* Isolierter Offline-Audio-Puffer fürs Funkloch */}
       <OfflineAudioBufferBar
         enabled={offlineAudioBufferEnabled}
         activeProjectId={resolvedProjectId}
@@ -115,38 +94,35 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
         className="mx-3 mt-1 shrink-0"
       />
 
-      {isListening && (hasSpokenText || listenLockEnabled) && !isProcessing && (
-        <div className="px-4 space-y-1">
-          <div className="flex justify-between text-xs text-[#94A3B8]">
-            <span style={listenLockEnabled ? { color: DESIGN_TOKENS.accentHoney } : undefined}>
-              {listenLockEnabled
-                ? 'Dauer-Ohr aktiv – Pause pausiert Auto-Versand'
-                : 'Automatischer Versand nach Denkpause'}
-            </span>
-          </div>
-          <div className="w-full h-[2px] bg-white/10 rounded-full overflow-hidden">
-            <div
-              className="h-full transition-all duration-150 rounded-full"
-              style={{
-                width: listenLockEnabled ? '100%' : `${progressPercent}%`,
-                backgroundColor: listenLockEnabled
-                  ? DESIGN_TOKENS.accentHoney
-                  : silenceLineColor
-              }}
-            />
-          </div>
-        </div>
-      )}
-
       {speechNotice && (
         <div className="text-xs text-[#E5A93C] px-4">{speechNotice}</div>
       )}
 
-      {/* Gemini-Eingabe-Kapsel */}
-      <div className="mx-3 mb-3 rounded-[24px] bg-[#191C22] border border-white/10 p-2.5 space-y-2 shadow-lg">
-        {/* Kompakte Bild-/Datei-Vorschau-Chip */}
+      {/* Schiefer-Anthrazit Eingabe-Kapsel mit feiner Rand-Abbau-Linie */}
+      <div className="mx-3 mb-3 rounded-2xl bg-[#1C2028] border border-white/[0.08] p-2.5 space-y-2 shadow-lg relative overflow-visible">
+        {/* Feine Abbau-Linie am oberen Rand während normaler Sprachaufnahme */}
+        <div className="absolute top-0 inset-x-3 h-[2px] rounded-full overflow-hidden bg-white/[0.04] pointer-events-none">
+          {isListening && !listenLockEnabled && !isProcessing && (
+            <div
+              data-testid="companion-stage2-countdown-line"
+              className="h-full transition-all duration-150 rounded-full"
+              style={{
+                width: `${progressPercent}%`,
+                backgroundColor: DESIGN_TOKENS.companionHighlight
+              }}
+            />
+          )}
+          {isListening && listenLockEnabled && !isProcessing && (
+            <div
+              className="h-full w-full rounded-full"
+              style={{ backgroundColor: DESIGN_TOKENS.companionPetrol }}
+            />
+          )}
+        </div>
+
+        {/* Kompakte Bild-/Datei-Vorschau-Chip (Foto-Vollautomatik ohne Vorwahl) */}
         {attachment && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-2xl bg-[#111317] border border-white/10 min-w-0">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#14171D] border border-white/[0.07] min-w-0">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               {attachment.type === 'image' && attachment.dataUrl ? (
                 <img
@@ -170,7 +146,7 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
           </div>
         )}
 
-        {/* Obere Zeile: Auto-mitwachsendes Textarea (max. 4 Zeilen) */}
+        {/* Auto-mitwachsendes & mitscrollendes Textarea */}
         <textarea
           ref={textareaRef}
           rows={1}
@@ -185,18 +161,17 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
           placeholder={
             isListening
               ? 'Höre zu – einfach sprechen...'
-              : 'Gisela fragen, notieren oder diktieren...'
+              : 'Gisela fragen, notieren oder Foto anhängen...'
           }
-          className="w-full min-w-0 min-h-[44px] max-h-[112px] px-2.5 py-2.5 bg-transparent text-sm text-[#F1F5F9] placeholder-[#94A3B8] resize-none focus:outline-none leading-snug"
+          className="w-full min-w-0 min-h-[44px] max-h-[112px] px-2.5 py-2 bg-transparent text-sm text-[#F1F5F9] placeholder-[#94A3B8] resize-none focus:outline-none leading-snug"
         />
 
-        {/* Untere Werkzeugzeile */}
-        <div className="flex items-center justify-between gap-1.5 flex-wrap pt-0.5">
-          {/* Links: + Foto-Button, 3-Stufen-Denktiefe-Pill & Zuhör-Lock */}
-          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+        {/* Einheitliche Werkzeugzeile: [+ Foto] [Denktiefe-Dropdown] [Schloss] | [Kombinierter Mikro/Senden-Button] */}
+        <div className="flex items-center justify-between gap-1.5 pt-0.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <label
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#111317] border border-white/10 text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer shrink-0 flex items-center justify-center active:scale-95 transition"
-              title="Foto oder Datei anhängen"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] border border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer shrink-0 flex items-center justify-center active:scale-95 transition"
+              title="Foto oder Datei anhängen (Vollautomatik)"
               aria-label="Foto oder Datei anhängen"
             >
               <Plus className="w-4 h-4" />
@@ -209,96 +184,76 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
               />
             </label>
 
-            <button
-              type="button"
-              data-testid="depth-toggle-btn"
-              onClick={onCycleThinkingDepth}
-              className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 ${depthInfo.className}`}
-              title={depthInfo.title}
-              aria-label="KI-Modus umschalten"
-            >
-              {thinkingDepth === 'blitz' ? (
-                <Zap className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
-              ) : thinkingDepth === 'deep' ? (
-                <Brain className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-              ) : (
-                <MessageSquare className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
-              )}
-              <span>{depthInfo.label}</span>
-            </button>
+            <CompanionDepthDropdown
+              thinkingDepth={thinkingDepth}
+              onSelectDepth={onSelectThinkingDepth}
+              disabled={isProcessing}
+              roundedClass="rounded-xl"
+            />
 
             <button
               type="button"
-              data-testid="listen-lock-btn"
+              data-testid="companion-listen-lock-btn"
               onClick={onToggleListenLock}
               aria-pressed={listenLockEnabled}
-              aria-label="Zuhör-Lock umschalten"
+              aria-label={listenLockEnabled ? 'Dauer-Aufnahme aktiv' : 'Dauer-Aufnahme einschalten'}
               title={
                 listenLockEnabled
-                  ? 'Dauer-Ohr aktiv – Tippen zum Beenden'
-                  : 'Dauer-Ohr aktivieren (Pause ohne Auto-Send)'
+                  ? 'Dauer-Aufnahme aktiv (Schloss zu) – Tippen zum Beenden'
+                  : 'Dauer-Aufnahme einschalten (Schloss auf)'
               }
-              className={`min-h-[44px] px-2.5 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0 ${
+              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 ${
                 listenLockEnabled
-                  ? 'bg-[#E5A93C]/20 border-[#E5A93C] text-[#E5A93C]'
-                  : 'bg-[#111317] border-white/10 text-[#94A3B8] hover:text-[#F1F5F9]'
+                  ? 'bg-[#2E9E6B]/20 border-[#2E9E6B] text-[#34D399]'
+                  : 'bg-[#252A34] hover:bg-[#2F3542] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
               {listenLockEnabled ? (
-                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <Lock className="w-4 h-4 shrink-0" />
               ) : (
-                <Unlock className="w-3.5 h-3.5 shrink-0" />
+                <Unlock className="w-4 h-4 shrink-0" />
               )}
-              <span>Dauer-Ohr</span>
             </button>
           </div>
 
-          {/* Rechts: Mikrofon-Button & Senden-Button */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="relative shrink-0">
-              {isListening && organicMotion && (
-                <>
-                  <span className="absolute inset-0 rounded-full bg-[#14B8A6]/30 animate-ping pointer-events-none" />
-                  <span className="absolute -inset-1 rounded-full bg-[#0A9396]/20 animate-pulse pointer-events-none" />
-                </>
-              )}
-              <button
-                type="button"
-                disabled={isProcessing}
-                onClick={onManualMicToggle}
-                className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-white transition-transform duration-300 active:scale-90 cursor-pointer"
-                style={{
-                  backgroundColor: isProcessing
-                    ? '#2F363D'
-                    : isListening
-                      ? THEME.aiGold
-                      : projectColor
-                }}
-                aria-label="Mikrofon umschalten"
-              >
-                {isProcessing ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-[#E5A93C]" />
-                ) : isListening ? (
-                  <Mic className="w-5 h-5 animate-pulse" />
-                ) : (
-                  <MicOff className="w-5 h-5" />
-                )}
-              </button>
-            </div>
-
+          {/* Kombinierter dynamischer Action-Button: leer -> Mikrofon, mit Text/Anhang -> Senden */}
+          <div className="relative shrink-0">
+            {!canSend && isListening && organicMotion && (
+              <>
+                <span className="absolute inset-0 rounded-full bg-[#14B8A6]/30 animate-ping pointer-events-none" />
+                <span className="absolute -inset-1 rounded-full bg-[#2DD4BF]/20 pointer-events-none" />
+              </>
+            )}
             <button
               type="button"
-              disabled={!canSend || isProcessing}
-              onClick={() => onSubmitTranscript()}
-              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full shrink-0 flex items-center justify-center active:scale-95 transition cursor-pointer ${
-                canSend && !isProcessing
-                  ? 'text-white shadow-md'
-                  : 'bg-[#111317] text-[#94A3B8]/50 border border-white/5 disabled:opacity-50'
+              data-testid="companion-combined-action-btn"
+              disabled={isProcessing}
+              onClick={() => {
+                if (canSend) {
+                  onSubmitTranscript();
+                } else {
+                  onManualMicToggle();
+                }
+              }}
+              className={`relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer disabled:opacity-60 ${
+                canSend
+                  ? 'bg-[#14B8A6] hover:bg-[#0D9488] text-[#14171D] shadow-md'
+                  : isListening
+                    ? 'bg-[#14B8A6] text-[#14171D]'
+                    : 'bg-[#252A34] hover:bg-[#2F3542] border border-[#14B8A6]/50 text-[#2DD4BF]'
               }`}
-              style={canSend && !isProcessing ? { backgroundColor: projectColor } : undefined}
-              aria-label="Senden"
+              aria-label={canSend ? 'Senden' : 'Mikrofon umschalten'}
+              title={canSend ? 'Nachricht senden' : 'Mikrofon starten/stoppen'}
             >
-              <Send className="w-4 h-4" />
+              {isProcessing ? (
+                <Loader2 className="w-5 h-5 animate-spin text-[#E5A93C]" />
+              ) : canSend ? (
+                <Send className="w-4 h-4 stroke-[2.2]" />
+              ) : isListening ? (
+                <Mic className="w-5 h-5" />
+              ) : (
+                <MicOff className="w-5 h-5" />
+              )}
             </button>
           </div>
         </div>

@@ -907,7 +907,7 @@ function buildWorkspaceContextSummary(
   const inventorySummaryLine =
     inventoryItems.length > 0
       ? `\n\nBESTAND (${inventoryItems.length} Artikel):\n${inventoryItems
-          .slice(0, thinkingDepth === 'blitz' ? 8 : 16)
+          .slice(0, thinkingDepth === 'blitz' ? 6 : 16)
           .map(
             (inv) =>
               `- [Bestand id="${inv.id}" proj="${inv.projectId}"] ${inv.name}: ${inv.quantity} ${inv.unit}${
@@ -949,12 +949,12 @@ function buildWorkspaceContextSummary(
         if (p.id === resolvedActiveId) {
           const openTasksCompact = p.tasks
             .filter((t) => !t.completed)
-            .slice(0, 12)
+            .slice(0, 8)
             .map((t) => `${t.id}: ${clipBlitzTitle(t.title)}`)
             .join(' | ');
           const openCartCompact = p.cart
             .filter((c) => !c.completed)
-            .slice(0, 12)
+            .slice(0, 8)
             .map((c) => `${c.id}: ${clipBlitzTitle(c.title)}`)
             .join(' | ');
           const boughtCount = p.cart.filter((c) => c.completed).length;
@@ -1914,10 +1914,23 @@ export function buildLocalFallbackPlan(
       .split(/[:–-]/)[0]
       .trim();
 
+    const formatOfflineStructuredNote = (text: string): string => {
+      const normalized = text.trim().replace(/\s+/g, ' ');
+      if (normalized.length <= 120) return normalized;
+      const parts = normalized
+        .split(/(?<=[.!?])\s+|\s*,\s+(?=(?:und|dann|außerdem|wichtig|ziel|hinweis|schritt)\b)/i)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (parts.length <= 1) return normalized;
+      const [lead, ...rest] = parts;
+      return `Kernpunkt:\n${lead}\n\nDetails & Punkte:\n${rest.map((item) => `• ${item}`).join('\n')}`;
+    };
+
+    const structuredSeg = formatOfflineStructuredNote(seg);
     const starterHint =
       prefs.adhdMasterEnabled && prefs.adhdTwoMinuteStarter && actionType === 'ADD_TASK'
-        ? `${seg}\nErster 2-Minuten-Handgriff: Werkzeug und Maßband am Einsatzort bereitlegen.`
-        : seg;
+        ? `${structuredSeg}\nErster 2-Minuten-Handgriff: Werkzeug und Maßband am Einsatzort bereitlegen.`
+        : structuredSeg;
 
     return {
       actionType,
@@ -2108,6 +2121,9 @@ REGELN:
   • Sobald der Nutzer sagt "App-Bug...", "App-Feedback...", "Fehler in der App...", "Für die App-Werkstatt..." oder "App-Idee...", lege NIEMALS eine normale Aufgabe ("ADD_TASK") in Smart Home oder anderen Projekten an!
   • Nutze stattdessen STRIKT "actionType": "LOG_APP_FEEDBACK" mit "feedbackCategory" ("bug" | "idea" | "ux"), kurzem "shortCheckableTitle" und genauer Beschreibung in "detailedExplanation" und quittiere kurz.
 - Bei einfachen Befehlen ("Merke dir...", "Leg X in den Einkaufswagen", "Lösche X") halte "spokenFeedback" ultrakurz (z. B. "Ist erledigt.").
+- GEDANKENSPRUNG-SAMMLER & STRUKTURIERTE SPRACHNOTIZEN:
+  • Spontane Gedankensprünge, Stichworte und schnelle Einfälle sofort und reibungslos wegschreiben, statt unnötig rückzufragen.
+  • Bei längeren eingesprochenen Gedanken oder Sprachnotizen (mehrere Sätze oder >= ca. 18 Wörter): Setze einen kurzen, klaren "shortCheckableTitle" (max. 6 Wörter) und schreibe in "detailedExplanation" eine ausführliche, sauber in logische Sinnabschnitte/Absätze mit klaren Zwischenüberschriften und Bullet-Points (z. B. "Kernpunkt:\n...\n\nDetails & Schritte:\n• ...") gegliederte Ausarbeitung – NIEMALS alles in einen einzigen langen Bandwurmsatz quetschen!
 - Bei Unklarheit setze "needsClarification": true und stelle eine präzise Rückfrage.
 - WICHTIG BEI MEHRDEUTIGKEIT: Wenn der Nutzer neutrale Werkzeuge, Baumaterialien oder Maße nennt, die ohne Kontext nicht eindeutig einem Projekt zuordenbar sind (z. B. "Silikon kaufen", "Schrauben besorgen", "Maße nehmen", "Acryl", "Malerband", "Dichtband"), ordne NICHT blind zu! Setze "needsClarification": true, "isQuestion": true, "actions": [] und frage kurz und präzise, zu welchem Projekt es gehört.
 - UNSICHTBARE 3-MODI-ERKENNUNG (setze "detectedMode" und "expectFollowUp"):
@@ -2516,4 +2532,145 @@ export async function testGeminiApiKey(
   } catch (e: any) {
     return { ok: false, message: `Netzwerkfehler: ${e?.message || 'Keine Verbindung.'}` };
   }
+}
+
+export interface CompanionDistillTurn {
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt?: string;
+}
+
+function buildOfflineDistilledChat(
+  turns: CompanionDistillTurn[],
+  projectName: string
+): { title: string; content: string } {
+  const cleaned = turns
+    .map((t) => ({
+      role: t.role,
+      text: String(t.text || '').trim().replace(/\s+/g, ' ')
+    }))
+    .filter((t) => t.text.length >= 2);
+
+  const now = new Date();
+  const dateStamp = `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}. ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+  const userPoints = cleaned
+    .filter((t) => t.role === 'user')
+    .map((t) => (t.text.length > 180 ? `${t.text.slice(0, 177)}...` : t.text));
+  const assistantPoints = cleaned
+    .filter((t) => t.role === 'assistant')
+    .map((t) => (t.text.length > 220 ? `${t.text.slice(0, 217)}...` : t.text));
+
+  const firstTopic = userPoints[0]
+    ? userPoints[0].split(/[.!?]/)[0].trim().slice(0, 44)
+    : 'Begleiter-Mitschnitt';
+  const title = `Verdichtung: ${firstTopic || dateStamp}`;
+
+  const sections: string[] = [];
+  if (userPoints.length > 0) {
+    sections.push(
+      `## Kernpunkte & Eingaben\n${userPoints.slice(0, 8).map((p) => `• ${p}`).join('\n')}`
+    );
+  }
+  if (assistantPoints.length > 0) {
+    sections.push(
+      `## Antworten & Ergebnisse\n${assistantPoints.slice(-6).map((p) => `• ${p}`).join('\n')}`
+    );
+  }
+  sections.push(
+    `## Verdichtungs-Kontext\n• Projektbereich: ${projectName || 'Allgemein'}\n• Stand: ${dateStamp} (${cleaned.length} Nachrichten)`
+  );
+
+  return {
+    title,
+    content: sections.join('\n\n')
+  };
+}
+
+/**
+ * Verdichtet einen Begleiter-Chat in eine sauber gegliederte Wissens-Notiz.
+ * Funktioniert online über Gemini und offline sofort über den lokalen Fallback.
+ */
+export async function distillCompanionChat(
+  turns: CompanionDistillTurn[],
+  projectName: string,
+  apiKey: string,
+  signal?: AbortSignal
+): Promise<{ title: string; content: string; usedAi: boolean }> {
+  const cleanTurns = (Array.isArray(turns) ? turns : []).filter(
+    (t) => String(t?.text || '').trim().length >= 2
+  );
+  const localFallback = buildOfflineDistilledChat(cleanTurns, projectName);
+  const cleanKey = String(apiKey || '').trim();
+
+  if (!cleanKey || cleanTurns.length === 0 || signal?.aborted) {
+    return { ...localFallback, usedAi: false };
+  }
+
+  const transcriptText = cleanTurns
+    .slice(-24)
+    .map((t) => `${t.role === 'user' ? 'Nutzer' : 'Begleiter'}: ${String(t.text).trim()}`)
+    .join('\n');
+
+  try {
+    const res = await callGeminiWithAutoFallback(
+      cleanKey,
+      'qa',
+      {
+        systemInstruction: {
+          parts: [
+            {
+              text:
+                'Verdichte den folgenden Begleiter-Chat zu genau einer klaren Wissens-Notiz auf Deutsch (ohne Emojis). ' +
+                'Gib JSON mit "title" (prägnant, max. 7 Wörter) und "content" (sauber gegliederte Sinnabschnitte mit Zwischenüberschriften wie "## Kernpunkte", "## Entscheidungen & Ergebnisse", "## Offene Fäden" und knappen Bullet-Points) zurück.'
+            }
+          ]
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Projekt-Kontext: ${projectName || 'Allgemein'}\n\nChat-Verlauf:\n${transcriptText}`
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              content: { type: 'STRING' }
+            },
+            required: ['title', 'content']
+          }
+        }
+      },
+      'flash',
+      undefined,
+      signal,
+      'standard'
+    );
+
+    if (res.ok && res.data?.candidates?.[0]?.content?.parts?.[0]?.text) {
+      const parsed = parseGeminiJsonResponse<{ title?: string; content?: string }>(
+        res.data.candidates[0].content.parts[0].text
+      );
+      const aiTitle = String(parsed?.title || '').trim();
+      const aiContent = String(parsed?.content || '').trim();
+      if (aiTitle && aiContent) {
+        return { title: aiTitle, content: aiContent, usedAi: true };
+      }
+    }
+  } catch {
+    // Offline-Fallback greift sauber ohne Datenverlust
+  }
+
+  return { ...localFallback, usedAi: false };
 }
