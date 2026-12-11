@@ -193,7 +193,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
               style={{ backgroundColor: projectColor }}
             >
               <Check className="w-4 h-4 shrink-0" />
-              <span>Erledigt ✓</span>
+              <span>Erledigt</span>
             </button>
           </div>
         </div>
