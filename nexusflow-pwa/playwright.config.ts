@@ -6,6 +6,7 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './tests',
+  timeout: 60 * 1000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,

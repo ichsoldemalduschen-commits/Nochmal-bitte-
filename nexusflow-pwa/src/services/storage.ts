@@ -205,6 +205,23 @@ export function appendChangeLogEntry(
 }
 
 /**
+ * Formatiert einen ISO-Zeitstempel kompakt für Aufgaben- und Wissens-Metazeilen.
+ */
+export function formatCaptureTimestamp(iso?: string): string {
+  const raw = String(iso || '').trim();
+  if (!raw) return '';
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return raw;
+  return dt.toLocaleString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+/**
  * Migriert bestehende `explanations` und `infos` verlustfrei zu einheitlichen `KnowledgeItem`s.
  */
 export function normalizeProjectKnowledge(project: any): KnowledgeItem[] {
@@ -214,6 +231,10 @@ export function normalizeProjectKnowledge(project: any): KnowledgeItem[] {
       return {
         ...k,
         attachments: cleanAttachmentList(k?.attachments).attachments,
+        ...(typeof k?.capturedAt === 'string' && k.capturedAt.trim() ? { capturedAt: k.capturedAt.trim() } : {}),
+        ...(typeof k?.captureContext === 'string' && k.captureContext.trim()
+          ? { captureContext: k.captureContext.trim() }
+          : {}),
         ...(typeof k?.updatedAt === 'string' && k.updatedAt ? { updatedAt: k.updatedAt } : {}),
         ...(changeLog ? { changeLog } : { changeLog: undefined })
       };
@@ -357,6 +378,15 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
       changeReason: t?.changeReason || '',
       source: t?.source || 'Manuell',
       assemblyGroup,
+      ...(typeof t?.description === 'string' && t.description.trim()
+        ? { description: t.description.trim() }
+        : {}),
+      ...(typeof t?.capturedAt === 'string' && t.capturedAt.trim()
+        ? { capturedAt: t.capturedAt.trim() }
+        : {}),
+      ...(typeof t?.captureContext === 'string' && t.captureContext.trim()
+        ? { captureContext: t.captureContext.trim() }
+        : {}),
       ...(subRes.subTasks ? { subTasks: subRes.subTasks } : { subTasks: undefined }),
       ...(updatedAt ? { updatedAt } : {}),
       ...(changeLog ? { changeLog } : {}),

@@ -109,37 +109,53 @@ code, kbd, samp, pre, .font-mono {
   will-change: transform, opacity;
 }
 
-/* Sechseck-Begleiter: Sanft atmender Projektfarben-Lichtsaum (reine GPU-Animation) */
-@keyframes hex-ambient-glow {
+/* Sechseck-Begleiter: Organisches SVG-Atmen (ohne Rechteck-Box-Shadow) */
+@keyframes nf-hex-breathe {
   0%, 100% {
-    filter: drop-shadow(0 0 6px var(--hex-glow, rgba(13, 148, 136, 0.35)))
-            drop-shadow(0 6px 16px rgba(0, 0, 0, 0.6));
+    filter: drop-shadow(0 0 6px var(--hex-glow, rgba(20, 184, 166, 0.32)))
+            drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
   }
   50% {
-    filter: drop-shadow(0 0 16px var(--hex-glow, rgba(13, 148, 136, 0.65)))
-            drop-shadow(0 8px 24px rgba(0, 0, 0, 0.8));
+    filter: drop-shadow(0 0 15px var(--hex-glow, rgba(45, 212, 191, 0.62)))
+            drop-shadow(0 6px 16px rgba(0, 0, 0, 0.72));
   }
 }
 
 .hex-companion-breathing {
-  animation: hex-ambient-glow 3.4s ease-in-out infinite;
+  animation: nf-hex-breathe 3.6s ease-in-out infinite;
   will-change: filter;
 }
 
-/* Konzentrische Klick-Puls-Lichtringe */
-@keyframes hex-pulse-ring {
+/* Konzentrische SVG-Sechseck-Wellenringe (klick & aktives Atmen/Wellen) */
+@keyframes nf-hex-wave-expand {
   0% {
-    transform: scale(0.9);
-    opacity: 0.95;
+    transform: scale(0.96);
+    opacity: 0.78;
   }
   100% {
-    transform: scale(1.5);
+    transform: scale(1.38);
     opacity: 0;
   }
 }
 
 .hex-pulse-ring-anim {
-  animation: hex-pulse-ring 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nf-hex-wave-expand 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.nf-hex-wave-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nf-hex-wave-expand 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.nf-hex-wave-ring-delayed {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nf-hex-wave-expand 1.9s cubic-bezier(0.22, 1, 0.36, 1) 0.95s infinite;
   will-change: transform, opacity;
 }
 
@@ -147,16 +163,16 @@ code, kbd, samp, pre, .font-mono {
 @keyframes hex-speak-pulse {
   0%, 100% {
     transform: scale(1);
-    opacity: 0.9;
+    opacity: 0.92;
   }
   50% {
-    transform: scale(1.08);
+    transform: scale(1.06);
     opacity: 1;
   }
 }
 
 .hex-speak-anim {
-  animation: hex-speak-pulse 1.2s ease-in-out infinite;
+  animation: hex-speak-pulse 1.5s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
@@ -166,50 +182,61 @@ code, kbd, samp, pre, .font-mono {
   .ambient-shimmer-blob-3,
   .hex-companion-breathing,
   .hex-pulse-ring-anim,
+  .nf-hex-wave-ring,
+  .nf-hex-wave-ring-delayed,
   .hex-speak-anim {
     animation: none !important;
   }
 }
 
-/* Sechseck: Aktiv-Zuhören-Pulsieren (Projektfarben-Wellen) */
+/* Sechseck: Aktiv-Zuhören (organisches Petrol-Atmen) */
 @keyframes hex-listening-pulse {
-  0%, 100% { filter: drop-shadow(0 0 6px var(--hex-glow, rgba(20, 184, 166, 0.45))) drop-shadow(0 6px 16px rgba(0,0,0,0.6)); }
-  50% { filter: drop-shadow(0 0 20px var(--hex-glow, rgba(20, 184, 166, 0.85))) drop-shadow(0 8px 24px rgba(0,0,0,0.8)); }
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(20, 184, 166, 0.42)) drop-shadow(0 4px 12px rgba(0,0,0,0.55)); }
+  50% { filter: drop-shadow(0 0 18px rgba(45, 212, 191, 0.85)) drop-shadow(0 6px 18px rgba(0,0,0,0.72)); }
 }
 .hex-active-listening {
-  animation: hex-listening-pulse 0.9s ease-in-out infinite;
+  animation: hex-listening-pulse 1.5s ease-in-out infinite;
   will-change: filter;
 }
 
-/* Sechseck: Denken (Honig-Gold Kreisen & Glühen) */
+/* Sechseck: Denken (weiches Honig-Gold Atmen) */
 @keyframes hex-thinking-glow {
-  0%, 100% { filter: drop-shadow(0 0 6px rgba(229, 169, 60, 0.4)) drop-shadow(0 6px 16px rgba(0,0,0,0.6)); }
-  50% { filter: drop-shadow(0 0 18px rgba(229, 169, 60, 0.8)) drop-shadow(0 8px 24px rgba(0,0,0,0.8)); }
+  0%, 100% { filter: drop-shadow(0 0 7px rgba(229, 169, 60, 0.38)) drop-shadow(0 4px 12px rgba(0,0,0,0.55)); }
+  50% { filter: drop-shadow(0 0 17px rgba(229, 169, 60, 0.78)) drop-shadow(0 6px 18px rgba(0,0,0,0.72)); }
 }
 .hex-active-thinking {
-  animation: hex-thinking-glow 0.7s ease-in-out infinite;
+  animation: hex-thinking-glow 1.2s ease-in-out infinite;
   will-change: filter;
 }
 
-/* Sechseck: Sprechen/Gisela (weiches Atmen) */
+/* Sechseck: Sprechen/Gisela (weiches Petrol-Atmen) */
 @keyframes hex-speaking-breath {
-  0%, 100% { filter: drop-shadow(0 0 6px rgba(20, 184, 166, 0.35)) drop-shadow(0 6px 16px rgba(0,0,0,0.6)); }
-  50% { filter: drop-shadow(0 0 20px rgba(20, 184, 166, 0.8)) drop-shadow(0 8px 24px rgba(0,0,0,0.8)); }
+  0%, 100% { filter: drop-shadow(0 0 7px rgba(20, 184, 166, 0.38)) drop-shadow(0 4px 12px rgba(0,0,0,0.55)); }
+  50% { filter: drop-shadow(0 0 19px rgba(45, 212, 191, 0.82)) drop-shadow(0 6px 18px rgba(0,0,0,0.72)); }
 }
 .hex-active-speaking {
-  animation: hex-speaking-breath 1.4s ease-in-out infinite;
+  animation: hex-speaking-breath 1.6s ease-in-out infinite;
   will-change: filter;
+}
+
+html[data-organic-motion="off"] .hex-companion-breathing,
+html[data-organic-motion="off"] .hex-active-listening,
+html[data-organic-motion="off"] .hex-active-thinking,
+html[data-organic-motion="off"] .hex-active-speaking,
+html[data-organic-motion="off"] .nf-hex-wave-ring,
+html[data-organic-motion="off"] .nf-hex-wave-ring-delayed {
+  animation: none !important;
 }
 
 /* Kontextfeld: Organische GPU-Animation beim Entfalten über dem Sechseck */
 @keyframes stage1-slide-up {
   0% {
     opacity: 0;
-    transform: translateY(18px) scale(0.95);
+    transform: translateY(14px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 .stage1-organic-grow {

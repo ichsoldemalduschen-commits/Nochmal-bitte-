@@ -10,6 +10,7 @@ import {
   Minimize2,
   Moon,
   MoreVertical,
+  Sparkles,
   Trash2,
   Volume2,
   VolumeX,
@@ -17,14 +18,13 @@ import {
   Zap
 } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
-import { AiExecutedAction, Attachment, OfflineAudioMemo, Project, THEME, ThinkingDepth } from '../../types';
+import { AiExecutedAction, Attachment, OfflineAudioMemo, Project, ThinkingDepth } from '../../types';
 import { CompanionComposer } from './CompanionComposer';
 import { CompanionMessageItem } from './CompanionMessageItem';
 import { ConversationMessage } from './useVoiceSession';
 import { VoiceWaveformBars } from './VoiceWaveformBars';
 
 export interface CompanionChatSheetProps {
-  activeProjectName: string;
   activeProjects: Project[];
   resolvedProjectId: string;
   userApiKey?: string;
@@ -38,6 +38,7 @@ export interface CompanionChatSheetProps {
   isListening: boolean;
   isProcessing: boolean;
   isSpeaking: boolean;
+  isDistilling: boolean;
   showSlowThinkingNotice: boolean;
   wakeLockActive: boolean;
   thinkingDepth: ThinkingDepth;
@@ -55,15 +56,15 @@ export interface CompanionChatSheetProps {
   onTriggerFeierabend?: () => void;
   projectColor: string;
   progressPercent: number;
-  silenceLineColor: string;
   scrollEndRef: React.RefObject<HTMLDivElement>;
   onUpdateStage: (stage: 1 | 2 | 0) => void;
   onHeaderTouchStart: (clientY: number) => void;
   onHeaderTouchEnd: (clientY: number) => void;
-  onCycleThinkingDepth: () => void;
+  onSelectThinkingDepth: (depth: ThinkingDepth) => void;
   onToggleListenLock: () => void;
   onToggleTts: () => void;
   onClearMessages: () => void;
+  onDistillAndResetChat: () => Promise<{ ok: boolean; title: string; usedAi: boolean }>;
   onSubmitTranscript: (overrideText?: string) => void;
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   onClearAttachment: () => void;
@@ -89,7 +90,6 @@ export interface CompanionChatSheetProps {
 }
 
 export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
-  activeProjectName,
   activeProjects,
   resolvedProjectId,
   userApiKey = '',
@@ -103,6 +103,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   isListening,
   isProcessing,
   isSpeaking,
+  isDistilling,
   showSlowThinkingNotice,
   wakeLockActive,
   thinkingDepth,
@@ -120,15 +121,15 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   onTriggerFeierabend,
   projectColor,
   progressPercent,
-  silenceLineColor,
   scrollEndRef,
   onUpdateStage,
   onHeaderTouchStart,
   onHeaderTouchEnd,
-  onCycleThinkingDepth,
+  onSelectThinkingDepth,
   onToggleListenLock,
   onToggleTts,
   onClearMessages,
+  onDistillAndResetChat,
   onSubmitTranscript,
   onFileUpload,
   onClearAttachment,
@@ -238,7 +239,16 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   const handleClearChat = () => {
     onClearMessages();
     setMenuOpen(false);
-    showTransientNotice('Verlauf geleert.');
+    showTransientNotice('Verlauf ohne Speichern verworfen.');
+  };
+
+  const handleDistillReset = async () => {
+    if (messages.length === 0 || isProcessing || isDistilling) return;
+    setMenuOpen(false);
+    const res = await onDistillAndResetChat();
+    if (res.ok) {
+      showTransientNotice(`„${res.title}“ ins Projekt-Wissen verdichtet ✓`);
+    }
   };
 
   return (
@@ -247,7 +257,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
       aria-label="KI-Sprachassistent Dialog"
       className="fixed inset-0 z-50 flex flex-col justify-end transition-opacity duration-300"
       style={{
-        backgroundColor: 'rgba(11, 13, 17, 0.78)',
+        backgroundColor: 'rgba(20, 23, 29, 0.8)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)'
       }}
@@ -256,15 +266,16 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
       <div className="flex-1" onClick={() => onUpdateStage(1)} />
 
       <div
-        className="w-full max-w-[440px] mx-auto h-[85vh] rounded-t-3xl border-t border-white/10 shadow-2xl flex flex-col overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        style={{ backgroundColor: THEME.bgMain }}
+        className="w-full max-w-[440px] mx-auto h-[85vh] rounded-t-3xl border-t border-white/[0.08] shadow-2xl flex flex-col overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        style={{ backgroundColor: DESIGN_TOKENS.canvas }}
       >
-        {/* Minimaler, einzeiliger Kopf */}
+        {/* Minimaler, projektfreier Kopf */}
         <div
           ref={menuContainerRef}
+          data-testid="companion-stage2-header"
           onTouchStart={(e) => onHeaderTouchStart(e.touches[0].clientY)}
           onTouchEnd={(e) => onHeaderTouchEnd(e.changedTouches[0].clientY)}
-          className="px-4 pt-2 pb-2.5 border-b border-white/[0.06] shrink-0 select-none relative"
+          className="px-4 pt-2 pb-2.5 border-b border-white/[0.07] shrink-0 select-none relative"
           style={{ backgroundColor: DESIGN_TOKENS.surface }}
         >
           {/* Drag Pill */}
@@ -276,19 +287,21 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           />
 
           <div className="flex items-center justify-between gap-2 min-w-0">
-            {/* Links: Projektfarbpunkt + Projektname + dezenter Phasen-Indikator */}
+            {/* Links: Exklusiver Begleiter-Petrol-Punkt + projektfreier Titel "Begleiter" + Phase */}
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <span
                 className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                   isListening || isProcessing ? 'animate-pulse' : ''
                 }`}
                 style={{
-                  backgroundColor: isProcessing ? DESIGN_TOKENS.accentHoney : projectColor
+                  backgroundColor: isProcessing
+                    ? DESIGN_TOKENS.accentHoney
+                    : DESIGN_TOKENS.companionPetrol
                 }}
               />
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-[#F1F5F9] truncate">
-                  {activeProjectName}
+                  Begleiter
                 </div>
                 <div className="text-xs text-[#94A3B8] flex items-center gap-2 min-w-0">
                   <span className="truncate">
@@ -296,21 +309,26 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                     {wakeLockActive ? ' · Display wach' : ''}
                   </span>
                   {isListening && (
-                    <VoiceWaveformBars color={projectColor} organicMotion={organicMotion} />
+                    <VoiceWaveformBars
+                      color={DESIGN_TOKENS.companionHighlight}
+                      organicMotion={organicMotion}
+                    />
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Rechts: Genau 4 saubere min-h-[44px]-Icon-Knöpfe: Stumm/Ton, ⤡, ⋮, ✕ */}
+            {/* Rechts: Stumm/Ton, ⤡, ⋮, ✕ (einheitliche min-h-[44px]-Ziele) */}
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
+                data-testid="companion-mute-toggle"
                 onClick={onToggleTts}
+                aria-pressed={!ttsActive}
                 className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${
                   ttsActive
-                    ? 'bg-[#0A9396]/20 border-[#14B8A6]/60 text-[#F1F5F9]'
-                    : 'bg-[#111317] border-white/10 text-[#94A3B8]'
+                    ? 'bg-[#14B8A6]/15 border-[#14B8A6]/50 text-[#F1F5F9]'
+                    : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8]'
                 }`}
                 title={ttsActive ? 'Stimme stummschalten' : 'Stimme einschalten'}
                 aria-label="Stimme umschalten"
@@ -321,7 +339,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
               <button
                 type="button"
                 onClick={() => onUpdateStage(1)}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
                 title="Verkleinern"
                 aria-label="Verkleinern zu Stufe 1"
               >
@@ -335,8 +353,8 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                 onClick={() => setMenuOpen((o) => !o)}
                 className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${
                   menuOpen
-                    ? 'bg-[#22262F] border-white/20 text-[#F1F5F9]'
-                    : 'bg-[#111317] border-white/10 text-[#94A3B8] hover:text-[#F1F5F9]'
+                    ? 'bg-[#163A44] border-[#3B8B9E]/60 text-[#F1F5F9]'
+                    : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
                 title="Chat-Optionen"
               >
@@ -346,13 +364,38 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
               <button
                 type="button"
                 onClick={() => onUpdateStage(0)}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#111317] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 flex items-center justify-center active:scale-95 transition cursor-pointer"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
                 title="Schließen"
                 aria-label="Schließen"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+          </div>
+
+          {/* Ruhige Verdichtungs-Leiste im Kopfbereich */}
+          <div className="mt-2 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 min-w-0">
+            <span className="text-xs text-[#94A3B8] truncate">
+              {messages.length >= 12
+                ? `Längeres Gespräch (${messages.length}) – per „Verdichten & neu“ sichern`
+                : messages.length > 0
+                  ? `${messages.length} Nachricht${messages.length === 1 ? '' : 'en'} im Abschnitt`
+                  : 'Neuer Gesprächs-Abschnitt'}
+            </span>
+            <button
+              type="button"
+              data-testid="companion-distill-reset-btn"
+              disabled={messages.length === 0 || isProcessing || isDistilling}
+              onClick={() => void handleDistillReset()}
+              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#163A44] hover:bg-[#0F4C5C] border border-[#3B8B9E]/55 text-xs font-semibold text-[#F1F5F9] disabled:opacity-40 flex items-center gap-1.5 shrink-0 active:scale-95 transition cursor-pointer"
+            >
+              {isDistilling ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#14B8A6] shrink-0" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-[#14B8A6] shrink-0" />
+              )}
+              <span>Verdichten & neu</span>
+            </button>
           </div>
 
           {/* Aufklappbares Chat-Menü (⋮) */}
@@ -421,20 +464,21 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                data-testid="companion-clear-only-btn"
                 disabled={messages.length === 0}
                 onClick={handleClearChat}
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl text-left text-xs font-medium text-[#94A3B8] hover:text-[#E5A93C] hover:bg-white/5 disabled:opacity-40 flex items-center gap-2.5 transition cursor-pointer"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl text-left text-xs font-medium text-[#94A3B8] hover:text-[#EF4444] hover:bg-white/5 disabled:opacity-40 flex items-center gap-2.5 transition cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Verlauf leeren</span>
+                <span>Ohne Speichern leeren</span>
               </button>
             </div>
           )}
 
           {/* Automatische Hochschaltung Hinweis im Vollbild */}
           {upscaleNotice && (
-            <div className="mt-2 px-3 py-1.5 rounded-xl bg-purple-950/70 border border-purple-500/40 text-purple-200 text-xs flex items-center gap-2 animate-fadeIn">
-              <Brain className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+            <div className="mt-2 px-3 py-1.5 rounded-xl bg-[#163A44] border border-[#3B8B9E]/50 text-[#F1F5F9] text-xs flex items-center gap-2 animate-fadeIn">
+              <Brain className="w-3.5 h-3.5 text-[#3B8B9E] shrink-0" />
               <span className="break-words">{upscaleNotice}</span>
             </div>
           )}
@@ -600,13 +644,11 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           organicMotion={Boolean(organicMotion)}
           thinkingDepth={thinkingDepth}
           listenLockEnabled={listenLockEnabled}
-          projectColor={projectColor}
           progressPercent={progressPercent}
-          silenceLineColor={silenceLineColor}
           speechNotice={speechNotice}
           onFileUpload={onFileUpload}
           onClearAttachment={onClearAttachment}
-          onCycleThinkingDepth={onCycleThinkingDepth}
+          onSelectThinkingDepth={onSelectThinkingDepth}
           onToggleListenLock={onToggleListenLock}
           onTranscriptChange={onTranscriptChange}
           onSubmitTranscript={onSubmitTranscript}

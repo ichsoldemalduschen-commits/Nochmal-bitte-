@@ -434,6 +434,7 @@ export default function App() {
   const [deepResearchModalOpen, setDeepResearchModalOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [autoStartMicOnOpen, setAutoStartMicOnOpen] = useState(true);
+  const [voiceLatchOnOpen, setVoiceLatchOnOpen] = useState(false);
   const [voicePrefillText, setVoicePrefillText] = useState('');
   const urlIntakeHandledRef = useRef(false);
   const [realityModalOpen, setRealityModalOpen] = useState(false);
@@ -669,10 +670,11 @@ export default function App() {
     }));
   };
 
-  const handleOpenVoice = (stage?: 1 | 2, autoStart = true) => {
+  const handleOpenVoice = (stage?: 1 | 2, autoStart = true, latchMode = false) => {
     const resolvedStage: 1 | 2 = stage ?? (prefs.companionStartExpanded ? 2 : 1);
     setCompanionStage(resolvedStage);
     setAutoStartMicOnOpen(autoStart);
+    setVoiceLatchOnOpen(Boolean(latchMode));
     setVoiceModalOpen(true);
   };
 
@@ -2441,9 +2443,11 @@ export default function App() {
     kind: KnowledgeKind,
     title: string,
     content: string,
-    attachments: Attachment[] = []
+    attachments: Attachment[] = [],
+    captureMeta?: { capturedAt?: string; captureContext?: string }
   ) => {
     const ts = formatNow();
+    const nowIso = new Date().toISOString();
     updateProject(projId, (p) => {
       const newItem: KnowledgeItem = {
         id: `k-${Date.now()}`,
@@ -2452,10 +2456,13 @@ export default function App() {
         content,
         stepsText: kind === 'explanation' ? content : undefined,
         attachments: attachments || [],
+        ...(captureMeta?.capturedAt ? { capturedAt: captureMeta.capturedAt } : {}),
+        ...(captureMeta?.captureContext ? { captureContext: captureMeta.captureContext } : {}),
         lastModified: ts,
-        changeReason: 'Manuell erstellt',
-        source: 'Manuell',
-        aiTouched: false,
+        changeReason: captureMeta?.captureContext || 'Manuell erstellt',
+        source: captureMeta?.captureContext ? 'Begleiter' : 'Manuell',
+        aiTouched: Boolean(captureMeta?.captureContext),
+        updatedAt: nowIso,
         customMeta: {}
       };
       const nextKnowledge = [newItem, ...(p.knowledge || [])];
@@ -3613,6 +3620,8 @@ export default function App() {
             content: act.detailedExplanation || rawText,
             stepsText: kKind === 'explanation' ? act.detailedExplanation || rawText : undefined,
             attachments: attachment ? [attachment] : [],
+            capturedAt: nowIso,
+            captureContext: `${attachment ? 'Foto-Begleiter' : 'Sprachnotiz'} · ${target.name}`,
             lastModified: timestamp,
             changeReason: safeNote,
             source: 'KI-Zuordnung',
@@ -3730,6 +3739,8 @@ export default function App() {
             content: act.detailedExplanation || rawText,
             stepsText: act.detailedExplanation || rawText,
             attachments: [],
+            capturedAt: nowIso,
+            captureContext: `Sprachnotiz · ${target.name}`,
             lastModified: timestamp,
             changeReason: safeNote,
             source: 'KI-Zuordnung',
@@ -3758,6 +3769,8 @@ export default function App() {
             kind: 'info',
             content: act.detailedExplanation || rawText,
             attachments: attachment ? [attachment] : [],
+            capturedAt: nowIso,
+            captureContext: `${attachment ? 'Foto-Begleiter' : 'Sprachnotiz'} · ${target.name}`,
             lastModified: timestamp,
             changeReason: safeNote,
             source: 'KI-Zuordnung',
@@ -3780,6 +3793,12 @@ export default function App() {
           });
         } else {
           if (idx === 0) firstTab = 'tasks';
+          const cleanTaskDesc =
+            typeof act.detailedExplanation === 'string' &&
+            act.detailedExplanation.trim() &&
+            act.detailedExplanation.trim().toLowerCase() !== safeTitle.trim().toLowerCase()
+              ? act.detailedExplanation.trim()
+              : undefined;
           target.tasks.unshift({
             id: itemId,
             title: safeTitle,
@@ -3789,6 +3808,9 @@ export default function App() {
             dayBlock: null,
             reminderAt: '',
             aiTouched: true,
+            ...(cleanTaskDesc ? { description: cleanTaskDesc } : {}),
+            capturedAt: nowIso,
+            captureContext: `${attachment ? 'Foto-Begleiter' : 'Sprachnotiz'} · ${target.name}`,
             lastModified: timestamp,
             changeReason: safeNote,
             source: 'KI-Zuordnung',
@@ -4529,6 +4551,7 @@ export default function App() {
         <VoiceModal
           open={voiceModalOpen}
           autoStartMic={autoStartMicOnOpen}
+          initialListenLock={voiceLatchOnOpen}
           wakeLockEnabled={prefs.wakeLockEnabled !== false}
           offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
           companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
@@ -4557,6 +4580,7 @@ export default function App() {
           onClose={() => {
             setVoiceModalOpen(false);
             setVoicePrefillText('');
+            setVoiceLatchOnOpen(false);
           }}
           onExecuteCommand={handleDistributeVoiceCommand}
           onExecuteOfflineFallback={handleExecuteOfflineFallback}
@@ -5044,8 +5068,8 @@ export default function App() {
                 setActiveProjectTab(tab);
                 setForceSingleViewSeq((s) => s + 1);
               }}
-              onOpenVoice={(stage) =>
-                handleOpenVoice(prefs.companionStartExpanded ? 2 : (stage || 1), true)
+              onOpenVoice={(stage, latchMode) =>
+                handleOpenVoice(prefs.companionStartExpanded ? 2 : (stage || 1), true, Boolean(latchMode))
               }
               onOpenDeepResearch={() => setDeepResearchModalOpen(true)}
               onOpenSingleFocus={(taskId) => {
@@ -5224,6 +5248,7 @@ export default function App() {
             if (newStage === 0) {
               setVoiceModalOpen(false);
               setVoicePrefillText('');
+              setVoiceLatchOnOpen(false);
             } else {
               setCompanionStage(newStage);
             }
@@ -5235,9 +5260,11 @@ export default function App() {
           }}
           onOpenQuickFan={() => {
             setVoiceModalOpen(false);
+            setVoiceLatchOnOpen(false);
             setQuickFanOpen(true);
           }}
           autoStartMic={autoStartMicOnOpen}
+          initialListenLock={voiceLatchOnOpen}
           wakeLockEnabled={prefs.wakeLockEnabled !== false}
           offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
           companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
@@ -5266,6 +5293,7 @@ export default function App() {
           onClose={() => {
             setVoiceModalOpen(false);
             setVoicePrefillText('');
+            setVoiceLatchOnOpen(false);
           }}
           onExecuteCommand={handleDistributeVoiceCommand}
           onExecuteOfflineFallback={handleExecuteOfflineFallback}
@@ -5293,6 +5321,8 @@ export default function App() {
               kind: 'info',
               content: ans,
               attachments: newAtts,
+              capturedAt: nowIso,
+              captureContext: `Begleiter-Antwort · ${activeProject.name}`,
               lastModified: formatNow(),
               changeReason: 'Aus KI-Verlauf gespeichert',
               source: 'KI-Zuordnung',
@@ -5310,9 +5340,12 @@ export default function App() {
           onJumpToAction={handleJumpToAction}
           onUndoAiAction={handleUndoAiAction}
           onMoveAiAction={handleMoveAiAction}
-          onSaveChatAsKnowledge={(title, content) => {
+          onSaveChatAsKnowledge={(title, content, captureContext) => {
             if (!activeProject) return;
-            handleAddKnowledge(activeProject.id, 'info', title, content);
+            handleAddKnowledge(activeProject.id, 'info', title, content, [], {
+              capturedAt: new Date().toISOString(),
+              captureContext: captureContext || `Chat-Sicherung · ${activeProject.name}`
+            });
           }}
           onAddVisionTask={(projId, title) => {
             const ts = formatNow();

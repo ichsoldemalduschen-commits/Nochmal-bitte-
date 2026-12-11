@@ -11,6 +11,7 @@ import {
 } from '../../types';
 import {
   compressImageFile,
+  distillCompanionChat,
   enforceMaxSixWords,
   getPreferredModelMode,
   getTtsEnabled,
@@ -99,6 +100,7 @@ export interface VoiceModalProps {
   open: boolean;
   stage?: 1 | 2;
   autoStartMic?: boolean;
+  initialListenLock?: boolean;
   wakeLockEnabled?: boolean;
   offlineAudioBufferEnabled?: boolean;
   companionMessageToolsEnabled?: boolean;
@@ -172,7 +174,7 @@ export interface VoiceModalProps {
   } | void;
   onAskQuestion: (question: string, attachment: Attachment | null) => Promise<string>;
   onSaveAnswerToInfos: (question: string, answer: string, attachment: Attachment | null) => void;
-  onSaveChatAsKnowledge?: (title: string, content: string) => void;
+  onSaveChatAsKnowledge?: (title: string, content: string, captureContext?: string) => void;
   onJumpToAction?: (act: AiExecutedAction) => void;
   onUndoAiAction?: (logId: string, actionId: string) => void;
   onConfirmAiAction?: (logId: string, actionId: string) => void;
@@ -286,6 +288,7 @@ export interface UseVoiceSessionReturn {
   isProcessing: boolean;
   isSpeaking: boolean;
   isCooldown: boolean;
+  isDistilling: boolean;
   speechNotice: string;
   voiceStatusNotice: string | null;
   shareIntakeNotice: string | null;
@@ -357,6 +360,7 @@ export interface UseVoiceSessionReturn {
   handleTriggerFeierabend: () => void;
   exportChatTranscript: (format: 'clipboard' | 'markdown' | 'text') => Promise<boolean>;
   saveChatAsProjectKnowledge: () => boolean;
+  distillAndResetChat: () => Promise<{ ok: boolean; title: string; usedAi: boolean }>;
   speakAssistantMessage: (text: string) => void;
 }
 
@@ -369,6 +373,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     open,
     stage = 1,
     autoStartMic = true,
+    initialListenLock = false,
     wakeLockEnabled = true,
     companionMessageToolsEnabled,
     companionQuickChipsEnabled,
@@ -461,6 +466,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   }, [defaultThinkingDepth]);
 
   const [listenLockEnabled, setListenLockEnabled] = useState(false);
+  const [isDistilling, setIsDistilling] = useState(false);
   const listenLockRef = useRef(false);
   const setListenLock = (enabled: boolean) => {
     listenLockRef.current = enabled;
@@ -1056,9 +1062,13 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         sessionActiveRef.current = false;
       } else {
         setShareIntakeNotice(null);
-        sessionActiveRef.current = Boolean(autoStartMic);
+        if (initialListenLock) {
+          setListenLock(true);
+        }
+        const shouldStartMic = Boolean(autoStartMic || initialListenLock);
+        sessionActiveRef.current = shouldStartMic;
 
-        if (autoStartMic) {
+        if (shouldStartMic) {
           startMicrophoneImmediately({ bypassDebounce: true });
         }
       }
@@ -1077,7 +1087,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       lastMicToggleRef.current = 0;
       setPhase('IDLE');
     }
-  }, [open, autoStartMic, initialPrefillText]);
+  }, [open, autoStartMic, initialPrefillText, initialListenLock]);
 
   useEffect(() => {
     return () => {
@@ -1387,17 +1397,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
 
       const resolvedMode = result.detectedMode || requestHintMode;
       lastDetectedModeRef.current = resolvedMode;
-
-      // Smart Auto-Expand von Stufe 1 nach Stufe 2 bei Klärungsbedarf, Foto-Vision, Fehlerkarte oder langer Antwort
-      if (
-        currentStageRef.current === 1 &&
-        (result.needsClarification ||
-          isErr ||
-          Boolean(result.visionAnalysis) ||
-          result.replyText.length > 120)
-      ) {
-        updateStage(2);
-      }
+      // Paket 4: Stufe 1 bleibt ruhig auf Stufe 1 (kein automatisches Vollbild-Aufspringen)
 
       isSendingRef.current = false;
       // Text-Quittung sofort anzeigen & Azure-Gisela parallel non-blocking nach Rendern starten
@@ -1664,11 +1664,36 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     );
     const content = formatChatAsMarkdown(currentMsgs, activeProjectName);
     if (onSaveChatAsKnowledge) {
-      onSaveChatAsKnowledge(title, content);
+      onSaveChatAsKnowledge(title, content, 'Chat-Sicherung');
     } else {
       onSaveAnswerToInfos(title, content, null);
     }
     return true;
+  };
+
+  const distillAndResetChat = async (): Promise<{ ok: boolean; title: string; usedAi: boolean }> => {
+    const currentMsgs = messagesRef.current;
+    if (currentMsgs.length === 0 || isDistilling) {
+      return { ok: false, title: '', usedAi: false };
+    }
+    setIsDistilling(true);
+    try {
+      const turns = currentMsgs.map((m) => ({
+        role: m.role,
+        text: m.text,
+        createdAt: m.timestamp
+      }));
+      const distilled = await distillCompanionChat(turns, activeProjectName, props.userApiKey || '');
+      if (onSaveChatAsKnowledge) {
+        onSaveChatAsKnowledge(distilled.title, distilled.content, 'Chat-Verdichtung');
+      } else {
+        onSaveAnswerToInfos(distilled.title, distilled.content, null);
+      }
+      handleClearMessages();
+      return { ok: true, title: distilled.title, usedAi: distilled.usedAi };
+    } finally {
+      setIsDistilling(false);
+    }
   };
 
   const speakAssistantMessage = (text: string) => {
@@ -2000,6 +2025,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     isProcessing,
     isSpeaking,
     isCooldown,
+    isDistilling,
     speechNotice,
     voiceStatusNotice,
     shareIntakeNotice,
@@ -2062,6 +2088,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     handleTriggerFeierabend,
     exportChatTranscript,
     saveChatAsProjectKnowledge,
+    distillAndResetChat,
     speakAssistantMessage
   };
 }

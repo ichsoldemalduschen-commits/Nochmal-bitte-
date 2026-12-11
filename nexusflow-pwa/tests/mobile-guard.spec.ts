@@ -356,7 +356,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(expandToStage2Btn).toBeVisible();
     await expect(closeStage1Btn).toBeVisible();
     await expect(stage1Region.locator('[data-testid="depth-toggle-btn"]')).toBeVisible();
-    await expect(stage1Region.locator('[data-testid="listen-lock-btn"]')).toBeVisible();
+    await expect(stage1Region.locator('[data-testid="companion-listen-lock-btn"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 6 – Stufe 1 Kompakter Begleiter');
 
     // 3. Stufe 1 -> Stufe 2: Klick auf ⤢ vergrößert auf volles Gesprächs-Modal
@@ -1173,14 +1173,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(stage1Region).toBeVisible();
 
     // Offener Satzanfang ("Notiere mal Aufgabe für") darf NICHT nach 2000ms durch Quick abgehackt werden
-    await expect(stage1Region.locator('text=Notiere mal Aufgabe für')).toBeVisible({ timeout: 3000 });
+    const stage1Input = stage1Region.locator('input[placeholder*="Befehl oder Notiz"]');
+    await expect(stage1Input).toHaveValue(/Notiere mal Aufgabe für/, { timeout: 3000 });
     await page.waitForTimeout(2300);
     await expect(stage1Region.locator('text=Höre zu...')).toBeVisible();
-    await expect(stage1Region.locator('text=Notiere mal Aufgabe für')).toBeVisible();
+    await expect(stage1Input).toHaveValue(/Notiere mal Aufgabe für/);
     await assertNoHorizontalOverflow(page, 'Station 14 – Offener Satzanfang bleibt aktiv');
 
     // 2. Textfeld in Stufe 1 direkt befüllen (pausiert Auto-Send-Timer) & per Sechseck sofort absenden
-    const stage1Input = stage1Region.locator('input[placeholder*="Befehl oder Notiz"]');
     await expect(stage1Input).toBeVisible();
     await stage1Input.fill('Notiere mal Aufgabe für Pizzaofen prüfen');
 
@@ -2137,7 +2137,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(chatMenu.locator('button:has-text("Als Markdown (.md) exportieren")')).toHaveCount(0);
     await expect(chatMenu.locator('button:has-text("Als Text (.txt) exportieren")')).toHaveCount(0);
     await expect(chatMenu.locator('button:has-text("Verlauf als Projekt-Wissen sichern")')).toHaveCount(0);
-    await expect(chatMenu.locator('button:has-text("Verlauf leeren")')).toBeVisible();
+    await expect(chatMenu.locator('[data-testid="companion-clear-only-btn"]')).toBeVisible();
 
     await dialog.locator('button[aria-label="Schließen"]').click();
     await expect(dialog).toBeHidden();
@@ -2160,21 +2160,20 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const textarea = dialog.locator('textarea');
     const photoAttachLabel = dialog.locator('label[aria-label="Foto oder Datei anhängen"]');
     const modePill = dialog.locator('button[aria-label="KI-Modus umschalten"]');
-    const micBtn = dialog.locator('button[aria-label="Mikrofon umschalten"]');
-    const sendBtn = dialog.locator('button[aria-label="Senden"]');
+    const combinedBtn = dialog.locator('[data-testid="companion-combined-action-btn"]');
 
     await expect(textarea).toBeVisible();
     await expect(photoAttachLabel).toBeVisible();
     await expect(modePill).toBeVisible();
-    await expect(micBtn).toBeVisible();
-    await expect(sendBtn).toBeVisible();
+    await expect(combinedBtn).toHaveAttribute('aria-label', 'Mikrofon umschalten');
     await assertNoHorizontalOverflow(page, 'Station 21 – Gemini-Eingabe-Kapsel');
 
-    // Nachricht eintippen & absenden
+    // Nachricht eintippen -> kombinierter Button morpht zu aktivem Senden-Button
     const testPrompt = 'Welche Aufgaben sind im Projekt noch offen?';
     await textarea.fill(testPrompt);
-    await expect(sendBtn).toBeEnabled();
-    await sendBtn.click();
+    await expect(combinedBtn).toHaveAttribute('aria-label', 'Senden');
+    await expect(combinedBtn).toBeEnabled();
+    await combinedBtn.click();
 
     // Nutzer-Nachricht mit Kopieren, Bearbeiten & Nochmal senden (>= 44px)
     const userCopyBtn = dialog.locator('button:has-text("Kopieren")').first();
@@ -2909,9 +2908,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await stage1Input.fill('App-Bug: Test-Schalter flackert im Einsatz');
     await expect(stage1Hex).toHaveAttribute('aria-label', 'Jetzt absenden');
 
-    // 3. Denktiefe-Zyklus (Standard -> Tief -> Blitz -> Standard) & Zuhör-Lock testen
+    // 3. Denktiefe-Dropdown (Standard -> Nachdenken -> Blitz -> Standard) & Zuhör-Schloss testen
     const depthBtn = stage1.locator('[data-testid="depth-toggle-btn"]');
-    const lockBtn = stage1.locator('[data-testid="listen-lock-btn"]');
+    const lockBtn = stage1.locator('[data-testid="companion-listen-lock-btn"]');
     await expect(depthBtn).toBeVisible();
     await expect(lockBtn).toBeVisible();
     expect((await depthBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -2919,10 +2918,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await expect(depthBtn).toContainText('Standard');
     await depthBtn.click();
-    await expect(depthBtn).toContainText('Tief');
+    await expect(stage1.locator('[data-testid="thinking-depth-dropdown"]')).toBeVisible();
+    await stage1.locator('[data-testid="thinking-depth-option-deep"]').click();
+    await expect(depthBtn).toContainText('Nachdenken');
     await depthBtn.click();
+    await stage1.locator('[data-testid="thinking-depth-option-blitz"]').click();
     await expect(depthBtn).toContainText('Blitz');
     await depthBtn.click();
+    await stage1.locator('[data-testid="thinking-depth-option-standard"]').click();
     await expect(depthBtn).toContainText('Standard');
 
     await expect(lockBtn).toHaveAttribute('aria-pressed', 'false');
@@ -2946,7 +2949,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const dialog = page.locator('div[role="dialog"][aria-label="KI-Sprachassistent Dialog"]');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-testid="depth-toggle-btn"]')).toContainText('Standard');
-    await expect(dialog.locator('[data-testid="listen-lock-btn"]')).toBeVisible();
+    await expect(dialog.locator('[data-testid="companion-listen-lock-btn"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 27 – Stufe 2 harmonisiert');
     await dialog.locator('button[aria-label="Schließen"]').click();
     await expect(dialog).toBeHidden();
@@ -4241,6 +4244,175 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await cartSection.locator('[data-testid="cart-more-menu-btn"]').click();
 
     await assertNoHorizontalOverflow(page, 'Station 35 – Abschluss');
+    expect(capturedErrors).toEqual([]);
+  });
+
+  test('Station 36 – Paket 4: Begleiter Stufe 1/2 (Einzel-Transkript, 1-Zeilen-Quittung, kein Auto-Vollbild, Denktiefe-Dropdown, Stumm-Button, Kombi-Button + Schloss, Sechseck-Kontur, 2s-Halten & Chat-Verdichtung)', async ({
+    page
+  }) => {
+    const capturedErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') capturedErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => {
+      capturedErrors.push(String(err));
+    });
+
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
+
+    // ── 1. Sechseck-Kontur ohne Rechteck-Box-Shadow prüfen ──
+    const hexBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
+    await expect(hexBtn).toBeVisible();
+    const hexSvg = hexBtn.locator('[data-testid="hex-thumb-svg"]');
+    await expect(hexSvg).toBeVisible();
+    await expect(hexBtn.locator('[data-testid="hex-outer-polygon"]')).toBeVisible();
+    const hexStyles = await hexBtn.evaluate((el) => {
+      const cs = window.getComputedStyle(el);
+      return {
+        borderRadius: cs.borderRadius,
+        boxShadow: cs.boxShadow
+      };
+    });
+    expect(hexStyles.borderRadius).toBe('0px');
+    expect(hexStyles.boxShadow).toBe('none');
+    await assertNoHorizontalOverflow(page, 'Station 36 – Sechseck SVG-Kontur');
+
+    // ── 2. Stufe 1 öffnen & projektfreien Kopf, Stumm, Dropdown & Schloss prüfen ──
+    await hexBtn.click();
+    const stage1 = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
+    await expect(stage1).toBeVisible();
+
+    // Kein Projekt-Label im Begleiter-Kopf
+    await expect(stage1).not.toContainText(/Pizza Bandit|Privat & Alltag|Baustelle Bäckerei/i);
+
+    // Genau EINE Transkript-/Eingabezeile (keine doppelte Textleiste darüber)
+    const stage1Input = stage1.locator('input[placeholder*="Befehl oder Notiz"]');
+    await expect(stage1Input).toHaveCount(1);
+    await expect(stage1Input).toBeVisible();
+
+    // Stumm-Button vorhanden & schaltbar (>= 44px)
+    const muteBtnStage1 = stage1.locator('[data-testid="companion-mute-toggle"]');
+    await expect(muteBtnStage1).toBeVisible();
+    expect((await muteBtnStage1.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const initialPressed = await muteBtnStage1.getAttribute('aria-pressed');
+    await muteBtnStage1.click();
+    await expect(muteBtnStage1).toHaveAttribute(
+      'aria-pressed',
+      initialPressed === 'true' ? 'false' : 'true'
+    );
+    await muteBtnStage1.click();
+
+    // Dauer-Schloss als reines Schloss-Icon ohne Text „Dauer“
+    const lockBtn1 = stage1.locator('[data-testid="companion-listen-lock-btn"]');
+    await expect(lockBtn1).toBeVisible();
+    expect((await lockBtn1.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(((await lockBtn1.textContent()) || '').trim()).toBe('');
+    await expect(stage1).not.toContainText(/Dauer-Ohr/i);
+
+    // Denktiefe-Dropdown öffnet sauber & wählt Nachdenken / Blitz / Standard
+    const depthBtn1 = stage1.locator('[data-testid="depth-toggle-btn"]');
+    await depthBtn1.click();
+    const dropdown1 = stage1.locator('[data-testid="thinking-depth-dropdown"]');
+    await expect(dropdown1).toBeVisible();
+    await dropdown1.locator('[data-testid="thinking-depth-option-deep"]').click();
+    await expect(depthBtn1).toContainText('Nachdenken');
+    await depthBtn1.click();
+    await stage1.locator('[data-testid="thinking-depth-option-standard"]').click();
+    await expect(depthBtn1).toContainText('Standard');
+    await assertNoHorizontalOverflow(page, 'Station 36 – Stufe 1 Kontrollen');
+
+    // ── 3. Kombinierter Button + lange Notiz absenden OHNE Auto-Vollbild + 1-Zeilen-Quittung ──
+    const stage1Hex = stage1.locator('[data-testid="stage1-hex-action"]');
+    await expect(stage1Hex).toHaveAttribute('aria-label', 'Spracheingabe starten');
+
+    await stage1Input.fill(
+      'Notiere Bauabnahme Checkliste: Zuerst alle Stromkreise am Hauptverteiler prüfen und beschriften. Außerdem Druckprobe an der Wasserleitung dokumentieren. Danach Abnahmeprotokoll im Projekt ablegen.'
+    );
+    await expect(stage1Hex).toHaveAttribute('aria-label', 'Jetzt absenden');
+    await stage1Hex.click();
+
+    // Bleibt ruhig auf Stufe 1 – KEIN automatisches Vollbild!
+    const dialog = page.locator('div[role="dialog"][aria-label="KI-Sprachassistent Dialog"]');
+    await expect(dialog).toBeHidden();
+    await expect(stage1).toBeVisible();
+
+    const receipt = stage1.locator('[data-testid="companion-stage1-receipt"]');
+    await expect(receipt).toBeVisible({ timeout: 5000 });
+    const openBtn = receipt.locator('[data-testid="companion-receipt-open-btn"]');
+    await expect(openBtn).toBeVisible();
+    expect((await openBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await assertNoHorizontalOverflow(page, 'Station 36 – Stufe 1 Quittung ohne Vollbild');
+
+    // Direkt per „Öffnen“ zum angelegten Eintrag springen + Zeitstempel/Sinnabschnitte prüfen
+    await openBtn.click();
+    await expect(stage1).toBeHidden();
+    const firstCard = page.locator('div[id^="item-card-"]').first();
+    await expect(firstCard).toBeVisible({ timeout: 5000 });
+    await firstCard.click();
+    const detailsBox = firstCard.locator('[data-testid^="task-captured-details-"]');
+    await expect(detailsBox).toBeVisible();
+    await expect(detailsBox).toContainText(/Sprachnotiz/i);
+
+    // ── 4. Bewusst auf Stufe 2 vergrößern & „Verdichten & neu“ prüfen ──
+    await hexBtn.click();
+    await expect(stage1).toBeVisible();
+    await stage1.locator('button[aria-label="Vergrößern zu Vollbild"]').click();
+    await expect(dialog).toBeVisible();
+
+    // Projektfreier Kopf „Begleiter“, Stumm-Toggle, Dropdown & reines Schloss-Icon
+    const stage2Header = dialog.locator('[data-testid="companion-stage2-header"]');
+    await expect(stage2Header).toContainText('Begleiter');
+    await expect(stage2Header).not.toContainText(/Pizza Bandit|Privat & Alltag|Baustelle Bäckerei/i);
+    await expect(dialog.locator('[data-testid="companion-mute-toggle"]')).toBeVisible();
+    const lockBtn2 = dialog.locator('[data-testid="companion-listen-lock-btn"]');
+    await expect(lockBtn2).toBeVisible();
+    expect(((await lockBtn2.textContent()) || '').trim()).toBe('');
+
+    const stage2Textarea = dialog.locator('textarea');
+    const stage2ActionBtn = dialog.locator('[data-testid="companion-combined-action-btn"]');
+    await expect(stage2ActionBtn).toHaveAttribute('aria-label', 'Mikrofon umschalten');
+    await stage2Textarea.fill('Welche Sicherheitsprüfung steht als nächstes an?');
+    await expect(stage2ActionBtn).toHaveAttribute('aria-label', 'Senden');
+    await stage2ActionBtn.click();
+
+    await expect(dialog.locator('button:has-text("Kopieren")').first()).toBeVisible({ timeout: 5000 });
+
+    const distillBtn = dialog.locator('[data-testid="companion-distill-reset-btn"]');
+    await expect(distillBtn).toBeVisible();
+    expect((await distillBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(distillBtn).toBeEnabled();
+    await distillBtn.click();
+
+    await expect(dialog.locator('[data-testid="companion-chat-action-notice"]')).toContainText(
+      /verdichtet/i,
+      { timeout: 5000 }
+    );
+    await expect(dialog.locator('text=Wie kann Gisela helfen?')).toBeVisible({ timeout: 5000 });
+    await assertNoHorizontalOverflow(page, 'Station 36 – Chat-Verdichtung in Stufe 2');
+
+    await dialog.locator('button[aria-label="Schließen"]').click();
+    await expect(dialog).toBeHidden();
+
+    // ── 5. Ca. 1,6–2s Gedrückthalten auf Sechseck öffnet sofort im Dauer-Aufnahmemodus ──
+    await expect(hexBtn).toBeVisible();
+    const hexBox = await hexBtn.boundingBox();
+    expect(hexBox).not.toBeNull();
+    if (hexBox) {
+      await page.mouse.move(hexBox.x + hexBox.width / 2, hexBox.y + hexBox.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(1750);
+      await page.mouse.up();
+    }
+    await expect(stage1).toBeVisible({ timeout: 4000 });
+    await expect(stage1.locator('[data-testid="companion-listen-lock-btn"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+    await expect(stage1).toBeHidden();
+
     expect(capturedErrors).toEqual([]);
   });
 });
