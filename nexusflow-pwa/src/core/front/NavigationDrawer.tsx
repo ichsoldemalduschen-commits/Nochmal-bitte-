@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   CompanionOperatingMode,
+  DomainType,
   Project,
   ProjectTabId,
   WeeklyPlanBlock
@@ -47,7 +48,7 @@ interface NavigationDrawerProps {
   onSelectProjectAndSection: (proj: Project, tab: ProjectTabId | 'ALL') => void;
   onOpenAppDeck?: () => void;
   onClose: () => void;
-  onOpenNewProjectModal: () => void;
+  onOpenNewProjectModal: (domain?: DomainType) => void;
   onOpenAddonsBackoffice: (section?: ZentraleSectionId) => void;
   isTabEnabled: (proj: Project | undefined, tab: 'tasks' | 'cart' | 'knowledge' | 'extras') => boolean;
 }

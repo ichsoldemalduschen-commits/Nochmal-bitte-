@@ -3833,7 +3833,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button:has-text("Smart Home")').first().click();
 
     const hexOuterPath = page
-      .locator('button[aria-label="Daumen-Steuerung"] svg path')
+      .locator('button[aria-label="Daumen-Steuerung"] [data-testid="hex-outer-polygon"]')
       .first();
     await expect(hexOuterPath).toBeVisible();
     const initialStroke = (await hexOuterPath.getAttribute('stroke')) || '';
@@ -4037,7 +4037,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(sheet).toHaveCount(0);
 
     const hexOuterPath = page
-      .locator('button[aria-label="Daumen-Steuerung"] svg path')
+      .locator('button[aria-label="Daumen-Steuerung"] [data-testid="hex-outer-polygon"]')
       .first();
     await expect(hexOuterPath).toHaveAttribute('stroke', /#2563eb/i);
     await expect(page.locator('h1')).toHaveCSS('color', 'rgb(94, 138, 232)');
@@ -4047,7 +4047,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await enterFirstProjectFromHome(page);
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
     await expect(
-      page.locator('button[aria-label="Daumen-Steuerung"] svg path').first()
+      page.locator('button[aria-label="Daumen-Steuerung"] [data-testid="hex-outer-polygon"]').first()
     ).toHaveAttribute('stroke', /#2563eb/i);
 
     await assertNoHorizontalOverflow(page, 'Station 34 – Abschluss');
@@ -4412,6 +4412,105 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     );
     await stage1.locator('button[aria-label="Begleiter schließen"]').click();
     await expect(stage1).toBeHidden();
+
+    expect(capturedErrors).toEqual([]);
+  });
+
+  test('Station 37 – Audit-Ticket 1 Regression-Guard: Companion-Entwurf-Reset (A-03), FloatingCart->Zentrale (B-03), Farbkreis & Domain-Fokus (B-01/B-02)', async ({ page }) => {
+    await page.goto('./');
+    await page.waitForLoadState('domcontentloaded');
+    await enterFirstProjectFromHome(page);
+
+    const initialProjectTitle = ((await page.locator('header h1').textContent()) || '').trim();
+    expect(initialProjectTitle.length).toBeGreaterThan(0);
+
+    // ── 1. A-03: Begleiter öffnen -> Entwurf tippen -> schließen -> erneut öffnen => Feld ist leer ──
+    const hexBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
+    await expect(hexBtn).toBeVisible();
+    await hexBtn.click();
+
+    const stage1 = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
+    await expect(stage1).toBeVisible();
+    const stage1Input = stage1.locator('input[placeholder*="Befehl oder Notiz"]');
+    await stage1Input.fill('Nicht abgesendeter Alt-Entwurf');
+    await expect(stage1Input).toHaveValue('Nicht abgesendeter Alt-Entwurf');
+    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+    await expect(stage1).toBeHidden();
+
+    await hexBtn.click();
+    await expect(stage1).toBeVisible();
+    await expect(stage1Input).toHaveValue('');
+    await expect(stage1.locator('[data-testid="stage1-hex-action"]')).toHaveAttribute(
+      'aria-label',
+      'Spracheingabe starten'
+    );
+    await assertNoHorizontalOverflow(page, 'Station 37 – A-03 Begleiter Reset');
+    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+    await expect(stage1).toBeHidden();
+
+    // ── 2. B-03: FloatingCartOverlay -> Einstellungen schließt Overlay & zeigt Zentrale frei ──
+    const hexBox = await hexBtn.boundingBox();
+    expect(hexBox).not.toBeNull();
+    if (hexBox) {
+      const cx = hexBox.x + hexBox.width / 2;
+      const cy = hexBox.y + hexBox.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx, cy - 65, { steps: 6 });
+      await page.mouse.up();
+    }
+
+    const fanRegion = page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
+    await expect(fanRegion).toBeVisible({ timeout: 4000 });
+    await fanRegion.locator('button:has-text("Einkauf (Schwebend)")').click();
+
+    const floatingCart = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
+    await expect(floatingCart).toBeVisible();
+    await floatingCart.locator('[data-testid="cart-more-menu-btn"]').click();
+    await floatingCart.locator('[data-testid="cart-menu-settings-btn"]').click();
+
+    await expect(floatingCart).toHaveCount(0);
+    const backFromZentraleBtn = page.locator('button:has-text("Zurück")').first();
+    await expect(backFromZentraleBtn).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('button:has-text("Projekte & Werkzeuge")')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 37 – B-03 Zentrale ohne Cart-Overlay');
+    await backFromZentraleBtn.click();
+    await expect(page.locator('header h1')).toBeVisible();
+
+    // ── 3. B-02 + B-01: ProjectColorPicker sofort wirksam & Domain-Wechsel hält Projekt im Fokus ──
+    await openProjectSettingsFromHeader(page);
+    const sheet = page.locator('[data-testid="project-settings-sheet"]');
+    await expect(sheet).toBeVisible();
+
+    await sheet.locator('[data-testid="project-color-preset-#10B981"]').click();
+    await expect(sheet.locator('[data-testid="project-color-preview"]')).toContainText('#10B981');
+
+    await sheet.locator('button:has-text("Privat (Persönlich)")').click();
+    await page.locator('[data-testid="project-settings-close-btn"]').click();
+    await expect(sheet).toHaveCount(0);
+
+    await expect(page.locator('header h1')).toHaveText(initialProjectTitle);
+    await expect(page.locator('[data-testid="hex-outer-polygon"]')).toHaveAttribute(
+      'stroke',
+      /#10b981/i
+    );
+    await assertNoHorizontalOverflow(page, 'Station 37 – B-01/B-02 Domain & Farbe');
+
+    // Reload-Persistenz prüfen (verschobenes Projekt nun unter Privat mit neuer Farbe)
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    const movedTile = page
+      .locator('[data-testid="home-section-private"] [data-testid^="home-project-card-"]')
+      .filter({ hasText: initialProjectTitle })
+      .first();
+    await expect(movedTile).toBeVisible({ timeout: 10000 });
+    await movedTile.click();
+
+    await expect(page.locator('header h1')).toHaveText(initialProjectTitle);
+    await expect(page.locator('[data-testid="hex-outer-polygon"]')).toHaveAttribute(
+      'stroke',
+      /#10b981/i
+    );
 
     expect(capturedErrors).toEqual([]);
   });

@@ -369,32 +369,37 @@ export function resolveEffectiveThinkingDepth(
     };
   }
 
-  // 4. Bei Standard-Denktiefe wirkt der Experten-Modell-Fallback (ALWAYS_PRO / ALWAYS_FLASH / SMART_PRO)
-  if (preferredModelMode === 'ALWAYS_PRO') {
-    return {
-      thinkingDepth: 'deep',
-      effectiveMode: 'research',
-      autoUpscaledToPro: false,
-      preferredModelMode
-    };
-  }
-  if (preferredModelMode === 'ALWAYS_FLASH') {
-    return {
-      thinkingDepth: 'blitz',
-      effectiveMode: 'flash',
-      autoUpscaledToPro: false,
-      preferredModelMode
-    };
+  // 4. Explizit gewähltes 'standard' hat Vorrang vor altem Experten-Fallback (ALWAYS_PRO/ALWAYS_FLASH)
+  const hasExplicitStandardDepth = requestedDepth === 'standard' || savedDepth === 'standard';
+  if (!hasExplicitStandardDepth) {
+    if (preferredModelMode === 'ALWAYS_PRO') {
+      return {
+        thinkingDepth: 'deep',
+        effectiveMode: 'research',
+        autoUpscaledToPro: false,
+        preferredModelMode
+      };
+    }
+    if (preferredModelMode === 'ALWAYS_FLASH') {
+      return {
+        thinkingDepth: 'blitz',
+        effectiveMode: 'flash',
+        autoUpscaledToPro: false,
+        preferredModelMode
+      };
+    }
   }
 
   const currentMode = requestedMode || settings?.activeAiMode || getActiveAiMode() || 'flash';
   const hasPhoto = Boolean(attachment && attachment.dataUrl && attachment.dataUrl.startsWith('data:image/'));
   const isDeepAnalysisQuery = DEEP_ANALYSIS_REGEX.test(rawText);
   const autoUpscaledToPro =
-    (preferredModelMode === 'SMART_PRO' || currentMode === 'flash') &&
+    (hasExplicitStandardDepth || preferredModelMode === 'SMART_PRO' || currentMode === 'flash') &&
     (hasPhoto || isDeepAnalysisQuery);
   const resolvedDepth: ThinkingDepth =
-    autoUpscaledToPro || currentMode === 'research' ? 'deep' : 'standard';
+    autoUpscaledToPro || (!hasExplicitStandardDepth && currentMode === 'research')
+      ? 'deep'
+      : 'standard';
 
   return {
     thinkingDepth: resolvedDepth,
@@ -907,14 +912,13 @@ function buildWorkspaceContextSummary(
   const inventorySummaryLine =
     inventoryItems.length > 0
       ? `\n\nBESTAND (${inventoryItems.length} Artikel):\n${inventoryItems
-          .slice(0, thinkingDepth === 'blitz' ? 6 : 16)
-          .map(
-            (inv) =>
-              `- [Bestand id="${inv.id}" proj="${inv.projectId}"] ${inv.name}: ${inv.quantity} ${inv.unit}${
-                typeof inv.minQuantity === 'number' ? ` (Min: ${inv.minQuantity})` : ''
-              }`
-          )
-          .join('\n')}`
+        .slice(0, thinkingDepth === 'blitz' ? 6 : 16)
+        .map(
+          (inv) =>
+            `- [Bestand id="${inv.id}" proj="${inv.projectId}"] ${inv.name}: ${inv.quantity} ${inv.unit}${typeof inv.minQuantity === 'number' ? ` (Min: ${inv.minQuantity})` : ''
+            }`
+        )
+        .join('\n')}`
       : '';
 
   const formatWeeklyContextWithIds = (): string => {
@@ -991,10 +995,10 @@ function buildWorkspaceContextSummary(
         const completedTasks =
           companionMode === 'feierabend' || thinkingDepth === 'deep'
             ? p.tasks
-                .filter((t) => t.completed)
-                .slice(0, 6)
-                .map((t) => `- [Task erledigt id="${t.id}"] ${t.title}`)
-                .join('\n')
+              .filter((t) => t.completed)
+              .slice(0, 6)
+              .map((t) => `- [Task erledigt id="${t.id}"] ${t.title}`)
+              .join('\n')
             : '';
         const openCart = p.cart
           .filter((c) => !c.completed)
@@ -1010,11 +1014,9 @@ function buildWorkspaceContextSummary(
           .slice(0, maxActiveKnowledge)
           .map((k) => `- [Wissen id="${k.id}"] ${String(k.title || '').trim().slice(0, 80)}`)
           .join('\n');
-        return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}" (AKTIV):\n${
-          openTasks || '(Keine offenen Tasks)'
-        }${completedTasks ? `\n${completedTasks}` : ''}${openCart ? `\n${openCart}` : ''}${
-          boughtCart ? `\n${boughtCart}` : ''
-        }${knowledgeTitles ? `\n${knowledgeTitles}` : ''}`;
+        return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}" (AKTIV):\n${openTasks || '(Keine offenen Tasks)'
+          }${completedTasks ? `\n${completedTasks}` : ''}${openCart ? `\n${openCart}` : ''}${boughtCart ? `\n${boughtCart}` : ''
+          }${knowledgeTitles ? `\n${knowledgeTitles}` : ''}`;
       }
 
       const anchorTitles = [
@@ -1031,15 +1033,14 @@ function buildWorkspaceContextSummary(
       const completedOther =
         companionMode === 'feierabend'
           ? p.tasks
-              .filter((t) => t.completed)
-              .slice(0, 3)
-              .map((t) => `- [Task erledigt id="${t.id}"] ${String(t.title || '').trim().slice(0, 80)}`)
-              .join('\n')
+            .filter((t) => t.completed)
+            .slice(0, 3)
+            .map((t) => `- [Task erledigt id="${t.id}"] ${String(t.title || '').trim().slice(0, 80)}`)
+            .join('\n')
           : '';
 
-      return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}"${
-        anchorTitles ? `:\n${anchorTitles}` : ''
-      }${completedOther ? `\n${completedOther}` : ''}`;
+      return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}"${anchorTitles ? `:\n${anchorTitles}` : ''
+        }${completedOther ? `\n${completedOther}` : ''}`;
     })
     .join('\n\n');
 
@@ -1812,8 +1813,8 @@ export function buildLocalFallbackPlan(
     activeProjects.length > 0
       ? activeProjects.some((p) => doesTextMatchProject(lowerTrimmed, p))
       : Object.values(BRAND_CONFIG.projects).some((cfg) =>
-          cfg.routingKeywords?.test(lowerTrimmed)
-        );
+        cfg.routingKeywords?.test(lowerTrimmed)
+      );
 
   const isAmbiguous =
     /(?:^|\b)(silikon|schrauben|maße|acryl|dichtband|malerband|dübel|nägel)(?:\b|$)/i.test(
@@ -2063,8 +2064,8 @@ export async function routeVoiceCommand(
   const rulesSection =
     activeCompanionRules.length > 0
       ? `\nPERSÖNLICHE BEGLEITER-REGELN DES NUTZERS (strikt beachten):\n${activeCompanionRules
-          .map((r) => `- [${r.scope}] ${r.text}`)
-          .join('\n')}`
+        .map((r) => `- [${r.scope}] ${r.text}`)
+        .join('\n')}`
       : '';
 
   const adhdInstruction =
@@ -2074,8 +2075,8 @@ export async function routeVoiceCommand(
 
   const projectContextPrompt =
     prefs.starterProfile === 'neutral' ||
-    (activeProjectsList.length > 0 &&
-      !activeProjectsList.some((p) => p.id in BRAND_CONFIG.projects))
+      (activeProjectsList.length > 0 &&
+        !activeProjectsList.some((p) => p.id in BRAND_CONFIG.projects))
       ? `PROJEKT-ZUORDNUNG:
 Nutze ausschließlich die unten im DATENBESTAND aufgeführten Projekt-IDs.
 
@@ -2142,31 +2143,31 @@ REGELN:
       const effectiveInventory = options?.inventoryItems ?? loadInventoryItems();
       const workspaceContext = allProjects
         ? buildWorkspaceContextSummary(
-            allProjects,
-            defaultProjectId,
-            thinkingDepth,
-            effectiveInventory,
-            activeOperatingMode,
-            effectiveWeeklyBlocks,
-            effectiveGcalEnabled,
-            effectiveGcalEvents
-          )
+          allProjects,
+          defaultProjectId,
+          thinkingDepth,
+          effectiveInventory,
+          activeOperatingMode,
+          effectiveWeeklyBlocks,
+          effectiveGcalEnabled,
+          effectiveGcalEvents
+        )
         : '';
       const historyLimit = thinkingDepth === 'blitz' ? 3 : thinkingDepth === 'deep' ? 8 : 6;
       const historyClipChars = thinkingDepth === 'blitz' ? 160 : thinkingDepth === 'deep' ? 450 : 300;
       const historyText =
         chatHistory && chatHistory.length > 0
           ? chatHistory
-              .slice(-historyLimit)
-              .map((h) => {
-                const cleanTurn = String(h.text || '').trim().replace(/\s+/g, ' ');
-                const clippedTurn =
-                  cleanTurn.length > historyClipChars
-                    ? `${cleanTurn.slice(0, historyClipChars - 3)}...`
-                    : cleanTurn;
-                return `${h.role === 'user' ? 'Nutzer' : 'Assistent'}: ${clippedTurn}`;
-              })
-              .join('\n')
+            .slice(-historyLimit)
+            .map((h) => {
+              const cleanTurn = String(h.text || '').trim().replace(/\s+/g, ' ');
+              const clippedTurn =
+                cleanTurn.length > historyClipChars
+                  ? `${cleanTurn.slice(0, historyClipChars - 3)}...`
+                  : cleanTurn;
+              return `${h.role === 'user' ? 'Nutzer' : 'Assistent'}: ${clippedTurn}`;
+            })
+            .join('\n')
           : 'Kein vorheriger Gesprächsverlauf.';
 
       const nowDate = new Date();
@@ -2305,8 +2306,8 @@ REGELN:
 
         const safeDefaultProjectId =
           (defaultProjectId &&
-          (activeProjectsList.length === 0 ||
-            activeProjectsList.some((p) => p.id === defaultProjectId))
+            (activeProjectsList.length === 0 ||
+              activeProjectsList.some((p) => p.id === defaultProjectId))
             ? defaultProjectId
             : activeProjectsList[0]?.id || defaultProjectId) ||
           brandMeta.defaultProjectId;

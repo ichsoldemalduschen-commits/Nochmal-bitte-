@@ -467,7 +467,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                   onClick={() => onReprocessPrompt(associatedPrompt, 'research')}
                   className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/5 disabled:opacity-40 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
                 >
-                  <Brain className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                  <Brain className="w-3.5 h-3.5 text-[#3B8B9E] shrink-0" />
                   <span>Mit 🧠 Pro</span>
                 </button>
               </>

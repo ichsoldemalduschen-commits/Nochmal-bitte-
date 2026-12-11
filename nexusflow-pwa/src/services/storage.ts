@@ -2159,7 +2159,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     companionRules,
     weeklyPlanBlocks,
     googleCalendarCache,
-    pizzaCatalog,
+    rawPizzaCatalog,
     posSlots,
     doughCalcDefaults,
     auditWatchlist,
@@ -2187,7 +2187,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     loadCompanionRulesAsync(),
     loadWeeklyPlanBlocksAsync(),
     loadGoogleCalendarCacheAsync(),
-    loadIdbItem<PizzaCatalogItem[]>(PIZZA_CATALOG_KEY, DEFAULT_PIZZA_CATALOG),
+    readOptionalBackupStore<PizzaCatalogItem[] | undefined>(PIZZA_CATALOG_KEY, undefined),
     loadIdbItem<PosPizzaSlot[]>(POS_SLOTS_KEY, []),
     loadIdbItem<DoughCalcDefaults>(DOUGH_CALC_DEFAULTS_KEY, DEFAULT_DOUGH_CALC_DEFAULTS),
     readOptionalBackupStore<unknown>(STORAGE_KEYS.AUDIT_WATCHLIST, undefined),
@@ -2206,6 +2206,11 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
   ]);
 
   const userPrefs = normalizeUserPrefs(rawUserPrefs);
+  const pizzaCatalog = Array.isArray(rawPizzaCatalog)
+    ? rawPizzaCatalog
+    : userPrefs.starterProfile === 'neutral'
+      ? []
+      : DEFAULT_PIZZA_CATALOG;
 
   const backup: FullBackupV2 = {
     backupVersion: 2,
@@ -2429,6 +2434,9 @@ export async function importFullBackupV2(
   }
 
   await savePersistedState(mergedState);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('bandit:backup-restored'));
+  }
 
   const taskCount = mergedState.projects.reduce((n, p) => n + (p.tasks?.length || 0), 0);
   const cartCount = mergedState.projects.reduce((n, p) => n + (p.cart?.length || 0), 0);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Project, ShoulderTapTone, TaskItem } from '../types';
+import { resolveProjectThemeColors } from '../config/brandConfig';
 import { REMINDER_POLL_INTERVAL_MS } from '../config/runtimeConfig';
 import {
   isReminderDueForWindow,
@@ -161,7 +162,7 @@ export function useReminderEngine({
           newItems.push({
             projectId: proj.id,
             projectName: proj.name,
-            projectColor: proj.accentColor || '#E5A93C',
+            projectColor: resolveProjectThemeColors(proj, proj.domain).primary,
             task: { ...task, lastReminderFiredAt: firedIso, lastShoulderTapStage: stage },
             firedKey,
             shoulderTapStage: stage,
@@ -190,7 +191,7 @@ export function useReminderEngine({
           newItems.push({
             projectId: proj.id,
             projectName: proj.name,
-            projectColor: proj.accentColor || '#E5A93C',
+            projectColor: resolveProjectThemeColors(proj, proj.domain).primary,
             task: { ...task, lastReminderFiredAt: firedIso },
             firedKey
           });

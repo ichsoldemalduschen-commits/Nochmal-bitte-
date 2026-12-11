@@ -440,6 +440,7 @@ export default function App() {
   const [realityModalOpen, setRealityModalOpen] = useState(false);
   const [selfCheckModalOpen, setSelfCheckModalOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
+  const [newProjDomain, setNewProjDomain] = useState<DomainType>('business');
   const [newProjName, setNewProjName] = useState('');
   const [newProjSubtitle, setNewProjSubtitle] = useState('');
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
@@ -676,6 +677,13 @@ export default function App() {
     setAutoStartMicOnOpen(autoStart);
     setVoiceLatchOnOpen(Boolean(latchMode));
     setVoiceModalOpen(true);
+  };
+
+  const openBackoffice = (section: ZentraleSectionId | null = null) => {
+    audioGuideCloseRef.current = null;
+    setAudioGuideOpen(false);
+    setZentraleSection(section);
+    setIsBackoffice(true);
   };
 
   const handleExportFullBackup = () => {
@@ -1455,6 +1463,7 @@ export default function App() {
         onClose: () => {
           setVoiceModalOpen(false);
           setVoicePrefillText('');
+          setVoiceLatchOnOpen(false);
         }
       });
     }
@@ -1554,9 +1563,20 @@ export default function App() {
   };
 
   const handleToggleTabForProject = (projId: string, tab: 'tasks' | 'cart' | 'knowledge' | 'extras') => {
+    const targetProj = stateRef.current.projects.find((p) => p.id === projId);
+    if (!targetProj) return;
+    const currentTabs = targetProj.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
+    const coreTabs: Array<'tasks' | 'knowledge' | 'extras'> = ['tasks', 'knowledge', 'extras'];
+    const previewNext = currentTabs.includes(tab)
+      ? currentTabs.filter((t) => t !== tab)
+      : [...currentTabs, tab];
+    if (!coreTabs.some((t) => previewNext.includes(t))) {
+      notify('Mindestens ein Hauptmodul muss aktiv bleiben.');
+      return;
+    }
+
     updateProject(projId, (p) => {
       const current = p.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
-      const coreTabs: Array<'tasks' | 'knowledge' | 'extras'> = ['tasks', 'knowledge', 'extras'];
       const next = current.includes(tab)
         ? current.filter((t) => t !== tab)
         : [...current, tab];
@@ -1891,14 +1911,16 @@ export default function App() {
     name: string;
     subtitle?: string;
     domain: DomainType;
+    accentColor?: string;
   }) => {
     const cleanName = input.name.trim();
     if (!cleanName) return;
     const id = `proj-${Date.now()}`;
     const defaultColor =
-      input.domain === 'private'
+      input.accentColor ||
+      (input.domain === 'private'
         ? DESIGN_TOKENS.projectPresets.privat
-        : DESIGN_TOKENS.projectPresets.pizzaBandit;
+        : DESIGN_TOKENS.projectPresets.pizzaBandit);
     setState((prev) => ({
       ...prev,
       projects: [
@@ -1925,15 +1947,32 @@ export default function App() {
         }
       ]
     }));
+    setActiveDomain(input.domain);
     setSelectedProjectId(id);
+    setIsHomeScreen(false);
+    setAppDeckState('closed');
     notify(`Projekt "${cleanName}" angelegt.`);
   };
 
   const handleUpdateProject = (projId: string, patch: Partial<Project>) => {
-    updateProject(projId, (p) => ({
-      ...p,
-      ...patch
-    }));
+    updateProject(projId, (p) => {
+      let nextCustomMeta = patch.customMeta ?? p.customMeta;
+      if (patch.accentColor && nextCustomMeta && 'customAccentColor' in nextCustomMeta) {
+        const cleanedMeta = { ...nextCustomMeta };
+        delete cleanedMeta.customAccentColor;
+        nextCustomMeta = cleanedMeta;
+      }
+      return {
+        ...p,
+        ...patch,
+        ...(patch.domain ? { businessDomain: patch.domain } : {}),
+        customMeta: nextCustomMeta
+      };
+    });
+    if (patch.domain && (projId === selectedProjectId || projId === activeProject?.id)) {
+      setSelectedProjectId(projId);
+      setActiveDomain(patch.domain);
+    }
     notify('Projektdaten gespeichert.');
   };
 
@@ -1951,6 +1990,8 @@ export default function App() {
         kind: 'reference',
         content: markdownContent,
         attachments: [],
+        capturedAt: nowIso,
+        captureContext: `Deep Research · ${p.name}`,
         lastModified: formatNow(),
         changeReason: 'Deep Research Beleg',
         source: 'KI-Recherche',
@@ -1968,7 +2009,10 @@ export default function App() {
         dayBlock: null,
         reminderAt: '',
         aiTouched: true,
+        capturedAt: nowIso,
+        captureContext: `Deep Research · ${p.name}`,
         lastModified: formatNow(),
+        updatedAt: nowIso,
         changeReason: 'Aus Deep Research abgeleitet',
         source: 'Deep Research',
         assemblyGroup: '',
@@ -2034,13 +2078,17 @@ export default function App() {
         .map((it) => `- ${it.quantity} ${it.title}: ${it.price} €`)
         .join('\n')}`;
 
+      const nowIso = new Date().toISOString();
       const receiptK: KnowledgeItem = {
         id: `k-receipt-${Date.now()}`,
         title: enforceMaxSixWords(`Beleg ${storeName} ${totalAmount} €`, 'Kassenbon'),
         kind: 'info',
         content: receiptContent,
         attachments: [],
+        capturedAt: nowIso,
+        captureContext: `Beleg-Scanner · ${storeName || p.name}`,
         lastModified: formatNow(),
+        updatedAt: nowIso,
         changeReason: 'Kassenbon gescannt & abgeglichen',
         source: 'Beleg-Scanner',
         aiTouched: true,
@@ -2196,6 +2244,7 @@ export default function App() {
 
   const handleAcceptForemanProposal = (proposal: ForemanProposal) => {
     const ts = formatNow();
+    const nowIso = new Date().toISOString();
     const stamp = Date.now();
     const prevProjectsSnapshot = state.projects.map((p) => ({
       ...p,
@@ -2250,7 +2299,10 @@ export default function App() {
                   dayBlock: null,
                   reminderAt: '',
                   aiTouched: true,
+                  capturedAt: nowIso,
+                  captureContext: `Vorarbeiter · ${p.name}`,
                   lastModified: ts,
+                  updatedAt: nowIso,
                   changeReason: act.payload.notes || 'Vorarbeiter-Freigabe',
                   source: 'Vorarbeiter',
                   customMeta: {}
@@ -2290,7 +2342,10 @@ export default function App() {
                 title: kTitle,
                 content: act.payload.content || proposal.detail || proposal.summary,
                 attachments: [],
+                capturedAt: nowIso,
+                captureContext: `Vorarbeiter · ${p.name}`,
                 lastModified: ts,
+                updatedAt: nowIso,
                 changeReason: act.payload.notes || 'Vorarbeiter-Freigabe',
                 source: 'Vorarbeiter',
                 aiTouched: true,
@@ -2365,6 +2420,7 @@ export default function App() {
     if (!targetProj) return;
 
     const ts = formatNow();
+    const nowIso = new Date().toISOString();
     const stamp = Date.now();
     const newTasks: TaskItem[] = (blueprint.tasks || [])
       .map((raw) => raw.trim())
@@ -2380,7 +2436,10 @@ export default function App() {
           dayBlock: null,
           reminderAt: '',
           aiTouched: false,
+          capturedAt: nowIso,
+          captureContext: `Vorlage · ${blueprint.name}`,
           lastModified: ts,
+          updatedAt: nowIso,
           changeReason: `Aus Vorlage: ${blueprint.name}`,
           source: 'Vorlage',
           assemblyGroup: bracketMatch ? bracketMatch[1].trim() : undefined,
@@ -2419,7 +2478,10 @@ export default function App() {
       kind: 'info',
       content: infoSummaryParts.join('\n\n') || blueprint.name,
       attachments: [],
+      capturedAt: nowIso,
+      captureContext: `Vorlage · ${blueprint.name}`,
       lastModified: ts,
+      updatedAt: nowIso,
       changeReason: 'Vorlage eingespielt',
       source: 'Vorlage',
       aiTouched: false,
@@ -2456,8 +2518,8 @@ export default function App() {
         content,
         stepsText: kind === 'explanation' ? content : undefined,
         attachments: attachments || [],
-        ...(captureMeta?.capturedAt ? { capturedAt: captureMeta.capturedAt } : {}),
-        ...(captureMeta?.captureContext ? { captureContext: captureMeta.captureContext } : {}),
+        capturedAt: captureMeta?.capturedAt || nowIso,
+        captureContext: captureMeta?.captureContext || `Manuell · ${p.name}`,
         lastModified: ts,
         changeReason: captureMeta?.captureContext || 'Manuell erstellt',
         source: captureMeta?.captureContext ? 'Begleiter' : 'Manuell',
@@ -3081,15 +3143,20 @@ export default function App() {
             query: act.weeklyQuery || act.weeklyTitle || act.shortCheckableTitle || ''
           });
           if (!delRes.removed) {
-            const hasSpoken = Boolean(String(plan.spokenFeedback || '').trim());
-            const hasDirectAnswer = Boolean(String(plan.directAnswer || '').trim());
-            if (!hasDirectAnswer && !overrideReplyText) {
-              overrideReplyText = hasSpoken
-                ? String(plan.spokenFeedback).trim()
-                : 'Keinen passenden Wochenblock zum Löschen gefunden.';
-            }
-            if (!hasSpoken && !overrideSpokenText) {
-              overrideSpokenText = 'Keinen passenden Wochenblock zum Löschen gefunden.';
+            const rawDirect = String(plan.directAnswer || '').trim();
+            const rawSpoken = String(plan.spokenFeedback || '').trim();
+            const claimsDeletion = /(?:entfernt|gelöscht|gestrichen)/i.test(
+              `${rawDirect} ${rawSpoken}`
+            );
+            const isNormalConversation =
+              !claimsDeletion &&
+              Boolean(rawDirect || rawSpoken) &&
+              Boolean(
+                plan.isQuestion || !/\b(?:lösche|entferne|streiche)\b/i.test(rawText)
+              );
+            if (!isNormalConversation) {
+              overrideReplyText = 'Keinen passenden Wochenblock zum Löschen gefunden.';
+              overrideSpokenText = overrideReplyText;
             }
             return;
           }
@@ -4435,6 +4502,7 @@ export default function App() {
           [subTab]: [movedItem, ...((p[subTab] as any[]) || [])]
         };
       });
+      const targetProjObj = prev.projects.find((p) => p.id === newProjId);
       return {
         ...prev,
         projects: added,
@@ -4444,7 +4512,13 @@ export default function App() {
             : {
               ...l,
               actions: l.actions.map((a) =>
-                a.actionId === actionId ? { ...a, targetProjectId: newProjId } : a
+                a.actionId === actionId
+                  ? {
+                      ...a,
+                      targetProjectId: newProjId,
+                      ...(targetProjObj ? { targetProjectName: targetProjObj.name } : {})
+                    }
+                  : a
               )
             }
         )
@@ -4467,28 +4541,49 @@ export default function App() {
 
   const handleJumpToAction = (act: AiExecutedAction) => {
     if (act.targetSubTab === 'feedback') {
-      setZentraleSection('system');
-      setIsBackoffice(true);
+      setVoiceModalOpen(false);
+      openBackoffice('system');
       return;
     }
     if (act.targetSubTab === 'inventory') {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
+      setVoiceModalOpen(false);
+      setAppDeckOrigin('deck');
       setAppDeckState('inventory');
       return;
     }
     if (act.targetSubTab === 'weekly-plan') {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
+      setVoiceModalOpen(false);
+      setAppDeckOrigin('deck');
       setAppDeckState('weekly-plan');
       return;
     }
     if (act.targetSubTab === 'companion') {
-      setZentraleSection('ai');
-      setIsBackoffice(true);
+      setVoiceModalOpen(false);
+      openBackoffice('ai');
       return;
     }
     const targetProj = state.projects.find((p) => p.id === act.targetProjectId);
+    if (act.targetSubTab === 'cart') {
+      setIsBackoffice(false);
+      setVoiceModalOpen(false);
+      if (targetProj) {
+        setActiveDomain(targetProj.domain);
+        setSelectedProjectId(targetProj.id);
+      }
+      if ((prefsRef.current.cartOpenMode || 'floating') === 'tab') {
+        setFloatingCartOpen(false);
+        setIsHomeScreen(false);
+        setAppDeckOrigin('deck');
+        setAppDeckState('cart');
+      } else {
+        setFloatingCartOpen(true);
+      }
+      return;
+    }
     if (!targetProj) return;
     setIsBackoffice(false);
     setAppDeckState('closed');
@@ -4599,7 +4694,8 @@ export default function App() {
             )
           }
           onSaveAnswerToInfos={(q, ans, att) => {
-            if (!activeProject) return;
+            if (!activeProject) return false;
+            const nowIso = new Date().toISOString();
             const newAtts = att ? [att] : [];
             const newK: KnowledgeItem = {
               id: `k-qa-${Date.now()}`,
@@ -4607,10 +4703,14 @@ export default function App() {
               kind: 'info',
               content: ans,
               attachments: newAtts,
+              capturedAt: nowIso,
+              captureContext: `Cover-Begleiter · ${activeProject.name}`,
               lastModified: formatNow(),
               changeReason: 'Aus KI-Verlauf gespeichert',
               source: 'KI-Zuordnung',
               aiTouched: true,
+              updatedAt: nowIso,
+              changeLog: [{ at: nowIso, actor: 'ai', summary: 'Aus KI-Verlauf gespeichert' }],
               customMeta: {}
             };
             updateProject(activeProject.id, (p) => ({
@@ -4618,13 +4718,18 @@ export default function App() {
               knowledge: [newK, ...(p.knowledge || [])]
             }));
             notify('Unter Wissen & Infos gespeichert.');
+            return true;
           }}
           onJumpToAction={handleJumpToAction}
           onUndoAiAction={handleUndoAiAction}
           onMoveAiAction={handleMoveAiAction}
-          onSaveChatAsKnowledge={(title, content) => {
-            if (!activeProject) return;
-            handleAddKnowledge(activeProject.id, 'info', title, content);
+          onSaveChatAsKnowledge={(title, content, captureContext) => {
+            if (!activeProject) return false;
+            handleAddKnowledge(activeProject.id, 'info', title, content, [], {
+              capturedAt: new Date().toISOString(),
+              captureContext: captureContext || `Cover-Chat · ${activeProject.name}`
+            });
+            return true;
           }}
         />
       </>
@@ -4669,7 +4774,10 @@ export default function App() {
                 setIsHomeScreen(false);
               }}
               onChangeTab={(tab) => setActiveProjectTab(tab)}
-              onOpenNewProjectModal={() => setNewProjectModalOpen(true)}
+              onOpenNewProjectModal={(dom) => {
+                setNewProjDomain(dom || activeDomain);
+                setNewProjectModalOpen(true);
+              }}
               onOpenDeepResearchModal={() => setDeepResearchModalOpen(true)}
               onUploadProjectLogo={async (projId, file) => {
                 const { dataUrl } = await compressImageFile(file);
@@ -4695,6 +4803,7 @@ export default function App() {
                 extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
               ) => {
                 const ts = formatNow();
+                const nowIso = new Date().toISOString();
                 updateProject(projId, (p) => ({
                   ...p,
                   tasks: [
@@ -4709,7 +4818,10 @@ export default function App() {
                       reminderRecurrence: reminderAt ? reminderRecurrence || 'none' : undefined,
                       ...(extra?.isHurdleTask ? { isHurdleTask: true } : {}),
                       aiTouched: false,
+                      capturedAt: nowIso,
+                      captureContext: `Manuell · ${p.name}`,
                       lastModified: ts,
+                      updatedAt: nowIso,
                       changeReason: 'Manuell angelegt',
                       source: 'Manuell',
                       assemblyGroup: assemblyGroup || undefined,
@@ -4772,8 +4884,7 @@ export default function App() {
                 }))
               }
               onOpenAddonsBackoffice={(section?: ZentraleSectionId) => {
-                setZentraleSection(section || null);
-                setIsBackoffice(true);
+                openBackoffice(section || null);
               }}
               onOpenFloatingCart={() => setFloatingCartOpen(true)}
               isFloatingCartOpen={floatingCartOpen}
@@ -4977,6 +5088,22 @@ export default function App() {
               onImportFullBackup={(snap) => {
                 skipNextAutoSyncRef.current = true;
                 setState(snap);
+                const importedActive = snap.projects.filter((p) => !p.archived);
+                const keepProj =
+                  importedActive.find((p) => p.id === selectedProjectId) ||
+                  importedActive[0] ||
+                  snap.projects[0];
+                if (keepProj) {
+                  setSelectedProjectId(keepProj.id);
+                  setActiveDomain(keepProj.domain);
+                }
+                void loadAiVoiceSettings(snap).then((loadedVoice) => {
+                  aiVoiceSettingsRef.current = loadedVoice;
+                  setState((prev) => ({
+                    ...prev,
+                    aiVoiceSettings: loadedVoice
+                  }));
+                });
                 void loadIdbItem<Record<string, PhotoMeasurePin[]>>(STORAGE_KEYS.PHOTO_PINS, {}).then(
                   setPhotoPins
                 );
@@ -5076,11 +5203,14 @@ export default function App() {
                 setSingleFocusTaskId(taskId || null);
                 setSingleFocusOpen(true);
               }}
-              onOpenZentrale={() => {
-                setZentraleSection(null);
-                setIsBackoffice(true);
-              }}
+              onOpenZentrale={() => openBackoffice(null)}
               onOpenFloatingCart={() => setFloatingCartOpen(true)}
+              onOpenCartApp={() => {
+                setFloatingCartOpen(false);
+                setIsHomeScreen(false);
+                setAppDeckOrigin('deck');
+                setAppDeckState('cart');
+              }}
               isCompanionActive={voiceModalOpen}
               isFloatingCartOpen={floatingCartOpen}
               isFanOpen={quickFanOpen}
@@ -5088,6 +5218,7 @@ export default function App() {
               onCloseCompanion={() => {
                 setVoiceModalOpen(false);
                 setVoicePrefillText('');
+                setVoiceLatchOnOpen(false);
               }}
               companionIsListening={companionIsListening}
               companionIsProcessing={companionIsProcessing}
@@ -5232,8 +5363,8 @@ export default function App() {
           onMoveCartItem={handleMoveCartItem}
           onConfirmRedDot={handleConfirmRedDot}
           onOpenSettings={() => {
-            setZentraleSection('projects');
-            setIsBackoffice(true);
+            setFloatingCartOpen(false);
+            openBackoffice('projects');
           }}
           onNotify={notify}
           onRegisterUndo={registerExternalUndo}
@@ -5312,7 +5443,7 @@ export default function App() {
             )
           }
           onSaveAnswerToInfos={(q, ans, att) => {
-            if (!activeProject) return;
+            if (!activeProject) return false;
             const nowIso = new Date().toISOString();
             const newAtts = att ? [att] : [];
             const newK: KnowledgeItem = {
@@ -5336,19 +5467,22 @@ export default function App() {
               knowledge: [newK, ...(p.knowledge || [])]
             }));
             notify('Unter Wissen & Infos gespeichert.');
+            return true;
           }}
           onJumpToAction={handleJumpToAction}
           onUndoAiAction={handleUndoAiAction}
           onMoveAiAction={handleMoveAiAction}
           onSaveChatAsKnowledge={(title, content, captureContext) => {
-            if (!activeProject) return;
+            if (!activeProject) return false;
             handleAddKnowledge(activeProject.id, 'info', title, content, [], {
               capturedAt: new Date().toISOString(),
               captureContext: captureContext || `Chat-Sicherung · ${activeProject.name}`
             });
+            return true;
           }}
           onAddVisionTask={(projId, title) => {
             const ts = formatNow();
+            const nowIso = new Date().toISOString();
             updateProject(projId, (p) => ({
               ...p,
               tasks: [
@@ -5361,7 +5495,10 @@ export default function App() {
                   dayBlock: null,
                   reminderAt: '',
                   aiTouched: true,
+                  capturedAt: nowIso,
+                  captureContext: `Chat-Foto · ${p.name}`,
                   lastModified: ts,
+                  updatedAt: nowIso,
                   changeReason: 'Aus Chat-Foto erstellt',
                   source: 'KI-Zuordnung',
                   customMeta: {}
@@ -5406,6 +5543,7 @@ export default function App() {
               onReconcileReceiptWithCart={handleReconcileReceiptWithCart}
               onAddTask={(projId, title, prio = 'Mittel', mins = 25) => {
                 const ts = formatNow();
+                const nowIso = new Date().toISOString();
                 updateProject(projId, (p) => ({
                   ...p,
                   tasks: [
@@ -5418,7 +5556,10 @@ export default function App() {
                       dayBlock: null,
                       reminderAt: '',
                       aiTouched: false,
+                      capturedAt: nowIso,
+                      captureContext: `Deep Research · ${p.name}`,
                       lastModified: ts,
+                      updatedAt: nowIso,
                       changeReason: 'Aus Deep Research übernommen',
                       source: 'Deep Research',
                       customMeta: {}
@@ -5429,8 +5570,7 @@ export default function App() {
               }}
               onAddKnowledge={handleAddKnowledge}
               onOpenSettings={(sec) => {
-                setZentraleSection(sec || 'ai');
-                setIsBackoffice(true);
+                openBackoffice(sec || 'ai');
               }}
               onReplaceFullStateFromCloud={handleReplaceFullStateFromCloud}
               onNotify={notify}
@@ -5471,7 +5611,30 @@ export default function App() {
               className="max-w-sm w-full rounded-2xl border border-white/15 p-5 space-y-3"
               style={{ backgroundColor: THEME.bgCard }}
             >
-              <h3 className="text-sm font-bold text-white">Neues Projekt ({activeDomain})</h3>
+              <h3 className="text-sm font-bold text-white">
+                Neues Projekt ({newProjDomain === 'private' ? 'Privat' : 'Business'})
+              </h3>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { id: 'business', label: 'Business' },
+                    { id: 'private', label: 'Privat' }
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setNewProjDomain(opt.id)}
+                    className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      newProjDomain === opt.id
+                        ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                        : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
               <input
                 type="text"
                 value={newProjName}
@@ -5498,36 +5661,14 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     if (!newProjName.trim()) return;
-                    const id = `proj-${Date.now()}`;
-                    setState((prev) => ({
-                      ...prev,
-                      projects: [
-                        ...prev.projects,
-                        {
-                          id,
-                          domain: activeDomain,
-                          name: newProjName.trim(),
-                          subtitle: newProjSubtitle.trim() || 'Eigenes Projekt',
-                          icon: 'FolderKanban',
-                          customLogoUrl: null,
-                          accentColor: activeVisualTheme.primary,
-                          archived: false,
-                          customMeta: {},
-                          enabledPlugins: [],
-                          enabledTabs: ['tasks', 'cart', 'knowledge', 'extras'],
-                          tasks: [],
-                          knowledge: [],
-                          cart: []
-                        }
-                      ]
-                    }));
-                    setSelectedProjectId(id);
-                    setIsHomeScreen(false);
-                    setAppDeckState('closed');
+                    handleCreateProject({
+                      name: newProjName,
+                      subtitle: newProjSubtitle,
+                      domain: newProjDomain
+                    });
                     setNewProjName('');
                     setNewProjSubtitle('');
                     setNewProjectModalOpen(false);
-                    notify('Projekt angelegt.');
                   }}
                   className="min-h-[44px] px-4 py-1.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 cursor-pointer"
                   style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}

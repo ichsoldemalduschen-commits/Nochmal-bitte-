@@ -39,6 +39,7 @@ import {
   getContinuousListening,
   getIdbItemSync,
   getVoiceProvider,
+  loadIdbItem,
   loadOfflineAudioMemos,
   loadScannedReceiptsAsync,
   loadUserPrefs,
@@ -173,8 +174,16 @@ export interface VoiceModalProps {
     errorReason?: 'timeout' | 'network' | 'api';
   } | void;
   onAskQuestion: (question: string, attachment: Attachment | null) => Promise<string>;
-  onSaveAnswerToInfos: (question: string, answer: string, attachment: Attachment | null) => void;
-  onSaveChatAsKnowledge?: (title: string, content: string, captureContext?: string) => void;
+  onSaveAnswerToInfos: (
+    question: string,
+    answer: string,
+    attachment: Attachment | null
+  ) => boolean | Promise<boolean> | void;
+  onSaveChatAsKnowledge?: (
+    title: string,
+    content: string,
+    captureContext?: string
+  ) => boolean | Promise<boolean> | void;
   onJumpToAction?: (act: AiExecutedAction) => void;
   onUndoAiAction?: (logId: string, actionId: string) => void;
   onConfirmAiAction?: (logId: string, actionId: string) => void;
@@ -359,7 +368,7 @@ export interface UseVoiceSessionReturn {
   loadPromptIntoComposer: (promptText: string) => void;
   handleTriggerFeierabend: () => void;
   exportChatTranscript: (format: 'clipboard' | 'markdown' | 'text') => Promise<boolean>;
-  saveChatAsProjectKnowledge: () => boolean;
+  saveChatAsProjectKnowledge: () => Promise<boolean>;
   distillAndResetChat: () => Promise<{ ok: boolean; title: string; usedAi: boolean }>;
   speakAssistantMessage: (text: string) => void;
 }
@@ -644,14 +653,37 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     }
   };
 
+  const skipNextChatSaveRef = useRef(false);
+
   useEffect(() => {
     transcriptRef.current = transcript;
   }, [transcript]);
 
   useEffect(() => {
-    saveIdbItem(STORAGE_KEYS.AI_CHAT, messages.slice(-40));
+    if (skipNextChatSaveRef.current) {
+      skipNextChatSaveRef.current = false;
+    } else {
+      saveIdbItem(STORAGE_KEYS.AI_CHAT, messages.slice(-40));
+    }
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, open]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const handleBackupRestored = () => {
+      void loadIdbItem<ConversationMessage[]>(STORAGE_KEYS.AI_CHAT, []).then((loaded) => {
+        if (!cancelled && Array.isArray(loaded)) {
+          skipNextChatSaveRef.current = true;
+          setMessages(loaded);
+        }
+      });
+    };
+    window.addEventListener('bandit:backup-restored', handleBackupRestored);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('bandit:backup-restored', handleBackupRestored);
+    };
+  }, []);
 
   const preserveCurrentTranscriptPrefix = () => {
     const current = transcriptRef.current.trim();
@@ -1075,6 +1107,10 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     } else {
       setShareIntakeNotice(null);
       setListenLock(false);
+      setTranscript('');
+      transcriptRef.current = '';
+      setAttachment(null);
+      attachmentRef.current = null;
       sessionActiveRef.current = false;
       lastDetectedModeRef.current = null;
       accumulatedPrefixRef.current = '';
@@ -1655,7 +1691,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     return true;
   };
 
-  const saveChatAsProjectKnowledge = (): boolean => {
+  const saveChatAsProjectKnowledge = async (): Promise<boolean> => {
     const currentMsgs = messagesRef.current;
     if (currentMsgs.length === 0) return false;
     const title = enforceMaxSixWords(
@@ -1663,12 +1699,19 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       'Begleiter-Chat'
     );
     const content = formatChatAsMarkdown(currentMsgs, activeProjectName);
-    if (onSaveChatAsKnowledge) {
-      onSaveChatAsKnowledge(title, content, 'Chat-Sicherung');
-    } else {
-      onSaveAnswerToInfos(title, content, null);
+    try {
+      const result = onSaveChatAsKnowledge
+        ? await onSaveChatAsKnowledge(title, content, 'Chat-Sicherung')
+        : await onSaveAnswerToInfos(title, content, null);
+      if (result === false) {
+        onNotifyMessage?.('Speichern im Zielprojekt fehlgeschlagen – Chat bleibt erhalten.');
+        return false;
+      }
+      return true;
+    } catch {
+      onNotifyMessage?.('Speichern im Zielprojekt fehlgeschlagen – Chat bleibt erhalten.');
+      return false;
     }
-    return true;
   };
 
   const distillAndResetChat = async (): Promise<{ ok: boolean; title: string; usedAi: boolean }> => {
@@ -1684,13 +1727,18 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         createdAt: m.timestamp
       }));
       const distilled = await distillCompanionChat(turns, activeProjectName, props.userApiKey || '');
-      if (onSaveChatAsKnowledge) {
-        onSaveChatAsKnowledge(distilled.title, distilled.content, 'Chat-Verdichtung');
-      } else {
-        onSaveAnswerToInfos(distilled.title, distilled.content, null);
+      const result = onSaveChatAsKnowledge
+        ? await onSaveChatAsKnowledge(distilled.title, distilled.content, 'Chat-Verdichtung')
+        : await onSaveAnswerToInfos(distilled.title, distilled.content, null);
+      if (result === false) {
+        onNotifyMessage?.('Speichern im Zielprojekt fehlgeschlagen – Chat bleibt erhalten.');
+        return { ok: false, title: distilled.title, usedAi: distilled.usedAi };
       }
       handleClearMessages();
       return { ok: true, title: distilled.title, usedAi: distilled.usedAi };
+    } catch {
+      onNotifyMessage?.('Verdichten fehlgeschlagen – Chat bleibt erhalten.');
+      return { ok: false, title: '', usedAi: false };
     } finally {
       setIsDistilling(false);
     }

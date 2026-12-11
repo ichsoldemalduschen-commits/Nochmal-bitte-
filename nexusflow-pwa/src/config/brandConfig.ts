@@ -370,7 +370,7 @@ export interface ResolvedProjectThemeColors {
 
 /**
  * Löst die effektive Projektfarbe (egal ob Business oder Privat) konsistent auf:
- * eigene Projektfarbe -> customAccentColor -> Brand-Fallback -> Domain-Fallback.
+ * eigene Projektfarbe -> Legacy customAccentColor -> Brand-Fallback -> Domain-Fallback.
  */
 export function resolveProjectThemeColors(
   project?: Pick<Project, 'id' | 'domain' | 'accentColor' | 'customMeta'> | null,
@@ -386,7 +386,7 @@ export function resolveProjectThemeColors(
       ? BRAND_CONFIG.domainColors.private
       : BRAND_CONFIG.domainColors.business;
 
-  const primary = customAccent || savedAccent || brandAccent || domainDefaults.primary;
+  const primary = savedAccent || customAccent || brandAccent || domainDefaults.primary;
   const variants = deriveProjectColorVariants(primary);
   const highlight =
     brandProj && brandAccent === primary && brandProj.highlightColor

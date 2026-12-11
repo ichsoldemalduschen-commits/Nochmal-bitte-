@@ -21,6 +21,7 @@ import {
   WeeklyPlanBlock
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { resolveProjectThemeColors } from '../../config/brandConfig';
 import {
   WEEKDAY_FULL_LABELS,
   WEEKDAY_ORDER,
@@ -910,7 +911,9 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
         <div className="space-y-2.5">
           {visibleBlocks.map((block) => {
             const proj = block.projectId ? projectById.get(block.projectId) : undefined;
-            const accentColor = proj?.accentColor || themeColors.primary || DESIGN_TOKENS.neptune.base;
+            const accentColor = proj
+              ? resolveProjectThemeColors(proj, proj.domain).primary
+              : themeColors.primary || DESIGN_TOKENS.neptune.base;
             const isCurrentlyActive = activeMatch?.block.id === block.id;
             return (
               <div

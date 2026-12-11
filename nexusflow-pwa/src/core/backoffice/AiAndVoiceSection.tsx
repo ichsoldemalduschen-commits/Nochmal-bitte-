@@ -260,10 +260,10 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                   className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold border flex flex-col items-center justify-center gap-0.5 transition active:scale-95 cursor-pointer ${
                     isSelected
                       ? id === 'deep'
-                        ? 'bg-purple-900/40 text-purple-100 border-purple-400/70'
+                        ? 'bg-[#163A44] text-[#F1F5F9] border-[#3B8B9E]'
                         : id === 'blitz'
                           ? 'bg-[#E5A93C]/20 text-[#E5A93C] border-[#E5A93C]/70'
-                          : 'bg-[#163A44] text-white border-[#3B8B9E]'
+                          : 'bg-[#1C2028] text-white border-[#3B8B9E]/60'
                       : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
                   }`}
                 >

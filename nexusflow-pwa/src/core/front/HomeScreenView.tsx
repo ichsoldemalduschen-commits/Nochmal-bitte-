@@ -3,6 +3,7 @@ import { ChevronRight, FolderPlus, Menu, Settings } from 'lucide-react';
 import {
   AppFeedbackEntry,
   BanditUserPreferences,
+  DomainType,
   ForemanProposal,
   InventoryItem,
   Project,
@@ -34,7 +35,7 @@ export interface HomeScreenViewProps {
   onOpenMiniApp: (appId: AppDeckMiniAppId) => void;
   onOpenZentrale: () => void;
   onOpenDrawer: () => void;
-  onOpenNewProjectModal?: () => void;
+  onOpenNewProjectModal?: (domain?: DomainType) => void;
 }
 
 /**
@@ -106,7 +107,7 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
             <button
               type="button"
               data-testid="home-new-project-btn"
-              onClick={onOpenNewProjectModal}
+              onClick={() => onOpenNewProjectModal('business')}
               className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#3B8B9E] hover:text-white hover:bg-[#1C2028] flex items-center gap-1.5 transition cursor-pointer"
             >
               <FolderPlus className="w-4 h-4 shrink-0" />

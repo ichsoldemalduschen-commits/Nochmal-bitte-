@@ -19,6 +19,7 @@ export function useAndroidBackHandler(activeLayers: AndroidBackLayer[], enabled 
   const committedDepthRef = useRef<number>(0);
   const settlingTargetDepthRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
+  const pendingResyncRef = useRef<boolean>(false);
   const latestDesiredRef = useRef<AndroidBackLayer[]>(activeLayers);
   latestDesiredRef.current = activeLayers;
 
@@ -50,7 +51,10 @@ export function useAndroidBackHandler(activeLayers: AndroidBackLayer[], enabled 
 
   const syncHistoryWithLayers = () => {
     if (typeof window === 'undefined' || !window.history) return;
-    if (settlingTargetDepthRef.current !== null) return;
+    if (settlingTargetDepthRef.current !== null) {
+      pendingResyncRef.current = true;
+      return;
+    }
 
     const desired = enabled ? latestDesiredRef.current : [];
     const desiredDepth = desired.length;
@@ -114,7 +118,13 @@ export function useAndroidBackHandler(activeLayers: AndroidBackLayer[], enabled 
       settleTimerRef.current = null;
       settlingTargetDepthRef.current = null;
       committedDepthRef.current = Math.min(committedDepthRef.current, latestDesiredRef.current.length);
-      syncHistoryWithLayers();
+      if (
+        pendingResyncRef.current ||
+        committedDepthRef.current !== latestDesiredRef.current.length
+      ) {
+        pendingResyncRef.current = false;
+        syncHistoryWithLayers();
+      }
     }, HISTORY_SETTLE_TIMEOUT_MS);
 
     try {
@@ -122,6 +132,7 @@ export function useAndroidBackHandler(activeLayers: AndroidBackLayer[], enabled 
     } catch {
       clearSettleTimer();
       settlingTargetDepthRef.current = null;
+      pendingResyncRef.current = false;
       committedDepthRef.current = desiredDepth;
     }
   };
@@ -145,6 +156,7 @@ export function useAndroidBackHandler(activeLayers: AndroidBackLayer[], enabled 
         if (targetDepth <= settlingTargetDepthRef.current) {
           clearSettleTimer();
           settlingTargetDepthRef.current = null;
+          pendingResyncRef.current = false;
           syncHistoryWithLayers();
         }
         return;
