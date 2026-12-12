@@ -37,6 +37,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { CHECK_GLOW_MS } from '../../config/runtimeConfig';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
 import { TasksNowStage } from './TasksNowStage';
+import { AiTouchedDot } from './AiTouchedDot';
 import { ThemeColors } from './FrontHeader';
 
 const DAY_BLOCK_OPTIONS: Array<{ id: DayBlockId; label: string; testKey: string }> = [
@@ -865,10 +866,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   </span>
 
                   <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                    {/* KI-Hinweis: Warmes Honig-Gold #E5A93C ohne grelles Alarm-Rot */}
                     {task.aiTouched && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5A93C] bg-[#E5A93C]/10 px-2 py-0.5 rounded-md border border-[#E5A93C]/20">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#E5A93C] animate-pulse" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] px-2 py-0.5 rounded-md bg-[#14171D]">
+                        <AiTouchedDot />
                         KI-Hinweis
                       </span>
                     )}
@@ -1187,7 +1187,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     </div>
                   ) : null}
 
-                  {/* KI-Bestätigung: Dezent in Honig-Gold #E5A93C */}
+                  {/* KI-Bestätigung: ruhige Fläche, nur der Punkt ist rot */}
                   {task.aiTouched && (
                     <button
                       type="button"
@@ -1195,9 +1195,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         onConfirmRedDot(activeProject.id, 'tasks', task.id);
                         toggleActionCard(task.id);
                       }}
-                      className="w-full min-h-[44px] px-4 rounded-xl text-xs font-bold bg-[#E5A93C]/15 hover:bg-[#E5A93C]/25 text-[#E5A93C] border border-[#E5A93C]/30 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                      className="w-full min-h-[44px] px-4 rounded-xl text-xs font-bold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                     >
-                      <span className="w-2 h-2 rounded-full bg-[#E5A93C]" />
+                      <AiTouchedDot className="w-2 h-2" />
                       <span>KI-Änderung prüfen &amp; bestätigen</span>
                     </button>
                   )}

@@ -24,7 +24,6 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import {
   STORAGE_KEYS,
   downloadFullBackupV2,
-  formatNow,
   getIdbItemSync,
   importFullBackupV2,
   loadPreRestoreBackup,

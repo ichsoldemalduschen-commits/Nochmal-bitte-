@@ -29,12 +29,11 @@ import {
   AmbientLightMode,
   WeeklyPlanBlock
 } from '../types';
-import { BRAND_CONFIG, resolveProjectThemeColors } from '../config/brandConfig';
+import { resolveProjectThemeColors } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
 import { StepByStepAudioGuide } from '../components/StepByStepAudioGuide';
 import { PLUGIN_REGISTRY } from '../plugins/registry';
 import {
-  loadAmbientLightMode,
   loadUserPrefs,
   saveUserPrefs,
   triggerHapticFeedback
@@ -170,7 +169,6 @@ interface FrontWorkspaceProps {
   onRecordEventSale: (entry: EventSalesLog) => void;
   onOpenSingleFocus?: (taskId?: string) => void;
   onOpenAddonsBackoffice: (section?: ZentraleSectionId) => void;
-  onOpenFloatingCart?: () => void;
   isFloatingCartOpen?: boolean;
   prefs?: BanditUserPreferences;
   nowStageEnabled?: boolean;
@@ -269,7 +267,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onRecordEventSale,
   onOpenSingleFocus,
   onOpenAddonsBackoffice,
-  onOpenFloatingCart,
   isFloatingCartOpen = false,
   prefs: prefsProp,
   nowStageEnabled,
@@ -1031,9 +1028,10 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               {/* SEKTION 2: EINKAUFSWAGEN */}
               {showCartSection && (
                 <CartView
+                  key={activeProject.id}
                   activeProject={activeProject}
                   allProjects={allProjects}
-                  themeColors={themeColors}
+                  initialProjectFilter={activeProject.id}
                   searchQuery={searchQuery}
                   highlightedItemId={highlightedItemId}
                   onToggleCartItem={onToggleCartItem}
@@ -1111,7 +1109,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                     receiptForemanEnabled={prefs.receiptForemanEnabled !== false}
                     onReconcileReceiptWithCart={
                       onReconcileReceiptWithCart ||
-                      ((projectId, storeName, purchaseDate, totalAmount, items) => {
+                      ((projectId, storeName, _purchaseDate, _totalAmount, items) => {
                         onAddCartItems(
                           projectId,
                           items.map((it) => ({

@@ -3,6 +3,7 @@ import { Mic } from 'lucide-react';
 import { Project, TaskItem, THEME } from '../types';
 import { DESIGN_TOKENS } from '../config/designTokens';
 import { ProjectAvatar } from '../components/RaccoonAvatar';
+import { AiTouchedDot } from './front/AiTouchedDot';
 
 interface Flip7Props {
   activeProject?: Project;
@@ -101,10 +102,7 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
                   <span className="text-xs text-[#3B8B9E] truncate block">{projectName}</span>
                 </div>
                 {task.aiTouched && (
-                  <span
-                    className="w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{ backgroundColor: THEME.aiRedDot }}
-                  />
+                  <AiTouchedDot />
                 )}
               </button>
             ))

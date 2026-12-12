@@ -35,7 +35,6 @@ import {
   savePizzaCatalog,
   loadPosSlots,
   savePosSlots,
-  buildDefaultPosSlots,
   DEFAULT_PIZZA_CATALOG
 } from '../services/storage';
 

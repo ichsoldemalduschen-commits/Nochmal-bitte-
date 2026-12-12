@@ -52,7 +52,7 @@ Atmosphäre & Listenaufbau:
 - **Sanftes Abhaken & 4-Sekunden-Rückgängig-Leiste:**
   - Beim Abhaken leuchtet der Status ca. 400–500 ms weich auf, bevor der erledigte Eintrag sanft umsortiert wird.
   - Nach jedem Abhaken oder Löschen erscheint für 4 Sekunden direkt über der unteren Leiste eine ruhige „Rückgängig“-Leiste (`min-h-[44px]`).
-- **KI-Hinweise ohne Alarm-Rot:** Hinweis-/Schultertipp-Farbe ist warmes Honig-Gold `#E5A93C`. Ersetzt jegliches Alarm-/Vorwurfs-Rot (z. B. dezentes Honig-Gold-Badge `#E5A93C` statt grellroter Flächen).
+- **Roter KI-Punkt, ruhige Fläche:** Von der KI geänderte Einträge tragen überall (Tasks, Wissen, Einkauf, Cover) denselben kleinen roten Punkt `#EF4444` (`AiTouchedDot.tsx`) bis zur Bestätigung. Nur der Punkt ist rot, nie eine Fläche oder der Text. Sonstige Hinweise und Schultertipps bleiben warmes Honig-Gold `#E5A93C`, ohne Alarm- oder Vorwurfs-Rot.
 - **Klare Hinweise bei fehlender Konfiguration:** Keine „toten“, stummen Buttons. Bei fehlendem Gemini-Key, inaktivem Sync oder fehlenden Funktionen erscheint ein zentraler, unaufdringlicher Honig-Gold-Toast (`#E5A93C`) mit direktem Sprung-Link in den passenden Zentrale-Bereich (`projects`, `focus`, `ai` oder `system`).
 - **Progressive Disclosure:** Formulare, Einstellungen und Extras sind standardmäßig eingeklappt und öffnen erst auf Nutzerinteraktion.
 - **Fokus-Anker:** Der „Wo war ich gerade?"-Anker (`adhdFocusAnchor`) bleibt immer sichtbar ganz oben, solange aktiviert.
@@ -290,7 +290,7 @@ Beide Werkzeuge besitzen oben rechts einen ruhigen `⚙`-Button (`min-h-[44px] m
   - Im `SMART_PRO`-Modus mit ⚡ `Sprech` bleiben Befehle und normale Fragen (`?`) auf `gemini-2.5-flash` mit `thinkingConfig: { thinkingBudget: 0 }` (inkl. sicherem Retry ohne `thinkingConfig` bei HTTP 400); Pro-Eskalation erfolgt gezielt nur bei 🧠 `Research`, `ALWAYS_PRO`, Foto-Anhang oder Tiefenanalyse-Schlüsselwörtern.
   - `fetchAvailableGeminiModels()` läuft ausschließlich bei `404` (nicht bei `400`/`401`/`403`/`429`/`AbortError`/Netzwerkfehler).
   - `buildWorkspaceContextSummary` begrenzt das aktive Projekt auf 10 offene Tasks, 8 Einkäufe und 5 Wissens-Titel (≤ 80 Zeichen) und übrige aktive Projekte auf max. 3 offene Anker-Titel.
-  - `askQuickAssistantQuestion` nutzt sauber die aktuelle Projekt-ID und `aiVoiceSettings`; Timeouts sind getrennt (`API_TIMEOUT_FLASH_MS = 12000`, `API_TIMEOUT_PRO_MS = 25000`).
+  - Timeouts sind getrennt (`API_TIMEOUT_FLASH_MS = 12000`, `API_TIMEOUT_PRO_MS = 25000`).
 - **Android-Chrome-STT-Härtung & Satzende-Schutz (`VoiceModal.tsx`, `voiceModeClassifier.ts`, `storage.ts`):**
   - `rec.onend` mit bereits erkanntem Text hält die Sitzung mit `1200 ms` Nachlauf bzw. Sammel-Fortsetzung offen; `accumulatedPrefixRef` bewahrt bisheriges Transkript über Auto-Restarts inkl. Überlappungs- und 1-/2-/3-Wort-Phrasen-Deduplizierung.
   - Offene Satzenden (z. B. *„Notiere mal Aufgabe für“*) blockieren `quick` zuverlässig; `importFullBackupV2` synchronisiert `aiVoiceSettings` konsistent in alle Einzel-Keys (`Station 14`).

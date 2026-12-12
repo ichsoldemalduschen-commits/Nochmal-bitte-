@@ -135,10 +135,6 @@ export function getGoogleCalendarAccessToken(): string | null {
   return readSessionToken()?.accessToken ?? null;
 }
 
-export function getGoogleCalendarTokenExpiresAt(): number | null {
-  return readSessionToken()?.expiresAt ?? null;
-}
-
 export function hasValidGoogleCalendarToken(): boolean {
   return Boolean(readSessionToken());
 }

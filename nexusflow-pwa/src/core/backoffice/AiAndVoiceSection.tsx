@@ -21,7 +21,6 @@ import {
   BanditUserPreferences,
   CompanionOperatingMode,
   CompanionRule,
-  THEME,
   ThinkingDepth,
   VoiceProvider
 } from '../../types';

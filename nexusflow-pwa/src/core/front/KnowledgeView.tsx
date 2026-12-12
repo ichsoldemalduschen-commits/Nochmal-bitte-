@@ -24,6 +24,7 @@ import { speakText, stopAllSpeech, stopSpeaking, triggerHapticFeedback, unlockAu
 import { formatCaptureTimestamp } from '../../services/storage';
 import { extractKnowledgeBlocks } from '../../services/knowledgeBlocks';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
+import { AiTouchedDot } from './AiTouchedDot';
 import { ThemeColors } from './FrontHeader';
 
 interface KnowledgeViewProps {
@@ -398,12 +399,8 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                 className="p-4 pl-5 flex items-center justify-between gap-3 cursor-pointer select-none"
               >
                 <div className="min-w-0 flex-1 flex items-start gap-2.5">
-                  {/* Warmes Honig-Gold #E5A93C für KI-Hinweis */}
                   {item.aiTouched && (
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0 mt-1.5 bg-[#E5A93C]"
-                      title="Automatisch von KI bearbeitet"
-                    />
+                    <AiTouchedDot className="w-2.5 h-2.5 mt-1.5" title="Automatisch von KI bearbeitet" />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1">
@@ -543,11 +540,14 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                         </div>
                       )}
 
-                      {/* KI-Bestätigung falls aiTouched in Honig-Gold */}
+                      {/* KI-Bestätigung: ruhige Fläche, nur der Punkt ist rot */}
                       {item.aiTouched && (
-                        <div className="p-3 rounded-xl bg-[#E5A93C]/10 border border-[#E5A93C]/30 flex items-center justify-between gap-2">
-                          <span className="text-xs text-[#E5A93C] font-medium">
-                            KI-Änderung prüfen: {item.changeReason || 'KI-Zuordnung'}
+                        <div className="p-3 rounded-xl bg-[#1C2028] border border-white/[0.07] flex items-center justify-between gap-2">
+                          <span className="text-xs text-[#F1F5F9] font-medium flex items-center gap-2 min-w-0">
+                            <AiTouchedDot className="w-2 h-2" />
+                            <span className="min-w-0 break-words">
+                              KI-Änderung prüfen: {item.changeReason || 'KI-Zuordnung'}
+                            </span>
                           </span>
                           <button
                             type="button"
@@ -558,7 +558,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                                 item.id
                               )
                             }
-                            className="min-h-[44px] px-3.5 rounded-xl bg-[#E5A93C] text-[#14171D] text-xs font-bold hover:bg-[#E5A93C]/90 transition cursor-pointer"
+                            className="min-h-[44px] px-3.5 rounded-xl bg-[#252A34] hover:bg-[#2C3340] text-[#F1F5F9] border border-white/10 text-xs font-bold shrink-0 transition cursor-pointer"
                           >
                             Bestätigen
                           </button>

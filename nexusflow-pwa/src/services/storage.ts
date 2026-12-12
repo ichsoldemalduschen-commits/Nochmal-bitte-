@@ -28,7 +28,6 @@ import {
   PriorityType,
   DayBlockId,
   ReminderRecurrence,
-  KnowledgeKind,
   ThinkingDepth,
   VoiceProvider,
   ScannedReceipt,

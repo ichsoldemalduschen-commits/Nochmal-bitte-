@@ -249,7 +249,6 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
           <CartView
             activeProject={activeProject}
             allProjects={allProjects}
-            themeColors={themeColors}
             searchQuery={searchQuery}
             highlightedItemId={highlightedItemId}
             onToggleCartItem={onToggleCartItem}

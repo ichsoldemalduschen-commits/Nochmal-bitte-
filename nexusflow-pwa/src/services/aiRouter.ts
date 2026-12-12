@@ -43,6 +43,7 @@ import {
 import { formatGoogleEventsCompactSummary } from './googleCalendarBridge';
 import { speakText, stopAllSpeech, stopSpeaking, testGiselaVoice, unlockAudioPlayback } from './azureSpeech';
 import { classifyLiveSpeechIntent } from './voiceModeClassifier';
+import { parseOfflineNumberToken, splitOfflineCartItem } from './offlineQuantity';
 
 export {
   speakText,
@@ -1072,33 +1073,6 @@ const INVENTORY_TRIGGER_REGEX =
 const WEEKLY_PLAN_TRIGGER_REGEX =
   /(?:wochenplan|wochenblock|\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b.*\b(?:\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?)\b)/i;
 
-const GERMAN_NUMBER_WORDS: Record<string, number> = {
-  ein: 1,
-  eine: 1,
-  einen: 1,
-  eins: 1,
-  zwei: 2,
-  drei: 3,
-  vier: 4,
-  fünf: 5,
-  fuenf: 5,
-  sechs: 6,
-  sieben: 7,
-  acht: 8,
-  neun: 9,
-  zehn: 10,
-  elf: 11,
-  zwölf: 12,
-  zwoelf: 12
-};
-
-function parseOfflineNumberToken(token: string): number | null {
-  const clean = token.trim().toLowerCase();
-  if (clean in GERMAN_NUMBER_WORDS) return GERMAN_NUMBER_WORDS[clean];
-  const parsed = Number(clean.replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 const EXPLICIT_OFFLINE_COMMAND_REGEX =
   /^(?:notiere|erstelle|füge|lege|leg|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|bestand|feierabend|tagesabschluss|mach\s+\d+\s+stunden\s+feierabend|app[- ]?bug|app[- ]?feedback|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|trag(?:e)?)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|verbraucht|aufgebraucht|feierabend|tagesabschluss|antriebs?[-\s]?modus|werkstatt[-\s]?modus|merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|löschen|entfernen)|wochenplan|wochenblock|google[\s-]?kalender|in\s+(?:den|meinen)\s+(?:google[\s-]?)?kalender|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
 
@@ -1838,7 +1812,7 @@ export function buildLocalFallbackPlan(
 
   const segments = trimmed
     .split(
-      /;|\.\s+|\s+(?:außerdem|zusätzlich|und\s+dann\s+noch|und\s+ergänze|und\s+erstelle|und\s+notiere|und\s+packe|und\s+kaufe|und\s+brauche)\s+/i
+      /;|(?<!\bstk)\.\s+|\s+(?:außerdem|zusätzlich|und\s+dann\s+noch|und\s+ergänze|und\s+erstelle|und\s+notiere|und\s+packe|und\s+kaufe|und\s+brauche)\s+/i
     )
     .map((s) => s.trim())
     .filter(Boolean);
@@ -1898,6 +1872,7 @@ export function buildLocalFallbackPlan(
       actionType = 'CHECK_OFF_TASK';
     }
 
+    const cartItem = actionType === 'ADD_CART_ITEM' ? splitOfflineCartItem(seg) : null;
     const cleanTitle = seg
       .replace(
         /^(packe|ergänze|erstelle|füge|lege|notiere|merke\s+dir|ich\s+muss\s+noch|bitte|lösche|entferne|streiche|leere)\s+/i,
@@ -1928,9 +1903,9 @@ export function buildLocalFallbackPlan(
     return {
       actionType,
       targetProjectId,
-      shortCheckableTitle: enforceMaxSixWords(cleanTitle, 'Neuer Eintrag'),
+      shortCheckableTitle: enforceMaxSixWords(cartItem?.title ?? cleanTitle, 'Neuer Eintrag'),
       detailedExplanation: starterHint,
-      quantityOrMeasure: '1x',
+      quantityOrMeasure: cartItem?.quantity ?? '1x',
       estimatedPrice: '',
       changeFooterNote: 'Lokal zugeordnet',
       estimatedMinutes: 25,
@@ -2455,41 +2430,6 @@ REGELN:
     detectedMode: offlineFallback.detectedMode,
     expectFollowUp: offlineFallback.expectFollowUp
   };
-}
-
-export async function askQuickAssistantQuestion(
-  question: string,
-  projectId: string,
-  apiKey: string,
-  attachment: Attachment | null,
-  options?: {
-    allProjects?: Project[];
-    settings?: AiVoiceSettings;
-    thinkingDepth?: ThinkingDepth;
-    googleCalendarSyncEnabled?: boolean;
-    googleCalendarEvents?: GoogleCalendarEventItem[];
-  }
-): Promise<string> {
-  const prefs = loadUserPrefs();
-  const fallbackProjId =
-    options?.allProjects?.find((p) => !p.archived)?.id ||
-    getActiveBrandMeta(prefs.starterProfile).defaultProjectId;
-  const { plan } = await routeVoiceCommand(
-    question,
-    apiKey,
-    projectId || fallbackProjId,
-    options?.allProjects,
-    undefined,
-    attachment,
-    options?.settings?.activeAiMode,
-    {
-      settings: options?.settings,
-      thinkingDepth: options?.thinkingDepth || prefs.defaultThinkingDepth || 'standard',
-      googleCalendarSyncEnabled: options?.googleCalendarSyncEnabled,
-      googleCalendarEvents: options?.googleCalendarEvents
-    }
-  );
-  return plan.directAnswer || plan.summary;
 }
 
 export async function testGeminiApiKey(

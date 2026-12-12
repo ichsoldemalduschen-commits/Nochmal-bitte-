@@ -26,7 +26,6 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
 }) => {
   const [restockStatus, setRestockStatus] = useState<string | null>(null);
   // ── Standard-Vorgaben aus IndexedDB ────────────────────────────────────────
-  const [defaultsLoaded, setDefaultsLoaded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Settings-State (IDB-gespeicherte Vorgaben)
@@ -57,7 +56,6 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
       // Berechnungsfelder mit gespeicherten Vorgaben befüllen
       setBallWeightG(String(d.defaultBallWeightGrams));
       setHydrationPct(String(d.defaultHydrationPercent));
-      setDefaultsLoaded(true);
     })();
   }, []);
 

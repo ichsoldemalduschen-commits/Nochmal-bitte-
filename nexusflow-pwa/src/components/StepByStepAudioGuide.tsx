@@ -5,7 +5,6 @@ import {
   Mic,
   MicOff,
   RotateCcw,
-  Volume2,
   X
 } from 'lucide-react';
 import { KnowledgeItem, THEME } from '../types';

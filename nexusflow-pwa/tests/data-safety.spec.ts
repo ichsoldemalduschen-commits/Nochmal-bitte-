@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
+import { splitOfflineCartItem } from '../src/services/offlineQuantity';
 
 /**
  * Schutznetz gegen Datenverlust: prüft die Pfade, auf denen echte Projektdaten
@@ -279,6 +280,136 @@ test.describe('Datensicherheit', () => {
     await title.click();
     await expect(page.locator('main .line-through')).toHaveCount(0);
     expect((await readStore(page, STATE_KEY)).projects[0].tasks[0].aiTouched).toBe(true);
+    await expectRedDots(page.locator('#item-card-t1'), 2);
+  });
+
+  const SIGNAL_RED = 'rgb(239, 68, 68)';
+
+  /** Aufgeklappte Karte: Punkt in der Zeile und in der Bestätigung, beide rot und wirklich sichtbar. */
+  async function expectRedDots(card: Locator, count: number) {
+    const dots = card.locator('[data-testid="ai-touched-dot"]');
+    await expect(dots).toHaveCount(count);
+    for (let i = 0; i < count; i += 1) {
+      await expect(dots.nth(i)).toBeVisible();
+      await expect(dots.nth(i)).toHaveCSS('background-color', SIGNAL_RED);
+      expect((await dots.nth(i).boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(6);
+    }
+  }
+
+  const cartEntry = (id: string, title: string, aiTouched = false) => ({
+    id,
+    title,
+    quantity: '1x',
+    price: '',
+    completed: false,
+    aiTouched,
+    lastModified: '',
+    changeReason: '',
+    source: '',
+    customMeta: {}
+  });
+
+  async function openFan(page: Page) {
+    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+    await page.locator('button[aria-label="Schnellauswahl öffnen"]').click();
+    const fan = page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
+    await expect(fan).toBeVisible();
+    return fan;
+  }
+
+  test('KI-Punkt ist auch in Wissen und Einkauf rot', async ({ page }) => {
+    await startWithTwoProjects(page);
+    const state = await readStore(page, STATE_KEY);
+    state.projects[0].cart = [cartEntry('c1', 'Schrauben-Set', true)];
+    state.projects[0].knowledge = [
+      {
+        id: 'k1',
+        kind: 'info',
+        title: 'Achslast',
+        content: '750 kg',
+        lastModified: '',
+        changeReason: '',
+        source: '',
+        aiTouched: true,
+        customMeta: {}
+      }
+    ];
+    await writeStore(page, STATE_KEY, state);
+    await page.goto('./');
+    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+
+    await page.getByText('Schrauben-Set', { exact: true }).first().click();
+    await expectRedDots(page.locator('#item-card-c1'), 2);
+
+    await page.getByText('Achslast', { exact: true }).first().click();
+    await expectRedDots(page.locator('#item-card-k1'), 2);
+  });
+
+  test('Einkauf im Projekt zeigt nur dieses Projekt, „Alle“ bleibt wählbar', async ({ page }) => {
+    await startWithTwoProjects(page);
+    const state = await readStore(page, STATE_KEY);
+    state.projects[1].cart = [cartEntry('c-b', 'Backpapier')];
+    await writeStore(page, STATE_KEY, state);
+    await page.goto('./');
+    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+
+    // Leeres Projekt: kein fremder Artikel
+    const select = page.locator('[data-testid="cart-project-select"]');
+    const foreignItem = page.locator('#item-card-c-b');
+    await expect(select).toHaveValue('proj-a');
+    await expect(foreignItem).toHaveCount(0);
+    await select.selectOption('ALL');
+    await expect(foreignItem).toBeVisible();
+
+    // Projektwechsel zieht die Auswahl mit, auch nach „Alle“
+    await (await openFan(page)).getByRole('button', { name: 'Backstube' }).click();
+    await expect(select).toHaveValue('proj-b');
+    await expect(foreignItem).toBeVisible();
+    await (await openFan(page)).getByRole('button', { name: 'Anhänger' }).click();
+    await expect(select).toHaveValue('proj-a');
+    await expect(foreignItem).toHaveCount(0);
+
+    // Schwebender Einkauf aus dem Projekt heraus: gleiche Auswahl, auch im geparkten Zähler
+    await (await openFan(page)).locator('button:has-text("Einkauf (Schwebend)")').click();
+    const floating = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
+    await expect(floating.locator('[data-testid="cart-project-select"]')).toHaveValue('proj-a');
+    await expect(foreignItem).toHaveCount(0);
+    await floating.locator('button[aria-label="Einkaufswagen minimieren"]').click();
+    const pill = page.locator('button[aria-label="Einkaufswagen Pill wiederherstellen"]');
+    await expect(pill).toContainText('0 offen');
+    await pill.click();
+
+    // Vollbild im App-Deck: weiterhin alle Projekte
+    await floating.locator('button[aria-label="Einkaufswagen Vollbild"]').click();
+    await expect(select).toHaveValue('ALL');
+    await expect(foreignItem).toBeVisible();
+
+    // Von der Startseite geöffnet: ebenfalls alle
+    await page.goto('./?action=cart');
+    await expect(floating.locator('[data-testid="cart-project-select"]')).toHaveValue('ALL');
+    await expect(foreignItem).toBeVisible();
+  });
+
+  test('Mengen werden ohne KI-Schlüssel richtig erkannt', () => {
+    const cases: Array<[string, string, string]> = [
+      ['Kaufe 2x Backpapier', 'Backpapier', '2x'],
+      ['Ich brauche noch 3 Rollen Klebeband', 'Klebeband', '3 Rollen'],
+      ['Bitte 50 kg Mehl bestellen', 'Mehl', '50 kg'],
+      ['zwei Kartuschen Silikon', 'Silikon', '2 Kartuschen'],
+      ['3 Stk. Winkel', 'Winkel', '3x'],
+      ['Füge 2x USB-Kabel zum Einkauf hinzu', 'USB-Kabel', '2x'],
+      ['2x 25 kg Mehl', '25 kg Mehl', '2x'],
+      ['Backpapier 2x', 'Backpapier', '2x'],
+      ['Kaufe Backpapier', 'Backpapier', '1x'],
+      ['3 Kisten mit Deckel', 'Kisten mit Deckel', '3x'],
+      // Maße sind keine Stückzahl
+      ['4 x 80 mm Schrauben', '4 x 80 mm Schrauben', '1x'],
+      ['10 mm Schrauben', '10 mm Schrauben', '1x'],
+      ['Balken 10 cm', 'Balken 10 cm', '1x']
+    ];
+    for (const [input, title, quantity] of cases) {
+      expect(splitOfflineCartItem(input), input).toEqual({ title, quantity });
+    }
   });
 
   test('Projekt-Import landet nur im gewählten Projekt', async ({ page }) => {
@@ -315,7 +446,9 @@ test.describe('Datensicherheit', () => {
     await page.locator('button[aria-label="Daumen-Steuerung"]').click();
     await page.locator('[data-testid="offline-buffer-toggle"]').click();
     await page.locator('[data-testid="btn-process-offline-memo-m1"]').click();
-    await expect.poll(async () => (await entriesOf(page, 'proj-b')).length).toBeGreaterThan(0);
+    await expect.poll(() => entriesOf(page, 'proj-b')).toEqual(['Backpapier']);
+    const state = await readStore(page, STATE_KEY);
+    expect(state.projects.find((p: any) => p.id === 'proj-b').cart[0].quantity).toBe('2x');
     expect(await entriesOf(page, 'proj-a')).toEqual([]);
     expect((await readStore(page, 'banditos_offline_audio_memos_v1')).length).toBe(0);
   });

@@ -10,8 +10,6 @@ export const RECEIPT_CATEGORIES = [
   'Sonstiges'
 ] as const;
 
-export type ReceiptCategory = (typeof RECEIPT_CATEGORIES)[number];
-
 export interface ReceiptPlausibilityResult {
   isDuplicate: boolean;
   duplicateOfId?: string;

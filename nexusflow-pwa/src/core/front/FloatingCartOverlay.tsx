@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Maximize2, Minus, ShoppingCart, X } from 'lucide-react';
 import { CartItem, Project } from '../../types';
-import { ThemeColors } from './FrontHeader';
 import { CartView } from './CartView';
 
 export interface FloatingCartOverlayProps {
@@ -10,7 +9,8 @@ export interface FloatingCartOverlayProps {
   onSwitchToFullScreen: () => void;
   activeProject: Project;
   allProjects: Project[];
-  themeColors: ThemeColors;
+  /** Projekt, aus dem der Einkauf geöffnet wurde; ohne Angabe (Startseite, App-Deck) werden alle gezeigt. */
+  scopedProjectId?: string;
   highlightedItemId?: string | null;
   onToggleCartItem: (projectId: string, cartId: string) => void;
   onDeleteCartItem: (projectId: string, cartId: string) => void;
@@ -39,7 +39,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
   onSwitchToFullScreen,
   activeProject,
   allProjects,
-  themeColors,
+  scopedProjectId,
   highlightedItemId,
   onToggleCartItem,
   onDeleteCartItem,
@@ -59,7 +59,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
   if (!open) return null;
 
   const openCount = (allProjects.length > 0 ? allProjects : [activeProject])
-    .filter((p) => !p.archived)
+    .filter((p) => !p.archived && (!scopedProjectId || p.id === scopedProjectId))
     .flatMap((p) => p.cart || [])
     .filter((c) => !c.completed).length;
 
@@ -166,9 +166,10 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
         {/* Inhalt: Reale CartView ohne Duplikation */}
         <div className="flex-1 overflow-y-auto p-3">
           <CartView
+            key={scopedProjectId || 'ALL'}
             activeProject={activeProject}
             allProjects={allProjects}
-            themeColors={themeColors}
+            initialProjectFilter={scopedProjectId}
             searchQuery=""
             highlightedItemId={highlightedItemId || null}
             compact

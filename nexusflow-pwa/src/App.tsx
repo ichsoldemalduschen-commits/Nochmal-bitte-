@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock, MessageSquare, Scale, Mic, Plus, X, Send } from 'lucide-react';
+import { CheckCircle2, Clock, Scale, Mic, X, Send } from 'lucide-react';
 import {
   AiExecutedAction,
   AiLogEntry,
@@ -222,8 +222,6 @@ interface PhotoMeasurePin {
   yPercent: number;
   label: string;
 }
-
-const PHOTO_PINS_STORAGE_KEY = STORAGE_KEYS.PHOTO_PINS;
 
 function normalizeMatchText(raw: string): string {
   return String(raw || '')
@@ -5002,7 +5000,6 @@ export default function App() {
               onOpenAddonsBackoffice={(section?: ZentraleSectionId) => {
                 openBackoffice(section || null);
               }}
-              onOpenFloatingCart={() => setFloatingCartOpen(true)}
               isFloatingCartOpen={floatingCartOpen}
               prefs={prefs}
               nowStageEnabled={prefs.nowStageEnabled === true}
@@ -5464,11 +5461,9 @@ export default function App() {
               : (BRAND_CONFIG.projects[BRAND_CONFIG.defaultProjectId] as unknown as Project))
           }
           allProjects={state.projects}
-          themeColors={{
-            primary: activeVisualTheme.primary,
-            highlight: activeVisualTheme.highlight,
-            label: activeDomain.toUpperCase()
-          }}
+          scopedProjectId={
+            !isHomeScreen && appDeckState === 'closed' ? activeProject?.id : undefined
+          }
           highlightedItemId={highlightedItemId}
           onToggleCartItem={handleToggleCartItem}
           onDeleteCartItem={handleDeleteCartItem}

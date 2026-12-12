@@ -152,7 +152,6 @@ export const THEME = {
   textMain: '#F1F5F9',
   textMeta: '#94A3B8',
   aiGold: '#E5A93C',
-  aiRedDot: '#E5A93C',
   signalRed: '#EF4444',
   banditRed: '#DC2626'
 } as const;

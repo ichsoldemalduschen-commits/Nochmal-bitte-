@@ -1,4 +1,4 @@
-import { AppStateSnapshot, Project, ReminderRecurrence, TaskItem } from '../types';
+import { AppStateSnapshot, ReminderRecurrence, TaskItem } from '../types';
 import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
 import {
   STORAGE_KEYS,

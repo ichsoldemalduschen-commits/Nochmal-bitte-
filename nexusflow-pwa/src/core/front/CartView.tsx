@@ -16,12 +16,13 @@ import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { ProcurementCheckPanel } from '../../plugins/procurementCheck';
 import { triggerHapticFeedback } from '../../services/aiRouter';
-import { ThemeColors } from './FrontHeader';
+import { AiTouchedDot } from './AiTouchedDot';
 
 interface CartViewProps {
   activeProject: Project;
   allProjects: Project[];
-  themeColors: ThemeColors;
+  /** Vorauswahl in der Projektansicht; ohne Angabe werden alle Projekte gezeigt. */
+  initialProjectFilter?: string;
   searchQuery: string;
   highlightedItemId: string | null;
   compact?: boolean;
@@ -49,7 +50,7 @@ interface CartViewProps {
 export const CartView: React.FC<CartViewProps> = ({
   activeProject,
   allProjects,
-  themeColors,
+  initialProjectFilter = 'ALL',
   searchQuery,
   highlightedItemId: _highlightedItemId,
   compact = false,
@@ -70,7 +71,7 @@ export const CartView: React.FC<CartViewProps> = ({
   const [newCartTitle, setNewCartTitle] = useState('');
   const [newCartQty, setNewCartQty] = useState('1x');
   const [newCartPrice, setNewCartPrice] = useState('');
-  const [cartProjectFilter, setCartProjectFilter] = useState<string>('ALL');
+  const [cartProjectFilter, setCartProjectFilter] = useState<string>(initialProjectFilter);
   const [cartCategoryFilter, setCartCategoryFilter] = useState<'ALL' | 'open' | 'completed'>('ALL');
   const [cartFilterOpen, setCartFilterOpen] = useState(false);
   const [localSearchQuery, setLocalSearchQuery] = useState('');
@@ -646,10 +647,9 @@ export const CartView: React.FC<CartViewProps> = ({
                       {originProject.name}
                     </span>
 
-                    {/* KI-Badge: Warmes Honig-Gold #E5A93C */}
                     {item.aiTouched && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5A93C] bg-[#E5A93C]/10 px-2 py-0.5 rounded-lg border border-[#E5A93C]/20">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#E5A93C] animate-pulse" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] px-2 py-0.5 rounded-lg bg-[#14171D]">
+                        <AiTouchedDot />
                         KI-Artikel
                       </span>
                     )}
@@ -730,7 +730,7 @@ export const CartView: React.FC<CartViewProps> = ({
                     </div>
                   ) : null}
 
-                  {/* KI-Bestätigung: Dezent in Honig-Gold #E5A93C */}
+                  {/* KI-Bestätigung: ruhige Fläche, nur der Punkt ist rot */}
                   {item.aiTouched && (
                     <button
                       type="button"
@@ -738,9 +738,9 @@ export const CartView: React.FC<CartViewProps> = ({
                         onConfirmRedDot(item.originProjectId, 'cart', item.id);
                         toggleActionCard(item.id);
                       }}
-                      className="w-full min-h-[44px] px-4 rounded-2xl text-xs font-bold bg-[#E5A93C]/15 hover:bg-[#E5A93C]/25 text-[#E5A93C] border border-[#E5A93C]/30 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                      className="w-full min-h-[44px] px-4 rounded-2xl text-xs font-bold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
                     >
-                      <span className="w-2 h-2 rounded-full bg-[#E5A93C]" />
+                      <AiTouchedDot className="w-2 h-2" />
                       <span>KI-Änderung prüfen &amp; bestätigen</span>
                     </button>
                   )}
