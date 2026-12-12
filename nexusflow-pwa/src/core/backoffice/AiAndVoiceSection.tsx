@@ -768,27 +768,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 
         <div className="pt-2 border-t border-white/5">
           <ZentraleToggleRow
-            title="Feierabend-Schnellchip im Begleiter"
-            description="Zeigt im Begleiter einen 1-Tipp-Button für den entspannten A/B/C-Tagesabschluss."
-            checked={prefs.feierabendQuickChipEnabled !== false}
-            onToggle={() => {
-              const next = !(prefs.feierabendQuickChipEnabled !== false);
-              onUpdatePrefs({ feierabendQuickChipEnabled: next });
-              onNotify(
-                next
-                  ? 'Feierabend-Quick-Chip eingeblendet.'
-                  : 'Feierabend-Quick-Chip ausgeblendet.'
-              );
-            }}
-            onLabel="An"
-            offLabel="Aus"
-            testId="toggle-feierabend-quick-chip"
-            containerClassName="py-1"
-          />
-        </div>
-
-        <div className="pt-2 border-t border-white/5">
-          <ZentraleToggleRow
             title="Wochenplan steuert Betriebs-Modus & Ruhezeit"
             description="Aktiviert hinterlegte Blöcke (Werkstatt, Antrieb, Feierabend & Ruhezeit) automatisch zum passenden Zeitfenster."
             checked={prefs.weeklyPlanAutoModeEnabled === true}
@@ -951,7 +930,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                   style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                 >
                   <Plus className="w-4 h-4 shrink-0" />
-                  <span>+ Regel hinzufügen</span>
+                  <span>Regel hinzufügen</span>
                 </button>
               </div>
             </div>

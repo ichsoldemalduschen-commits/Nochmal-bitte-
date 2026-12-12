@@ -1101,7 +1101,6 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   companionMode: 'workshop',
   quietUntilIso: '',
   feierabendAutoTime: '',
-  feierabendQuickChipEnabled: true,
   weeklyPlanAutoModeEnabled: false,
   googleCalendarSyncEnabled: false,
   googleCalendarClientId: '',
@@ -1140,10 +1139,6 @@ export function normalizeUserPrefs(
   const feierabendAutoTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawFeierabendTime)
     ? rawFeierabendTime
     : '';
-  const feierabendQuickChipEnabled =
-    typeof src.feierabendQuickChipEnabled === 'boolean'
-      ? src.feierabendQuickChipEnabled
-      : DEFAULT_USER_PREFS.feierabendQuickChipEnabled;
   const weeklyPlanAutoModeEnabled =
     typeof src.weeklyPlanAutoModeEnabled === 'boolean'
       ? src.weeklyPlanAutoModeEnabled
@@ -1299,7 +1294,6 @@ export function normalizeUserPrefs(
     companionMode,
     quietUntilIso,
     feierabendAutoTime,
-    feierabendQuickChipEnabled,
     weeklyPlanAutoModeEnabled,
     googleCalendarSyncEnabled,
     googleCalendarClientId,

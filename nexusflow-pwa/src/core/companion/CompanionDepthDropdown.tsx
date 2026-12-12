@@ -27,7 +27,7 @@ const DEPTH_OPTIONS: Array<{
   {
     id: 'standard',
     label: 'Standard',
-    hint: 'Ausgewogen für Alltag & Planung',
+    hint: 'Ausgewogen – kurze Befehle laufen blitzschnell',
     badgeClass: 'bg-[#1C2028] border-[#3B8B9E]/45 text-[#F1F5F9]',
     iconColor: DESIGN_TOKENS.companionPetrol
   },

@@ -35,6 +35,7 @@ import {
   upsertWeeklyBlock
 } from '../../services/weeklyPlanManager';
 import { getGoogleEventsNextSevenDays } from '../../services/googleCalendarBridge';
+import { countLabel } from '../../services/germanCount';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import { ThemeColors } from './FrontHeader';
 
@@ -409,8 +410,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
     }
     const prefix = getActiveBrandMeta(loadUserPrefs().starterProfile).exportPrefix;
     const res = downloadWeeklyPlanIcs(blocks, allProjects, new Date(), prefix);
-    setIcsExportNotice(`${res.count} Termin(e) als ${res.filename} exportiert`);
-    onNotify(`Kalender-Datei ${res.filename} (${res.count} Blöcke) heruntergeladen.`);
+    setIcsExportNotice(`${countLabel(res.count, 'Termin', 'Termine')} als ${res.filename} exportiert`);
+    onNotify(`Kalender-Datei ${res.filename} (${countLabel(res.count, 'Block', 'Blöcke')}) heruntergeladen.`);
   };
 
   return (
@@ -456,7 +457,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             >
               <Plus className="w-4 h-4 shrink-0" />
-              <span>+ Block</span>
+              <span>Block</span>
             </button>
             {googleCalendarSyncEnabled && (
               <button
@@ -906,7 +907,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
             Noch keine Blöcke in dieser Ansicht
           </p>
           <p className="text-xs text-[#94A3B8]">
-            Lege feste Zeiten über „+ Block“ oder per Sprache (z. B. „Leg Donnerstag 14 bis 18 Uhr Fokus fest“) an.
+            Lege feste Zeiten über „Block“ oder per Sprache (z. B. „Leg Donnerstag 14 bis 18 Uhr Fokus fest“) an.
           </p>
         </div>
       ) : (

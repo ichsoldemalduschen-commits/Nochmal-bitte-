@@ -5,6 +5,7 @@ export {
   type VoiceModalProps,
   type VoicePhase
 } from './useVoiceSession';
+export { CompanionActionTile, type CompanionActionTileProps } from './CompanionActionTile';
 export { CompanionStageOne, type CompanionStageOneProps } from './CompanionStageOne';
 export { CompanionChatSheet, type CompanionChatSheetProps } from './CompanionChatSheet';
 export { CompanionMessageItem, type CompanionMessageItemProps } from './CompanionMessageItem';

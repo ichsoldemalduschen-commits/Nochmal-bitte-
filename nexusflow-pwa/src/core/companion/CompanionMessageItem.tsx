@@ -16,6 +16,7 @@ import {
 import { AiExecutedAction, Project } from '../../types';
 import { getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
+import { getActionPlaceLabel } from './companionActionLabels';
 import { copyTextToClipboard } from './companionExport';
 import { ConversationMessage } from './useVoiceSession';
 
@@ -201,8 +202,8 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                     <span className="break-words">{act.shortCheckableTitle}</span>
                     <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                   </button>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-white/5 text-[#94A3B8] shrink-0">
-                    {act.targetProjectName} / {act.targetSubTab}
+                  <span className="text-xs px-2 py-0.5 rounded bg-white/5 text-[#94A3B8] min-w-0 break-words">
+                    {getActionPlaceLabel(act)}
                   </span>
                 </div>
 

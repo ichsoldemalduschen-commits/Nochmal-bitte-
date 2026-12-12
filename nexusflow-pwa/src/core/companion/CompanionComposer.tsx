@@ -1,12 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  Loader2,
   Lock,
-  Mic,
-  MicOff,
   Paperclip,
   Plus,
-  Send,
   Unlock,
   X
 } from 'lucide-react';
@@ -16,6 +12,7 @@ import { loadUserPrefs } from '../../services/storage';
 import { Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
 import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
 import { CompanionDepthDropdown } from './CompanionDepthDropdown';
+import { CompanionHexButton } from './CompanionHexButton';
 
 export interface CompanionComposerProps {
   offlineAudioBufferEnabled: boolean;
@@ -28,6 +25,8 @@ export interface CompanionComposerProps {
   hasSpokenText: boolean;
   isListening: boolean;
   isProcessing: boolean;
+  isSpeaking: boolean;
+  projectColor: string;
   organicMotion: boolean;
   thinkingDepth: ThinkingDepth;
   listenLockEnabled: boolean;
@@ -44,7 +43,7 @@ export interface CompanionComposerProps {
 
 /**
  * Eingabe-Kapsel für Begleiter Stufe 2: vereinheitlicht mit Denktiefe-Dropdown,
- * Schloss-Button für Dauer-Aufnahme und kombiniertem Mikro-/Senden-Button.
+ * Schloss-Button für Dauer-Aufnahme und dem Sechseck für Mikrofon/Senden.
  */
 export const CompanionComposer: React.FC<CompanionComposerProps> = ({
   offlineAudioBufferEnabled,
@@ -57,6 +56,8 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
   hasSpokenText,
   isListening,
   isProcessing,
+  isSpeaking,
+  projectColor,
   organicMotion,
   thinkingDepth,
   listenLockEnabled,
@@ -206,7 +207,7 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
               }
               className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 ${
                 listenLockEnabled
-                  ? 'bg-[#2E9E6B]/20 border-[#2E9E6B] text-[#34D399]'
+                  ? 'bg-[#2DD4BF] border-[#2DD4BF] text-[#14171D]'
                   : 'bg-[#252A34] hover:bg-[#2C3340] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
@@ -218,46 +219,24 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
             </button>
           </div>
 
-          {/* Kombinierter dynamischer Action-Button: leer -> Mikrofon, mit Text/Anhang -> Senden */}
-          <div className="relative shrink-0">
-            {!canSend && isListening && organicMotion && (
-              <>
-                <span className="absolute inset-0 rounded-full bg-[#14B8A6]/30 animate-ping pointer-events-none" />
-                <span className="absolute -inset-1 rounded-full bg-[#2DD4BF]/20 pointer-events-none" />
-              </>
-            )}
-            <button
-              type="button"
-              data-testid="companion-combined-action-btn"
-              disabled={isProcessing}
-              onClick={() => {
-                if (canSend) {
-                  onSubmitTranscript();
-                } else {
-                  onManualMicToggle();
-                }
-              }}
-              className={`relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer disabled:opacity-60 ${
-                canSend
-                  ? 'bg-[#14B8A6] hover:bg-[#0D9488] text-[#14171D] shadow-md'
-                  : isListening
-                    ? 'bg-[#14B8A6] text-[#14171D]'
-                    : 'bg-[#252A34] hover:bg-[#2C3340] border border-[#14B8A6]/50 text-[#2DD4BF]'
-              }`}
-              aria-label={canSend ? 'Senden' : 'Mikrofon umschalten'}
-              title={canSend ? 'Nachricht senden' : 'Mikrofon starten/stoppen'}
-            >
-              {isProcessing ? (
-                <Loader2 className="w-5 h-5 animate-spin text-[#E5A93C]" />
-              ) : canSend ? (
-                <Send className="w-4 h-4 stroke-[2.2]" />
-              ) : isListening ? (
-                <Mic className="w-5 h-5" />
-              ) : (
-                <MicOff className="w-5 h-5" />
-              )}
-            </button>
-          </div>
+          {/* Dasselbe Sechseck wie in Stufe 1: leer -> Mikrofon, mit Text/Anhang -> Senden */}
+          <CompanionHexButton
+            testId="companion-combined-action-btn"
+            label={canSend ? 'Senden' : 'Mikrofon umschalten'}
+            isListening={isListening}
+            isProcessing={isProcessing}
+            isSpeaking={isSpeaking && !canSend}
+            canSend={canSend}
+            idleStrokeColor={projectColor}
+            organicMotion={organicMotion}
+            onPress={() => {
+              if (canSend) {
+                onSubmitTranscript();
+              } else {
+                onManualMicToggle();
+              }
+            }}
+          />
         </div>
       </div>
     </div>

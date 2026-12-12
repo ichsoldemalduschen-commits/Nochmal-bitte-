@@ -1,9 +1,9 @@
 # Grundsanierung BANDIT.OS: Übergabe und 3-Pakete-Plan
 
-Stand: 11.12.2026. Veröffentlicht ist Commit `2aedbce` (`main` und GitHub). Paket 1 liegt als Commit darüber nur lokal auf `sanierung`.
-Zeilennummern gelten für `2aedbce` und können durch Paket 1 leicht verschoben sein. Vor dem Ändern kurz per Suche bestätigen.
+Stand: 11.12.2026. Veröffentlicht ist Commit `2aedbce` (`main` und GitHub). Paket 1 und 2 liegen als zwei Commits darüber nur lokal auf `sanierung`.
+Zeilennummern gelten für `2aedbce` und sind durch Paket 1 und 2 verschoben. Vor dem Ändern kurz per Suche bestätigen.
 
-**Status:** Paket 1 fertig, nicht gepusht. Paket 2 und 3 offen. Start von Paket 2 und jeder Push brauchen das Ja des Nutzers.
+**Status:** Paket 1 und 2 fertig, nicht gepusht. Paket 3 offen. Start von Paket 3 und jeder Push brauchen das Ja des Nutzers.
 
 ## Arbeitsregeln
 - Antworten auf Deutsch, kurz, ohne Fachjargon.
@@ -36,26 +36,22 @@ Commit: `fix: Projekt-Einkauf trennen, roter KI-Punkt, Altcode entfernen`
 4. **Toter Code** entfernt: drei Exporte und alle 18 Treffer. `npx tsc --noEmit --incremental false --noUnusedLocals --noUnusedParameters` meldet nichts mehr.
    Die zwei Einkaufs-Normalisierer (`gastroInventoryBridge.ts`, `silentThinker.ts`) arbeiten absichtlich verschieden: nicht zusammenlegen.
 
-## Paket 2: Begleiter und einheitliche Oberfläche
+## Paket 2: Begleiter und einheitliche Oberfläche (fertig)
 Commit: `fix: Begleiter entschlacken, leere Zustände und Meldungen vereinheitlichen`
 
-Aus der App-Werkstatt (11.12., offen oder nur teilweise umgesetzt):
-1. **Bestätigungskachel.** In Stufe 1 fährt eine Kachel von oben ein, zeigt vollständig, was gemacht wurde, bietet Rückgängig/Öffnen und verschwindet nach ca. 6 s. Sie ERSETZT die Quittungsleiste (`CompanionStageOne.tsx`, `companion-stage1-receipt`), kommt nicht zusätzlich.
-2. **Stufe 1 kompakter.** Symbole oben rechts und die Knöpfe „Rückgängig“/„Öffnen“ optisch kleiner, Text nicht mehr abgeschnitten. Tippfläche bleibt mindestens 44 px.
-3. **Stufe 2 Kopf.** Wort „Begleiter“ und die Leiste „Verdichten & neu“ entfernen, Funktion ins Drei-Punkte-Menü (`CompanionChatSheet.tsx`, `companion-distill-reset-btn`).
-4. **Stufe 2 Senden-Knopf** als Sechseck wie in Stufe 1 (`CompanionComposer.tsx`, `companion-combined-action-btn`, heute rund). Es darf weiterhin nur ein Sechseck sichtbar sein.
-5. **Feierabend-Knopf** aus Stufe 1 und 2 entfernen (`feierabend-quick-chip`), samt Schalter in `AiAndVoiceSection.tsx:772` und Feld `feierabendQuickChipEnabled` (types, storage, App, VoiceModal, useVoiceSession). Alte Backups mit dem Feld müssen weiter ladbar sein. Feierabend bleibt in der Seitenleiste und per Sprache.
-6. **Zuhören erkennbar** auch bei Tageslicht: eigenes Symbol (z. B. Schallwellen) statt gleichem Mikrofon, überall dieselbe Farbe. Heute ist das Schloss grün; Stufe 2 zeigt im Ruhezustand ein durchgestrichenes Mikrofon, Stufe 1 ein normales.
-7. **KI-Regeln** (`aiRouter.ts`, Prompt um 2060–2125, Felder um 726): Maße nie in den Titel, sondern gegliedert in die Details („Windfang-Verdeckung“ statt „Maße Windfang-Verdeckung (Tiefe 66,5 cm)“). Bei unvollständigen Maßen nennen, was erfasst ist und was für den Zuschnitt fehlt.
-8. **Tempo.** Kurze, eindeutige Befehle automatisch über „Blitz“ (`resolveEffectiveThinkingDepth`, `aiRouter.ts:318`). Fotos und Tiefenanalysen bleiben „Tief“, eine ausdrückliche Wahl des Nutzers hat Vorrang.
+1. **Bestätigungskachel** `CompanionActionTile.tsx` (testid `companion-action-tile`) sitzt unter dem Projektkopf, zeigt alle Aktionen ungekürzt, bietet Rückgängig (bei mehreren „Alles rückgängig“) und Öffnen, verschwindet nach 6 s (`COMPANION_TILE_MS`). Berühren startet die Zeit neu. Eine Rückfrage („Jetzt leeren“) bleibt bis zur Antwort. Die alte Quittungsleiste ist weg, die untere Rückgängig-Leiste erscheint bei geöffnetem Begleiter nicht zusätzlich. Nur frisch Erledigtes löst sie aus, nie der alte Verlauf.
+2. **Stufe 1 kompakter:** Symbole 32 px in 44-px-Tippfläche, Antworttext ungekürzt (scrollt ab ca. einem Viertel der Höhe).
+3. **Stufe 2 Kopf:** nur noch der Zustand („Bereit“, „Hört zu“). „Verdichten & neu beginnen“ steckt im Drei-Punkte-Menü.
+4. **Ein Sechseck für beide Stufen:** `CompanionHexButton.tsx`.
+5. **Feierabend-Knopf** samt Schalter und Feld entfernt. Alte Backups mit dem Feld laden weiter.
+6. **Zuhören:** Sechseck und Schloss vollflächig `#2DD4BF`, Schallwellen statt Mikrofon. Gleiches Symbol im Vorlese-Assistenten. Im Ruhezustand überall das normale Mikrofon.
+7. **KI-Regeln zu Maßen** im Prompt und in den Feldbeschreibungen. Zusätzlich holt `measureTitle.ts` Maße in Klammern aus dem Titel (nur Aufgaben und Wissen, beim Einkauf bleibt die Größe).
+8. **Tempo:** `shortCommand.ts` erkennt kurze Anlege-Befehle (2–10 Wörter) und schickt sie über Blitz. Löschen, Ändern, Fragen, Termine, Maße und Anhänge bleiben bei der bisherigen Einstufung. „Standard“ gilt als Automatik; „Blitz“, „Nachdenken“ oder ein fest gewähltes Modell haben Vorrang.
+9. **Leere Zustände** über `EmptyHint.tsx` in Aufgaben, Wissen, Werkzeuge.
+10. **Meldungen** sitzen unter dem Projektkopf, brechen um, lassen Tipps durch. `noticeTone.ts` erkennt Fehler und Hinweise am Text: goldenes Info-Zeichen statt Häkchen, 5,5 s statt 3,2 s.
+11. **Darstellung:** alle genannten Stellen behoben. Einzahl/Mehrzahl über `germanCount.ts`.
 
-Aus der Prüfung:
-
-9. **Leere Zustände** für Tasks, Wissen und Werkzeuge (`showExtrasSection`, `FrontWorkspace.tsx:545`): je ein ruhiger Satz, Stil wie bei Bestand/Wochenplan.
-10. **Meldungen** (`App.tsx:6019`, `notify` bei 805): verdecken den Projektnamen, schneiden Text ab, zeigen auch bei Fehlern ein Häkchen.
-11. **Darstellung.** Zähler im Einkaufskopf liegt unter der Lupe (`CartView.tsx`, um 280); doppeltes Plus (`+ Regel hinzufügen`, `+ Neues Projekt`, `+ Neue Aufgabe`, `+ Bestand`, `+ Block` neben Plus-Symbol); Kachel „Bestandsverwaltun-g“ bricht um (`MiniAppGrid.tsx:145`); Zentrale-Bereich 4 gequetscht durch langen Statustext (`ZentralePrimitives.tsx:60`); „1 Eintrag/Einträge“ (`aiRouter.ts:1963`); technisches „/ cart“ (`CompanionMessageItem.tsx:205`).
-
-Betroffene Tests in `tests/mobile-guard.spec.ts`: Station 29 (3264, Feierabend-Chip) und Station 36 (um 4382, Verdichten-Knopf).
+Tests: `tests/begleiter.spec.ts` (neu), Station 3, 10, 11, 14, 29 und 36 angepasst. Die KI-Antworten sind dort simuliert: Wie gut Gemini die Maß-Regeln befolgt, ist nur mit echtem Schlüssel prüfbar.
 
 ## Paket 3: App-Gefühl
 Commit: `feat: ruhige Übergänge, Scroll-Position und Safe-Area`
@@ -81,6 +77,6 @@ Zentrale-Bereich 4 im aufgeklappten Zustand und ein echtes Handy. Touch-Ziele de
 ## Technische Hinweise
 - Arbeitsordner `nexusflow-pwa`, Git-Wurzel ist der Ordner darüber. `gh` ist nicht installiert.
 - `npm run verify` hängt unter Windows, weil Playwright seinen eigenen Webserver nicht beendet. Deshalb: `npm run build`, dann `npx vite preview --port 4173 --strictPort` im Hintergrund, dann `npx playwright test`. Dazu `npm run self-check`, `npx tsc --noEmit`, `node scripts/self-check.mjs --dist`. Danach den Node-Prozess auf 4173 wirklich beenden. Während der Tests `dist/` nicht neu bauen.
-- Zuletzt (nach Paket 1) 53/53 Tests bestanden, ca. 7 Minuten. Station 13 fiel einmal aus (Schalter umlegen und sofort neu laden), danach 24-mal fehlerfrei.
+- Zuletzt (nach Paket 2) 59/59 Tests bestanden, ca. 7 Minuten. Station 13 fiel einmal aus (Schalter umlegen und sofort neu laden), danach 24-mal fehlerfrei.
 - Kein `npm audit fix`: es tauscht die 3 mittleren Build-Funde gegen einen schwereren.
-- `self-check` wacht u. a. über Farben, Schrift ≥ 12 px, Einstellungen mit Schalter in der Zentrale, Voll-Backup und Entry-Chunk ≤ 450 KB (zuletzt 410 KB).
+- `self-check` wacht u. a. über Farben, Schrift ≥ 12 px, Einstellungen mit Schalter in der Zentrale, Voll-Backup und Entry-Chunk ≤ 450 KB (zuletzt 411 KB).

@@ -6,6 +6,7 @@ import {
   Project,
   SmartHomeSwitchItem
 } from '../../types';
+import { EmptyHint } from './EmptyHint';
 import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
 
 interface ExtrasViewProps {
@@ -42,6 +43,8 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
     .filter((item) => !item.completed)
     .map((item) => item.title);
 
+  const hasSmartHomePanel = smartHomeEnabled && smartHomeSwitches.length > 0;
+
   return (
     <section className="space-y-4">
       <SmartHomeQuickPanel
@@ -52,6 +55,13 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
           onTriggerSmartHomeSwitch?.(switchId, triggeredAt)
         }
       />
+
+      {activePlugins.length === 0 && !hasSmartHomePanel && (
+        <EmptyHint testId="extras-empty">
+          Für dieses Projekt sind keine Werkzeuge eingeschaltet – das geht in der Zentrale unter
+          „Projekte“.
+        </EmptyHint>
+      )}
 
       {activePlugins.map((plugin) => (
         <div key={plugin.id} className="rounded-3xl overflow-hidden shadow-xl">

@@ -25,6 +25,7 @@ import { formatCaptureTimestamp } from '../../services/storage';
 import { extractKnowledgeBlocks } from '../../services/knowledgeBlocks';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
 import { AiTouchedDot } from './AiTouchedDot';
+import { EmptyHint } from './EmptyHint';
 import { ThemeColors } from './FrontHeader';
 
 interface KnowledgeViewProps {
@@ -369,6 +370,13 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
 
       {/* WISSENS-LISTE: Karten direkt auf dem Canvas */}
       <div className="space-y-2.5">
+        {filteredKnowledge.length === 0 && !isAddingKnowledge && (
+          <EmptyHint testId="knowledge-empty">
+            {projectKnowledge.length > 0
+              ? 'Kein Eintrag passt zu dieser Auswahl.'
+              : 'Noch kein Wissen gespeichert – tippe auf das Plus oder sag es dem Begleiter.'}
+          </EmptyHint>
+        )}
         {filteredKnowledge.map((item) => {
           const isOpen = !!openKnowledge[item.id];
           const isEditing = editingKnowledgeId === item.id;

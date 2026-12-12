@@ -232,7 +232,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await checkBtn.click();
 
     // 4-Sekunden-Rückgängig-Leiste erscheint
-    const undoStatus = page.locator('div[role="status"]');
+    const undoStatus = page.locator('[data-testid="undo-toast-bar"]');
     await expect(undoStatus).toBeVisible({ timeout: 3000 });
     const undoBtn = undoStatus.locator('button:has-text("Rückgängig")');
     await expect(undoBtn).toBeVisible();
@@ -881,7 +881,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(knowledgeCards).toHaveCount(initialCount - 1);
 
     // 4-Sekunden-Rückgängig-Leiste prüfen & antippen
-    const undoStatus = page.locator('div[role="status"]');
+    const undoStatus = page.locator('[data-testid="undo-toast-bar"]');
     await expect(undoStatus).toBeVisible({ timeout: 3000 });
     const undoBtn = undoStatus.locator('button:has-text("Rückgängig")');
     await expect(undoBtn).toBeVisible();
@@ -970,7 +970,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await card.locator('.cursor-pointer').nth(1).click();
     await card.locator('button[aria-label="Arbeitsschritt Schritt B abhaken"]').click();
 
-    const undoStatus = page.locator('div[role="status"]');
+    const undoStatus = page.locator('[data-testid="undo-toast-bar"]');
     await expect(undoStatus).toBeVisible({ timeout: 3000 });
     const undoBtn = undoStatus.locator('button:has-text("Rückgängig")');
     await expect(undoBtn).toBeVisible();
@@ -1191,7 +1191,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Aufgabe wurde lokal angelegt und in TasksView eingetragen
     const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
     await expect(tasksSection.locator('text=/Pizzaofen prüfen/i')).toBeVisible({ timeout: 5000 });
-    await expect(stage1Region.locator('text=/Gisela antwortet|Rückgängig|Pizzaofen|Aufgabe/i').first()).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[data-testid="companion-action-tile"]')).toContainText(/Pizzaofen prüfen/i);
     await assertNoHorizontalOverflow(page, 'Station 14 – Nach Stufe-1-Eingabe & Senden');
 
     // 2b. Langer Grübel-/Sabbel-Text (ohne API-Key / im Offline-Fallback) legt KEINEN unerwünschten Task automatisch an
@@ -3257,14 +3257,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="quiet-status-label"]')).toContainText('Ruhe bis');
     await page.locator('button[aria-label="Navigation schließen"]').click();
 
-    // Feierabend-Quick-Chip im Begleiter prüfen
+    // Feierabend läuft über Seitenleiste und Sprache – kein eigener Knopf mehr im Begleiter
     const hexThumbBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
     await expect(hexThumbBtn).toBeVisible();
     await hexThumbBtn.click();
-    const feierabendChip = page.locator('[data-testid="feierabend-quick-chip"]');
-    await expect(feierabendChip).toBeVisible();
-    await expect.poll(async () => (await feierabendChip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await assertNoHorizontalOverflow(page, 'Station 29 – Feierabend Quick-Chip im Begleiter');
+    await expect(page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]')).toBeVisible();
+    await expect(page.locator('[data-testid="feierabend-quick-chip"]')).toHaveCount(0);
     await page.locator('button[aria-label="Begleiter schließen"]').click();
 
     // Zentrale Bereich 3: Betriebs-Modus & zugeklapptes Akkordeon "Giselas gemerkte Regeln"
@@ -4247,7 +4245,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(capturedErrors).toEqual([]);
   });
 
-  test('Station 36 – Paket 4: Begleiter Stufe 1/2 (Einzel-Transkript, 1-Zeilen-Quittung, kein Auto-Vollbild, Denktiefe-Dropdown, Stumm-Button, Kombi-Button + Schloss, Sechseck-Kontur, 2s-Halten & Chat-Verdichtung)', async ({
+  test('Station 36 – Paket 4: Begleiter Stufe 1/2 (Einzel-Transkript, Bestätigungskachel, kein Auto-Vollbild, Denktiefe-Dropdown, Stumm-Button, Kombi-Button + Schloss, Sechseck-Kontur, 2s-Halten & Chat-Verdichtung)', async ({
     page
   }) => {
     const capturedErrors: string[] = [];
@@ -4323,7 +4321,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(depthBtn1).toContainText('Standard');
     await assertNoHorizontalOverflow(page, 'Station 36 – Stufe 1 Kontrollen');
 
-    // ── 3. Kombinierter Button + lange Notiz absenden OHNE Auto-Vollbild + 1-Zeilen-Quittung ──
+    // ── 3. Kombinierter Button + lange Notiz absenden OHNE Auto-Vollbild + Bestätigungskachel ──
     const stage1Hex = stage1.locator('[data-testid="stage1-hex-action"]');
     await expect(stage1Hex).toHaveAttribute('aria-label', 'Spracheingabe starten');
 
@@ -4338,12 +4336,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(dialog).toBeHidden();
     await expect(stage1).toBeVisible();
 
-    const receipt = stage1.locator('[data-testid="companion-stage1-receipt"]');
+    const receipt = page.locator('[data-testid="companion-action-tile"]');
     await expect(receipt).toBeVisible({ timeout: 5000 });
+    await expect(receipt).toContainText('Aufgabe angelegt');
+    await expect(receipt).toContainText('Druckprobe an der Wasserleitung');
     const openBtn = receipt.locator('[data-testid="companion-receipt-open-btn"]');
     await expect(openBtn).toBeVisible();
     expect((await openBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await assertNoHorizontalOverflow(page, 'Station 36 – Stufe 1 Quittung ohne Vollbild');
+    await assertNoHorizontalOverflow(page, 'Station 36 – Bestätigungskachel ohne Vollbild');
 
     // Direkt per „Öffnen“ zum angelegten Eintrag springen + Zeitstempel/Sinnabschnitte prüfen
     await openBtn.click();
@@ -4361,9 +4361,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await stage1.locator('button[aria-label="Vergrößern zu Vollbild"]').click();
     await expect(dialog).toBeVisible();
 
-    // Projektfreier Kopf „Begleiter“, Stumm-Toggle, Dropdown & reines Schloss-Icon
+    // Kopf ohne Titel und Projektname, Stumm-Toggle, Dropdown & reines Schloss-Icon
     const stage2Header = dialog.locator('[data-testid="companion-stage2-header"]');
-    await expect(stage2Header).toContainText('Begleiter');
+    await expect(stage2Header).not.toContainText('Begleiter');
+    await expect(dialog.locator('[data-testid="companion-distill-reset-btn"]')).toHaveCount(0);
     await expect(stage2Header).not.toContainText(/Pizza Bandit|Privat & Alltag|Baustelle Bäckerei/i);
     await expect(dialog.locator('[data-testid="companion-mute-toggle"]')).toBeVisible();
     const lockBtn2 = dialog.locator('[data-testid="companion-listen-lock-btn"]');
@@ -4379,6 +4380,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await expect(dialog.locator('button:has-text("Kopieren")').first()).toBeVisible({ timeout: 5000 });
 
+    await dialog.locator('button[aria-label="Chat-Optionen"]').click();
     const distillBtn = dialog.locator('[data-testid="companion-distill-reset-btn"]');
     await expect(distillBtn).toBeVisible();
     expect((await distillBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);

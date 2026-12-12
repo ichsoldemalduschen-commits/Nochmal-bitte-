@@ -38,6 +38,7 @@ import { CHECK_GLOW_MS } from '../../config/runtimeConfig';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
 import { TasksNowStage } from './TasksNowStage';
 import { AiTouchedDot } from './AiTouchedDot';
+import { EmptyHint } from './EmptyHint';
 import { ThemeColors } from './FrontHeader';
 
 const DAY_BLOCK_OPTIONS: Array<{ id: DayBlockId; label: string; testKey: string }> = [
@@ -779,6 +780,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {/* Tasks-Liste: Zwei-Zonen-Karten direkt auf dem Canvas */}
       {(!isNowStageActive || nowListExpanded || isAddingTask || openTasksForNowStage.length === 0) && (
       <div className={isNowStageActive ? 'space-y-2.5 bandit-reveal' : 'space-y-2.5'}>
+        {sortedTasks.length === 0 && !isAddingTask && (
+          <EmptyHint testId="tasks-empty">
+            {searchQuery.trim()
+              ? 'Keine Aufgabe passt zu deiner Suche.'
+              : 'Noch keine Aufgaben – tippe auf das Plus oder sag es dem Begleiter.'}
+          </EmptyHint>
+        )}
         {sortedTasks.map((task) => {
           const isAnchored = prefs.activeFocusTaskId === task.id;
           const isTrayOpen = !!expandedActionCards[task.id];

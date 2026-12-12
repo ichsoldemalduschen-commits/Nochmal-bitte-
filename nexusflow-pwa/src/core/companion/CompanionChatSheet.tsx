@@ -8,7 +8,6 @@ import {
   FileText,
   Loader2,
   Minimize2,
-  Moon,
   MoreVertical,
   Sparkles,
   Trash2,
@@ -54,8 +53,6 @@ export interface CompanionChatSheetProps {
   organicMotion: boolean;
   messageToolsEnabled: boolean;
   quickChipsEnabled: boolean;
-  feierabendQuickChipEnabled?: boolean;
-  onTriggerFeierabend?: () => void;
   projectColor: string;
   progressPercent: number;
   scrollEndRef: React.RefObject<HTMLDivElement>;
@@ -119,8 +116,6 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   organicMotion,
   messageToolsEnabled,
   quickChipsEnabled,
-  feierabendQuickChipEnabled = true,
-  onTriggerFeierabend,
   projectColor,
   progressPercent,
   scrollEndRef,
@@ -295,7 +290,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           />
 
           <div className="flex items-center justify-between gap-2 min-w-0">
-            {/* Links: Exklusiver Begleiter-Petrol-Punkt + projektfreier Titel "Begleiter" + Phase */}
+            {/* Links: Begleiter-Petrol-Punkt + Zustand (kein Titel, kein Projektname) */}
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <span
                 className={`w-2.5 h-2.5 rounded-full shrink-0 ${isListening || isProcessing ? 'animate-pulse' : ''
@@ -307,14 +302,13 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                 }}
               />
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[#F1F5F9] truncate">
-                  Begleiter
-                </div>
-                <div className="text-xs text-[#94A3B8] flex items-center gap-2 min-w-0">
-                  <span className="truncate">
-                    {phaseText}
-                    {wakeLockActive ? ' · Display wach' : ''}
-                  </span>
+                <div
+                  className="text-sm font-semibold flex items-center gap-2 min-w-0"
+                  style={{
+                    color: isListening ? DESIGN_TOKENS.companionHighlight : DESIGN_TOKENS.textPrimary
+                  }}
+                >
+                  <span className="truncate">{phaseText}</span>
                   {isListening && (
                     <VoiceWaveformBars
                       color={DESIGN_TOKENS.companionHighlight}
@@ -322,6 +316,9 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                     />
                   )}
                 </div>
+                {wakeLockActive && (
+                  <div className="text-xs text-[#94A3B8] truncate">Display wach</div>
+                )}
               </div>
             </div>
 
@@ -376,31 +373,6 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-          </div>
-
-          {/* Ruhige Verdichtungs-Leiste im Kopfbereich */}
-          <div className="mt-2 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 min-w-0">
-            <span className="text-xs text-[#94A3B8] truncate">
-              {messages.length >= 12
-                ? `Längeres Gespräch (${messages.length}) – per „Verdichten & neu“ sichern`
-                : messages.length > 0
-                  ? `${messages.length} Nachricht${messages.length === 1 ? '' : 'en'} im Abschnitt`
-                  : 'Neuer Gesprächs-Abschnitt'}
-            </span>
-            <button
-              type="button"
-              data-testid="companion-distill-reset-btn"
-              disabled={messages.length === 0 || isProcessing || isDistilling}
-              onClick={() => void handleDistillReset()}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#163A44] hover:bg-[#0F4C5C] border border-[#3B8B9E]/55 text-xs font-semibold text-[#F1F5F9] disabled:opacity-40 flex items-center gap-1.5 shrink-0 active:scale-95 transition cursor-pointer"
-            >
-              {isDistilling ? (
-                <Loader2 className="w-4 h-4 animate-spin text-[#14B8A6] shrink-0" />
-              ) : (
-                <Sparkles className="w-4 h-4 text-[#14B8A6] shrink-0" />
-              )}
-              <span>Verdichten & neu</span>
-            </button>
           </div>
 
           {/* Aufklappbares Chat-Menü (⋮) */}
@@ -469,6 +441,18 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                data-testid="companion-distill-reset-btn"
+                disabled={messages.length === 0 || isProcessing || isDistilling}
+                onClick={() => void handleDistillReset()}
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl text-left text-xs font-medium text-[#F1F5F9] hover:bg-white/5 disabled:opacity-40 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-[#14B8A6] shrink-0" />
+                <span className="break-words">Verdichten &amp; neu beginnen</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
                 data-testid="companion-clear-only-btn"
                 disabled={messages.length === 0}
                 onClick={handleClearChat}
@@ -506,12 +490,12 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           )}
 
           {/* Ruhige Rückmeldung für Kopieren / Export / Wissen sichern */}
-          {chatActionNotice && (
+          {(isDistilling || chatActionNotice) && (
             <div
               data-testid="companion-chat-action-notice"
               className="mt-2 px-3 py-1.5 rounded-xl bg-[#14B8A6]/12 border border-[#14B8A6]/30 text-[#14B8A6] text-xs leading-snug"
             >
-              {chatActionNotice}
+              {isDistilling ? 'Gespräch wird verdichtet…' : chatActionNotice}
             </div>
           )}
         </div>
@@ -530,40 +514,25 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
               </div>
 
               {/* Quick-Command-Chips nur wenn aktiviert UND der Chat leer ist */}
-              {((quickChipsEnabled && quickCommands && quickCommands.length > 0) ||
-                (feierabendQuickChipEnabled && Boolean(onTriggerFeierabend))) && (
-                  <div
-                    data-testid="companion-quick-chips"
-                    className="w-full flex flex-wrap items-center justify-center gap-2 pt-1"
-                  >
-                    {feierabendQuickChipEnabled && onTriggerFeierabend && (
-                      <button
-                        type="button"
-                        data-testid="feierabend-quick-chip"
-                        disabled={isProcessing}
-                        onClick={onTriggerFeierabend}
-                        className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 border border-[#E5A93C]/35 text-xs font-bold text-[#E5A93C] flex items-center gap-2 transition active:scale-95 cursor-pointer"
-                      >
-                        <Moon className="w-3.5 h-3.5 shrink-0" />
-                        <span>Feierabend</span>
-                      </button>
-                    )}
-                    {quickChipsEnabled &&
-                      quickCommands &&
-                      quickCommands.map((cmd, idx) => (
-                        <button
-                          type="button"
-                          key={idx}
-                          disabled={isProcessing}
-                          onClick={() => onSubmitTranscript(cmd)}
-                          className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#1C2028] hover:bg-[#252A34] border border-white/[0.06] text-xs font-medium text-[#F1F5F9] flex items-center gap-2 text-left transition active:scale-95 cursor-pointer max-w-full"
-                        >
-                          <Zap className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
-                          <span className="break-words">{cmd}</span>
-                        </button>
-                      ))}
-                  </div>
-                )}
+              {quickChipsEnabled && quickCommands && quickCommands.length > 0 && (
+                <div
+                  data-testid="companion-quick-chips"
+                  className="w-full flex flex-wrap items-center justify-center gap-2 pt-1"
+                >
+                  {quickCommands.map((cmd, idx) => (
+                    <button
+                      type="button"
+                      key={idx}
+                      disabled={isProcessing}
+                      onClick={() => onSubmitTranscript(cmd)}
+                      className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#1C2028] hover:bg-[#252A34] border border-white/[0.06] text-xs font-medium text-[#F1F5F9] flex items-center gap-2 text-left transition active:scale-95 cursor-pointer max-w-full"
+                    >
+                      <Zap className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                      <span className="break-words">{cmd}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             messages.map((msg, index) => {
@@ -620,21 +589,6 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           <div ref={scrollEndRef} />
         </div>
 
-        {messages.length > 0 && feierabendQuickChipEnabled && onTriggerFeierabend && (
-          <div className="px-3 pb-1 flex justify-end">
-            <button
-              type="button"
-              data-testid="feierabend-quick-chip"
-              disabled={isProcessing}
-              onClick={onTriggerFeierabend}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 border border-[#E5A93C]/35 text-xs font-bold text-[#E5A93C] flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
-            >
-              <Moon className="w-3.5 h-3.5 shrink-0" />
-              <span>Feierabend</span>
-            </button>
-          </div>
-        )}
-
         <CompanionComposer
           offlineAudioBufferEnabled={offlineAudioBufferEnabled}
           resolvedProjectId={resolvedProjectId}
@@ -646,6 +600,8 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
           hasSpokenText={hasSpokenText}
           isListening={isListening}
           isProcessing={isProcessing}
+          isSpeaking={isSpeaking}
+          projectColor={projectColor}
           organicMotion={Boolean(organicMotion)}
           thinkingDepth={thinkingDepth}
           listenLockEnabled={listenLockEnabled}

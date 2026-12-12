@@ -1,16 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  Check,
   LayoutGrid,
   Loader2,
   Lock,
   Maximize2,
-  Mic,
-  Moon,
   Paperclip,
   Plus,
-  Send,
-  Square,
   Unlock,
   Volume2,
   VolumeX,
@@ -19,11 +14,18 @@ import {
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
-import { AiExecutedAction, Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
+import { Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
 import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
 import { CompanionDepthDropdown } from './CompanionDepthDropdown';
+import { CompanionHexButton } from './CompanionHexButton';
 import { ConversationMessage } from './useVoiceSession';
 import { VoiceWaveformBars } from './VoiceWaveformBars';
+
+// Symbole im Kopf: optisch klein, Tippfläche bleibt 44 px
+const HEADER_TAP_TARGET =
+  'w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center active:scale-95 transition cursor-pointer';
+const HEADER_ICON_CHIP = 'w-8 h-8 rounded-lg border flex items-center justify-center';
+const HEADER_ICON_IDLE = `${HEADER_ICON_CHIP} bg-[#252A34] border-white/[0.07] text-[#94A3B8]`;
 
 export interface CompanionStageOneProps {
   resolvedProjectId: string;
@@ -44,15 +46,11 @@ export interface CompanionStageOneProps {
   thinkingDepth: ThinkingDepth;
   listenLockEnabled: boolean;
   ttsActive: boolean;
-  feierabendQuickChipEnabled?: boolean;
-  onTriggerFeierabend?: () => void;
   showSlowThinkingNotice: boolean;
   wakeLockActive: boolean;
   shareIntakeNotice: string | null;
   voiceStatusNotice: string | null;
   lastAssistantMsg?: ConversationMessage;
-  lastAction?: AiExecutedAction;
-  canUndoLastAction: boolean;
   onUpdateStage: (stage: 1 | 2 | 0) => void;
   onStage1HexAction: () => void;
   onSelectThinkingDepth: (depth: ThinkingDepth) => void;
@@ -61,9 +59,6 @@ export interface CompanionStageOneProps {
   onOpenQuickFan?: () => void;
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   onClearAttachment: () => void;
-  onJumpToAction?: (act: AiExecutedAction) => void;
-  onUndoLastAction: () => void;
-  onConfirmLastAction?: () => void;
   onTranscriptChange: (value: string) => void;
   onSubmitTranscript: (overrideText?: string, targetProjectId?: string) => boolean;
   onTouchStartY: (clientY: number) => void;
@@ -71,7 +66,8 @@ export interface CompanionStageOneProps {
 }
 
 /**
- * Begleiter Stufe 1: Kompakte, einspaltige Sprech- & Direktquittungs-Karte.
+ * Begleiter Stufe 1: Kompakte, einspaltige Sprech-Karte. Was angelegt wurde, zeigt die
+ * Bestätigungskachel am oberen Rand (`CompanionActionTile`).
  * Bewahrt die ruhige Bedienung ohne automatisches Vollbild-Aufspringen.
  */
 export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
@@ -93,15 +89,11 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
   thinkingDepth,
   listenLockEnabled,
   ttsActive,
-  feierabendQuickChipEnabled = true,
-  onTriggerFeierabend,
   showSlowThinkingNotice,
   wakeLockActive,
   shareIntakeNotice,
   voiceStatusNotice,
   lastAssistantMsg,
-  lastAction,
-  canUndoLastAction,
   onUpdateStage,
   onStage1HexAction,
   onSelectThinkingDepth,
@@ -110,9 +102,6 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
   onOpenQuickFan,
   onFileUpload,
   onClearAttachment,
-  onJumpToAction,
-  onUndoLastAction,
-  onConfirmLastAction,
   onTranscriptChange,
   onSubmitTranscript,
   onTouchStartY,
@@ -141,6 +130,12 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
           ? 'Bereit...'
           : 'Bereit';
 
+  const lastActions = lastAssistantMsg?.actions || [];
+  const lastReplyText =
+    lastActions.length > 0 && lastActions.every((a) => a.undone)
+      ? 'Rückgängig gemacht.'
+      : lastAssistantMsg?.text;
+
   const canSendNow = !isProcessing && !isSpeaking && (hasSpokenText || Boolean(attachment));
 
   const hexAriaLabel = isProcessing
@@ -152,14 +147,6 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
         : isListening
           ? 'Mikrofon stoppen'
           : 'Spracheingabe starten';
-
-  const hexStrokeColor = isProcessing
-    ? DESIGN_TOKENS.accentHoney
-    : isSpeaking
-      ? DESIGN_TOKENS.accentHoney
-      : canSendNow || isListening
-        ? DESIGN_TOKENS.companionHighlight
-        : projectColor;
 
   return (
     <div
@@ -233,7 +220,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             >
               {statusLabel}
             </span>
-            {isListening && (
+            {isListening && !listenLockEnabled && (
               <VoiceWaveformBars
                 color={DESIGN_TOKENS.companionHighlight}
                 organicMotion={organicMotion}
@@ -244,7 +231,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center shrink-0 -mr-1.5 -my-1.5">
             <button
               type="button"
               data-testid="companion-mute-toggle"
@@ -252,12 +239,21 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               aria-pressed={!ttsActive}
               aria-label={ttsActive ? 'Stimme stummschalten' : 'Stimme einschalten'}
               title={ttsActive ? 'Stimme stummschalten' : 'Stimme einschalten'}
-              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer ${ttsActive
-                ? 'bg-[#14B8A6]/15 border-[#14B8A6]/50 text-[#F1F5F9]'
-                : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8]'
-                }`}
+              className={HEADER_TAP_TARGET}
             >
-              {ttsActive ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              <span
+                className={`${HEADER_ICON_CHIP} ${
+                  ttsActive
+                    ? 'bg-[#14B8A6]/15 border-[#14B8A6]/50 text-[#F1F5F9]'
+                    : 'bg-[#252A34] border-white/[0.07] text-[#94A3B8]'
+                }`}
+              >
+                {ttsActive ? (
+                  <Volume2 className="w-3.5 h-3.5" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5" />
+                )}
+              </span>
             </button>
 
             {onOpenQuickFan && (
@@ -267,39 +263,45 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                   onUpdateStage(0);
                   onOpenQuickFan();
                 }}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+                className={HEADER_TAP_TARGET}
                 title="Schnellauswahl öffnen"
                 aria-label="Schnellauswahl öffnen"
               >
-                <LayoutGrid className="w-4 h-4" />
+                <span className={HEADER_ICON_IDLE}>
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                </span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => onUpdateStage(2)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className={HEADER_TAP_TARGET}
               title="Vergrößern"
               aria-label="Vergrößern zu Vollbild"
             >
-              <Maximize2 className="w-4 h-4" />
+              <span className={HEADER_ICON_IDLE}>
+                <Maximize2 className="w-3.5 h-3.5" />
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => onUpdateStage(0)}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className={HEADER_TAP_TARGET}
               title="Schließen"
               aria-label="Begleiter schließen"
             >
-              <X className="w-4 h-4" />
+              <span className={HEADER_ICON_IDLE}>
+                <X className="w-3.5 h-3.5" />
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Schlichter Quittungs- & Status-Bereich (keine doppelte Transkript-Leiste!) */}
+        {/* Schlichter Status-Bereich (keine doppelte Transkript-Leiste!) */}
         <div
-          className="min-w-0 cursor-pointer select-none rounded-2xl bg-[#14171D]/90 border border-white/[0.06] px-3 py-2"
+          className="min-w-0 max-h-[26vh] overflow-y-auto cursor-pointer select-none rounded-2xl bg-[#14171D]/90 border border-white/[0.06] px-3 py-2"
           onClick={() => onUpdateStage(2)}
           title="Antippen für vollen Gesprächsverlauf"
         >
@@ -308,73 +310,18 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               <Loader2 className="w-4 h-4 animate-spin text-[#E5A93C] shrink-0" />
               <span
                 data-testid={showSlowThinkingNotice ? 'slow-thinking-notice' : undefined}
-                className="text-sm text-[#CBD5E1] truncate"
+                className="text-sm text-[#CBD5E1] leading-snug"
               >
                 {showSlowThinkingNotice
                   ? `${getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} denkt noch kurz nach…`
                   : 'Eingabe wird verarbeitet…'}
               </span>
             </div>
-          ) : lastAction ? (
-            <div
-              data-testid="companion-stage1-receipt"
-              className="flex items-center justify-between gap-2 min-w-0"
-            >
-              <div className="min-w-0 flex-1 flex items-center gap-2">
-                <Check className="w-4 h-4 text-[#2E9E6B] shrink-0" />
-                <span className="text-sm font-medium text-[#F1F5F9] truncate">
-                  {lastAction.shortCheckableTitle}
-                  {lastAction.targetProjectName ? ` · ${lastAction.targetProjectName}` : ''}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {lastAction.confirmationPending && !lastAction.undone && onConfirmLastAction ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onConfirmLastAction();
-                    }}
-                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#E5A93C] text-[#14171D] shrink-0 active:scale-95 transition flex items-center justify-center cursor-pointer"
-                  >
-                    Jetzt leeren
-                  </button>
-                ) : (
-                  canUndoLastAction && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onUndoLastAction();
-                      }}
-                      className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#E5A93C]/15 text-[#E5A93C] border border-[#E5A93C]/30 shrink-0 active:scale-95 transition flex items-center justify-center cursor-pointer"
-                      aria-label="Rückgängig"
-                    >
-                      Rückgängig
-                    </button>
-                  )
-                )}
-                {onJumpToAction && !lastAction.undone && (
-                  <button
-                    type="button"
-                    data-testid="companion-receipt-open-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onJumpToAction(lastAction);
-                      onUpdateStage(0);
-                    }}
-                    className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#163A44] hover:bg-[#0F4C5C] text-[#F1F5F9] border border-[#3B8B9E]/60 shrink-0 active:scale-95 transition flex items-center justify-center cursor-pointer"
-                  >
-                    Öffnen
-                  </button>
-                )}
-              </div>
-            </div>
           ) : isSpeaking ? (
-            <div className="flex items-center gap-2 min-w-0">
-              <Volume2 className="w-4 h-4 text-[#14B8A6] shrink-0" />
-              <span className="text-sm text-[#F1F5F9] truncate">
-                {lastAssistantMsg?.text || 'Sprachausgabe läuft...'}
+            <div className="flex items-start gap-2 min-w-0">
+              <Volume2 className="w-4 h-4 mt-0.5 text-[#14B8A6] shrink-0" />
+              <span className="text-sm text-[#F1F5F9] leading-snug break-words min-w-0">
+                {lastReplyText || 'Sprachausgabe läuft...'}
               </span>
             </div>
           ) : isCooldown ? (
@@ -390,9 +337,9 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                 Antippen für Erneut senden oder Parken
               </div>
             </div>
-          ) : lastAssistantMsg?.text ? (
-            <p className="text-sm text-[#F1F5F9] leading-snug line-clamp-2 break-words">
-              {lastAssistantMsg.text}
+          ) : lastReplyText ? (
+            <p className="text-sm text-[#F1F5F9] leading-snug break-words">
+              {lastReplyText}
             </p>
           ) : isListening ? (
             <p className="text-xs text-[#94A3B8] leading-snug">
@@ -513,7 +460,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               }
               className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 ${
                 listenLockEnabled
-                  ? 'bg-[#2E9E6B]/20 border-[#2E9E6B] text-[#34D399]'
+                  ? 'bg-[#2DD4BF] border-[#2DD4BF] text-[#14171D]'
                   : 'bg-[#252A34] hover:bg-[#2C3340] border-white/[0.07] text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
@@ -524,64 +471,20 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               )}
             </button>
 
-            {feierabendQuickChipEnabled && onTriggerFeierabend && (
-              <button
-                type="button"
-                data-testid="feierabend-quick-chip"
-                disabled={isProcessing}
-                onClick={onTriggerFeierabend}
-                aria-label="Feierabend-Modus aktivieren"
-                title="Feierabend-Modus aktivieren"
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-[#E5A93C]/35 bg-[#E5A93C]/12 hover:bg-[#E5A93C]/20 text-[#E5A93C] flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0 disabled:opacity-50"
-              >
-                <Moon className="w-4 h-4 shrink-0" />
-              </button>
-            )}
           </div>
 
           {/* Unten rechts (Daumen-Zone): Kombinierter Sechseck Mikro-/Senden-Button (exakte SVG-Kontur) */}
-          <button
-            type="button"
-            data-testid="stage1-hex-action"
-            disabled={isProcessing}
-            onClick={onStage1HexAction}
-            aria-label={hexAriaLabel}
-            title={hexAriaLabel}
-            className="w-14 h-14 min-w-[56px] min-h-[56px] bg-transparent border-0 flex items-center justify-center relative cursor-pointer active:scale-95 transition shrink-0 disabled:opacity-75 overflow-visible"
-            style={
-              {
-                '--hex-glow': 'rgba(20, 184, 166, 0.48)'
-              } as React.CSSProperties
-            }
-          >
-            <svg
-              width="56"
-              height="56"
-              viewBox="0 0 56 56"
-              overflow="visible"
-              className={`w-full h-full pointer-events-none ${organicMotion && isListening ? 'hex-active-listening' : ''
-                }`}
-            >
-              <polygon
-                points="28,4 49,16 49,40 28,52 7,40 7,16"
-                fill="#14171D"
-                stroke={hexStrokeColor}
-                strokeWidth="2.4"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-              {isProcessing ? (
-                <Loader2 className="w-5 h-5 animate-spin text-[#E5A93C]" />
-              ) : isSpeaking ? (
-                <Square className="w-4 h-4 fill-current text-[#E5A93C]" />
-              ) : canSendNow ? (
-                <Send className="w-5 h-5" style={{ color: DESIGN_TOKENS.companionHighlight }} />
-              ) : (
-                <Mic className="w-5 h-5" style={{ color: DESIGN_TOKENS.companionHighlight }} />
-              )}
-            </div>
-          </button>
+          <CompanionHexButton
+            testId="stage1-hex-action"
+            label={hexAriaLabel}
+            isListening={isListening}
+            isProcessing={isProcessing}
+            isSpeaking={isSpeaking}
+            canSend={canSendNow}
+            idleStrokeColor={projectColor}
+            organicMotion={organicMotion}
+            onPress={onStage1HexAction}
+          />
         </div>
       </div>
     </div>

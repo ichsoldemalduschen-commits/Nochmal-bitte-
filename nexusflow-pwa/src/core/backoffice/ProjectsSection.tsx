@@ -95,7 +95,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl text-xs font-bold text-[#F1F5F9] bg-[#252A34] hover:bg-[#2C3340] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
           >
             <Plus className="w-4 h-4 text-[#3B8B9E]" />
-            <span>+ Neues Projekt</span>
+            <span>Neues Projekt</span>
           </button>
 
           {createOpen && (

@@ -305,7 +305,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
         >
           <Plus className="w-4 h-4 shrink-0" />
-          <span>+ Bestand</span>
+          <span>Bestand</span>
         </button>
       </div>
 
@@ -550,7 +550,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {items.length === 0 ? 'Noch kein Bestand erfasst' : 'Keine passenden Artikel'}
           </div>
           <p className="text-xs text-[#94A3B8] leading-relaxed">
-            Per „+ Bestand“, per Sprache („Bestand: 15 kg Mehl Tipo 00“) oder per Excel-CSV einspielen.
+            Per „Bestand“, per Sprache („Bestand: 15 kg Mehl Tipo 00“) oder per Excel-CSV einspielen.
           </p>
         </div>
       ) : (

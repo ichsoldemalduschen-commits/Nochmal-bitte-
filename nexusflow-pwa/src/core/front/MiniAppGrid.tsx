@@ -249,7 +249,7 @@ export const MiniAppGrid: React.FC<MiniAppGridProps> = ({
             </span>
           </div>
           <div className="min-w-0 w-full">
-            <div className="text-[15px] font-semibold text-[#F1F5F9] leading-snug break-words">
+            <div className="text-sm font-semibold text-[#F1F5F9] leading-snug break-words hyphens-auto">
               {card.title}
             </div>
             <div

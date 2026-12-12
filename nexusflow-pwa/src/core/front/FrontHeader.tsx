@@ -254,7 +254,7 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
                   className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-[#252A34] text-[#F1F5F9] active:scale-95 transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                  <span>+ Neue Aufgabe</span>
+                  <span>Neue Aufgabe</span>
                 </button>
               )}
             </div>

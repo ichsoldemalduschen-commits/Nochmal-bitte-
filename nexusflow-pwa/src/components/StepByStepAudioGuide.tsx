@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AudioLines,
   ChevronLeft,
   ChevronRight,
-  Mic,
   MicOff,
   RotateCcw,
   X
 } from 'lucide-react';
+import { DESIGN_TOKENS } from '../config/designTokens';
 import { KnowledgeItem, THEME } from '../types';
 import { speakText, stopSpeaking } from '../services/aiRouter';
 import { triggerHapticFeedback } from '../services/storage';
@@ -197,14 +198,19 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
           <button
             type="button"
             onClick={() => setVoiceControlActive((v) => !v)}
+            style={
+              voiceControlActive
+                ? { backgroundColor: DESIGN_TOKENS.companionHighlight }
+                : undefined
+            }
             className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition ${
               voiceControlActive
-                ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                ? 'text-[#14171D] border-transparent'
                 : 'bg-[#2C3340] text-[#CBD5E1] border-white/10'
             }`}
           >
             {voiceControlActive ? (
-              <Mic className="w-4 h-4 animate-pulse" />
+              <AudioLines className="w-4 h-4" />
             ) : (
               <MicOff className="w-4 h-4" />
             )}

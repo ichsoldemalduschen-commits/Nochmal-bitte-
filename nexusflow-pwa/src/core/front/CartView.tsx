@@ -277,12 +277,14 @@ export const CartView: React.FC<CartViewProps> = ({
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2.5 min-w-0">
           <ShoppingCart className="w-[18px] h-[18px] text-[#3B8B9E] shrink-0" />
-          <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
-            Einkaufswagen
-          </h3>
-          <span className="text-xs font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#1C2028] border border-white/[0.07] font-mono shrink-0">
-            {displayedCart.filter((c) => !c.completed).length} offen
-          </span>
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide leading-tight">
+              Einkaufswagen
+            </h3>
+            <span data-testid="cart-open-count" className="text-xs text-[#94A3B8]">
+              {displayedCart.filter((c) => !c.completed).length} offen
+            </span>
+          </div>
         </div>
 
         <div ref={cartMenuRef} className="relative flex items-center gap-1.5 shrink-0">

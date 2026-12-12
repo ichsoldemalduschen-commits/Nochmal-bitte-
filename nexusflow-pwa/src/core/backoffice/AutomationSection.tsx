@@ -237,9 +237,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
       : 'Nur In-App-Banner';
 
   const foremanEnabled = prefs.receiptForemanEnabled !== false;
-  const sectionStatusText = `${remindersEnabled ? 'Aktiv' : 'Pausiert'} · ${
-    foremanEnabled ? 'Vorarbeiter An' : 'Vorarbeiter Aus'
-  }`;
+  const sectionStatusText = remindersEnabled ? 'Aktiv' : 'Pausiert';
 
   return (
     <ZentraleAccordion

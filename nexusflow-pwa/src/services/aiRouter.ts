@@ -43,7 +43,10 @@ import {
 import { formatGoogleEventsCompactSummary } from './googleCalendarBridge';
 import { speakText, stopAllSpeech, stopSpeaking, testGiselaVoice, unlockAudioPlayback } from './azureSpeech';
 import { classifyLiveSpeechIntent } from './voiceModeClassifier';
+import { countLabel } from './germanCount';
+import { moveMeasuresToDetails } from './measureTitle';
 import { parseOfflineNumberToken, splitOfflineCartItem } from './offlineQuantity';
+import { isShortClearCommand } from './shortCommand';
 
 export {
   speakText,
@@ -386,6 +389,16 @@ export function resolveEffectiveThinkingDepth(
   const currentMode = requestedMode || settings?.activeAiMode || getActiveAiMode() || 'flash';
   const hasPhoto = Boolean(attachment && attachment.dataUrl && attachment.dataUrl.startsWith('data:image/'));
   const isDeepAnalysisQuery = DEEP_ANALYSIS_REGEX.test(rawText);
+  // Kurze, eindeutige Befehle laufen über Blitz – außer ein Modell ist ausdrücklich festgelegt
+  const hasPinnedModel = !['', 'SMART_PRO', 'ALWAYS_FLASH'].includes(preferredModelMode.trim());
+  if (!attachment && !hasPinnedModel && isShortClearCommand(rawText)) {
+    return {
+      thinkingDepth: 'blitz',
+      effectiveMode: 'flash',
+      autoUpscaledToPro: false,
+      preferredModelMode
+    };
+  }
   const autoUpscaledToPro =
     (hasExplicitStandardDepth || preferredModelMode === 'SMART_PRO' || currentMode === 'flash') &&
     (hasPhoto || isDeepAnalysisQuery);
@@ -726,11 +739,13 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           },
           shortCheckableTitle: {
             type: 'STRING',
-            description: 'STRIKT maximal 6 Wörter, sachlich, ohne Emojis.'
+            description:
+              'STRIKT maximal 6 Wörter, sachlich, ohne Emojis. Nennt nur das Ding oder den Handgriff, NIEMALS Maße (richtig: "Windfang-Verdeckung").'
           },
           detailedExplanation: {
             type: 'STRING',
-            description: 'Technische Details, Maße, Feedback-Beschreibung oder der erste 2-Minuten-Handgriff.'
+            description:
+              'Technische Details, gegliederte Maße (je Maß eine Zeile), Feedback-Beschreibung oder der erste 2-Minuten-Handgriff.'
           },
           assemblyGroup: {
             type: 'STRING',
@@ -1498,7 +1513,7 @@ export function buildLocalFallbackPlan(
             ? `${invActions.length} Bestände aktualisiert.`
             : 'Bestand aktualisiert.',
         directAnswer: `${invActions.length} Bestandsartikel aktualisiert.`,
-        summary: `${invActions.length} Bestandsaktion(en).`,
+        summary: `${countLabel(invActions.length, 'Bestandsartikel', 'Bestandsartikel')}.`,
         actions: invActions
       };
     }
@@ -1768,8 +1783,8 @@ export function buildLocalFallbackPlan(
         actions.length > 1
           ? `${actions.length} Wochenblöcke gespeichert.`
           : 'Wochenblock gespeichert.',
-      directAnswer: `${actions.length} Wochenblock/-blöcke für „${cleanTitle}“ (${startTime}–${endTime}) eingetragen.`,
-      summary: `${actions.length} Wochenplan-Aktion(en).`,
+      directAnswer: `${countLabel(actions.length, 'Wochenblock', 'Wochenblöcke')} für „${cleanTitle}“ (${startTime}–${endTime}) eingetragen.`,
+      summary: `${countLabel(actions.length, 'Wochenblock', 'Wochenblöcke')}.`,
       actions
     };
   }
@@ -1935,8 +1950,8 @@ export function buildLocalFallbackPlan(
     detectedMode: resolvedMode,
     expectFollowUp,
     spokenFeedback: fallbackSpoken,
-    directAnswer: `${actions.length} Eintrag/Einträge lokal zugeordnet.`,
-    summary: `${actions.length} Punkt(e) zugeordnet.`,
+    directAnswer: `${countLabel(actions.length, 'Eintrag', 'Einträge')} gespeichert.`,
+    summary: `${countLabel(actions.length, 'Punkt', 'Punkte')} gespeichert.`,
     actions
   };
 }
@@ -2092,6 +2107,10 @@ REGELN:
 - GEDANKENSPRUNG-SAMMLER & STRUKTURIERTE SPRACHNOTIZEN:
   • Spontane Gedankensprünge, Stichworte und schnelle Einfälle sofort und reibungslos wegschreiben, statt unnötig rückzufragen.
   • Bei längeren eingesprochenen Gedanken oder Sprachnotizen (mehrere Sätze oder >= ca. 18 Wörter): Setze einen kurzen, klaren "shortCheckableTitle" (max. 6 Wörter) und schreibe in "detailedExplanation" eine ausführliche, sauber in logische Sinnabschnitte/Absätze mit klaren Zwischenüberschriften und Bullet-Points (z. B. "Kernpunkt:\n...\n\nDetails & Schritte:\n• ...") gegliederte Ausarbeitung – NIEMALS alles in einen einzigen langen Bandwurmsatz quetschen!
+- MASSE & ZUSCHNITT:
+  • Maße gehören NIEMALS in "shortCheckableTitle". Der Titel nennt nur das Bauteil: "Windfang-Verdeckung" statt "Maße Windfang-Verdeckung (Tiefe 66,5 cm)".
+  • Schreibe Maße gegliedert in "detailedExplanation", je Maß eine Zeile, z. B. "Maße:\n• Breite: 120 cm\n• Tiefe: 66,5 cm". Erfinde niemals fehlende Werte. Bei Einkaufsartikeln steht die Größe in "quantityOrMeasure".
+  • Reichen die Maße für den Zuschnitt noch nicht (Breite, Höhe/Länge, Tiefe oder Materialstärke fehlt), lege den Eintrag trotzdem an, ergänze in "detailedExplanation" eine Zeile "Fehlt für den Zuschnitt: ..." und sage in "directAnswer" und "spokenFeedback" in einem Satz, was erfasst ist und was noch fehlt, z. B. "Tiefe 66,5 cm ist notiert, für den Zuschnitt fehlen noch Breite und Höhe."
 - Bei Unklarheit setze "needsClarification": true und stelle eine präzise Rückfrage.
 - WICHTIG BEI MEHRDEUTIGKEIT: Wenn der Nutzer neutrale Werkzeuge, Baumaterialien oder Maße nennt, die ohne Kontext nicht eindeutig einem Projekt zuordenbar sind (z. B. "Silikon kaufen", "Schrauben besorgen", "Maße nehmen", "Acryl", "Malerband", "Dichtband"), ordne NICHT blind zu! Setze "needsClarification": true, "isQuestion": true, "actions": [] und frage kurz und präzise, zu welchem Projekt es gehört.
 - UNSICHTBARE 3-MODI-ERKENNUNG (setze "detectedMode" und "expectFollowUp"):
@@ -2292,6 +2311,11 @@ REGELN:
             const normalizedType = String(act.actionType || 'ADD_TASK')
               .trim()
               .toUpperCase() as AiActionType;
+            const rawTitle = String(act.shortCheckableTitle || '');
+            const rawDetails = String(act.detailedExplanation || rawText);
+            const { title, details } = ['ADD_TASK', 'ADD_KNOWLEDGE', 'ADD_INFO'].includes(normalizedType)
+              ? moveMeasuresToDetails(rawTitle, rawDetails)
+              : { title: rawTitle, details: rawDetails };
             return {
               ...act,
               actionType: normalizedType,
@@ -2300,8 +2324,8 @@ REGELN:
               ...(act.targetItemId ? { targetItemId: String(act.targetItemId).trim() } : {}),
               ...(act.blockId ? { blockId: String(act.blockId).trim() } : {}),
               ...(destExists ? { destinationProjectId: destId } : {}),
-              shortCheckableTitle: enforceMaxSixWords(act.shortCheckableTitle, 'Neuer Punkt'),
-              detailedExplanation: act.detailedExplanation || rawText,
+              shortCheckableTitle: enforceMaxSixWords(title, 'Neuer Punkt'),
+              detailedExplanation: details,
               quantityOrMeasure: act.quantityOrMeasure || '1x',
               estimatedPrice: act.estimatedPrice || '',
               changeFooterNote: enforceMaxSixWords(
@@ -2337,10 +2361,10 @@ REGELN:
             directAnswer:
               parsed.directAnswer ||
               parsed.summary ||
-              `${sanitizedActions.length} Aktion(en) ausgeführt.`,
+              `${countLabel(sanitizedActions.length, 'Punkt', 'Punkte')} erledigt.`,
             summary:
               parsed.summary ||
-              `${sanitizedActions.length} Aktion(en) ausgeführt.`,
+              `${countLabel(sanitizedActions.length, 'Punkt', 'Punkte')} erledigt.`,
             actions: sanitizedActions
           },
           engine: `${result.usedModel} (${thinkingDepth})`,

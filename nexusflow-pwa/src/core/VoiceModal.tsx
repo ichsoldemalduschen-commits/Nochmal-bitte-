@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  CompanionActionTile,
   CompanionChatSheet,
   CompanionStageOne,
   ConversationMessage,
@@ -16,72 +17,84 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
   if (!props.open) return null;
 
   if (session.currentStage === 1) {
+    const tile = session.tileMessage;
+    const tileActions = (tile?.actions || []).filter((a) => !a.undone);
+    const tileLogId = tile?.logId;
+
     return (
-      <CompanionStageOne
-        resolvedProjectId={session.resolvedProjectId}
-        userApiKey={props.userApiKey}
-        offlineAudioBufferEnabled={props.offlineAudioBufferEnabled !== false}
-        effectiveOfflineMemos={session.effectiveOfflineMemos}
-        onSaveOfflineMemos={session.handleSaveOfflineMemos}
-        projectColor={session.projectColor}
-        progressPercent={session.progressPercent}
-        hasSpokenText={session.hasSpokenText}
-        transcript={session.transcript}
-        attachment={session.attachment}
-        isListening={session.isListening}
-        isProcessing={session.isProcessing}
-        isSpeaking={session.isSpeaking}
-        isCooldown={session.isCooldown}
-        organicMotion={Boolean(session.prefs.organicMotion)}
-        thinkingDepth={session.thinkingDepth}
-        listenLockEnabled={session.listenLockEnabled}
-        ttsActive={session.ttsActive}
-        feierabendQuickChipEnabled={session.feierabendQuickChipEnabled}
-        onTriggerFeierabend={session.handleTriggerFeierabend}
-        showSlowThinkingNotice={session.showSlowThinkingNotice}
-        wakeLockActive={session.wakeLockActive}
-        shareIntakeNotice={session.shareIntakeNotice}
-        voiceStatusNotice={session.voiceStatusNotice}
-        lastAssistantMsg={session.lastAssistantMsg}
-        lastAction={session.lastAction}
-        canUndoLastAction={Boolean(
-          session.lastAction &&
-            !session.lastAction.undone &&
-            session.lastAssistantMsg?.logId &&
-            props.onUndoAiAction
+      <>
+        {tile && tileActions.length > 0 && (
+          <CompanionActionTile
+            key={tile.id}
+            actions={tileActions}
+            canUndo={Boolean(tileLogId && props.onUndoAiAction)}
+            onUndo={() => {
+              if (!tileLogId) return;
+              // Zuletzt Ausgeführtes zuerst zurücknehmen
+              [...tileActions]
+                .reverse()
+                .forEach((a) => session.handleUndoAction(tile.id, tileLogId, a.actionId));
+              session.dismissTile();
+            }}
+            onOpen={
+              props.onJumpToAction
+                ? () => {
+                    props.onJumpToAction?.(tileActions[0]);
+                    session.updateStage(0);
+                  }
+                : undefined
+            }
+            onConfirm={
+              tileLogId && props.onConfirmAiAction
+                ? () => {
+                    tileActions
+                      .filter((a) => a.confirmationPending)
+                      .forEach((a) => session.handleConfirmAction(tile.id, tileLogId, a.actionId));
+                    session.dismissTile();
+                  }
+                : undefined
+            }
+            onDismiss={session.dismissTile}
+          />
         )}
-        onUpdateStage={session.updateStage}
-        onStage1HexAction={session.handleStage1HexAction}
-        onSelectThinkingDepth={session.handleSelectThinkingDepth}
-        onToggleListenLock={session.handleToggleListenLock}
-        onToggleTts={session.handleToggleTts}
-        onOpenQuickFan={props.onOpenQuickFan}
-        onFileUpload={session.handleFileUpload}
-        onClearAttachment={session.clearAttachment}
-        onJumpToAction={props.onJumpToAction}
-        onUndoLastAction={() => {
-          if (session.lastAssistantMsg?.logId && session.lastAction) {
-            session.handleUndoAction(
-              session.lastAssistantMsg.id,
-              session.lastAssistantMsg.logId,
-              session.lastAction.actionId
-            );
-          }
-        }}
-        onConfirmLastAction={() => {
-          if (session.lastAssistantMsg?.logId && session.lastAction) {
-            session.handleConfirmAction(
-              session.lastAssistantMsg.id,
-              session.lastAssistantMsg.logId,
-              session.lastAction.actionId
-            );
-          }
-        }}
-        onTranscriptChange={session.handleTranscriptChange}
-        onSubmitTranscript={session.handleSubmitTranscript}
-        onTouchStartY={session.handleStage1TouchStart}
-        onTouchEndY={session.handleStage1TouchEnd}
-      />
+        <CompanionStageOne
+          resolvedProjectId={session.resolvedProjectId}
+          userApiKey={props.userApiKey}
+          offlineAudioBufferEnabled={props.offlineAudioBufferEnabled !== false}
+          effectiveOfflineMemos={session.effectiveOfflineMemos}
+          onSaveOfflineMemos={session.handleSaveOfflineMemos}
+          projectColor={session.projectColor}
+          progressPercent={session.progressPercent}
+          hasSpokenText={session.hasSpokenText}
+          transcript={session.transcript}
+          attachment={session.attachment}
+          isListening={session.isListening}
+          isProcessing={session.isProcessing}
+          isSpeaking={session.isSpeaking}
+          isCooldown={session.isCooldown}
+          organicMotion={Boolean(session.prefs.organicMotion)}
+          thinkingDepth={session.thinkingDepth}
+          listenLockEnabled={session.listenLockEnabled}
+          ttsActive={session.ttsActive}
+          showSlowThinkingNotice={session.showSlowThinkingNotice}
+          wakeLockActive={session.wakeLockActive}
+          shareIntakeNotice={session.shareIntakeNotice}
+          voiceStatusNotice={session.voiceStatusNotice}
+          lastAssistantMsg={session.lastAssistantMsg}
+          onUpdateStage={session.updateStage}
+          onStage1HexAction={session.handleStage1HexAction}
+          onSelectThinkingDepth={session.handleSelectThinkingDepth}
+          onToggleListenLock={session.handleToggleListenLock}
+          onToggleTts={session.handleToggleTts}
+          onOpenQuickFan={props.onOpenQuickFan}
+          onFileUpload={session.handleFileUpload}
+          onClearAttachment={session.clearAttachment}
+          onTranscriptChange={session.handleTranscriptChange}
+          onSubmitTranscript={session.handleSubmitTranscript}
+          onTouchStartY={session.handleStage1TouchStart}
+          onTouchEndY={session.handleStage1TouchEnd}
+        />
+      </>
     );
   }
 
@@ -114,8 +127,6 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       organicMotion={Boolean(session.prefs.organicMotion)}
       messageToolsEnabled={session.messageToolsEnabled}
       quickChipsEnabled={session.quickChipsEnabled}
-      feierabendQuickChipEnabled={session.feierabendQuickChipEnabled}
-      onTriggerFeierabend={session.handleTriggerFeierabend}
       projectColor={session.projectColor}
       progressPercent={session.progressPercent}
       scrollEndRef={session.scrollEndRef}

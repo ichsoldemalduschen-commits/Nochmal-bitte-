@@ -119,7 +119,6 @@ export interface BanditUserPreferences {
   companionMode?: CompanionOperatingMode;
   quietUntilIso?: string;
   feierabendAutoTime?: string;
-  feierabendQuickChipEnabled?: boolean;
   // Paket 4.1: Wochenplan steuert Betriebs-Modus & Ruhezeit
   weeklyPlanAutoModeEnabled?: boolean;
   // Paket 4.2: 2-Wege-Google-Kalender-Anbindung (Browser-OAuth2)

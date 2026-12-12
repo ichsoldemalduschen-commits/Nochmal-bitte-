@@ -108,8 +108,6 @@ export interface VoiceModalProps {
   offlineAudioBufferEnabled?: boolean;
   companionMessageToolsEnabled?: boolean;
   companionQuickChipsEnabled?: boolean;
-  feierabendQuickChipEnabled?: boolean;
-  onTriggerFeierabend?: () => void;
   activeProjectId?: string;
   userApiKey?: string;
   offlineAudioMemos?: OfflineAudioMemo[];
@@ -314,7 +312,6 @@ export interface UseVoiceSessionReturn {
   prefs: BanditUserPreferences;
   messageToolsEnabled: boolean;
   quickChipsEnabled: boolean;
-  feierabendQuickChipEnabled: boolean;
 
   // Abgeleitete UI-Werte
   hasSpokenText: boolean;
@@ -325,7 +322,8 @@ export interface UseVoiceSessionReturn {
   glowColor: string;
   silenceLineColor: string;
   lastAssistantMsg: ConversationMessage | undefined;
-  lastAction: AiExecutedAction | undefined;
+  tileMessage: ConversationMessage | undefined;
+  dismissTile: () => void;
   resolvedProjectId: string;
   effectiveOfflineMemos: OfflineAudioMemo[];
 
@@ -363,7 +361,6 @@ export interface UseVoiceSessionReturn {
     options?: { attachment?: Attachment | null; mode?: 'flash' | 'research' }
   ) => void;
   loadPromptIntoComposer: (promptText: string) => void;
-  handleTriggerFeierabend: () => void;
   exportChatTranscript: (format: 'clipboard' | 'markdown' | 'text') => Promise<boolean>;
   saveChatAsProjectKnowledge: () => Promise<boolean>;
   distillAndResetChat: () => Promise<{ ok: boolean; title: string; usedAi: boolean }>;
@@ -383,8 +380,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     wakeLockEnabled = true,
     companionMessageToolsEnabled,
     companionQuickChipsEnabled,
-    feierabendQuickChipEnabled: feierabendQuickChipEnabledProp,
-    onTriggerFeierabend,
     activeProjectId,
     offlineAudioMemos: offlineAudioMemosProp,
     onUpdateOfflineAudioMemos,
@@ -459,6 +454,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
 
   const initialDepth: ThinkingDepth =
     defaultThinkingDepth || prefs.defaultThinkingDepth || 'standard';
+  const [tileMessageId, setTileMessageId] = useState<string | null>(null);
   const [thinkingDepth, setThinkingDepth] = useState<ThinkingDepth>(initialDepth);
   const thinkingDepthRef = useRef<ThinkingDepth>(initialDepth);
   const prevPropDepthRef = useRef<ThinkingDepth | undefined>(defaultThinkingDepth);
@@ -543,10 +539,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     companionQuickChipsEnabled !== undefined
       ? companionQuickChipsEnabled
       : prefs.companionQuickChipsEnabled !== false;
-  const feierabendQuickChipEnabled =
-    feierabendQuickChipEnabledProp !== undefined
-      ? feierabendQuickChipEnabledProp
-      : prefs.feierabendQuickChipEnabled !== false;
 
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef('');
@@ -1100,6 +1092,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         }
       }
     } else {
+      setTileMessageId(null);
       setShareIntakeNotice(null);
       setListenLock(false);
       setTranscript('');
@@ -1427,6 +1420,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         retryProjectId: isErr ? targetProjectId : undefined
       };
       setMessages((prev) => [...prev, assistantMsg]);
+      if (result.actions.length > 0) setTileMessageId(assistantMsg.id);
 
       const resolvedMode = result.detectedMode || requestHintMode;
       lastDetectedModeRef.current = resolvedMode;
@@ -1639,11 +1633,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       targetProjectId
     );
     return true;
-  };
-
-  const handleTriggerFeierabend = () => {
-    onTriggerFeierabend?.();
-    handleSubmitTranscript('Feierabend – lass uns meinen A/B/C-Tagesabschluss machen.');
   };
 
   const reprocessPrompt = (
@@ -2058,7 +2047,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   const silenceLineColor = remainingMs < 900 ? '#E5A93C' : accentColor;
 
   const lastAssistantMsg = [...messages].reverse().find((m) => m.role === 'assistant');
-  const lastAction = lastAssistantMsg?.actions?.[0];
+  // Kachel zeigt nur frisch Erledigtes dieser Sitzung, nie den alten Verlauf
+  const tileMessage = messages.find((m) => m.id === tileMessageId);
 
   return {
     messages,
@@ -2084,7 +2074,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     prefs,
     messageToolsEnabled,
     quickChipsEnabled,
-    feierabendQuickChipEnabled,
     hasSpokenText,
     progressPercent,
     activeProjects,
@@ -2093,7 +2082,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     glowColor,
     silenceLineColor,
     lastAssistantMsg,
-    lastAction,
+    tileMessage,
+    dismissTile: () => setTileMessageId(null),
     resolvedProjectId,
     effectiveOfflineMemos,
     scrollEndRef,
@@ -2124,7 +2114,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     handleHeaderTouchEnd,
     reprocessPrompt,
     loadPromptIntoComposer,
-    handleTriggerFeierabend,
     exportChatTranscript,
     saveChatAsProjectKnowledge,
     distillAndResetChat,

@@ -281,6 +281,27 @@ html[data-organic-motion="off"] .animate-fadeIn {
   }
 }
 
+/* Bestätigungskachel des Begleiters: gleitet von oben ein */
+@keyframes companion-tile-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.companion-tile-drop {
+  animation: companion-tile-drop 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-organic-motion="off"] .companion-tile-drop {
+  animation: none !important;
+}
+
 /* Kontextfeld: Organische GPU-Animation beim Entfalten über dem Sechseck */
 @keyframes stage1-slide-up {
   0% {
@@ -305,6 +326,7 @@ html[data-organic-motion="off"] .animate-fadeIn {
   .hex-active-listening,
   .hex-active-thinking,
   .hex-active-speaking,
+  .companion-tile-drop,
   .stage1-organic-grow {
     animation: none !important;
   }

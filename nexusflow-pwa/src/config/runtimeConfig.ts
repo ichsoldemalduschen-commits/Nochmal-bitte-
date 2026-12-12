@@ -16,3 +16,4 @@ export const SILENCE_DIALOG_MS = 3500;
 export const REMINDER_POLL_INTERVAL_MS = 30000;
 export const CHECK_GLOW_MS = 450;
 export const UNDO_TOAST_MS = 4000;
+export const COMPANION_TILE_MS = 6000;

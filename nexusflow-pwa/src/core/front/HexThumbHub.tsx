@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, Loader2, Mic, Scale, Send, Settings, ShoppingCart, Volume2, X } from 'lucide-react';
+import { AudioLines, Eye, Loader2, Mic, Scale, Send, Settings, ShoppingCart, Volume2, X } from 'lucide-react';
 import { CartOpenMode, Project, ProjectTabId } from '../../types';
 import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
@@ -571,7 +571,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
             {/* Icon im Zentrum (exklusives Begleiter-Petrol, sanft ohne hartes Blinken) */}
             <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
               {isCompanionActive && companionIsListening ? (
-                <Mic
+                <AudioLines
                   className="w-6 h-6"
                   style={{ color: DESIGN_TOKENS.companionHighlight }}
                 />

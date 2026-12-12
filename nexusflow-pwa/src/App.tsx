@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock, Scale, Mic, X, Send } from 'lucide-react';
+import { CheckCircle2, Clock, Info, Scale, Mic, X, Send } from 'lucide-react';
 import {
   AiExecutedAction,
   AiLogEntry,
@@ -40,6 +40,8 @@ import {
 } from './config/brandConfig';
 import { DESIGN_TOKENS } from './config/designTokens';
 import { UNDO_TOAST_MS } from './config/runtimeConfig';
+import { countLabel } from './services/germanCount';
+import { resolveNoticeDurationMs, resolveNoticeTone } from './services/noticeTone';
 import { INITIAL_APP_SNAPSHOT } from './data/pizzaBanditTsaSeed';
 import {
   createNeutralStarterProjects,
@@ -411,6 +413,8 @@ export default function App() {
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
 
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
+  const voiceModalOpenRef = useRef(false);
+  voiceModalOpenRef.current = voiceModalOpen;
   const [companionStage, setCompanionStage] = useState<1 | 2>(1);
   const [floatingCartOpen, setFloatingCartOpen] = useState(false);
   const [isHomeScreen, setIsHomeScreen] = useState(true);
@@ -559,7 +563,7 @@ export default function App() {
         accountEmail: res.accountEmail || googleCalendarCacheRef.current.accountEmail
       });
       setGoogleCalendarTokenValid(true);
-      notify(`${res.events.length} Google-Kalender-Termin(e) abgerufen.`);
+      notify(`${countLabel(res.events.length, 'Google-Kalender-Termin', 'Google-Kalender-Termine')} abgerufen.`);
       return true;
     } catch (err: any) {
       if (err instanceof GoogleCalendarAuthError || err?.needsReauth) {
@@ -810,7 +814,7 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, 3200);
+    }, resolveNoticeDurationMs(msg));
   };
 
   const registerExternalUndo = (action: { message: string; undo: () => void }) => {
@@ -3792,6 +3796,7 @@ export default function App() {
             targetItemId: itemId,
             shortCheckableTitle: safeTitle,
             detailedExplanation: act.detailedExplanation,
+            quantityOrMeasure: act.quantityOrMeasure || '1x',
             changeFooterNote: safeNote,
             undone: false
           });
@@ -3977,7 +3982,8 @@ export default function App() {
         aiLogs: [newLog, ...prev.aiLogs]
       }));
 
-      if (latestUndoToast) {
+      // Im geöffneten Begleiter bietet die Bestätigungskachel das Rückgängig an
+      if (latestUndoToast && !voiceModalOpenRef.current) {
         registerExternalUndo(latestUndoToast);
       }
 
@@ -4778,8 +4784,6 @@ export default function App() {
           offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
           companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
           companionQuickChipsEnabled={prefs.companionQuickChipsEnabled !== false}
-          feierabendQuickChipEnabled={prefs.feierabendQuickChipEnabled !== false}
-          onTriggerFeierabend={() => handleUpdatePrefs({ companionMode: 'feierabend' })}
           activeProjectId={
             activeProject?.id || state.projects[0]?.id || activeBrandMeta.defaultProjectId
           }
@@ -5511,8 +5515,6 @@ export default function App() {
           offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
           companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
           companionQuickChipsEnabled={prefs.companionQuickChipsEnabled !== false}
-          feierabendQuickChipEnabled={prefs.feierabendQuickChipEnabled !== false}
-          onTriggerFeierabend={() => handleUpdatePrefs({ companionMode: 'feierabend' })}
           activeProjectId={
             activeProject?.id || state.projects[0]?.id || activeBrandMeta.defaultProjectId
           }
@@ -6012,12 +6014,24 @@ export default function App() {
         {storageAlerts}
 
         {toast && (
-          <div
-            className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-white text-xs font-bold shadow-2xl flex items-center gap-2 border border-[#3B8B9E]/45 max-w-[90vw]"
-            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-          >
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span className="truncate">{toast}</span>
+          // Sitzt unter dem Kopf, damit der Projektname lesbar bleibt, und lässt Tipps durch
+          <div className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+6.75rem)] z-50 px-4 flex justify-center pointer-events-none">
+            <div
+              role="status"
+              data-testid="app-notice"
+              data-tone={resolveNoticeTone(toast)}
+              className={`max-w-[408px] px-4 py-2.5 rounded-2xl text-white text-xs font-semibold leading-snug shadow-2xl flex items-start gap-2 border animate-fadeIn ${
+                resolveNoticeTone(toast) === 'hint' ? 'border-[#E5A93C]/60' : 'border-[#3B8B9E]/45'
+              }`}
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+            >
+              {resolveNoticeTone(toast) === 'hint' ? (
+                <Info className="w-4 h-4 shrink-0 text-[#E5A93C]" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              )}
+              <span className="min-w-0 break-words">{toast}</span>
+            </div>
           </div>
         )}
       </div>
