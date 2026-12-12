@@ -37,7 +37,7 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
       customMeta: {
         fahrzeugBasis: 'Feuerwehr-TSA (Tragkraftspritzenanhänger)',
         ofenTyp: 'Gas-Kuppelofen 450 °C (50 mbar Gewerbe)',
-        shellyIp: '192.168.30.88 (Shelly Plus 2PM)',
+        shellyIp: 'shelly.local (Shelly Plus 2PM)',
         feuerwehrautoFondsGesamt: 142.5,
         haccpProtocolSeeded: true
       },
@@ -177,7 +177,7 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
           content: [
             '• Basis-Fahrzeug: Feuerwehr-TSA | Zul. Gesamtgewicht: 1.000 kg (ungebremst/gebremst je Achse prüfen)',
             '• Innenmaß Kofferaufbau: ca. 2.000 x 1.350 x 1.150 mm',
-            '• Baugruppe 5 (Shelly Plus 2PM): Lokaler AP / WLAN -> http://192.168.30.88/rpc/Switch.Toggle?id=0',
+            '• Baugruppe 5 (Shelly Plus 2PM): Lokaler AP / WLAN -> http://shelly.local/rpc/Switch.Toggle?id=0',
             '• Gasprüfung nach G 607 / DGUV Vorschrift 79: Vor Erstbetrieb abnehmen lassen'
           ].join('\n'),
           attachments: [
@@ -368,7 +368,7 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
           kind: 'explanation',
           title: 'WLAN / Zigbee Kanal-Trennung (Störungsfreier Betrieb)',
           content:
-            '1. 2,4 GHz WLAN fest auf Kanal 1 & 6 fixieren.\n2. Zigbee2MQTT auf Kanal 25 betreiben.\n3. Shelly-Aktoren ins isolierte IoT-VLAN 30 einbinden.',
+            '1. 2,4 GHz WLAN fest auf Kanal 1 & 6 fixieren.\n2. Zigbee2MQTT auf Kanal 25 betreiben.\n3. Shelly-Aktoren in ein eigenes, getrenntes Netz einbinden.',
           attachments: [],
           lastModified: '10.11.2026, 20:00 Uhr',
           changeReason: 'Frequenzplan hinterlegt',
@@ -379,9 +379,9 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
         {
           id: 'i-s1',
           kind: 'info',
-          title: 'VLAN & Shelly IP-Übersicht',
+          title: 'Netz- & Shelly-Übersicht',
           content:
-            '• VLAN 10 (Server): 192.168.10.0/24\n• VLAN 30 (IoT & TSA-Shelly): 192.168.30.0/24',
+            '• Server und Shelly-Geräte in getrennten Netzen betreiben\n• Eigene Adressen hier eintragen',
           attachments: [],
           lastModified: '11.11.2026, 19:00 Uhr',
           changeReason: 'IP-Plan aktualisiert',

@@ -47,7 +47,7 @@ Atmosphäre & Listenaufbau:
   - Das `⋮`-Menü (`min-h-[44px] min-w-[44px]`, ruhiges Dropdown mit `rounded-2xl bg-[#191C22] border border-white/10 shadow-xl`) bündelt 1-Fokus, Checkliste zurücksetzen und Aufgaben-Einstellungen (Deep-Link in Zentrale Bereich `focus`).
   - Doppelter Einstellungsbutton am Listenende entfällt.
 - **Einheitliche Zwei-Zonen-Karten ohne „•••“:**
-  - **Linke Abhak-Zone (mind. 44×44 px, `e.stopPropagation()`):** Tippen hakt NUR ab bzw. streicht zart durch (`line-through text-[#94A3B8]/60`) – klappt die Karte niemals auf.
+  - **Linke Abhak-Zone (mind. 44×44 px, `e.stopPropagation()`):** Tippen hakt NUR ab und dämpft die Schrift (`text-[#94A3B8]`, niemals durchgestrichen, siehe SPEC.md) – klappt die Karte niemals auf.
   - **Rest der Karte (Titel & Fläche):** Tippen klappt die Karte In-Place auf. Oben Kontext-Infos (Beschreibung, Baugruppe, Preis/Händler, Link, Zeit), darunter die kompakte Aktionsleiste (Bearbeiten, Verschieben, Kopieren, Löschen).
 - **Sanftes Abhaken & 4-Sekunden-Rückgängig-Leiste:**
   - Beim Abhaken leuchtet der Status ca. 400–500 ms weich auf, bevor der erledigte Eintrag sanft umsortiert wird.

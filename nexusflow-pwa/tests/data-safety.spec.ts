@@ -257,6 +257,30 @@ test.describe('Datensicherheit', () => {
     return [...p.tasks, ...p.cart, ...p.knowledge].map((x: any) => x.title as string);
   };
 
+  test('Erledigte Aufgaben und Schritte bleiben undurchgestrichen, KI-Punkt bleibt', async ({ page }) => {
+    await startWithTwoProjects(page);
+    const state = await readStore(page, STATE_KEY);
+    state.projects[0].tasks = [
+      {
+        id: 't1',
+        title: 'Fertige Aufgabe',
+        completed: true,
+        priority: 'Mittel',
+        estimatedMinutes: 5,
+        aiTouched: true,
+        subTasks: [{ id: 's1', title: 'Fertiger Schritt', completed: true, order: 0 }]
+      }
+    ];
+    await writeStore(page, STATE_KEY, state);
+    await page.goto('./');
+    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+    const title = page.getByText('Fertige Aufgabe', { exact: true }).first();
+    await expect(title).toBeVisible();
+    await title.click();
+    await expect(page.locator('main .line-through')).toHaveCount(0);
+    expect((await readStore(page, STATE_KEY)).projects[0].tasks[0].aiTouched).toBe(true);
+  });
+
   test('Projekt-Import landet nur im gewählten Projekt', async ({ page }) => {
     await startWithTwoProjects(page);
     await openSystemSection(page);

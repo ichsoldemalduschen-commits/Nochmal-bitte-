@@ -857,7 +857,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 >
                   <span
                     className={`text-base sm:text-[17px] font-semibold leading-snug block break-words transition-colors duration-300 ${task.completed && !isGlowing
-                      ? 'line-through text-[#94A3B8]/60 decoration-[#94A3B8]/40'
+                      ? 'text-[#94A3B8]'
                       : 'text-[#F1F5F9]'
                       }`}
                   >
@@ -1020,7 +1020,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                               <span
                                 className={`flex-1 min-w-0 py-2 text-sm font-medium leading-relaxed break-words transition-colors duration-300 ${
                                   st.completed && !isSubGlowing
-                                    ? 'line-through text-[#94A3B8]/60'
+                                    ? 'text-[#94A3B8]'
                                     : 'text-[#CBD5E1]'
                                 }`}
                               >

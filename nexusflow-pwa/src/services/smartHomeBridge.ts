@@ -103,7 +103,7 @@ export function buildTsaDefaultSwitches(
     {
       id: 'sw-tsa-arbeitslicht',
       label: 'TSA Arbeitslicht',
-      endpointUrl: 'http://192.168.30.88/relay/0?turn=toggle',
+      endpointUrl: 'http://shelly.local/relay/0?turn=toggle',
       method: 'GET'
     },
     {

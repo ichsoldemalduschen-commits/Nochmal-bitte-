@@ -854,7 +854,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   data-testid="input-smart-switch-url"
                   value={newSwitchUrl}
                   onChange={(e) => setNewSwitchUrl(e.target.value)}
-                  placeholder="URL / Webhook-Pfad (z. B. http://192.168.30.88/relay/0?turn=toggle)"
+                  placeholder="URL / Webhook-Pfad (z. B. http://shelly.local/relay/0?turn=toggle)"
                   className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                 />
                 <div className="flex flex-wrap gap-2">
