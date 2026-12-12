@@ -165,10 +165,10 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="1-Fokus-Modus"
-      className="fixed inset-0 z-50 bg-[#14171D]/92 backdrop-blur-md flex flex-col justify-center items-center p-4 animate-fadeIn"
+      className="fixed inset-0 z-50 bg-[#14171D]/92 backdrop-blur-md flex flex-col justify-center items-center p-4 bandit-overlay bandit-safe"
     >
       {/* Obere Schließen-Leiste */}
-      <div className="w-full max-w-[420px] flex items-center justify-between pb-4">
+      <div className="w-full max-w-[420px] flex items-center justify-between pb-4 bandit-panel">
         <div className="flex items-center gap-2">
           <span
             className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -189,7 +189,7 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
       </div>
 
       {/* Hauptkarte: Genau 1 Aufgabe ODER „Alles frei für jetzt“ */}
-      <div className="w-full max-w-[420px]">
+      <div className="w-full max-w-[420px] bandit-panel">
         {currentTask ? (
           <div
             className="relative rounded-2xl border border-white/[0.07] p-5 shadow-2xl overflow-hidden space-y-4"

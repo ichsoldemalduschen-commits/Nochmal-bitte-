@@ -5,6 +5,7 @@ import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { unlockAudioPlayback } from '../../services/azureSpeech';
 import { triggerHapticFeedback } from '../../services/storage';
+import { ModalPresence } from '../../components/ModalPresence';
 
 export interface HexThumbHubProps {
   position?: 'left' | 'center' | 'right';
@@ -232,25 +233,23 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   return (
     <>
       {/* ── Backdrop-Blur bei geöffneter Schnellauswahl ── */}
-      {isFanOpen && (
+      <ModalPresence open={isFanOpen}>
         <div
-          className="fixed inset-0 bg-[#14171D]/80 backdrop-blur-md z-40 transition-opacity duration-240 cursor-pointer"
-          style={{ transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+          className="fixed inset-0 bg-[#14171D]/80 backdrop-blur-md z-40 cursor-pointer bandit-overlay"
           onClick={() => setIsFanOpen(false)}
           aria-hidden="true"
         />
-      )}
+      </ModalPresence>
 
       {/* ── Ergonomisches Schnellauswahl-Menü (Daumen-Fächer) ── */}
-      {isFanOpen && (
+      <ModalPresence open={isFanOpen}>
         <div
           role="region"
           aria-label="Daumen-Fächer"
-          className={`fixed z-40 bottom-[max(5.8rem,calc(env(safe-area-inset-bottom)+4.8rem))] ${fanAlignmentClasses} w-[calc(100vw-2rem)] max-w-[360px] animate-fadeIn`}
-          style={{ transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+          className={`fixed z-40 bottom-[max(5.8rem,calc(env(safe-area-inset-bottom)+4.8rem))] ${fanAlignmentClasses} w-[calc(100vw-2rem)] max-w-[360px]`}
         >
           <div
-            className="w-full rounded-2xl border border-white/[0.08] p-3.5 shadow-2xl space-y-3"
+            className="w-full rounded-2xl border border-white/[0.08] p-3.5 shadow-2xl space-y-3 bandit-panel"
             style={{
               backgroundColor: DESIGN_TOKENS.surface,
               boxShadow: '0 12px 40px rgba(0,0,0,0.7), 0 0 20px rgba(255,255,255,0.03)'
@@ -449,7 +448,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
             </form>
           </div>
         </div>
-      )}
+      </ModalPresence>
 
       {/* ── Stufe 0 – Präsenter Sechseck-Anker (~72×72 px) mit doppelter Kontur (ausgeblendet sobald VoiceModal offen ist, damit immer genau 1 Sechseck sichtbar bleibt) ── */}
       {(!isCompanionActive || isFanOpen) && (

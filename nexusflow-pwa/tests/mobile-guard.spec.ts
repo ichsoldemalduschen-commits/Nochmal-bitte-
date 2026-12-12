@@ -259,8 +259,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const cartHeading = page.locator('h3:has-text("Einkaufswagen")');
     await expect(cartHeading).toBeVisible();
 
-    // Genau eine gepinnte Filterleiste (sticky top-0) sichtbar mit Register-/Dropdown-Auswahl
-    const stickyFilterBars = page.locator('section:has(h3:has-text("Einkaufswagen")) div.sticky.top-0');
+    // Genau eine gepinnte Filterleiste (sticky, unter der Statusleiste) sichtbar mit Register-/Dropdown-Auswahl
+    const stickyFilterBars = page.locator('section:has(h3:has-text("Einkaufswagen")) div.sticky');
     await expect(stickyFilterBars).toHaveCount(1);
     await expect(stickyFilterBars).toBeVisible();
 
@@ -4150,8 +4150,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Erneut öffnen & Vorschläge sauber abbauen -> Button + Overlay verschwinden
     await foremanBtn.click();
     await expect(foremanSheet).toBeVisible();
-    while ((await foremanSheet.locator('[data-testid^="foreman-dismiss-"]').count()) > 0) {
-      await foremanSheet.locator('[data-testid^="foreman-dismiss-"]').first().click();
+    // Nur das offene Fenster zählt, nicht das gerade ausblendende
+    const dismissBtns = page.locator('[data-modal="open"] [data-testid^="foreman-dismiss-"]');
+    while ((await dismissBtns.count()) > 0) {
+      await dismissBtns.first().click();
     }
     await expect(foremanSheet).toHaveCount(0);
     await expect(foremanBtn).toHaveCount(0);

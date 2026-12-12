@@ -1,0 +1,315 @@
+import { test, expect, Page } from '@playwright/test';
+
+/** Paket 3: Scroll-Stelle, ruhige Fenster, weiche Listen, Bildschirmränder, Schriften. */
+const STATE_KEY = 'nexusflow_pwa_v1_state';
+const PREFS_KEY = 'banditos_user_prefs_v3';
+
+async function store<T = any>(page: Page, key: string, value?: unknown): Promise<T> {
+  return page.evaluate(
+    ([k, v]) =>
+      new Promise<any>((resolve, reject) => {
+        const open = indexedDB.open('keyval-store');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const write = v !== undefined;
+          const tx = db.transaction('keyval', write ? 'readwrite' : 'readonly');
+          const req = write
+            ? tx.objectStore('keyval').put(v, k as string)
+            : tx.objectStore('keyval').get(k as string);
+          tx.oncomplete = () => {
+            db.close();
+            resolve(req.result);
+          };
+        };
+      }),
+    [key, value] as [string, unknown]
+  );
+}
+
+const makeTasks = (projectId: string, count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `${projectId}-t${i}`,
+    title: `Aufgabe ${projectId} ${i + 1}`,
+    description: `Notiz zu Aufgabe ${i + 1}`,
+    completed: false,
+    priority: 'Mittel',
+    estimatedMinutes: 15,
+    dayBlock: null,
+    reminderAt: '',
+    aiTouched: false,
+    lastModified: '',
+    customMeta: {}
+  }));
+
+/** Acht Projekte, damit schon die Startseite scrollt. Das erste hat viele Aufgaben. */
+async function openHome(page: Page, prefs: Record<string, unknown> = {}) {
+  await page.goto('./');
+  await expect(page.locator('[data-testid^="home-project-card-"]').first()).toBeVisible();
+  await expect.poll(async () => (await store(page, STATE_KEY))?.projects?.length ?? 0).toBeGreaterThan(0);
+  const state = await store(page, STATE_KEY);
+  const savedPrefs = await store(page, PREFS_KEY);
+  await page.goto('./manifest.webmanifest');
+  await store(page, STATE_KEY, {
+    ...state,
+    projects: Array.from({ length: 8 }, (_, i) => ({
+      ...state.projects[0],
+      id: `proj-${i}`,
+      name: `Projekt ${i + 1}`,
+      tasks: makeTasks(`p${i}`, i === 7 ? 15 : 3),
+      cart: [],
+      knowledge: [],
+      enabledPlugins: []
+    }))
+  });
+  await store(page, PREFS_KEY, { ...(savedPrefs || {}), onboardingCompleted: true, ...prefs });
+  await page.goto('./');
+  await expect(card(page, 7)).toBeVisible();
+}
+
+const card = (page: Page, i: number) => page.locator(`[data-testid="home-project-card-proj-${i}"]`);
+const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
+async function scrollToAndSettle(page: Page, y: number) {
+  await page.evaluate((top) => window.scrollTo(0, top), y);
+  await expect.poll(() => scrollY(page)).toBe(y);
+  await page.waitForTimeout(100);
+}
+
+const openFan = async (page: Page) => {
+  await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+  await page.locator('button[aria-label="Schnellauswahl öffnen"]').click();
+};
+const fan = (page: Page) => page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
+
+/**
+ * Klickt im Browser und hält die dabei gestarteten Bewegungen an festen Zeitpunkten an.
+ * Unabhängig davon, wie schnell der Testrechner Bilder zeichnet.
+ */
+async function positionsDuring(page: Page, clickSelector: string, watchSelector: string) {
+  return page.evaluate(
+    async ([click, watch]) => {
+      const topOf = () => document.querySelector(watch)!.getBoundingClientRect().top;
+      const before = topOf();
+      (document.querySelector(click) as HTMLElement).click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const running = document.getAnimations().filter((a) => !(a as any).animationName && !(a as any).transitionProperty);
+      const at = (ms: number) => {
+        running.forEach((a) => {
+          a.pause();
+          a.currentTime = ms;
+        });
+        return topOf();
+      };
+      const result = { before, start: at(0), middle: at(60), end: at(239.9), count: running.length };
+      running.forEach((a) => a.finish());
+      return { ...result, after: topOf() };
+    },
+    [clickSelector, watchSelector]
+  );
+}
+
+/** Name und Dauer der Fensterbewegung direkt nach einer Aktion. */
+const panelMotion = (page: Page, selector: string) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const style = el && getComputedStyle(el);
+    return style ? `${style.animationName} ${style.animationDuration}` : 'nicht da';
+  }, selector);
+
+test.describe('App-Gefühl', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('Ansichten beginnen oben, beim Zurückgehen steht man an der alten Stelle', async ({ page }) => {
+    await openHome(page);
+    await scrollToAndSettle(page, 300);
+    await card(page, 7).click();
+    await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
+    expect(await scrollY(page)).toBe(0);
+
+    // Zurück-Taste: Startseite an alter Stelle
+    await page.goBack();
+    await expect(card(page, 7)).toBeVisible();
+    await expect.poll(() => scrollY(page)).toBe(300);
+
+    // Projekt erneut geöffnet: wieder oben. Über die Zentrale und zurück: alte Stelle
+    await card(page, 7).click();
+    await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
+    expect(await scrollY(page)).toBe(0);
+    await scrollToAndSettle(page, 420);
+    await openFan(page);
+    await fan(page).getByRole('button', { name: 'Zentrale', exact: true }).click();
+    const back = page.getByRole('button', { name: 'Zurück', exact: true });
+    await expect(back).toBeInViewport();
+    expect(await scrollY(page)).toBe(0);
+    await back.click();
+    await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeAttached();
+    await expect.poll(() => scrollY(page)).toBe(420);
+
+    // Anderer Bereich im selben Projekt beginnt oben
+    await openFan(page);
+    await fan(page).getByRole('button', { name: 'Wissen', exact: true }).click();
+    await expect(page.locator('[data-testid="knowledge-empty"]')).toBeInViewport();
+    expect(await scrollY(page)).toBe(0);
+  });
+
+  test('Fenster gleiten ein und aus, Zurück-Taste und Schalter gelten weiter', async ({ page }) => {
+    await openHome(page);
+    await card(page, 7).click();
+    const sheet = page.locator('[data-testid="project-settings-sheet"]');
+    const openSettings = async () => {
+      await page.locator('button[aria-label="Projekt-Menü"]').click();
+      await page.locator('[data-testid="project-settings-btn"]').click();
+    };
+    const panel = '[data-testid="project-settings-sheet"]';
+
+    await openSettings();
+    await expect(sheet).toBeVisible();
+    expect(await panelMotion(page, panel)).toBe('bandit-panel-in 0.24s');
+
+    // Zurück-Taste schließt mit derselben Bewegung, das Projekt bleibt offen
+    const closing = await page.evaluate(async (sel) => {
+      window.history.back();
+      await new Promise((resolve) => window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true }));
+      const el = document.querySelector(sel);
+      return el ? getComputedStyle(el).animationName : 'nicht da';
+    }, panel);
+    expect(closing).toBe('bandit-panel-out');
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
+
+    // Während des Ausblendens nimmt das Fenster keine Tipps mehr an
+    await openSettings();
+    await expect(sheet).toBeVisible();
+    const inertAfterClose = await page.evaluate(async () => {
+      (document.querySelector('[data-testid="project-settings-close-btn"]') as HTMLElement).click();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const closingLayer = document.querySelector('[data-modal="closing"]');
+      return closingLayer ? closingLayer.hasAttribute('inert') : null;
+    });
+    expect(inertAfterClose).toBe(true);
+    await expect(sheet).toHaveCount(0);
+
+    // Begleiter groß und wieder klein: danach steht nur ein Fenster und ein Sechseck da
+    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+    const compact = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
+    await expect(compact).toBeVisible();
+    await page.goBack();
+    await expect(compact).toHaveCount(0);
+    await expect(page.locator('[data-modal]')).toHaveCount(0);
+    await expect(page.locator('button[aria-label="Daumen-Steuerung"]')).toHaveCount(1);
+  });
+
+  test('Ohne Animationen erscheinen Fenster und Listen sofort', async ({ page }) => {
+    await openHome(page, { organicMotion: false });
+    await card(page, 7).click();
+    await page.locator('button[aria-label="Projekt-Menü"]').click();
+    await page.locator('[data-testid="project-settings-btn"]').click();
+    const sheet = page.locator('[data-testid="project-settings-sheet"]');
+    await expect(sheet).toHaveCSS('animation-name', 'none');
+    const leftovers = await page.evaluate(async () => {
+      (document.querySelector('[data-testid="project-settings-close-btn"]') as HTMLElement).click();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return document.querySelectorAll('[data-modal]').length;
+    });
+    expect(leftovers).toBe(0);
+
+    const jump = await positionsDuring(page, '#item-card-p7-t0 .cursor-pointer.select-none', '#item-card-p7-t1');
+    expect(jump.count).toBe(0);
+    expect(jump.start).toBeGreaterThan(jump.before + 20);
+  });
+
+  test('Aufklappen, Abhaken und Löschen verschieben die Liste ohne Sprung', async ({ page }) => {
+    await openHome(page);
+    await card(page, 7).click();
+    const second = '#item-card-p7-t1';
+    const third = '#item-card-p7-t2';
+    const title = `${second} .cursor-pointer.select-none`;
+    await expect(page.locator(second)).toBeVisible();
+
+    for (const direction of ['Aufklappen', 'Zuklappen']) {
+      const move = await positionsDuring(page, title, third);
+      const way = move.after - move.before;
+      expect(Math.abs(way), `${direction}: Liste bewegt sich`).toBeGreaterThan(20);
+      expect(Math.abs(move.start - move.before), `${direction}: beginnt am alten Platz`).toBeLessThanOrEqual(1);
+      expect((move.middle - move.before) / way, `${direction}: unterwegs`).toBeGreaterThan(0.2);
+      expect((move.middle - move.before) / way, `${direction}: unterwegs`).toBeLessThan(0.95);
+      expect(Math.abs(move.end - move.after), `${direction}: endet am neuen Platz`).toBeLessThanOrEqual(1);
+    }
+
+    // Abhaken: Die Aufgabe bleibt erst stehen und springt nicht kurz ganz nach oben
+    const firstCardId = () =>
+      page.evaluate(() => document.querySelector('[id^="item-card-"]')?.id);
+    await page.locator(second).getByRole('button', { name: 'Als erledigt markieren' }).first().click();
+    expect(await firstCardId()).toBe('item-card-p7-t0');
+    await expect
+      .poll(() => page.evaluate(() => [...document.querySelectorAll('[id^="item-card-"]')].pop()?.id))
+      .toBe('item-card-p7-t1');
+
+    // Löschen: Die nächste Aufgabe rückt weich nach
+    await page.locator(third).locator('.cursor-pointer.select-none').click();
+    const remove = page.locator(third).getByRole('button', { name: /löschen/i }).last();
+    await remove.evaluate((el) => el.setAttribute('data-delete-me', ''));
+    await page.waitForTimeout(400);
+    const removal = await positionsDuring(page, '[data-delete-me]', '#item-card-p7-t3');
+    expect(removal.after).toBeLessThan(removal.before - 40);
+    expect(Math.abs(removal.start - removal.before)).toBeLessThanOrEqual(1);
+
+    // Nichts bleibt hängen: feste Höhen oder Beschnitt sind danach wieder weg
+    await page.waitForTimeout(400);
+    const leftovers = await page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLElement>('[id^="item-card-"], section, section > div')].filter(
+          (el) => el.style.overflow || el.getAnimations().some((a) => a.playState === 'running' && !(a as any).animationName)
+        ).length
+    );
+    expect(leftovers).toBe(0);
+  });
+
+  test('Bildschirmränder: Inhalt rückt unter die Statusleiste, Ziehen lädt nicht neu', async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride' as any, {
+      insets: { top: 47, bottom: 34, left: 0, right: 0 }
+    } as any);
+    await openHome(page);
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('contain');
+
+    const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
+    expect(await top('button[aria-label="Navigation öffnen"]')).toBeGreaterThanOrEqual(47);
+
+    await card(page, 0).click();
+    await expect(page.locator('button[aria-label="Projekt-Menü"]')).toBeVisible();
+    expect(await top('button[aria-label="Projekt-Menü"]')).toBeGreaterThanOrEqual(47);
+    const hex = (await page.locator('button[aria-label="Daumen-Steuerung"]').boundingBox())!;
+    expect(hex.y + hex.height).toBeLessThanOrEqual(844 - 34);
+
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await expect(page.locator('button[aria-label="Navigation schließen"]')).toBeInViewport();
+    await expect.poll(() => top('button[aria-label="Navigation schließen"]')).toBeGreaterThanOrEqual(47);
+  });
+});
+
+test('Schriften liegen in der App und sind auch ohne Internet da', async ({ page, context }) => {
+  const foreign: string[] = [];
+  page.on('request', (req) => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(req.url())) foreign.push(req.url());
+  });
+  await page.goto('./');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('[data-testid="home-screen-view"]')).toBeAttached();
+  const loaded = await page.evaluate(async () => {
+    const inter = await document.fonts.load('600 16px Inter', 'Anhänger');
+    const mono = await document.fonts.load("500 16px 'JetBrains Mono'", '12:30');
+    return [inter.length, mono.length];
+  });
+  expect(loaded[0]).toBeGreaterThan(0);
+  expect(loaded[1]).toBeGreaterThan(0);
+  expect(foreign).toEqual([]);
+  await context.setOffline(false);
+});

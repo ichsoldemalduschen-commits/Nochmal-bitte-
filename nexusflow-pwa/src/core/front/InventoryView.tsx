@@ -24,6 +24,7 @@ import {
 } from '../../services/inventoryManager';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import { getActiveExportPrefix } from '../../services/storage';
+import { useSoftList } from '../../hooks/useSoftList';
 import { ThemeColors } from './FrontHeader';
 
 export interface InventoryViewProps {
@@ -52,6 +53,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onRegisterUndo,
   onNotify
 }) => {
+  const sectionRef = useSoftList<HTMLElement>();
+  const listRef = useSoftList<HTMLDivElement>();
   const activeProjects = useMemo(
     () => allProjects.filter((p) => !p.archived),
     [allProjects]
@@ -279,7 +282,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   return (
-    <section data-testid="inventory-view" className="space-y-3.5">
+    <section ref={sectionRef} data-testid="inventory-view" className="space-y-3.5">
       {/* Sektions-Kopf mit Anzahl & + Bestand */}
       <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
@@ -554,7 +557,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div ref={listRef} className="space-y-2.5">
           {filteredItems.map((item) => {
             const proj =
               allProjects.find((p) => p.id === item.projectId) || activeProject;

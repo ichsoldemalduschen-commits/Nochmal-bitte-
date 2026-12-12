@@ -239,12 +239,12 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[55] flex transition-opacity duration-300 ${drawerOpen ? 'opacity-100 pointer-events-auto' : drawerDragX > 0 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+      className={`fixed inset-0 z-[55] flex bandit-drawer transition-opacity ${drawerOpen ? 'duration-[240ms]' : 'duration-[180ms]'} ${drawerOpen ? 'opacity-100 pointer-events-auto' : drawerDragX > 0 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       style={drawerDragX > 0 ? { opacity: drawerDragX / (window.innerWidth * 0.85) } : undefined}
     >
       <div
-        className={`w-[85vw] max-w-sm h-full border-r border-white/10 flex flex-col justify-between overflow-y-auto shadow-2xl ${drawerDragX === 0 ? 'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''
+        className={`w-[85vw] max-w-sm h-full border-r border-white/10 flex flex-col justify-between overflow-y-auto shadow-2xl bandit-safe ${drawerDragX === 0 ? `transition-transform ${drawerOpen ? 'duration-[240ms]' : 'duration-[180ms]'} ease-[cubic-bezier(0.22,1,0.36,1)]` : ''
           }`}
         style={{
           backgroundColor: DESIGN_TOKENS.canvas,

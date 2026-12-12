@@ -202,6 +202,8 @@ test.describe('Begleiter und Meldungen', () => {
 
     await stage1(page).locator('button[aria-label="Vergrößern zu Vollbild"]').click();
     const hex2 = stage2(page).locator('[data-testid="companion-combined-action-btn"]');
+    // Stufe 1 blendet kurz aus
+    await expect(stage1(page)).toHaveCount(0);
     if ((await lock.getAttribute('aria-pressed')) !== 'true') await lock.click();
     await expect(lock).toHaveCSS('background-color', LISTEN);
     await expect(hex2).toHaveAttribute('data-listening', 'true');

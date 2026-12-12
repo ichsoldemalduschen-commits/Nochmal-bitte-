@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Maximize2, Minus, ShoppingCart, X } from 'lucide-react';
 import { CartItem, Project } from '../../types';
 import { CartView } from './CartView';
+import { ModalPresence } from '../../components/ModalPresence';
 
 export interface FloatingCartOverlayProps {
   open: boolean;
@@ -56,7 +57,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
 }) => {
   const [isParkedAsPill, setIsParkedAsPill] = useState(false);
 
-  if (!open) return null;
+  if (!open) return <ModalPresence open={false} />;
 
   const openCount = (allProjects.length > 0 ? allProjects : [activeProject])
     .filter((p) => !p.archived && (!scopedProjectId || p.id === scopedProjectId))
@@ -64,8 +65,8 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
     .filter((c) => !c.completed).length;
 
   if (isParkedAsPill) {
-    return (
-      <div className="fixed top-14 right-3 z-[45] pointer-events-auto animate-fadeIn">
+    const pill = (
+      <div className="fixed top-[calc(env(safe-area-inset-top)+3.5rem)] right-3 z-[45] pointer-events-auto bandit-panel">
         <button
           type="button"
           onClick={() => setIsParkedAsPill(false)}
@@ -84,13 +85,14 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
         </button>
       </div>
     );
+    return <ModalPresence open>{pill}</ModalPresence>;
   }
 
-  return (
+  const dialog = (
     <div
       role="dialog"
       aria-label="Schwebender Einkaufswagen"
-      className="fixed inset-0 z-[45] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[45] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-[2px] bandit-overlay bandit-safe"
     >
       {/* Klick außerhalb schließt */}
       <div
@@ -100,7 +102,7 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
       />
 
       <div
-        className="relative w-full max-w-[480px] h-[75vh] max-h-[660px] rounded-2xl border border-white/10 shadow-2xl flex flex-col overflow-hidden animate-fadeIn"
+        className="relative w-full max-w-[480px] h-[75vh] max-h-[660px] rounded-2xl border border-white/10 shadow-2xl flex flex-col overflow-hidden bandit-panel"
         style={{
           backgroundColor: 'rgba(28, 32, 40, 0.96)',
           backdropFilter: 'blur(16px)',
@@ -190,4 +192,6 @@ export const FloatingCartOverlay: React.FC<FloatingCartOverlayProps> = ({
       </div>
     </div>
   );
+
+  return <ModalPresence open>{dialog}</ModalPresence>;
 };

@@ -381,6 +381,7 @@ test.describe('Datensicherheit', () => {
 
     // Vollbild im App-Deck: weiterhin alle Projekte
     await floating.locator('button[aria-label="Einkaufswagen Vollbild"]').click();
+    await expect(floating).toHaveCount(0);
     await expect(select).toHaveValue('ALL');
     await expect(foreignItem).toBeVisible();
 

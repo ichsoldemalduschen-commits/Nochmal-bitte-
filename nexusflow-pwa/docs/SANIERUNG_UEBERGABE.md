@@ -1,9 +1,9 @@
 # Grundsanierung BANDIT.OS: Übergabe und 3-Pakete-Plan
 
-Stand: 11.12.2026. Veröffentlicht ist Commit `2aedbce` (`main` und GitHub). Paket 1 und 2 liegen als zwei Commits darüber nur lokal auf `sanierung`.
-Zeilennummern gelten für `2aedbce` und sind durch Paket 1 und 2 verschoben. Vor dem Ändern kurz per Suche bestätigen.
+Stand: 11.12.2026. Veröffentlicht ist Commit `2aedbce` (`main` und GitHub). Paket 1, 2 und 3 liegen als drei Commits darüber nur lokal auf `sanierung`.
+Zeilennummern gelten für `2aedbce` und sind durch die Pakete verschoben. Vor dem Ändern kurz per Suche bestätigen.
 
-**Status:** Paket 1 und 2 fertig, nicht gepusht. Paket 3 offen. Start von Paket 3 und jeder Push brauchen das Ja des Nutzers.
+**Status:** Alle drei Pakete fertig, nicht gepusht. Der Push braucht das Ja des Nutzers.
 
 ## Arbeitsregeln
 - Antworten auf Deutsch, kurz, ohne Fachjargon.
@@ -53,20 +53,22 @@ Commit: `fix: Begleiter entschlacken, leere Zustände und Meldungen vereinheitli
 
 Tests: `tests/begleiter.spec.ts` (neu), Station 3, 10, 11, 14, 29 und 36 angepasst. Die KI-Antworten sind dort simuliert: Wie gut Gemini die Maß-Regeln befolgt, ist nur mit echtem Schlüssel prüfbar.
 
-## Paket 3: App-Gefühl
+## Paket 3: App-Gefühl (fertig)
 Commit: `feat: ruhige Übergänge, Scroll-Position und Safe-Area`
 
-Nach gefühlter Wirkung:
-1. **Ansichten beginnen oben.** Die Scroll-Position wird nirgends zurückgesetzt (Startseite bei 696 px → Projekt öffnet bei 696 px, bestätigt). Beim Zurückgehen die alte Stelle wiederherstellen.
-2. **Eine Bewegung für alle Fenster**, ein und aus (ca. 240/180 ms). Gemessen ohne Einblendung: Begleiter Stufe 2, Projekt-Einstellungen, „Neues Projekt“. Nur die Seitenleiste schließt animiert. Zurück-Taste (`App.tsx`, ab 1456) muss weiter funktionieren.
-3. **Listen weich:** Aufklappen, Abhaken, Löschen ohne Höhensprung.
-4. **Bildschirmränder:** In `index.html` fehlt `viewport-fit=cover`, dadurch wirken die vorhandenen `safe-area`-Abstände nicht. Auch oben Abstand geben. `overscroll-behavior` gegen versehentliches Neuladen.
-5. **Laden:** Schriften kommen von Google und sind offline nicht abgesichert → mitliefern. „Ansicht wird geladen…“ (`App.tsx:178`) nur nach kurzer Verzögerung.
+1. **Ansichten beginnen oben** über `useViewScroll.ts`. Beim Zurückgehen steht die alte Stelle wieder da, auch nach der Zentrale. Tiefe: Startseite 0, Projekt 1, App-Deck 2, einzelne App 3, Zentrale 4. Nur der Weg zu einer kleineren Tiefe stellt wieder her. Wechsel zwischen Bereichen eines Projekts beginnt oben.
+2. **Eine Bewegung für alle Fenster:** 240 ms ein, 180 ms aus. `ModalPresence.tsx` zeigt beim Schließen noch das letzte Bild, gesperrt für Tipps. Der Zustand der App ist sofort umgestellt, die Zurück-Taste ist unverändert. Neue Fenster: Hülle `ModalPresence`, Hintergrund `bandit-overlay bandit-safe`, Karte `bandit-panel`.
+3. **Listen weich** über `useSoftList.ts` (als `ref` an das Element, dessen direkte Kinder die Einträge sind): Aufgaben, Einkauf, Wissen, Lager, Wochenplan, Zentrale-Bereiche. Beobachtet Änderungen selbst, die Listen brauchen sonst nichts.
+   Dabei behoben: Beim Abhaken sprang ein Eintrag in Aufgaben und Einkauf erst ganz nach oben und dann zu den erledigten.
+4. **Bildschirmränder:** `viewport-fit=cover`, Abstand oben und unten in App, Fenstern, Seitenleiste und Cover. `overscroll-behavior-y: contain` gegen versehentliches Neuladen.
+5. **Laden:** Inter und JetBrains Mono liegen in der App (`@fontsource-variable`, auch im Offline-Speicher), kein Abruf bei Google. „Ansicht wird geladen…“ erscheint erst nach 350 ms (`LateLoadingHint.tsx`).
 
-Schalter „organische Animationen“ (`html[data-organic-motion="off"]`) und `prefers-reduced-motion` gelten auch für alles Neue.
+Der Schalter „Organische Animationen“ und `prefers-reduced-motion` schalten alles Neue ab (`isMotionReduced` in `services/motion.ts`, dort stehen auch die Zeiten).
+
+Tests: `tests/app-gefuehl.spec.ts` (neu), vier ältere Tests warten jetzt das Ausblenden ab. Der Testrechner zeichnet nur etwa 8 Bilder pro Sekunde, deshalb halten die Tests Bewegungen an festen Zeitpunkten an. Wie flüssig es wirkt, zeigt nur ein echtes Handy.
 
 ## Nicht geprüft
-Zentrale-Bereich 4 im aufgeklappten Zustand und ein echtes Handy. Touch-Ziele der übrigen Hauptansichten: alle ≥ 44 px.
+Zentrale-Bereich 4 im aufgeklappten Zustand und ein echtes Handy (dort vor allem: Flüssigkeit der Bewegungen, Abstand zu Kamera-Aussparung und Gestenleiste, Ziehen nach unten). Touch-Ziele der übrigen Hauptansichten: alle ≥ 44 px.
 
 ## App-Werkstatt: Rest
 - Vom 11.12. fertig: Sammelliste mit Abhaken, Kategorie-Knöpfe entfernt, Wochenblock-Löschung.
@@ -77,6 +79,6 @@ Zentrale-Bereich 4 im aufgeklappten Zustand und ein echtes Handy. Touch-Ziele de
 ## Technische Hinweise
 - Arbeitsordner `nexusflow-pwa`, Git-Wurzel ist der Ordner darüber. `gh` ist nicht installiert.
 - `npm run verify` hängt unter Windows, weil Playwright seinen eigenen Webserver nicht beendet. Deshalb: `npm run build`, dann `npx vite preview --port 4173 --strictPort` im Hintergrund, dann `npx playwright test`. Dazu `npm run self-check`, `npx tsc --noEmit`, `node scripts/self-check.mjs --dist`. Danach den Node-Prozess auf 4173 wirklich beenden. Während der Tests `dist/` nicht neu bauen.
-- Zuletzt (nach Paket 2) 59/59 Tests bestanden, ca. 7 Minuten. Station 13 fiel einmal aus (Schalter umlegen und sofort neu laden), danach 24-mal fehlerfrei.
+- Zuletzt (nach Paket 3) 65/65 Tests bestanden, ca. 7 Minuten. Station 13 fiel einmal aus (Schalter umlegen und sofort neu laden), danach 24-mal fehlerfrei.
 - Kein `npm audit fix`: es tauscht die 3 mittleren Build-Funde gegen einen schwereren.
-- `self-check` wacht u. a. über Farben, Schrift ≥ 12 px, Einstellungen mit Schalter in der Zentrale, Voll-Backup und Entry-Chunk ≤ 450 KB (zuletzt 411 KB).
+- `self-check` wacht u. a. über Farben, Schrift ≥ 12 px, Einstellungen mit Schalter in der Zentrale, Voll-Backup und Entry-Chunk ≤ 450 KB (zuletzt 415 KB).

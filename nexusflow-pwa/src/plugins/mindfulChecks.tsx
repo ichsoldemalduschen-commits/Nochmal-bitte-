@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Compass, HeartHandshake, Shuffle, X } from 'lucide-react';
 import { SelfCheckEntry, THEME } from '../types';
 import { formatNow } from '../services/storage';
+import { ModalPresence } from '../components/ModalPresence';
 
 const REALITY_CHECK_POOL = [
   {
@@ -56,13 +57,13 @@ export const RealityCheckModal: React.FC<{
   const [setIdx, setSetIdx] = useState(0);
   const [checkedMap, setCheckedMap] = useState<Record<number, boolean>>({});
 
-  if (!open) return null;
+  if (!open) return <ModalPresence open={false} />;
   const current = REALITY_CHECK_POOL[setIdx];
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  const dialog = (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 bandit-overlay bandit-safe">
       <div
-        className="max-w-md w-full rounded-2xl border border-[#3B8B9E]/50 overflow-hidden shadow-2xl"
+        className="max-w-md w-full rounded-2xl border border-[#3B8B9E]/50 overflow-hidden shadow-2xl bandit-panel"
         style={{ backgroundColor: THEME.bgCard }}
       >
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
@@ -127,6 +128,8 @@ export const RealityCheckModal: React.FC<{
       </div>
     </div>
   );
+
+  return <ModalPresence open>{dialog}</ModalPresence>;
 };
 
 export const SelfCheckModal: React.FC<{
@@ -139,7 +142,7 @@ export const SelfCheckModal: React.FC<{
   const [moodTags, setMoodTags] = useState<string[]>(['Sachlich']);
   const [note, setNote] = useState('');
 
-  if (!open) return null;
+  if (!open) return <ModalPresence open={false} />;
 
   const toggleTag = (tag: string) => {
     setMoodTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
@@ -160,10 +163,10 @@ export const SelfCheckModal: React.FC<{
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  const dialog = (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 bandit-overlay bandit-safe">
       <div
-        className="max-w-md w-full rounded-2xl border border-white/15 overflow-hidden shadow-2xl"
+        className="max-w-md w-full rounded-2xl border border-white/15 overflow-hidden shadow-2xl bandit-panel"
         style={{ backgroundColor: THEME.bgCard }}
       >
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
@@ -273,6 +276,8 @@ export const SelfCheckModal: React.FC<{
       </div>
     </div>
   );
+
+  return <ModalPresence open>{dialog}</ModalPresence>;
 };
 
 export const SelfCheckHistoryPanel: React.FC<{ entries: SelfCheckEntry[] }> = ({ entries }) => (

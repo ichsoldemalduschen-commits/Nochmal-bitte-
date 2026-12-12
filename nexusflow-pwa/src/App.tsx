@@ -151,6 +151,8 @@ import {
   pushStateToCloud,
   toLocalDateTimeInputValue
 } from './services/cloudSyncAndPush';
+import { LateLoadingHint } from './components/LateLoadingHint';
+import { ModalPresence } from './components/ModalPresence';
 import { useReminderEngine } from './hooks/useReminderEngine';
 import { AndroidBackLayer, useAndroidBackHandler } from './hooks/useAndroidBackHandler';
 import { rollHurdleTask } from './services/adhsDriveEngine';
@@ -177,17 +179,9 @@ const Flip7CoverView = React.lazy(() =>
   import('./core/Flip7CoverView').then((m) => ({ default: m.Flip7CoverView }))
 );
 
-const LazyFullScreenFallback = (
-  <div className="min-h-screen bg-[#14171D] flex items-center justify-center text-xs text-[#94A3B8]">
-    Ansicht wird geladen…
-  </div>
-);
+const LazyFullScreenFallback = <LateLoadingHint className="min-h-screen bg-[#14171D]" />;
 
-const LazyOverlayFallback = (
-  <div className="fixed inset-0 z-50 bg-[#14171D]/90 flex items-center justify-center text-xs text-[#94A3B8]">
-    Ansicht wird geladen…
-  </div>
-);
+const LazyOverlayFallback = <LateLoadingHint className="fixed inset-0 z-50 bg-[#14171D]/90" />;
 
 const AUTO_FEIERABEND_DATE_KEY = 'banditos_auto_feierabend_date';
 
@@ -4721,7 +4715,7 @@ export default function App() {
         <div
           role="alert"
           data-testid="storage-write-failed"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-24px)] max-w-[440px] rounded-2xl border border-[#E5A93C]/50 p-3.5 shadow-2xl space-y-2.5"
+          className="fixed top-[calc(env(safe-area-inset-top)+1rem)] left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-24px)] max-w-[440px] rounded-2xl border border-[#E5A93C]/50 p-3.5 shadow-2xl space-y-2.5"
           style={{ backgroundColor: DESIGN_TOKENS.surface }}
         >
           <div className="text-sm font-semibold text-[#E5A93C] leading-snug">
@@ -4857,9 +4851,15 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#14171D] flex justify-center">
       <div
-        className="w-full max-w-[440px] min-h-screen flex flex-col relative sm:border-x sm:border-white/5 sm:shadow-2xl"
+        className="w-full max-w-[440px] min-h-screen pt-[env(safe-area-inset-top)] flex flex-col relative sm:border-x sm:border-white/5 sm:shadow-2xl"
         style={{ backgroundColor: THEME.bgMain, color: THEME.textMain }}
       >
+        {/* Deckt beim Scrollen den Bereich hinter der Statusleiste ab */}
+        <div
+          className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-[#14171D] pointer-events-none"
+          aria-hidden="true"
+        />
+
         <div
           className="h-1 w-full transition-colors duration-500"
           style={{
@@ -5358,7 +5358,7 @@ export default function App() {
               }
             />
           ) : (
-            <div className="fixed bottom-3 inset-x-0 z-40 pointer-events-none">
+            <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-0 z-40 pointer-events-none">
               <div className="max-w-[440px] mx-auto px-3">
                 <form
                   onSubmit={handleBottomAiSubmit}
@@ -5417,7 +5417,7 @@ export default function App() {
         )}
 
         {/* 1-FOKUS-OVERLAY (Lesebrillen-Modus) */}
-        {singleFocusOpen && (
+        <ModalPresence open={singleFocusOpen}>
           <Suspense fallback={LazyOverlayFallback}>
             <SingleFocusOverlay
               open={singleFocusOpen}
@@ -5446,7 +5446,7 @@ export default function App() {
               }}
             />
           </Suspense>
-        )}
+        </ModalPresence>
 
         {/* SCHWEBENDER EINKAUFSWAGEN */}
         <FloatingCartOverlay
@@ -5623,7 +5623,7 @@ export default function App() {
           onSpeakingChange={setCompanionIsSpeaking}
         />
 
-        {deepResearchModalOpen && (
+        <ModalPresence open={deepResearchModalOpen}>
           <Suspense fallback={LazyOverlayFallback}>
             <DeepResearchAndAuditModal
               open={deepResearchModalOpen}
@@ -5675,7 +5675,7 @@ export default function App() {
               onNotify={notify}
             />
           </Suspense>
-        )}
+        </ModalPresence>
 
         <RealityCheckModal open={realityModalOpen} onClose={() => setRealityModalOpen(false)} />
 
@@ -5704,10 +5704,10 @@ export default function App() {
           onComplete={handleOnboardingComplete}
         />
 
-        {newProjectModalOpen && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <ModalPresence open={newProjectModalOpen}>
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 bandit-overlay bandit-safe">
             <div
-              className="max-w-sm w-full rounded-2xl border border-white/15 p-5 space-y-3"
+              className="max-w-sm w-full rounded-2xl border border-white/15 p-5 space-y-3 bandit-panel"
               style={{ backgroundColor: THEME.bgCard }}
             >
               <h3 className="text-sm font-bold text-white">
@@ -5777,109 +5777,111 @@ export default function App() {
               </div>
             </div>
           </div>
-        )}
+        </ModalPresence>
 
-        {previewAttachment && (
-          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-            <div
-              className="max-w-2xl w-full rounded-2xl border border-white/15 overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
-              style={{ backgroundColor: THEME.bgCard }}
-            >
-              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-                <span className="text-xs font-bold text-white truncate">
-                  {previewAttachment.name} ({previewAttachment.size})
-                </span>
-                <button
-                  type="button"
-                  aria-label="Vorschau schließen"
-                  onClick={() => setPreviewAttachment(null)}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#9CA3AF] hover:text-white cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {previewAttachment.type === 'image' && (
-                <div className="px-4 py-2 border-b border-white/10 bg-[#14171D] flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newPinLabel}
-                    onChange={(e) => setNewPinLabel(e.target.value)}
-                    placeholder="Maß-Label (z.B. 'Breite: 85cm')... dann Foto anklicken"
-                    className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-[#252A34] text-white border border-white/10 placeholder-[#94A3B8]"
-                  />
-                  <span className="text-xs text-[#9CA3AF] shrink-0">Klick = Pin setzen</span>
-                </div>
-              )}
-
-              <div className="p-4 overflow-y-auto flex-1">
-                {previewAttachment.type === 'image' && previewAttachment.dataUrl && (
-                  <div
-                    className="relative inline-block mx-auto cursor-crosshair select-none"
-                    onClick={handleImageClickForMeasurePin}
+        <ModalPresence open={Boolean(previewAttachment)}>
+          {previewAttachment && (
+            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 bandit-overlay bandit-safe">
+              <div
+                className="max-w-2xl w-full rounded-2xl border border-white/15 overflow-hidden shadow-2xl flex flex-col max-h-[min(90vh,100%)] bandit-panel"
+                style={{ backgroundColor: THEME.bgCard }}
+              >
+                <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+                  <span className="text-xs font-bold text-white truncate">
+                    {previewAttachment.name} ({previewAttachment.size})
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Vorschau schließen"
+                    onClick={() => setPreviewAttachment(null)}
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#9CA3AF] hover:text-white cursor-pointer"
                   >
-                    <img
-                      src={previewAttachment.dataUrl}
-                      alt={previewAttachment.name}
-                      className="max-h-[60vh] mx-auto rounded-lg block"
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {previewAttachment.type === 'image' && (
+                  <div className="px-4 py-2 border-b border-white/10 bg-[#14171D] flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newPinLabel}
+                      onChange={(e) => setNewPinLabel(e.target.value)}
+                      placeholder="Maß-Label (z.B. 'Breite: 85cm')... dann Foto anklicken"
+                      className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-[#252A34] text-white border border-white/10 placeholder-[#94A3B8]"
                     />
-                    {(photoPins[previewAttachment.id] || []).map((pin) => (
-                      <div
-                        key={pin.id}
-                        className="absolute -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md text-xs font-bold text-white shadow-lg flex items-center gap-1 border border-white/30"
-                        style={{
-                          left: `${pin.xPercent}%`,
-                          top: `${pin.yPercent}%`,
-                          backgroundColor: activeVisualTheme.primary
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <span>{pin.label}</span>
-                        <button
-                          type="button"
-                          aria-label={`Pin ${pin.label} entfernen`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const current = photoPins[previewAttachment.id] || [];
-                            const next = {
-                              ...photoPins,
-                              [previewAttachment.id]: current.filter((p) => p.id !== pin.id)
-                            };
-                            setPhotoPins(next);
-                            saveIdbItem(STORAGE_KEYS.PHOTO_PINS, next);
-                            notify('Pin entfernt.');
-                          }}
-                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-white/80 hover:text-white ml-0.5 cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
+                    <span className="text-xs text-[#9CA3AF] shrink-0">Klick = Pin setzen</span>
                   </div>
                 )}
-                {previewAttachment.type === 'pdf' && previewAttachment.dataUrl && (
-                  <iframe
-                    src={previewAttachment.dataUrl}
-                    title={previewAttachment.name}
-                    className="w-full h-[65vh] rounded-lg border border-white/10"
-                  />
-                )}
-                {previewAttachment.type === 'text' && (
-                  <pre className="p-3 rounded-lg bg-[#14171D] text-xs font-mono text-[#F1F5F9] whitespace-pre-wrap">
-                    {previewAttachment.textContent || 'Kein Textinhalt.'}
-                  </pre>
-                )}
+
+                <div className="p-4 overflow-y-auto flex-1">
+                  {previewAttachment.type === 'image' && previewAttachment.dataUrl && (
+                    <div
+                      className="relative inline-block mx-auto cursor-crosshair select-none"
+                      onClick={handleImageClickForMeasurePin}
+                    >
+                      <img
+                        src={previewAttachment.dataUrl}
+                        alt={previewAttachment.name}
+                        className="max-h-[60vh] mx-auto rounded-lg block"
+                      />
+                      {(photoPins[previewAttachment.id] || []).map((pin) => (
+                        <div
+                          key={pin.id}
+                          className="absolute -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md text-xs font-bold text-white shadow-lg flex items-center gap-1 border border-white/30"
+                          style={{
+                            left: `${pin.xPercent}%`,
+                            top: `${pin.yPercent}%`,
+                            backgroundColor: activeVisualTheme.primary
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span>{pin.label}</span>
+                          <button
+                            type="button"
+                            aria-label={`Pin ${pin.label} entfernen`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const current = photoPins[previewAttachment.id] || [];
+                              const next = {
+                                ...photoPins,
+                                [previewAttachment.id]: current.filter((p) => p.id !== pin.id)
+                              };
+                              setPhotoPins(next);
+                              saveIdbItem(STORAGE_KEYS.PHOTO_PINS, next);
+                              notify('Pin entfernt.');
+                            }}
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-white/80 hover:text-white ml-0.5 cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {previewAttachment.type === 'pdf' && previewAttachment.dataUrl && (
+                    <iframe
+                      src={previewAttachment.dataUrl}
+                      title={previewAttachment.name}
+                      className="w-full h-[65vh] rounded-lg border border-white/10"
+                    />
+                  )}
+                  {previewAttachment.type === 'text' && (
+                    <pre className="p-3 rounded-lg bg-[#14171D] text-xs font-mono text-[#F1F5F9] whitespace-pre-wrap">
+                      {previewAttachment.textContent || 'Kein Textinhalt.'}
+                    </pre>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </ModalPresence>
 
         {activeReminder && (
           <div
             role="alertdialog"
             aria-label="Aufgaben-Erinnerung"
             data-testid="in-app-reminder-banner"
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[48] w-[calc(100%-24px)] max-w-[440px] rounded-2xl border p-3.5 shadow-2xl space-y-3 animate-fadeIn backdrop-blur-md"
+            className="fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)] left-1/2 -translate-x-1/2 z-[48] w-[calc(100%-24px)] max-w-[440px] rounded-2xl border p-3.5 shadow-2xl space-y-3 animate-fadeIn backdrop-blur-md"
             style={{
               backgroundColor: DESIGN_TOKENS.surface,
               borderColor: `${DESIGN_TOKENS.accentHoney}66`,

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { getActiveBrandMeta, NEUTRAL_BRAND_META } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { ModalPresence } from '../../components/ModalPresence';
 
 export interface ByokOnboardingResult {
   applyNeutralStarter: boolean;
@@ -104,7 +105,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onSkip]);
 
-  if (!open) return null;
+  if (!open) return <ModalPresence open={false} />;
 
   const requiresNeutralConfirmation =
     hasExistingNonNeutralProjects && profileChoice === 'neutral';
@@ -124,9 +125,9 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
     });
   };
 
-  return (
+  const dialog = (
     <div
-      className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto bandit-overlay bandit-safe"
       role="presentation"
     >
       <div
@@ -134,7 +135,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
         aria-modal="true"
         aria-label="Erststart-Assistent"
         data-testid="byok-onboarding-modal"
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border shadow-2xl p-4 sm:p-5 space-y-4 bandit-reveal"
+        className="w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto rounded-2xl border shadow-2xl p-4 sm:p-5 space-y-4 bandit-panel"
         style={{
           backgroundColor: DESIGN_TOKENS.surface,
           borderColor: DESIGN_TOKENS.borderSubtle,
@@ -500,4 +501,6 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
       </div>
     </div>
   );
+
+  return <ModalPresence open>{dialog}</ModalPresence>;
 };

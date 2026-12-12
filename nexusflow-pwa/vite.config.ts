@@ -40,6 +40,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['pwa-192x192.png', 'pwa-512x512.png', 'raccoon-logo.png'],
+      workbox: {
+        // woff2: Schriften auch ohne Internet
+        globPatterns: ['**/*.{js,css,html,woff2}']
+      },
       manifest: {
         id: '/Nochmal-bitte-/',
         name: isNeutralBuild ? 'FOCUS.OS Workspace' : 'BANDIT.OS Workspace',

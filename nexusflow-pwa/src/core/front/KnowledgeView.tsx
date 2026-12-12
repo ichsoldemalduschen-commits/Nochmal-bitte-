@@ -23,6 +23,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { speakText, stopAllSpeech, stopSpeaking, triggerHapticFeedback, unlockAudioPlayback } from '../../services/aiRouter';
 import { formatCaptureTimestamp } from '../../services/storage';
 import { extractKnowledgeBlocks } from '../../services/knowledgeBlocks';
+import { useSoftList } from '../../hooks/useSoftList';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
 import { AiTouchedDot } from './AiTouchedDot';
 import { EmptyHint } from './EmptyHint';
@@ -96,6 +97,8 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   onRegisterUndo,
   onConfigMissing
 }) => {
+  const sectionRef = useSoftList<HTMLElement>();
+  const listRef = useSoftList<HTMLDivElement>();
   const [knowledgeFilter, setKnowledgeFilter] = useState<'ALL' | 'explanation' | 'info'>('ALL');
   const [openKnowledge, setOpenKnowledge] = useState<Record<string, boolean>>({});
   const [speakingKnowledgeId, setSpeakingKnowledgeId] = useState<string | null>(null);
@@ -213,7 +216,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   };
 
   return (
-    <section className="space-y-3.5">
+    <section ref={sectionRef} className="space-y-3.5">
       {/* Sektions-Kopf ohne äußeren Kasten */}
       <div className="flex items-center justify-between gap-3 px-1">
         <div className="flex items-center gap-2.5">
@@ -369,7 +372,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
       )}
 
       {/* WISSENS-LISTE: Karten direkt auf dem Canvas */}
-      <div className="space-y-2.5">
+      <div ref={listRef} className="space-y-2.5">
         {filteredKnowledge.length === 0 && !isAddingKnowledge && (
           <EmptyHint testId="knowledge-empty">
             {projectKnowledge.length > 0

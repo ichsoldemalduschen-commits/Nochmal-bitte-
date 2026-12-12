@@ -155,7 +155,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
       className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 pointer-events-none px-3"
     >
       <div
-        className="max-w-[440px] mx-auto pointer-events-auto rounded-2xl border shadow-2xl p-3 space-y-2 stage1-organic-grow transition-all duration-300 relative overflow-visible"
+        className="max-w-[440px] mx-auto pointer-events-auto rounded-2xl border shadow-2xl p-3 space-y-2 bandit-panel relative overflow-visible"
         style={{
           backgroundColor: 'rgba(28, 32, 40, 0.96)',
           borderColor: DESIGN_TOKENS.borderSubtle,

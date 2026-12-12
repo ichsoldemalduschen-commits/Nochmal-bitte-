@@ -31,7 +31,10 @@ import {
 } from '../types';
 import { resolveProjectThemeColors } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
+import { LateLoadingHint } from '../components/LateLoadingHint';
+import { ModalPresence } from '../components/ModalPresence';
 import { StepByStepAudioGuide } from '../components/StepByStepAudioGuide';
+import { useViewScroll } from '../hooks/useViewScroll';
 import { PLUGIN_REGISTRY } from '../plugins/registry';
 import {
   loadUserPrefs,
@@ -67,11 +70,7 @@ const ProjectSettingsSheet = React.lazy(() =>
   import('./front/ProjectSettingsSheet').then((m) => ({ default: m.ProjectSettingsSheet }))
 );
 
-const LazyPanelFallback = (
-  <div className="min-h-[180px] rounded-2xl bg-[#14171D] flex items-center justify-center text-xs text-[#94A3B8]">
-    Ansicht wird geladen…
-  </div>
-);
+const LazyPanelFallback = <LateLoadingHint className="min-h-[180px] rounded-2xl bg-[#14171D]" />;
 
 interface FrontWorkspaceProps {
   activeDomain: DomainType;
@@ -636,6 +635,14 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     }
   }, [foremanSheetOpen, visibleForemanProposals.length]);
 
+  // Startseite → Projekt → App-Deck → einzelne App: je tiefer, desto größer
+  const projectView = `project:${activeProject?.id}:${viewAllSections ? 'all' : activeTab}`;
+  const isDeckOpen = appDeckState !== 'closed';
+  useViewScroll(
+    isDeckOpen ? `deck:${appDeckState}` : isHomeScreen ? 'home' : projectView,
+    isDeckOpen ? (appDeckState === 'home' ? 2 : 3) : isHomeScreen ? 0 : 1
+  );
+
   const ambientStageColor =
     isHomeScreen && appDeckState === 'closed' ? '#0F4C5C' : themeColors.primary;
 
@@ -696,7 +703,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       {configNotice && (
         <div
           role="alert"
-          className="fixed top-5 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[420px] min-h-[44px] px-4 py-3 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
+          className="fixed top-[calc(env(safe-area-inset-top)+1.25rem)] left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[420px] min-h-[44px] px-4 py-3 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
           style={{
             backgroundColor: '#1C2028',
             borderColor: 'rgba(229,169,60,0.35)',
@@ -728,7 +735,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         <div
           role="status"
           data-testid="undo-toast-bar"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[47] w-[92%] max-w-[420px] min-h-[44px] px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
+          className="fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4rem)] left-1/2 -translate-x-1/2 z-[47] w-[92%] max-w-[420px] min-h-[44px] px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
           style={{
             backgroundColor: '#1C2028',
             borderColor: 'rgba(255,255,255,0.08)'
@@ -1155,12 +1162,12 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       )}
 
       {/* VORARBEITER-OVERLAY / SHEET (aus kompaktem Header-Button geöffnet) */}
-      {foremanSheetOpen && canOpenForemanOverlay && (
+      <ModalPresence open={foremanSheetOpen && canOpenForemanOverlay}>
         <div
           role="dialog"
           aria-label="Vorarbeiter-Posteingang"
           data-testid="foreman-overlay-sheet"
-          className="fixed inset-0 z-[46] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs"
+          className="fixed inset-0 z-[46] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs bandit-overlay bandit-safe"
         >
           <div
             className="absolute inset-0 cursor-pointer"
@@ -1168,7 +1175,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             aria-hidden="true"
           />
           <div
-            className="relative w-full max-w-[440px] max-h-[82vh] rounded-2xl bg-[#1C2028] border shadow-2xl flex flex-col overflow-hidden animate-fadeIn"
+            className="relative w-full max-w-[440px] max-h-[min(82vh,100%)] rounded-2xl bg-[#1C2028] border shadow-2xl flex flex-col overflow-hidden bandit-panel"
             style={{ borderColor: 'rgba(45, 212, 191, 0.35)' }}
           >
             <div className="p-3.5 border-b border-white/[0.07] bg-[#14171D]/85 flex items-center justify-between gap-2 shrink-0">
@@ -1212,10 +1219,10 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             </div>
           </div>
         </div>
-      )}
+      </ModalPresence>
 
       {/* PROJEKT-EINSTELLUNGS-SHEET (Kopf-Zahnrad im ⋮-Menü) */}
-      {projectSettingsOpen && Boolean(activeProject) && (
+      <ModalPresence open={projectSettingsOpen && Boolean(activeProject)}>
         <Suspense fallback={null}>
           <ProjectSettingsSheet
             isOpen={true}
@@ -1230,16 +1237,16 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             onNotify={onNotify}
           />
         </Suspense>
-      )}
+      </ModalPresence>
 
       {/* FREIHÄNDIGER VORLESEMODUS (StepByStepAudioGuide Overlay) */}
-      {activeAudioGuideExp && (
+      <ModalPresence open={Boolean(activeAudioGuideExp)}>
         <StepByStepAudioGuide
           explanation={activeAudioGuideExp}
           accentColor={themeColors.primary}
           onClose={() => setActiveAudioGuideExp(null)}
         />
-      )}
+      </ModalPresence>
     </div>
   );
 };

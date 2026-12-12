@@ -2,6 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Schriften liegen in der App: kein Abruf bei Google, auch ohne Internet gleich */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --nf-canvas: #14171D;
   --nf-surface: #1C2028;
@@ -33,6 +61,12 @@ html[data-density="standard"] {
 
 html[data-density="large"] {
   font-size: 17px;
+}
+
+/* Zu weites Ziehen nach unten lädt die App nicht mehr neu */
+html,
+body {
+  overscroll-behavior-y: contain;
 }
 
 body {
@@ -281,6 +315,98 @@ html[data-organic-motion="off"] .animate-fadeIn {
   }
 }
 
+/* ── Eine Bewegung für alle Fenster: 240 ms ein, 180 ms aus (Werte auch in services/motion.ts) ── */
+@keyframes bandit-overlay-in {
+  0% {
+    opacity: 0;
+  }
+}
+
+@keyframes bandit-overlay-out {
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes bandit-panel-in {
+  0% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes bandit-panel-out {
+  100% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.bandit-overlay {
+  animation: bandit-overlay-in 240ms var(--ease-bandit-smooth);
+}
+
+.bandit-panel {
+  animation: bandit-panel-in 240ms var(--ease-bandit-smooth);
+}
+
+[data-modal="closing"] * {
+  pointer-events: none !important;
+}
+
+[data-modal="closing"] .bandit-overlay {
+  animation: bandit-overlay-out 180ms ease-in forwards;
+}
+
+[data-modal="closing"] .bandit-panel {
+  animation: bandit-panel-out 180ms ease-in forwards;
+}
+
+/* Hält mittige Fenster von Statusleiste und Gestenleiste fern. Der Rand ist durchsichtig,
+   der dunkle Hintergrund reicht weiter bis an den Bildschirmrand. */
+.bandit-safe {
+  border-top: env(safe-area-inset-top) solid transparent;
+  border-bottom: env(safe-area-inset-bottom) solid transparent;
+}
+
+.bandit-safe-bottom {
+  border-bottom: env(safe-area-inset-bottom) solid transparent;
+}
+
+/* Ladehinweis erst nach 350 ms. Kein Gleiten, deshalb auch ohne Animationen erlaubt */
+@keyframes bandit-late {
+  0% {
+    visibility: hidden;
+  }
+}
+
+.bandit-late {
+  animation: bandit-late 1ms step-end 350ms backwards;
+}
+
+html[data-organic-motion="off"] .bandit-overlay,
+html[data-organic-motion="off"] .bandit-panel {
+  animation: none !important;
+}
+
+html[data-organic-motion="off"] .bandit-drawer,
+html[data-organic-motion="off"] .bandit-drawer > * {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .bandit-overlay,
+  .bandit-panel {
+    animation: none !important;
+  }
+
+  .bandit-drawer,
+  .bandit-drawer > * {
+    transition: none !important;
+  }
+}
+
 /* Bestätigungskachel des Begleiters: gleitet von oben ein */
 @keyframes companion-tile-drop {
   0% {
@@ -295,30 +421,11 @@ html[data-organic-motion="off"] .animate-fadeIn {
 }
 
 .companion-tile-drop {
-  animation: companion-tile-drop 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: companion-tile-drop 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html[data-organic-motion="off"] .companion-tile-drop {
   animation: none !important;
-}
-
-/* Kontextfeld: Organische GPU-Animation beim Entfalten über dem Sechseck */
-@keyframes stage1-slide-up {
-  0% {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.stage1-organic-grow {
-  animation: stage1-slide-up 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: transform, opacity;
-  transform-origin: bottom center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -326,8 +433,7 @@ html[data-organic-motion="off"] .companion-tile-drop {
   .hex-active-listening,
   .hex-active-thinking,
   .hex-active-speaking,
-  .companion-tile-drop,
-  .stage1-organic-grow {
+  .companion-tile-drop {
     animation: none !important;
   }
 }

@@ -130,9 +130,9 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
   if (!actualItem) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 bandit-overlay bandit-safe">
       <div
-        className="w-full max-w-md rounded-3xl border border-white/15 p-5 space-y-5 shadow-2xl"
+        className="w-full max-w-md rounded-3xl border border-white/15 p-5 space-y-5 shadow-2xl bandit-panel"
         style={{ backgroundColor: THEME.bgCard }}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-3">

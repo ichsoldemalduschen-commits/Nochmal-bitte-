@@ -16,6 +16,7 @@ import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { ProcurementCheckPanel } from '../../plugins/procurementCheck';
 import { triggerHapticFeedback } from '../../services/aiRouter';
+import { useSoftList } from '../../hooks/useSoftList';
 import { AiTouchedDot } from './AiTouchedDot';
 
 interface CartViewProps {
@@ -67,6 +68,8 @@ export const CartView: React.FC<CartViewProps> = ({
   onRegisterUndo,
   onConfigMissing: _onConfigMissing
 }) => {
+  const sectionRef = useSoftList<HTMLElement>();
+  const listRef = useSoftList<HTMLDivElement>();
   const [isAddingCart, setIsAddingCart] = useState(false);
   const [newCartTitle, setNewCartTitle] = useState('');
   const [newCartQty, setNewCartQty] = useState('1x');
@@ -145,12 +148,8 @@ export const CartView: React.FC<CartViewProps> = ({
         }
         return true;
       })
-      .sort((a, b) => {
-        if (a.id === glowItemId) return -1;
-        if (b.id === glowItemId) return 1;
-        return Number(a.completed) - Number(b.completed);
-      });
-  }, [activeProjectsList, cartProjectFilter, cartCategoryFilter, effectiveSearch, glowItemId]);
+      .sort((a, b) => Number(a.completed) - Number(b.completed));
+  }, [activeProjectsList, cartProjectFilter, cartCategoryFilter, effectiveSearch]);
 
   const boughtItemsInView = useMemo(
     () => displayedCart.filter((c) => c.completed),
@@ -272,7 +271,7 @@ export const CartView: React.FC<CartViewProps> = ({
     cartCategoryFilter !== 'ALL' || Boolean(localSearchQuery.trim());
 
   return (
-    <section className="space-y-3.5">
+    <section ref={sectionRef} className="space-y-3.5">
       {/* Sektions-Kopf mit Filter/Suche, +, und ⋮-Menü (inkl. Erledigte entfernen) */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -378,7 +377,9 @@ export const CartView: React.FC<CartViewProps> = ({
       </div>
 
       {/* EINZIGE KLARE REGISTER-/DROPDOWN-ZEILE (keine doppelten „Alle“-Reihen mehr) */}
-      <div className="sticky top-0 z-20 py-1.5 bg-[#14171D]/92 backdrop-blur-md">
+      <div
+        className={`sticky ${compact ? 'top-0' : 'top-[env(safe-area-inset-top)]'} z-20 py-1.5 bg-[#14171D]/92 backdrop-blur-md`}
+      >
         <div className="p-2 rounded-2xl bg-[#1C2028] border border-white/[0.07] space-y-2 shadow-sm">
           <select
             data-testid="cart-project-select"
@@ -563,7 +564,7 @@ export const CartView: React.FC<CartViewProps> = ({
       )}
 
       {/* Einkaufswagen-Liste: Zwei-Zonen-Karten direkt auf dem Canvas */}
-      <div className="space-y-2.5">
+      <div ref={listRef} className="space-y-2.5">
         {displayedCart.map((item) => {
           const isProcOpen = !!openProcurements[item.id];
           const isTrayOpen = !!expandedActionCards[item.id];

@@ -258,7 +258,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
     <div
       role="dialog"
       aria-label="KI-Sprachassistent Dialog"
-      className="fixed inset-0 z-50 flex flex-col justify-end transition-opacity duration-300"
+      className="fixed inset-0 z-50 flex flex-col justify-end bandit-overlay"
       style={{
         backgroundColor: 'rgba(20, 23, 29, 0.8)',
         backdropFilter: 'blur(16px)',
@@ -269,7 +269,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
       <div className="flex-1" onClick={() => onUpdateStage(1)} />
 
       <div
-        className="w-full max-w-[440px] mx-auto h-[85vh] rounded-t-3xl border-t border-white/[0.08] shadow-2xl flex flex-col overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="w-full max-w-[440px] mx-auto h-[85vh] rounded-t-3xl border-t border-white/[0.08] shadow-2xl flex flex-col overflow-hidden bandit-panel bandit-safe-bottom"
         style={{ backgroundColor: DESIGN_TOKENS.canvas }}
       >
         {/* Minimaler, projektfreier Kopf */}

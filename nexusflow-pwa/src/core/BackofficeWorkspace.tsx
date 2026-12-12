@@ -23,6 +23,8 @@ import {
   saveAmbientLightMode,
   saveUserPrefs
 } from '../services/storage';
+import { useSoftList } from '../hooks/useSoftList';
+import { useViewScroll } from '../hooks/useViewScroll';
 import {
   AiAndVoiceSection,
   AutomationSection,
@@ -165,6 +167,8 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onDisconnectGoogleCalendar,
   onNotify
 }) => {
+  useViewScroll('zentrale', 4);
+  const sectionsRef = useSoftList<HTMLDivElement>();
   const [openSection, setOpenSection] = useState<ZentraleSectionId | null>(
     initialSection || null
   );
@@ -203,7 +207,7 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   };
 
   return (
-    <div className="max-w-lg mx-auto space-y-3.5 pb-24">
+    <div ref={sectionsRef} className="max-w-lg mx-auto space-y-3.5 pb-24">
       {/* ════════ KOPFZEILE: ZENTRALE ════════ */}
       <div
         className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-lg"

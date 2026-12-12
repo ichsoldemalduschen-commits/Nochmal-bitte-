@@ -80,10 +80,10 @@ export const DeepResearchAndAuditModal: React.FC<DeepResearchAndAuditModalProps>
       role="dialog"
       aria-modal="true"
       aria-label="Deep Research, Beleg-Scanner & Cloud"
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 bandit-overlay bandit-safe"
     >
       <div
-        className="w-full max-w-lg max-h-[90vh] rounded-2xl border border-white/10 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-lg max-h-[min(90vh,100%)] rounded-2xl border border-white/10 shadow-2xl flex flex-col overflow-hidden bandit-panel"
         style={{ backgroundColor: DESIGN_TOKENS.canvas }}
       >
         <div

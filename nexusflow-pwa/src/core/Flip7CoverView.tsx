@@ -26,7 +26,7 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
     activeProject?.name || topTasks[0]?.projectName || fallbackProjectName || 'Mein Projekt';
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center p-4 select-none"
+      className="min-h-screen flex flex-col items-center justify-center p-4 select-none bandit-safe"
       style={{ backgroundColor: DESIGN_TOKENS.canvas, color: THEME.textMain }}
     >
       <div

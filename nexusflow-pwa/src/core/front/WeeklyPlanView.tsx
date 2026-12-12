@@ -37,6 +37,7 @@ import {
 import { getGoogleEventsNextSevenDays } from '../../services/googleCalendarBridge';
 import { countLabel } from '../../services/germanCount';
 import { triggerHapticFeedback } from '../../services/aiRouter';
+import { useSoftList } from '../../hooks/useSoftList';
 import { ThemeColors } from './FrontHeader';
 
 export interface WeeklyPlanViewProps {
@@ -77,6 +78,8 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   onRegisterUndo,
   onNotify
 }) => {
+  const sectionRef = useSoftList<HTMLDivElement>();
+  const listRef = useSoftList<HTMLDivElement>();
   const activeProjects = useMemo(
     () => allProjects.filter((p) => !p.archived),
     [allProjects]
@@ -415,7 +418,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   };
 
   return (
-    <div data-testid="weekly-plan-view" className="space-y-3.5 animate-fadeIn">
+    <div ref={sectionRef} data-testid="weekly-plan-view" className="space-y-3.5 animate-fadeIn">
       {/* Kopfzeile + Kalender-Export */}
       <div
         className="p-4 rounded-3xl border space-y-3 shadow-lg"
@@ -911,7 +914,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div ref={listRef} className="space-y-2.5">
           {visibleBlocks.map((block) => {
             const proj = block.projectId ? projectById.get(block.projectId) : undefined;
             const accentColor = proj

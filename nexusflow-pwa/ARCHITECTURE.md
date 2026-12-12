@@ -13,6 +13,7 @@
 - **Kartentitel:** `text-base` (16 px / 1 rem) als Mindestgröße für Überschriften, kein `truncate` / `text-overflow: ellipsis` (Titel brechen sauber mehrzeilig um).
 - **Zwei klare Schrift-Ebenen:**
   - Weiche Leseschrift (`Inter`, Fallback System-Sans) für alle Titel und Fließtexte.
+  - Beide Schriften liegen in der App (`@fontsource-variable`, `index.css`), es gibt keinen Abruf bei Google.
   - Präzise Mono-Schrift (`JetBrains Mono`, Fallback `ui-monospace`) für Mengen (`10 Stk`), Maße (`60x40x7 cm`), Preise (`119,00 €`) und Zeitangaben (`font-mono`).
 - **Fließtext / Labels:** Mindestens `text-xs` (12 px). `text-[10px]` oder `text-[11px]` nur für dekorative, nicht klickbare Hilfstexte.
 
@@ -362,6 +363,7 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
 | `companion/CompanionComposer.tsx` | Untere Eingabeleiste für Stufe 2 (`OfflineAudioBufferBar`, Denkpause-Fortschrittslinie, Datei-/Foto-Upload, Textfeld mit Auto-Send-Pause, Sechseck für Mikrofon/Senden) |
 | `companion/CompanionActionTile.tsx` | Bestätigungskachel für Stufe 1: zeigt alle ausgeführten Aktionen ungekürzt, verschwindet nach 6 s, offene Rückfragen bleiben stehen |
 | `companion/CompanionHexButton.tsx` | Das eine Sechseck in Stufe 1 und 2 (Mikrofon, Zuhören, Senden, Stopp) |
+| `components/ModalPresence.tsx` | Gemeinsame Hülle aller Fenster: blendet beim Schließen weich aus (240 ms ein, 180 ms aus, Werte in `services/motion.ts`) |
 | `companion/index.ts` | Barrel-Reexport aller Companion-Module und Hook-Typen |
 
 ### Stetiger Begleiter v2 (Ticket C2) – Gemini-UI, Re-Run & Export

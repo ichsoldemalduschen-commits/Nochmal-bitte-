@@ -35,6 +35,7 @@ import { rollHurdleTask } from '../../services/adhsDriveEngine';
 import { formatCaptureTimestamp, triggerHapticFeedback } from '../../services/storage';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { CHECK_GLOW_MS } from '../../config/runtimeConfig';
+import { useSoftList } from '../../hooks/useSoftList';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
 import { TasksNowStage } from './TasksNowStage';
 import { AiTouchedDot } from './AiTouchedDot';
@@ -131,6 +132,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onRegisterUndo,
   onConfigMissing: _onConfigMissing
 }) => {
+  const sectionRef = useSoftList<HTMLElement>();
+  const listRef = useSoftList<HTMLDivElement>();
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskGroup, setNewTaskGroup] = useState('');
@@ -214,19 +217,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
         }
         return true;
       })
-      .sort((a, b) => {
-        // While glowing, keep item at its current position to prevent jump
-        if (a.id === glowTaskId) return -1;
-        if (b.id === glowTaskId) return 1;
-        return Number(a.completed) - Number(b.completed);
-      });
+      // Beim Abhaken gilt die Aufgabe erst nach dem Leuchten als erledigt und bleibt so lange stehen
+      .sort((a, b) => Number(a.completed) - Number(b.completed));
 
     if (prefs.adhdMasterEnabled && prefs.adhdSingleTaskMode && singleFocusActive) {
       const nextOpen = filtered.find((t) => !t.completed);
       return nextOpen ? [nextOpen] : filtered.slice(0, 1);
     }
     return filtered;
-  }, [activeProject, searchQuery, prefs, singleFocusActive, glowTaskId]);
+  }, [activeProject, searchQuery, prefs, singleFocusActive]);
 
   const openTasksForNowStage = useMemo(
     () => sortedTasks.filter((t) => !t.completed),
@@ -514,7 +513,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   );
 
   return (
-    <section className="space-y-3.5">
+    <section ref={sectionRef} className="space-y-3.5">
       {/* Sektions-Kopf ohne äußeren Kasten */}
       <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -779,7 +778,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
       {/* Tasks-Liste: Zwei-Zonen-Karten direkt auf dem Canvas */}
       {(!isNowStageActive || nowListExpanded || isAddingTask || openTasksForNowStage.length === 0) && (
-      <div className={isNowStageActive ? 'space-y-2.5 bandit-reveal' : 'space-y-2.5'}>
+      <div
+        ref={listRef}
+        className={isNowStageActive ? 'space-y-2.5 bandit-reveal' : 'space-y-2.5'}
+      >
         {sortedTasks.length === 0 && !isAddingTask && (
           <EmptyHint testId="tasks-empty">
             {searchQuery.trim()

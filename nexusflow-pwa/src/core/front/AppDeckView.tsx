@@ -24,6 +24,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import type { CartReconcileMatch } from '../../services/receiptForeman';
 import type { SavedScannedReceipt } from '../../services/storage';
 import type { ZentraleSectionId } from '../BackofficeWorkspace';
+import { LateLoadingHint } from '../../components/LateLoadingHint';
 import { ThemeColors } from './FrontHeader';
 import { CartView } from './CartView';
 import { ForemanInboxCard } from './ForemanInboxCard';
@@ -50,9 +51,7 @@ const WeeklyPlanView = React.lazy(() =>
 );
 
 const LazyDeckPanelFallback = (
-  <div className="min-h-[220px] rounded-2xl bg-[#14171D] flex items-center justify-center text-xs text-[#94A3B8]">
-    Ansicht wird geladen…
-  </div>
+  <LateLoadingHint className="min-h-[220px] rounded-2xl bg-[#14171D]" />
 );
 
 export type { AppDeckMiniAppId };
