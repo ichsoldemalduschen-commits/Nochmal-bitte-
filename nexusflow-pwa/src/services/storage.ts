@@ -91,6 +91,32 @@ export const STORAGE_KEYS = {
 // In-Memory-Cache für verzögerungsfreie synchrone UI-Abfragen
 const memoryCache = new Map<string, any>();
 
+/** Markiert einen localStorage-Stand, der neuer ist als IndexedDB (letzter IDB-Schreibversuch schlug fehl) */
+const PENDING_SUFFIX = '__pending';
+
+export const STORAGE_HEALTH_EVENT = 'banditos:storage-health';
+
+const failedWriteKeys = new Set<string>();
+
+/** Meldet der App, sobald Speichern fehlschlägt bzw. wieder funktioniert. */
+function reportWriteResult(key: string, ok: boolean): void {
+  const hadFailures = failedWriteKeys.size > 0;
+  if (ok) failedWriteKeys.delete(key);
+  else failedWriteKeys.add(key);
+  const hasFailures = failedWriteKeys.size > 0;
+  if (typeof window !== 'undefined' && (hasFailures || hadFailures)) {
+    window.dispatchEvent(new CustomEvent(STORAGE_HEALTH_EVENT, { detail: { ok: !hasFailures } }));
+  }
+}
+
+function hasPendingLocalCopy(key: string): boolean {
+  try {
+    return localStorage.getItem(key + PENDING_SUFFIX) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const formatNow = (): string => {
   const now = new Date();
   const d = String(now.getDate()).padStart(2, '0');
@@ -581,10 +607,11 @@ export async function migrateLocalStorageToIndexedDB(): Promise<void> {
           // Plain string
         }
 
-        // Falls in IDB noch nichts liegt, übernimm den Wert aus localStorage
-        if (existingIdb === undefined) {
-          await set(key, parsed);
+        // Falls in IDB noch nichts liegt (oder der IDB-Stand veraltet ist), übernimm localStorage
+        if (existingIdb === undefined || hasPendingLocalCopy(key)) {
           memoryCache.set(key, parsed);
+          await set(key, parsed);
+          localStorage.removeItem(key + PENDING_SUFFIX);
         } else {
           memoryCache.set(key, existingIdb);
         }
@@ -601,14 +628,19 @@ export async function migrateLocalStorageToIndexedDB(): Promise<void> {
  * Universeller IDB-Getter mit Cache und Fallback
  */
 export async function loadIdbItem<T>(key: string, defaultValue: T): Promise<T> {
-  try {
-    const val = await get<T>(key);
-    if (val !== undefined && val !== null) {
-      memoryCache.set(key, val);
-      return val;
+  // Nur bei erfolgreich gelesener, leerer IDB darf localStorage zurückgeschrieben werden
+  let idbReadable = false;
+  if (!hasPendingLocalCopy(key)) {
+    try {
+      const val = await get<T>(key);
+      idbReadable = true;
+      if (val !== undefined && val !== null) {
+        memoryCache.set(key, val);
+        return val;
+      }
+    } catch {
+      // IDB get error
     }
-  } catch {
-    // IDB get error
   }
 
   // Fallback auf Memory-Cache
@@ -624,11 +656,11 @@ export async function loadIdbItem<T>(key: string, defaultValue: T): Promise<T> {
         const parsed = JSON.parse(raw) as T;
         memoryCache.set(key, parsed);
         // Hintergrund-Sync in IDB
-        set(key, parsed).catch(() => { });
+        if (idbReadable) set(key, parsed).catch(() => { });
         return parsed;
       } catch {
         memoryCache.set(key, raw);
-        set(key, raw).catch(() => { });
+        if (idbReadable) set(key, raw).catch(() => { });
         return raw as unknown as T;
       }
     }
@@ -645,19 +677,35 @@ export async function loadIdbItem<T>(key: string, defaultValue: T): Promise<T> {
  */
 export async function saveIdbItem<T>(key: string, value: T): Promise<void> {
   memoryCache.set(key, value);
+  let idbOk = false;
   try {
     await set(key, value);
+    idbOk = true;
   } catch {
     // IDB write error
   }
 
   // Sekundäres Backup im localStorage für Offline/Fallback
+  let localOk = false;
   try {
     const serialized = typeof value === 'string' ? value : JSON.stringify(value);
     localStorage.setItem(key, serialized);
+    localOk = true;
   } catch {
     // Quota reached
   }
+  try {
+    if (idbOk) {
+      localStorage.removeItem(key + PENDING_SUFFIX);
+      // Keine veraltete Kopie liegen lassen, die später als aktueller Stand gelten könnte
+      if (!localOk) localStorage.removeItem(key);
+    } else if (localOk) {
+      localStorage.setItem(key + PENDING_SUFFIX, '1');
+    }
+  } catch {
+    // localStorage nicht verfügbar
+  }
+  reportWriteResult(key, idbOk || localOk);
 }
 
 /**
@@ -686,52 +734,86 @@ export function getIdbItemSync<T>(key: string, defaultValue: T): T {
 }
 
 /**
- * Lädt den Haupt-Snapshot aus IDB und migriert alle Projekte automatisch auf schemaVersion 2
+ * Der gespeicherte Datenstand existiert möglicherweise, konnte aber nicht gelesen werden.
+ * Die App darf dann NICHT mit Beispieldaten starten, weil das Autosave sonst echte Daten überschreibt.
+ */
+export class PersistedStateReadError extends Error {
+  constructor() {
+    super('Gespeicherte Daten konnten nicht gelesen werden.');
+    this.name = 'PersistedStateReadError';
+  }
+}
+
+const STATE_READ_RETRY_DELAYS_MS = [150, 500];
+
+async function readStoredState(): Promise<AppStateSnapshot | undefined> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await get<AppStateSnapshot>(IDB_STATE_KEY);
+    } catch {
+      if (attempt >= STATE_READ_RETRY_DELAYS_MS.length) throw new PersistedStateReadError();
+      await new Promise((resolve) => setTimeout(resolve, STATE_READ_RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
+function isUsableState(raw: AppStateSnapshot | null | undefined): raw is AppStateSnapshot {
+  return Boolean(raw && Array.isArray(raw.projects) && raw.projects.length > 0);
+}
+
+function readStateFallback(): AppStateSnapshot | null {
+  try {
+    const raw = localStorage.getItem(LS_FALLBACK_KEY);
+    const parsed = raw ? (JSON.parse(raw) as AppStateSnapshot) : null;
+    return isUsableState(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Wählt den neuesten gespeicherten Stand; `null` heißt sicher: auf diesem Gerät liegt noch nichts. */
+async function readNewestPersistedState(): Promise<AppStateSnapshot | null> {
+  const fallback = readStateFallback();
+  if (typeof indexedDB === 'undefined') return fallback;
+
+  let stored: AppStateSnapshot | undefined;
+  try {
+    stored = await readStoredState();
+  } catch (err) {
+    // Eine Notkopie mit Zeitstempel existiert nur, solange sie neuer ist als IndexedDB
+    if (fallback?.savedAt) return fallback;
+    throw err;
+  }
+  if (!isUsableState(stored)) return fallback;
+  return fallback?.savedAt && fallback.savedAt > (stored.savedAt || '') ? fallback : stored;
+}
+
+export async function hasPersistedState(): Promise<boolean> {
+  return (await readNewestPersistedState()) !== null;
+}
+
+/**
+ * Lädt den Haupt-Snapshot aus IDB und migriert alle Projekte automatisch auf schemaVersion 2.
+ * Wirft `PersistedStateReadError`, wenn unklar ist, ob bereits Daten vorhanden sind.
  */
 export async function loadPersistedState(
   defaultSeed: AppStateSnapshot
 ): Promise<AppStateSnapshot> {
-  try {
-    const stored = await get<AppStateSnapshot>(IDB_STATE_KEY);
-    if (stored && Array.isArray(stored.projects) && stored.projects.length > 0) {
-      const { state: migratedStored, migrated } = migrateAppState(stored);
-      const finalState: AppStateSnapshot = {
-        ...defaultSeed,
-        ...migratedStored,
-        schemaVersion: 2,
-        thumbHubEnabled: typeof (stored as any).thumbHubEnabled === 'boolean' ? (stored as any).thumbHubEnabled : true,
-        thumbHubPosition: (stored as any).thumbHubPosition || 'center',
-        remindersEnabled: typeof (stored as any).remindersEnabled === 'boolean' ? (stored as any).remindersEnabled : true
-      };
-      if (migrated || (stored as any).schemaVersion !== 2) {
-        await savePersistedState(finalState);
-      }
-      return finalState;
+  const stored = await readNewestPersistedState();
+  if (stored) {
+    const { state: migratedStored, migrated } = migrateAppState(stored);
+    const finalState: AppStateSnapshot = {
+      ...defaultSeed,
+      ...migratedStored,
+      schemaVersion: 2,
+      thumbHubEnabled: typeof stored.thumbHubEnabled === 'boolean' ? stored.thumbHubEnabled : true,
+      thumbHubPosition: stored.thumbHubPosition || 'center',
+      remindersEnabled: typeof stored.remindersEnabled === 'boolean' ? stored.remindersEnabled : true
+    };
+    if (migrated) {
+      await savePersistedState(finalState);
     }
-  } catch {
-    try {
-      const raw = localStorage.getItem(LS_FALLBACK_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as AppStateSnapshot;
-        if (parsed && Array.isArray(parsed.projects)) {
-          const { state: migratedParsed, migrated } = migrateAppState(parsed);
-          const finalState: AppStateSnapshot = {
-            ...defaultSeed,
-            ...migratedParsed,
-            schemaVersion: 2,
-            thumbHubEnabled: typeof (parsed as any).thumbHubEnabled === 'boolean' ? (parsed as any).thumbHubEnabled : true,
-            thumbHubPosition: (parsed as any).thumbHubPosition || 'center',
-            remindersEnabled: typeof (parsed as any).remindersEnabled === 'boolean' ? (parsed as any).remindersEnabled : true
-          };
-          if (migrated || (parsed as any).schemaVersion !== 2) {
-            await savePersistedState(finalState);
-          }
-          return finalState;
-        }
-      }
-    } catch {
-      // Fallback auf Seed
-    }
+    return finalState;
   }
 
   const { state: migratedSeed } = migrateAppState(defaultSeed);
@@ -744,16 +826,28 @@ export async function loadPersistedState(
   };
 }
 
-export async function savePersistedState(snapshot: AppStateSnapshot): Promise<void> {
+/** Speichert den Haupt-Snapshot. `false` heißt: weder IndexedDB noch die Notkopie haben geklappt. */
+export async function savePersistedState(snapshot: AppStateSnapshot): Promise<boolean> {
+  const stamped: AppStateSnapshot = { ...snapshot, savedAt: new Date().toISOString() };
+  let saved = false;
   try {
-    await set(IDB_STATE_KEY, snapshot);
+    await set(IDB_STATE_KEY, stamped);
+    saved = true;
+    try {
+      localStorage.removeItem(LS_FALLBACK_KEY);
+    } catch {
+      // localStorage nicht verfügbar
+    }
   } catch {
     try {
-      localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(snapshot));
+      localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(stamped));
+      saved = true;
     } catch {
       // Speicherlimit erreicht
     }
   }
+  reportWriteResult(IDB_STATE_KEY, saved);
+  return saved;
 }
 
 export const migrateLocalStorageToIDB = migrateLocalStorageToIndexedDB;

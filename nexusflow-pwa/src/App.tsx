@@ -52,6 +52,8 @@ import {
   downloadFullBackupV2,
   downloadNeutralStarterBackupJson,
   formatNow,
+  hasPersistedState,
+  STORAGE_HEALTH_EVENT,
   loadAiVoiceSettings,
   loadPersistedState,
   loadUserPrefs,
@@ -378,6 +380,9 @@ function findBestItemMatch<T extends { id: string; title: string; completed?: bo
   return { status: 'matched', project: best.project, item: best.item, index: best.index };
 }
 
+/** Anhänge liegen im Haupt-Snapshot, der bei jeder Änderung komplett gespeichert wird. */
+const MAX_KNOWLEDGE_FILE_BYTES = 5 * 1024 * 1024;
+
 function isCoverScreenEnvironment(): boolean {
   if (typeof window === 'undefined') return false;
   if (new URLSearchParams(window.location.search).get('mode') === 'cover') {
@@ -391,6 +396,8 @@ export default function App() {
     isNeutralStarterRequested() ? createNeutralStarterSnapshot() : INITIAL_APP_SNAPSHOT
   );
   const [hydrated, setHydrated] = useState(false);
+  const [storageReadFailed, setStorageReadFailed] = useState(false);
+  const [storageWriteFailed, setStorageWriteFailed] = useState(false);
 
   const [isBackoffice, setIsBackoffice] = useState(false);
   const [zentraleSection, setZentraleSection] = useState<ZentraleSectionId | null>(null);
@@ -1035,6 +1042,14 @@ export default function App() {
   }, [prefs.starterProfile, activeBrandMeta]);
 
   useEffect(() => {
+    const onStorageHealth = (ev: Event) => {
+      setStorageWriteFailed((ev as CustomEvent<{ ok: boolean }>).detail?.ok === false);
+    };
+    window.addEventListener(STORAGE_HEALTH_EVENT, onStorageHealth);
+    return () => window.removeEventListener(STORAGE_HEALTH_EVENT, onStorageHealth);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       const neutralRequested = isNeutralStarterRequested();
@@ -1090,9 +1105,9 @@ export default function App() {
         setPhotoPins(pins);
       }
 
-      const shouldInitNeutralStarter =
-        neutralRequested &&
-        !(loadedPrefs.starterProfile === 'neutral' && loadedPrefs.onboardingCompleted === true);
+      // Der Starter-Link richtet nur ein leeres Gerät ein und ersetzt niemals vorhandene Projekte
+      const deviceHasData = neutralRequested ? await hasPersistedState() : false;
+      const shouldInitNeutralStarter = neutralRequested && !deviceHasData;
       const effectivePrefs: BanditUserPreferences = shouldInitNeutralStarter
         ? {
           ...loadedPrefs,
@@ -1189,7 +1204,14 @@ export default function App() {
       }
 
       setHydrated(true);
-    })();
+      if (hasStarterParam && deviceHasData && effectivePrefs.starterProfile !== 'neutral') {
+        notify('Deine vorhandenen Projekte bleiben erhalten. Profilwechsel: Zentrale, Bereich 5.');
+      }
+    })().catch((err) => {
+      // Nicht hydrieren: sonst würde das Autosave echte Daten mit Beispieldaten überschreiben
+      console.warn('[Start] Datenstand nicht lesbar:', err);
+      if (!cancelled) setStorageReadFailed(true);
+    });
     return () => {
       cancelled = true;
     };
@@ -2646,8 +2668,13 @@ export default function App() {
       return;
     }
 
+    if (file.size > MAX_KNOWLEDGE_FILE_BYTES) {
+      notify('Datei ist größer als 5 MB und wurde nicht gespeichert.');
+      return;
+    }
     const sizeKB = `${Math.max(1, Math.round(file.size / 1024))} KB`;
     const reader = new FileReader();
+    reader.onerror = () => notify(`Datei "${file.name}" konnte nicht gelesen werden.`);
     reader.onload = (ev) => {
       const res = ev.target?.result;
       const newAtt: Attachment = {
@@ -4618,6 +4645,71 @@ export default function App() {
     notify('Maß-Pin auf dem Foto verankert.');
   };
 
+  const storageAlerts = (
+    <>
+      {storageReadFailed && (
+        <div
+          role="alertdialog"
+          aria-label="Gespeicherte Daten nicht lesbar"
+          data-testid="storage-read-failed"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#14171D]"
+        >
+          <div className="w-full max-w-[360px] space-y-4 text-center">
+            <div className="text-base font-bold text-[#F1F5F9]">
+              Deine Daten konnten gerade nicht geladen werden
+            </div>
+            <div className="text-sm text-[#CBD5E1] leading-relaxed">
+              Es wurde nichts überschrieben. Schließe andere Fenster dieser App und versuche es
+              erneut. Hilft das nicht, starte das Gerät neu.
+            </div>
+            <button
+              type="button"
+              data-testid="storage-read-retry"
+              onClick={() => window.location.reload()}
+              className="w-full min-h-[48px] px-4 rounded-2xl text-sm font-bold text-white active:scale-95 transition cursor-pointer"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+            >
+              Erneut versuchen
+            </button>
+          </div>
+        </div>
+      )}
+
+      {storageWriteFailed && !storageReadFailed && (
+        <div
+          role="alert"
+          data-testid="storage-write-failed"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-24px)] max-w-[440px] rounded-2xl border border-[#E5A93C]/50 p-3.5 shadow-2xl space-y-2.5"
+          style={{ backgroundColor: DESIGN_TOKENS.surface }}
+        >
+          <div className="text-sm font-semibold text-[#E5A93C] leading-snug">
+            Speichern fehlgeschlagen. Neue Änderungen gehen beim Schließen verloren.
+          </div>
+          <div className="text-xs text-[#CBD5E1] leading-relaxed">
+            Meist ist der Speicher voll. Sichere jetzt ein Backup und lösche große Anhänge.
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              data-testid="storage-write-backup"
+              onClick={handleExportFullBackup}
+              className="flex-1 min-h-[44px] px-3 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] active:scale-95 transition cursor-pointer"
+            >
+              Backup speichern
+            </button>
+            <button
+              type="button"
+              onClick={() => setStorageWriteFailed(false)}
+              className="min-h-[44px] px-4 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/15 active:scale-95 transition cursor-pointer"
+            >
+              Schließen
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   if (flip7CoverMode) {
     return (
       <>
@@ -4717,6 +4809,7 @@ export default function App() {
             return true;
           }}
         />
+        {storageAlerts}
       </>
     );
   }
@@ -5882,6 +5975,8 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {storageAlerts}
 
         {toast && (
           <div

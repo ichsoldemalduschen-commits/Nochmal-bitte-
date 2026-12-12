@@ -423,6 +423,8 @@ export interface DoughCalcDefaults {
 
 export interface AppStateSnapshot {
   schemaVersion?: number;
+  /** ISO-Zeitpunkt der letzten Speicherung (entscheidet zwischen IndexedDB und Notkopie) */
+  savedAt?: string;
   projects: Project[];
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];
