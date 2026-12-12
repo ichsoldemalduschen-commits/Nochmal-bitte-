@@ -38,7 +38,7 @@ export interface CompanionComposerProps {
   onSelectThinkingDepth: (depth: ThinkingDepth) => void;
   onToggleListenLock: () => void;
   onTranscriptChange: (value: string) => void;
-  onSubmitTranscript: (overrideText?: string) => void;
+  onSubmitTranscript: (overrideText?: string, targetProjectId?: string) => boolean;
   onManualMicToggle: () => void;
 }
 
@@ -92,7 +92,7 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
         userApiKey={userApiKey}
         memos={effectiveOfflineMemos}
         onSaveMemos={onSaveOfflineMemos}
-        onSubmitTranscript={(text) => onSubmitTranscript(text)}
+        onSubmitTranscript={onSubmitTranscript}
         className="mx-3 mt-1 shrink-0"
       />
 

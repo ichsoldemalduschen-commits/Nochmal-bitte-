@@ -27,7 +27,8 @@ export interface OfflineAudioBufferBarProps {
   userApiKey?: string;
   memos: OfflineAudioMemo[];
   onSaveMemos: (memos: OfflineAudioMemo[]) => void;
-  onSubmitTranscript: (text: string) => void;
+  /** `false`: Begleiter ist beschäftigt, das Memo muss gepuffert bleiben */
+  onSubmitTranscript: (text: string, projectId: string) => boolean;
   onNotify?: (msg: string) => void;
   compact?: boolean;
   className?: string;
@@ -190,9 +191,14 @@ export const OfflineAudioBufferBar: React.FC<OfflineAudioBufferBarProps> = ({
     setProcessingId(null);
 
     if (res.ok && res.transcript) {
-      const remaining = memosRef.current.filter((m) => m.id !== memo.id);
-      onSaveMemos(remaining);
-      onSubmitTranscript(res.transcript);
+      if (!onSubmitTranscript(res.transcript, memo.projectId)) {
+        onSaveMemos(
+          memosRef.current.map((m) => (m.id === memo.id ? { ...m, status: 'queued' as const } : m))
+        );
+        setInlineNotice('Der Begleiter ist gerade beschäftigt. Das Memo bleibt gepuffert.');
+        return;
+      }
+      onSaveMemos(memosRef.current.filter((m) => m.id !== memo.id));
       onNotify?.('Funkloch-Memo übergeben ✓');
       return;
     }

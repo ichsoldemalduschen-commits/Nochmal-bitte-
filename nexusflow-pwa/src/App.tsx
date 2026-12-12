@@ -1154,11 +1154,13 @@ export default function App() {
       ]);
       if (cancelled) return;
 
+      const seedProjectNames = new Map(INITIAL_APP_SNAPSHOT.projects.map((p) => [p.id, p.name]));
       const normalizedProjects = (loaded.projects || baseSnapshot.projects).map((p) => {
         const brandProj = (BRAND_CONFIG.projects as Record<string, any>)[p.id];
         return {
           ...p,
-          name: brandProj?.name || p.name,
+          // Nur der unveränderte Startname wird durch den Markennamen ersetzt, eigene Namen bleiben
+          name: (seedProjectNames.get(p.id) === p.name && brandProj?.name) || p.name,
           subtitle: p.subtitle || brandProj?.subtitle,
           accentColor: p.accentColor || brandProj?.accentColor,
           customLogoUrl: p.customLogoUrl || (p.id === BRAND_CONFIG.defaultProjectId ? './raccoon-logo.png' : null),
@@ -2744,21 +2746,26 @@ export default function App() {
     plan: StructuredAiResponse,
     engine: string,
     attachment: Attachment | null,
-    autoUpscaledToPro?: boolean
+    autoUpscaledToPro?: boolean,
+    contextProjectId?: string
   ) => {
     const currentSnapshot = stateRef.current;
+    // Offline-Memos gehören zum Projekt ihrer Aufnahme, nicht zum gerade geöffneten
+    const contextProject =
+      currentSnapshot.projects.find((p) => p.id === contextProjectId && !p.archived) ||
+      activeProject;
     const defaultProjId =
       currentSnapshot.projects.find((p) => !p.archived)?.id || activeBrandMeta.defaultProjectId;
     const timestamp = formatNow();
     const nowIso = new Date().toISOString();
     const executedActions: AiExecutedAction[] = [];
     const logId = `log-${Date.now()}`;
-    let firstTargetProjectId = activeProject?.id || defaultProjId;
+    let firstTargetProjectId = contextProject?.id || defaultProjId;
     if (!plan.isErrorFallback) {
       inspectAndQueueCriticalTopic(
         rawText,
         firstTargetProjectId,
-        activeProject?.name ||
+        contextProject?.name ||
         currentSnapshot.projects[0]?.name ||
         activeBrandMeta.defaultProjectName,
         currentSnapshot.projects
@@ -2799,7 +2806,7 @@ export default function App() {
       plan.actions.forEach((act, idx) => {
         const target =
           nextProjects.find((p) => p.id === act.targetProjectId) ||
-          nextProjects.find((p) => p.id === (activeProject?.id || defaultProjId)) ||
+          nextProjects.find((p) => p.id === (contextProject?.id || defaultProjId)) ||
           nextProjects[0];
 
         if (!target) return;
@@ -4001,8 +4008,10 @@ export default function App() {
     };
   };
 
-  const getEffectiveDefaultProjectId = () => {
+  const getEffectiveDefaultProjectId = (contextProjectId?: string) => {
     const activeProjects = stateRef.current.projects.filter((p) => !p.archived);
+    const contextProject = activeProjects.find((p) => p.id === contextProjectId);
+    if (contextProject) return contextProject.id;
     const defaultProjId = activeBrandMeta.defaultProjectId;
     return (!activeProject || activeProject.archived)
       ? (activeProjects.find((p) => p.id === defaultProjId)?.id || activeProjects[0]?.id || defaultProjId)
@@ -4128,6 +4137,7 @@ export default function App() {
       previousMode?: VoiceInteractionMode | null;
       overrideAiMode?: 'flash' | 'research';
       thinkingDepth?: ThinkingDepth;
+      targetProjectId?: string;
     }
   ) => {
     const navResult = tryHandleNavigationVoiceCommand(rawText, attachment);
@@ -4135,7 +4145,7 @@ export default function App() {
       return navResult;
     }
     const activeProjects = stateRef.current.projects.filter((p) => !p.archived);
-    const effectiveDefaultProjId = getEffectiveDefaultProjectId();
+    const effectiveDefaultProjId = getEffectiveDefaultProjectId(options?.targetProjectId);
     const baseSettings = options?.settings || aiVoiceSettingsRef.current;
     const effectiveRequestSettings: AiVoiceSettings = options?.overrideAiMode
       ? { ...baseSettings, activeAiMode: options.overrideAiMode }
@@ -4179,7 +4189,8 @@ export default function App() {
       { ...plan, actions: nonGcalActions },
       engine,
       attachment,
-      autoUpscaledToPro
+      autoUpscaledToPro,
+      options?.targetProjectId
     );
 
     if (gcalActions.length === 0) {

@@ -95,6 +95,7 @@ export interface ConversationMessage {
   errorReason?: 'timeout' | 'network' | 'api';
   retryText?: string;
   retryAttachment?: Attachment | null;
+  retryProjectId?: string;
   parkedAsNote?: boolean;
 }
 
@@ -140,6 +141,7 @@ export interface VoiceModalProps {
       previousMode?: VoiceInteractionMode | null;
       overrideAiMode?: 'flash' | 'research';
       thinkingDepth?: ThinkingDepth;
+      targetProjectId?: string;
     }
   ) => Promise<{
     replyText: string;
@@ -335,7 +337,7 @@ export interface UseVoiceSessionReturn {
   handleManualMicToggle: () => void;
   handleStage1HexAction: () => void;
   handleTranscriptChange: (value: string) => void;
-  handleSubmitTranscript: (overrideText?: string) => void;
+  handleSubmitTranscript: (overrideText?: string, targetProjectId?: string) => boolean;
   handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   clearAttachment: () => void;
   handleSelectThinkingDepth: (depth: ThinkingDepth) => void;
@@ -1289,7 +1291,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     textToProcess: string,
     overrideAttachment?: Attachment | null,
     overrideAiMode?: 'flash' | 'research',
-    overrideThinkingDepth?: ThinkingDepth
+    overrideThinkingDepth?: ThinkingDepth,
+    targetProjectId?: string
   ) => {
     const clean = textToProcess.trim();
     const peekAtt = overrideAttachment !== undefined ? overrideAttachment : attachmentRef.current;
@@ -1420,7 +1423,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         isErrorFallback: isErr,
         errorReason: result.errorReason,
         retryText: isErr ? (result.retryText ?? clean) : undefined,
-        retryAttachment: isErr ? (result.retryAttachment ?? currentAtt) : undefined
+        retryAttachment: isErr ? (result.retryAttachment ?? currentAtt) : undefined,
+        retryProjectId: isErr ? targetProjectId : undefined
       };
       setMessages((prev) => [...prev, assistantMsg]);
 
@@ -1533,7 +1537,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
           hintMode: requestHintMode,
           previousMode: requestPrevMode,
           overrideAiMode,
-          thinkingDepth: effectiveDepth
+          thinkingDepth: effectiveDepth,
+          targetProjectId
         }
       );
       if (settled || requestId !== activeRequestIdRef.current) return;
@@ -1615,15 +1620,25 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     lastSpeechTimestampRef.current = Date.now();
   };
 
-  const handleSubmitTranscript = (overrideText?: string) => {
+  /** Liefert `false`, wenn gerade nichts angenommen werden kann (z. B. läuft noch eine Anfrage). */
+  const handleSubmitTranscript = (overrideText?: string, targetProjectId?: string): boolean => {
     const rawCandidate =
       overrideText !== undefined
         ? overrideText
         : transcriptRef.current.trim() || (attachmentRef.current ? 'Foto oder Datei auswerten' : '');
-    if (!rawCandidate.trim()) return;
+    if (!rawCandidate.trim()) return false;
+    if (voicePhaseRef.current === 'PROCESSING' || isSendingRef.current) return false;
     unlockAudioPlayback();
     autoSendTriggeredRef.current = true;
-    void triggerProcess(rawCandidate);
+    // Memos bringen ihr eigenes Projekt mit und nehmen keinen offenen Anhang mit
+    void triggerProcess(
+      rawCandidate,
+      targetProjectId ? null : undefined,
+      undefined,
+      undefined,
+      targetProjectId
+    );
+    return true;
   };
 
   const handleTriggerFeierabend = () => {
@@ -1870,7 +1885,13 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     if (!msg.retryText) return;
     unlockAudioPlayback();
     autoSendTriggeredRef.current = true;
-    void triggerProcess(msg.retryText, msg.retryAttachment ?? null);
+    void triggerProcess(
+      msg.retryText,
+      msg.retryAttachment ?? null,
+      undefined,
+      undefined,
+      msg.retryProjectId
+    );
   };
 
   const handleParkMessageAsNote = (msg: ConversationMessage) => {

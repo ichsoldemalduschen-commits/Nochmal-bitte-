@@ -282,17 +282,33 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
     }
   };
 
+  const [pendingImport, setPendingImport] = useState<{ raw: any; fileName: string } | null>(null);
+  const [importTargetId, setImportTargetId] = useState('');
+
   const handleProjectJsonUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
     try {
       const raw = JSON.parse(text);
-      const targetProj = activeProjects[0] || projects[0];
-      if (!targetProj) {
-        onNotify('Kein Zielprojekt vorhanden.');
-        return;
-      }
+      // Nur ein eindeutig passendes Projekt vorauswählen, sonst muss bewusst gewählt werden
+      const match =
+        activeProjects.find((p) => p.id === raw?.id) ||
+        activeProjects.find((p) => p.name === raw?.name);
+      setImportTargetId(match?.id || '');
+      setPendingImport({ raw, fileName: file.name });
+    } catch {
+      onNotify('Projekt-Import-Fehler: Ungültiges JSON-Format');
+    }
+    e.target.value = '';
+  };
+
+  const runProjectImport = () => {
+    const targetProj = activeProjects.find((p) => p.id === importTargetId);
+    if (!pendingImport || !targetProj) return;
+    const { raw } = pendingImport;
+    setPendingImport(null);
+    try {
       const { updatedProject, result } = importProjectJsonToTarget(raw, targetProj);
       onUpdateProject?.(targetProj.id, {
         tasks: updatedProject.tasks,
@@ -306,7 +322,6 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
       const msg = err instanceof Error ? err.message : 'Ungültiges JSON-Format';
       onNotify(`Projekt-Import-Fehler: ${msg}`);
     }
-    e.target.value = '';
   };
 
   return (
@@ -418,6 +433,32 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
             onChange={handleProjectJsonUpload}
           />
         </label>
+
+        {pendingImport && (
+          <ConfirmReplaceBox
+            testId="project-import-confirm"
+            text={`In welches Projekt soll „${pendingImport.fileName}“ übernommen werden?`}
+            confirmLabel="Importieren"
+            confirmDisabled={!importTargetId}
+            onConfirm={runProjectImport}
+            onCancel={() => setPendingImport(null)}
+          >
+            <select
+              data-testid="project-import-target"
+              aria-label="Zielprojekt"
+              value={importTargetId}
+              onChange={(e) => setImportTargetId(e.target.value)}
+              className="w-full min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/15"
+            >
+              <option value="">Projekt wählen …</option>
+              {activeProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </ConfirmReplaceBox>
+        )}
 
         {eventSalesLogs.length > 0 && (
           <button

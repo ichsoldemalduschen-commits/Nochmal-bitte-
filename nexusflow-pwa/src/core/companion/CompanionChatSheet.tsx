@@ -67,7 +67,7 @@ export interface CompanionChatSheetProps {
   onToggleTts: () => void;
   onClearMessages: () => void;
   onDistillAndResetChat: () => Promise<{ ok: boolean; title: string; usedAi: boolean }>;
-  onSubmitTranscript: (overrideText?: string) => void;
+  onSubmitTranscript: (overrideText?: string, targetProjectId?: string) => boolean;
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   onClearAttachment: () => void;
   onTranscriptChange: (value: string) => void;

@@ -98,6 +98,7 @@ interface ConfirmReplaceBoxProps {
   onConfirm: () => void;
   onCancel: () => void;
   testId: string;
+  confirmDisabled?: boolean;
   children?: React.ReactNode;
 }
 
@@ -108,6 +109,7 @@ export const ConfirmReplaceBox: React.FC<ConfirmReplaceBoxProps> = ({
   onConfirm,
   onCancel,
   testId,
+  confirmDisabled = false,
   children
 }) => (
   <div
@@ -129,8 +131,9 @@ export const ConfirmReplaceBox: React.FC<ConfirmReplaceBoxProps> = ({
       <button
         type="button"
         data-testid={`${testId}-confirm`}
+        disabled={confirmDisabled}
         onClick={onConfirm}
-        className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] active:scale-95 transition cursor-pointer"
+        className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] active:scale-95 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
       >
         {confirmLabel}
       </button>

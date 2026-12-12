@@ -65,7 +65,7 @@ export interface CompanionStageOneProps {
   onUndoLastAction: () => void;
   onConfirmLastAction?: () => void;
   onTranscriptChange: (value: string) => void;
-  onSubmitTranscript: (overrideText?: string) => void;
+  onSubmitTranscript: (overrideText?: string, targetProjectId?: string) => boolean;
   onTouchStartY: (clientY: number) => void;
   onTouchEndY: (clientY: number) => void;
 }
@@ -454,7 +454,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
           userApiKey={userApiKey}
           memos={effectiveOfflineMemos}
           onSaveMemos={onSaveOfflineMemos}
-          onSubmitTranscript={(text) => onSubmitTranscript(text)}
+          onSubmitTranscript={onSubmitTranscript}
           compact
         />
 

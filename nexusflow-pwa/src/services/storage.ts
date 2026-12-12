@@ -2357,6 +2357,13 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
   return backup;
 }
 
+/** Sichert den gespeicherten Stand auch dann, wenn die Anzeige der App abgestürzt ist. */
+export async function downloadStoredBackup(): Promise<void> {
+  const stored = await readNewestPersistedState();
+  if (!stored) throw new Error('Keine gespeicherten Daten gefunden.');
+  await downloadFullBackupV2(stored);
+}
+
 /**
  * Erstellt und lädt eine saubere, komplett personenfreie Starter-JSON (`focus-os-neutral-starter.json`) herunter.
  */

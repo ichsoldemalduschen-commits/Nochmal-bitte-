@@ -237,6 +237,97 @@ test.describe('Datensicherheit', () => {
     expect(errors).toEqual([]);
   });
 
+  /** Zwei Projekte wie im Alltag: Anhänger (geöffnet) und Bäckerei. */
+  async function startWithTwoProjects(page: Page) {
+    await startWithOwnProject(page);
+    const state = await readStore(page, STATE_KEY);
+    const base = { ...state.projects[0], tasks: [], cart: [], knowledge: [] };
+    await writeStore(page, STATE_KEY, {
+      ...state,
+      projects: [
+        { ...base, id: 'proj-a', name: 'Anhänger' },
+        { ...base, id: 'proj-b', name: 'Backstube' }
+      ]
+    });
+  }
+
+  const entriesOf = async (page: Page, projectId: string) => {
+    const state = await readStore(page, STATE_KEY);
+    const p = state.projects.find((x: any) => x.id === projectId);
+    return [...p.tasks, ...p.cart, ...p.knowledge].map((x: any) => x.title as string);
+  };
+
+  test('Projekt-Import landet nur im gewählten Projekt', async ({ page }) => {
+    await startWithTwoProjects(page);
+    await openSystemSection(page);
+    await page.locator('label:has-text("Projekt importieren") input').setInputFiles({
+      name: 'liste.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ name: 'Fremd', tasks: [{ title: 'Gärkörbe prüfen' }] }))
+    });
+    const confirm = page.locator('[data-testid="project-import-confirm-confirm"]');
+    await expect(confirm).toBeDisabled();
+    await page.locator('[data-testid="project-import-target"]').selectOption('proj-b');
+    await confirm.click();
+    await expect.poll(() => entriesOf(page, 'proj-b')).toEqual(['Gärkörbe prüfen']);
+    expect(await entriesOf(page, 'proj-a')).toEqual([]);
+  });
+
+  test('Offline-Memo landet im Projekt der Aufnahme, nicht im geöffneten', async ({ page }) => {
+    await startWithTwoProjects(page);
+    await writeStore(page, 'banditos_offline_audio_memos_v1', [
+      {
+        id: 'm1',
+        projectId: 'proj-b',
+        createdAt: '01.12.2026, 10:00 Uhr',
+        durationSec: 0,
+        mimeType: 'text/plain',
+        noteText: 'Kaufe 2x Backpapier',
+        status: 'queued'
+      }
+    ]);
+    await page.goto('./');
+    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+    await page.locator('[data-testid="offline-buffer-toggle"]').click();
+    await page.locator('[data-testid="btn-process-offline-memo-m1"]').click();
+    await expect.poll(async () => (await entriesOf(page, 'proj-b')).length).toBeGreaterThan(0);
+    expect(await entriesOf(page, 'proj-a')).toEqual([]);
+    expect((await readStore(page, 'banditos_offline_audio_memos_v1')).length).toBe(0);
+  });
+
+  test('Eigener Name eines Standardprojekts übersteht den Neustart', async ({ page }) => {
+    await page.goto('./');
+    const cards = page.locator('[data-testid^="home-project-card-"]');
+    await expect(cards.first()).toContainText('Pizza Bandit (Foodtruck)');
+    const state = await readStore(page, STATE_KEY);
+    await page.goto('./manifest.webmanifest');
+    state.projects[0].name = 'Mein Wagen';
+    await writeStore(page, STATE_KEY, state);
+    await page.goto('./');
+    await expect(cards.first()).toContainText('Mein Wagen');
+    await expect.poll(async () => (await projectNames(page))[0]).toBe('Mein Wagen');
+  });
+
+  test('Fehlender Programmteil: einmal neu laden, danach Auffangseite mit Backup', async ({ page }) => {
+    await startWithOwnProject(page);
+    await page.route('**/assets/BackofficeWorkspace*', (route) => route.abort());
+    const openZentrale = async () => {
+      await page.locator('[data-testid^="home-project-card-"]').first().click();
+      await page.locator('button[aria-label="Navigation öffnen"]').click();
+      await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    };
+    await page.goto('./');
+    const reloaded = page.waitForEvent('load');
+    await openZentrale();
+    await reloaded;
+    await openZentrale();
+    await expect(page.locator('[data-testid="app-crash-screen"]')).toBeVisible();
+    const download = page.waitForEvent('download');
+    await page.locator('[data-testid="app-crash-backup"]').click();
+    expect((await download).suggestedFilename()).toContain('vollbackup');
+  });
+
   test('Backup-Datei enthält keine Schlüssel; Laden fragt nach und behält lokale Schlüssel', async ({ page }) => {
     await startWithCloud(page, { body: null }, []);
     const downloadPromise = page.waitForEvent('download');
