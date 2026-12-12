@@ -78,7 +78,7 @@ interface BackofficeWorkspaceProps {
   ambientLightMode?: AmbientLightMode;
   onChangeAmbientLightMode?: (mode: AmbientLightMode) => void;
   fullState?: AppStateSnapshot;
-  onReplaceFullStateFromCloud?: (snapshot: AppStateSnapshot) => void;
+  onReplaceFullStateFromCloud?: (snapshot: AppStateSnapshot) => Promise<boolean>;
   aiVoiceSettings?: AiVoiceSettings;
   onUpdateAiVoiceSettings?: (patch: Partial<AiVoiceSettings>) => void;
   prefs?: BanditUserPreferences;

@@ -1,6 +1,13 @@
 import { AppStateSnapshot, Project, ReminderRecurrence, TaskItem } from '../types';
 import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
-import { STORAGE_KEYS, getIdbItemSync, loadUserPrefs, saveIdbItem, triggerHapticFeedback } from './storage';
+import {
+  STORAGE_KEYS,
+  getIdbItemSync,
+  loadUserPrefs,
+  saveIdbItem,
+  stripSecretsFromSnapshot,
+  triggerHapticFeedback
+} from './storage';
 
 export interface CloudSyncConfig {
   enabled: boolean;
@@ -9,6 +16,16 @@ export interface CloudSyncConfig {
   workspaceId: string;
   autoSyncOnChange: boolean;
   lastSyncedAt: string | null;
+  /** `updatedAt` des Cloud-Stands, den dieses Gerät zuletzt gesendet oder übernommen hat */
+  remoteUpdatedAt?: string;
+}
+
+export interface CloudPushResult {
+  ok: boolean;
+  message: string;
+  timestamp?: string;
+  /** Cloud enthält einen Stand, den dieses Gerät nicht kennt: nicht ohne Rückfrage überschreiben */
+  conflict?: boolean;
 }
 
 export const DEFAULT_CLOUD_CONFIG: CloudSyncConfig = {
@@ -36,12 +53,41 @@ export function saveCloudConfig(cfg: CloudSyncConfig): void {
   }
 }
 
+/** Merkt sich den Cloud-Stand, mit dem dieses Gerät jetzt übereinstimmt. */
+export function markCloudSynced(remoteUpdatedAt: string | undefined): string {
+  const nowStr = new Date().toLocaleString('de-DE');
+  saveCloudConfig({ ...loadCloudConfig(), lastSyncedAt: nowStr, remoteUpdatedAt });
+  return nowStr;
+}
+
+/** Liest nur den Zeitstempel des Cloud-Stands. `null`: dort liegt noch nichts Lesbares. */
+async function readRemoteUpdatedAt(
+  endpointUrl: string,
+  headers: Record<string, string>
+): Promise<string | null> {
+  const res = await fetch(endpointUrl, { method: 'GET', headers, cache: 'no-store' });
+  if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  return typeof data?.updatedAt === 'string' ? data.updatedAt : null;
+}
+
+let pushQueue: Promise<unknown> = Promise.resolve();
+
 /**
- * Update 1: Echtzeit-Cloud-Sync (Push & Pull zwischen Galaxy Z Flip 7 und PC)
+ * Update 1: Echtzeit-Cloud-Sync (Push & Pull zwischen Galaxy Z Flip 7 und PC).
+ * Uploads laufen nacheinander, damit ein Gerät nicht mit sich selbst in Konflikt gerät.
  */
-export async function pushStateToCloud(
-  state: AppStateSnapshot
-): Promise<{ ok: boolean; message: string; timestamp?: string }> {
+export function pushStateToCloud(
+  state: AppStateSnapshot,
+  options: { force?: boolean } = {}
+): Promise<CloudPushResult> {
+  const run = pushQueue.then(() => pushStateNow(state, options.force === true));
+  pushQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function pushStateNow(state: AppStateSnapshot, force: boolean): Promise<CloudPushResult> {
   const cfg = loadCloudConfig();
   if (!cfg.endpointUrl.trim()) {
     return { ok: false, message: 'Keine Cloud-Endpunkt-URL hinterlegt.' };
@@ -56,10 +102,32 @@ export async function pushStateToCloud(
       headers['Authorization'] = `Bearer ${cfg.apiKeyOrToken.trim()}`;
     }
 
+    if (!force) {
+      let remoteUpdatedAt: string | null;
+      try {
+        remoteUpdatedAt = await readRemoteUpdatedAt(cfg.endpointUrl.trim(), headers);
+      } catch {
+        return {
+          ok: false,
+          conflict: true,
+          message: 'Der Cloud-Stand konnte nicht geprüft werden. Es wurde nichts hochgeladen.'
+        };
+      }
+      if (remoteUpdatedAt && remoteUpdatedAt !== cfg.remoteUpdatedAt) {
+        const label = new Date(remoteUpdatedAt).toLocaleString('de-DE');
+        return {
+          ok: false,
+          conflict: true,
+          message: `In der Cloud liegt ein anderer Stand (${label}). Es wurde nichts überschrieben.`
+        };
+      }
+    }
+
+    const updatedAt = new Date().toISOString();
     const payload = {
       workspaceId: cfg.workspaceId || getActiveBrandMeta(loadUserPrefs().starterProfile).defaultWorkspaceId,
-      updatedAt: new Date().toISOString(),
-      snapshot: state
+      updatedAt,
+      snapshot: stripSecretsFromSnapshot(state)
     };
 
     const res = await fetch(cfg.endpointUrl.trim(), {
@@ -72,8 +140,7 @@ export async function pushStateToCloud(
       return { ok: false, message: `Cloud-Push fehlgeschlagen (HTTP ${res.status}).` };
     }
 
-    const nowStr = new Date().toLocaleString('de-DE');
-    saveCloudConfig({ ...cfg, lastSyncedAt: nowStr });
+    const nowStr = markCloudSynced(updatedAt);
     return { ok: true, message: `Synchronisiert (${nowStr})`, timestamp: nowStr };
   } catch (err: any) {
     return {
@@ -86,6 +153,7 @@ export async function pushStateToCloud(
 export async function pullStateFromCloud(): Promise<{
   ok: boolean;
   snapshot?: AppStateSnapshot;
+  remoteUpdatedAt?: string;
   message: string;
 }> {
   const cfg = loadCloudConfig();
@@ -116,17 +184,16 @@ export async function pullStateFromCloud(): Promise<{
       ? data
       : data?.snapshot;
 
-    if (!incoming || !Array.isArray(incoming.projects)) {
+    if (!incoming || !Array.isArray(incoming.projects) || incoming.projects.length === 0) {
       const appName = getActiveBrandMeta(loadUserPrefs().starterProfile).appName;
       return { ok: false, message: `Keine gültigen ${appName} Projektdaten in der Cloud gefunden.` };
     }
 
-    const nowStr = new Date().toLocaleString('de-DE');
-    saveCloudConfig({ ...cfg, lastSyncedAt: nowStr });
     return {
       ok: true,
       snapshot: incoming,
-      message: `Cloud-Stand erfolgreich geladen (${nowStr}).`
+      remoteUpdatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : undefined,
+      message: 'Cloud-Stand gefunden.'
     };
   } catch (err: any) {
     return {

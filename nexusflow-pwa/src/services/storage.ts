@@ -2187,7 +2187,18 @@ async function readOptionalBackupStore<T>(key: string, fallback: T): Promise<T> 
   return fallback;
 }
 
-export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<FullBackupV2> {
+/** Entfernt API-Keys, bevor ein Datenstand das Gerät verlässt (Cloud-Sync, Backup-Datei). */
+export function stripSecretsFromSnapshot(snapshot: AppStateSnapshot): AppStateSnapshot {
+  return {
+    ...snapshot,
+    userApiKey: '',
+    ...(snapshot.aiVoiceSettings
+      ? { aiVoiceSettings: { ...snapshot.aiVoiceSettings, azureSpeechKey: '' } }
+      : {})
+  };
+}
+
+async function buildFullBackupV2(snapshot: AppStateSnapshot): Promise<FullBackupV2> {
   const [
     rawUserPrefs,
     blueprints,
@@ -2260,13 +2271,13 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
   const backup: FullBackupV2 = {
     backupVersion: 2,
     exportedAt: new Date().toISOString(),
-    appState: {
+    appState: stripSecretsFromSnapshot({
       ...snapshot,
       aiVoiceSettings: resolvedAiVoiceSettings,
       ...(typeof thumbHubEnabled === 'boolean' ? { thumbHubEnabled } : {}),
       ...(thumbHubPosition ? { thumbHubPosition } : {}),
       ...(ambientLightMode ? { ambientLightMode } : {})
-    },
+    }),
     userPrefs,
     blueprints,
     photoPins,
@@ -2288,8 +2299,50 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
     doughCalcDefaults,
     ...(auditWatchlist !== undefined ? { auditWatchlist } : {}),
     ...(auditSettings !== undefined ? { auditSettings } : {}),
-    ...(cloudSync !== undefined ? { cloudSync } : {})
+    ...(cloudSync && typeof cloudSync === 'object'
+      ? { cloudSync: { ...cloudSync, apiKeyOrToken: '' } }
+      : {})
   };
+
+  return backup;
+}
+
+const PRE_RESTORE_BACKUP_KEY = 'banditos_pre_restore_backup_v1';
+
+/** Legt den aktuellen Stand lokal ab, bevor Backup oder Cloud alles ersetzen. */
+export async function savePreRestoreBackup(current: AppStateSnapshot): Promise<void> {
+  if (!Array.isArray(current.projects) || current.projects.length === 0) return;
+  try {
+    await set(PRE_RESTORE_BACKUP_KEY, await buildFullBackupV2(current));
+  } catch {
+    throw new Error('Sicherheitskopie nicht möglich (Speicher voll?). Es wurde nichts ersetzt.');
+  }
+}
+
+export async function loadPreRestoreBackup(): Promise<FullBackupV2 | null> {
+  try {
+    return (await get<FullBackupV2>(PRE_RESTORE_BACKUP_KEY)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Übernimmt Cloud-Einstellungen aus einem Backup, ohne den lokalen Zugang an ein fremdes Ziel zu geben. */
+async function mergeImportedCloudSync(imported: Record<string, any>): Promise<Record<string, any>> {
+  // Der bekannte Cloud-Stand gehört nicht zum Backup: so fragt der nächste Upload nach
+  const { remoteUpdatedAt: _drop, ...rest } = imported;
+  if (rest.apiKeyOrToken) return rest;
+  const local = await readOptionalBackupStore<Record<string, any>>(STORAGE_KEYS.CLOUD_SYNC, {});
+  if (!local.apiKeyOrToken) return rest;
+  return local.endpointUrl === rest.endpointUrl
+    ? { ...rest, apiKeyOrToken: local.apiKeyOrToken }
+    : { ...rest, enabled: false };
+}
+
+/** Lädt ein Voll-Backup als Datei herunter (ohne API-Keys und Cloud-Token). */
+export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<FullBackupV2> {
+  const backup = await buildFullBackupV2(snapshot);
+  const userPrefs = normalizeUserPrefs(backup.userPrefs);
 
   const dateStr = new Date().toISOString().slice(0, 10);
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -2364,9 +2417,10 @@ export async function importFullBackupV2(
   // Extract appState
   const rawAppState: AppStateSnapshot = isV2 ? raw.appState : raw;
 
-  if (!rawAppState || !Array.isArray(rawAppState.projects)) {
+  if (!isUsableState(rawAppState)) {
     throw new Error('Ungültiges Backup-Format: keine Projekte gefunden.');
   }
+  await savePreRestoreBackup(currentSnapshot);
 
   const { state: migratedAppState } = migrateAppState(rawAppState);
 
@@ -2374,8 +2428,15 @@ export async function importFullBackupV2(
     isV2 && raw?.aiVoiceSettings && typeof raw.aiVoiceSettings === 'object'
       ? { ...DEFAULT_AI_VOICE_SETTINGS, ...raw.aiVoiceSettings }
       : undefined;
-  const resolvedVoiceSettings =
-    migratedAppState.aiVoiceSettings || importedTopLevelVoice || currentSnapshot.aiVoiceSettings;
+  const importedVoice = migratedAppState.aiVoiceSettings || importedTopLevelVoice;
+  // Backups enthalten keine Keys: den lokal hinterlegten Azure-Key behalten
+  const resolvedVoiceSettings = importedVoice
+    ? {
+        ...importedVoice,
+        azureSpeechKey:
+          importedVoice.azureSpeechKey || currentSnapshot.aiVoiceSettings?.azureSpeechKey || ''
+      }
+    : currentSnapshot.aiVoiceSettings;
 
   // Merge with current state (do not overwrite userApiKey if not present in backup)
   const mergedState: AppStateSnapshot = {
@@ -2447,7 +2508,9 @@ export async function importFullBackupV2(
       saves.push(saveIdbItem(STORAGE_KEYS.AUDIT_SETTINGS, raw.auditSettings));
     }
     if (raw.cloudSync && typeof raw.cloudSync === 'object') {
-      saves.push(saveIdbItem(STORAGE_KEYS.CLOUD_SYNC, raw.cloudSync));
+      saves.push(
+        saveIdbItem(STORAGE_KEYS.CLOUD_SYNC, await mergeImportedCloudSync(raw.cloudSync))
+      );
     }
     if (typeof mergedState.thumbHubEnabled === 'boolean') {
       saves.push(saveIdbItem(STORAGE_KEYS.THUMB_HUB_ENABLED, mergedState.thumbHubEnabled));

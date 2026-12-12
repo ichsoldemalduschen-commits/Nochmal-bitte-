@@ -56,6 +56,8 @@ import {
   STORAGE_HEALTH_EVENT,
   loadAiVoiceSettings,
   loadPersistedState,
+  migrateAppState,
+  savePreRestoreBackup,
   loadUserPrefs,
   loadUserPrefsAsync,
   saveAiVoiceSettings,
@@ -509,6 +511,7 @@ export default function App() {
   const [forceSingleViewSeq, setForceSingleViewSeq] = useState(0);
   const skipNextAutoSyncRef = useRef<boolean>(true);
   const autoSyncTimerRef = useRef<number | null>(null);
+  const cloudConflictNotifiedRef = useRef(false);
   const activeBrandMeta = getActiveBrandMeta(prefs.starterProfile);
 
   const handleUpdatePrefs = (patch: Partial<BanditUserPreferences>) => {
@@ -1413,9 +1416,18 @@ export default function App() {
     const snapshotToPush = state;
     autoSyncTimerRef.current = window.setTimeout(() => {
       autoSyncTimerRef.current = null;
-      void pushStateToCloud(snapshotToPush).catch(() => {
-        // Ruhige, stille Fehlerbehandlung im Offline-Betrieb
-      });
+      void pushStateToCloud(snapshotToPush)
+        .then((res) => {
+          if (res.ok) {
+            cloudConflictNotifiedRef.current = false;
+          } else if (res.conflict && navigator.onLine !== false && !cloudConflictNotifiedRef.current) {
+            cloudConflictNotifiedRef.current = true;
+            notify('Cloud-Sync wartet: bitte Zentrale, Bereich 5 prüfen.');
+          }
+        })
+        .catch(() => {
+          // Ruhige, stille Fehlerbehandlung im Offline-Betrieb
+        });
     }, 5000);
 
     return () => {
@@ -2427,10 +2439,25 @@ export default function App() {
     notify('Vorarbeiter-Vorschlag übernommen ✓');
   };
 
-  const handleReplaceFullStateFromCloud = (newState: AppStateSnapshot) => {
-    skipNextAutoSyncRef.current = true;
-    setState(newState);
-    notify('Datenstand aus der Cloud übernommen.');
+  const handleReplaceFullStateFromCloud = async (incoming: AppStateSnapshot): Promise<boolean> => {
+    try {
+      const current = stateRef.current;
+      // Cloud-Dienste lassen leere Listen weg: erst vervollständigen, dann übernehmen
+      const { state: migrated } = migrateAppState(incoming);
+      await savePreRestoreBackup(current);
+      skipNextAutoSyncRef.current = true;
+      setState({
+        ...current,
+        ...migrated,
+        userApiKey: current.userApiKey,
+        aiVoiceSettings: current.aiVoiceSettings
+      });
+      notify('Datenstand aus der Cloud übernommen.');
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Cloud-Stand konnte nicht übernommen werden.');
+      return false;
+    }
   };
 
   const handleApplyBlueprint = (projectId: string, blueprint: BlueprintTemplate) => {

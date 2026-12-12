@@ -27,6 +27,7 @@ import {
   formatNow,
   getIdbItemSync,
   importFullBackupV2,
+  loadPreRestoreBackup,
   importProjectJsonToTarget,
   loadAppFeedbackLog,
   loadIdbItem,
@@ -36,7 +37,7 @@ import {
 import { exportSalesLogsCsv } from '../../services/exportBridge';
 import { AppFeedbackWorkshopPanel } from '../front/AppFeedbackWorkshopPanel';
 import { CloudSyncPanel } from './CloudSyncPanel';
-import { ZentraleAccordion, ZentraleToggleRow } from './ZentralePrimitives';
+import { ConfirmReplaceBox, ZentraleAccordion, ZentraleToggleRow } from './ZentralePrimitives';
 
 export interface BlueprintTemplate {
   id: string;
@@ -88,7 +89,7 @@ interface SystemAndBackupSectionProps {
   onSaveScratchpadToProject: (projectId: string, title: string, content: string) => void;
   onApplyBlueprint?: (projectId: string, blueprint: BlueprintTemplate) => void;
   onImportFullBackup: (snapshot: AppStateSnapshot) => void;
-  onReplaceFullStateFromCloud?: (snapshot: AppStateSnapshot) => void;
+  onReplaceFullStateFromCloud?: (snapshot: AppStateSnapshot) => Promise<boolean>;
   onOpenByokOnboarding?: () => void;
   onSwitchToNeutralStarter?: () => void;
   onExportNeutralStarterJson?: () => void;
@@ -210,16 +211,50 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
     onNotify(`Vorlage "${bpName}" gelöscht.`);
   };
 
+  const [pendingBackup, setPendingBackup] = useState<{ raw: any; text: string } | null>(null);
+  const [preRestoreAt, setPreRestoreAt] = useState<string | null>(null);
+
+  // Nach jedem Ersetzen (neue Projektliste) prüfen, ob ein vorheriger Stand bereitliegt
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void loadPreRestoreBackup().then((b) => {
+      if (!cancelled) setPreRestoreAt(b?.exportedAt ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, projects]);
+
+  const askBeforeRestore = (raw: any, sourceLabel: string) => {
+    const incoming = raw?.backupVersion === 2 ? raw.appState : raw;
+    if (!Array.isArray(incoming?.projects) || incoming.projects.length === 0) {
+      onNotify('Backup-Fehler: Keine Projekte in der Datei gefunden.');
+      return;
+    }
+    setPendingBackup({
+      raw,
+      text: `${sourceLabel} mit ${incoming.projects.length} Projekten ersetzt alle ${projects.length} Projekte auf diesem Gerät. Der jetzige Stand wird vorher lokal gesichert.`
+    });
+  };
+
   const handleBackupUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
     try {
-      const raw = JSON.parse(text);
-      if (!raw || typeof raw !== 'object') {
-        onNotify('Ungültige JSON-Backup-Datei.');
-        return;
-      }
+      askBeforeRestore(JSON.parse(text), `Das Backup „${file.name}“`);
+    } catch {
+      onNotify('Ungültige JSON-Backup-Datei.');
+    }
+    e.target.value = '';
+  };
+
+  const runRestore = async () => {
+    if (!pendingBackup) return;
+    const { raw } = pendingBackup;
+    setPendingBackup(null);
+    try {
       const { snapshot, result } = await importFullBackupV2(
         raw,
         fullState || ({} as AppStateSnapshot)
@@ -245,7 +280,6 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
       const msg = err instanceof Error ? err.message : 'Ungültiges Format';
       onNotify(`Backup-Fehler: ${msg}`);
     }
-    e.target.value = '';
   };
 
   const handleProjectJsonUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -340,6 +374,39 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
             />
           </label>
         </div>
+
+        <div className="text-xs text-[#94A3B8] leading-relaxed px-1">
+          API-Keys und Cloud-Zugang werden nicht mitgesichert.
+        </div>
+
+        {pendingBackup && (
+          <ConfirmReplaceBox
+            testId="backup-restore-confirm"
+            text={pendingBackup.text}
+            confirmLabel="Ja, ersetzen"
+            onConfirm={() => void runRestore()}
+            onCancel={() => setPendingBackup(null)}
+          />
+        )}
+
+        {preRestoreAt && !pendingBackup && (
+          <button
+            type="button"
+            data-testid="btn-undo-restore"
+            onClick={async () => {
+              const previous = await loadPreRestoreBackup();
+              if (previous) {
+                askBeforeRestore(
+                  previous,
+                  `Der vorherige Stand vom ${new Date(previous.exportedAt).toLocaleString('de-DE')}`
+                );
+              }
+            }}
+            className="w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+          >
+            Vorherigen Stand zurückholen ({new Date(preRestoreAt).toLocaleString('de-DE')})
+          </button>
+        )}
 
         <label className="w-full min-h-[44px] cursor-pointer py-2 px-3 rounded-xl text-xs font-semibold bg-[#252A34] text-[#E5A93C] border border-[#E5A93C]/40 flex items-center justify-center gap-2 active:scale-95 transition">
           <FileUp className="w-4 h-4 shrink-0" />

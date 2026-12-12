@@ -5,15 +5,16 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import {
   CloudSyncConfig,
   loadCloudConfig,
+  markCloudSynced,
   pullStateFromCloud,
   pushStateToCloud,
   saveCloudConfig
 } from '../../services/cloudSyncAndPush';
-import { ZentraleToggleRow } from './ZentralePrimitives';
+import { ConfirmReplaceBox, ZentraleToggleRow } from './ZentralePrimitives';
 
 interface CloudSyncPanelProps {
   fullState?: AppStateSnapshot;
-  onReplaceFullStateFromCloud?: (snapshot: AppStateSnapshot) => void;
+  onReplaceFullStateFromCloud?: (snapshot: AppStateSnapshot) => Promise<boolean>;
   onNotify: (msg: string) => void;
   accentColor?: string;
 }
@@ -29,6 +30,35 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
 }) => {
   const [cloudCfg, setCloudCfg] = useState<CloudSyncConfig>(loadCloudConfig);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const [pushConflict, setPushConflict] = useState<string | null>(null);
+  const [pendingPull, setPendingPull] = useState<{
+    snapshot: AppStateSnapshot;
+    remoteUpdatedAt?: string;
+  } | null>(null);
+
+  const runPush = async (force: boolean) => {
+    if (!fullState) {
+      onNotify('Kein Status zum Senden vorhanden.');
+      return;
+    }
+    setPushConflict(null);
+    setPendingPull(null);
+    setIsSyncingCloud(true);
+    const res = await pushStateToCloud(fullState, { force });
+    setIsSyncingCloud(false);
+    setCloudCfg(loadCloudConfig());
+    if (res.conflict) setPushConflict(res.message);
+    else onNotify(res.message);
+  };
+
+  const applyPull = async () => {
+    if (!pendingPull || !onReplaceFullStateFromCloud) return;
+    const pulled = pendingPull;
+    setPendingPull(null);
+    if (await onReplaceFullStateFromCloud(pulled.snapshot)) {
+      markCloudSynced(pulled.remoteUpdatedAt);
+    }
+  };
 
   useEffect(() => {
     const onConfigUpdated = (ev: Event) => {
@@ -132,17 +162,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
         <button
           type="button"
           disabled={isSyncingCloud}
-          onClick={async () => {
-            if (!fullState) {
-              onNotify('Kein Status zum Senden vorhanden.');
-              return;
-            }
-            setIsSyncingCloud(true);
-            const res = await pushStateToCloud(fullState);
-            setIsSyncingCloud(false);
-            setCloudCfg(loadCloudConfig());
-            onNotify(res.message);
-          }}
+          onClick={() => void runPush(false)}
           className="min-h-[44px] min-w-0 py-2.5 px-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
           style={{ backgroundColor: accentColor }}
         >
@@ -158,14 +178,16 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
           type="button"
           disabled={isSyncingCloud}
           onClick={async () => {
+            setPushConflict(null);
+            setPendingPull(null);
             setIsSyncingCloud(true);
             const res = await pullStateFromCloud();
             setIsSyncingCloud(false);
-            setCloudCfg(loadCloudConfig());
-            if (res.ok && res.snapshot && onReplaceFullStateFromCloud) {
-              onReplaceFullStateFromCloud(res.snapshot);
+            if (res.ok && res.snapshot) {
+              setPendingPull({ snapshot: res.snapshot, remoteUpdatedAt: res.remoteUpdatedAt });
+            } else {
+              onNotify(res.message);
             }
-            onNotify(res.message);
           }}
           className="min-h-[44px] min-w-0 py-2.5 px-2.5 rounded-xl text-xs font-bold bg-[#14171D] text-[#3B8B9E] border border-[#3B8B9E]/45 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
         >
@@ -176,6 +198,36 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
           )}
           <span className="break-words">Jetzt herunterladen</span>
         </button>
+      </div>
+
+      {pushConflict && (
+        <ConfirmReplaceBox
+          testId="cloud-push-conflict"
+          text={`${pushConflict} Trotzdem mit dem Stand dieses Geräts überschreiben?`}
+          confirmLabel="Cloud überschreiben"
+          onConfirm={() => void runPush(true)}
+          onCancel={() => setPushConflict(null)}
+        />
+      )}
+
+      {pendingPull && (
+        <ConfirmReplaceBox
+          testId="cloud-pull-confirm"
+          text={`Cloud-Stand${
+            pendingPull.remoteUpdatedAt
+              ? ` vom ${new Date(pendingPull.remoteUpdatedAt).toLocaleString('de-DE')}`
+              : ''
+          } mit ${pendingPull.snapshot.projects.length} Projekten gefunden. Er ersetzt alle ${
+            fullState?.projects.length ?? 0
+          } Projekte auf diesem Gerät.`}
+          confirmLabel="Ja, ersetzen"
+          onConfirm={() => void applyPull()}
+          onCancel={() => setPendingPull(null)}
+        />
+      )}
+
+      <div className="text-xs text-[#94A3B8] leading-relaxed">
+        API-Keys bleiben auf diesem Gerät und werden nicht hochgeladen.
       </div>
 
       {cloudCfg.lastSyncedAt && (

@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs';
 import { test, expect, Page } from '@playwright/test';
 
 /**
@@ -142,5 +143,122 @@ test.describe('Datensicherheit', () => {
     const download = page.waitForEvent('download');
     await page.locator('[data-testid="storage-write-backup"]').click();
     expect((await download).suggestedFilename()).toContain('vollbackup');
+  });
+
+  const CLOUD_URL = 'https://cloud.example.test/state.json';
+  const CLOUD_KEY = 'banditos_cloud_sync_config_v4';
+
+  /** Eigener Stand mit hinterlegten Test-Schlüsseln und einer nachgebauten Cloud. */
+  async function startWithCloud(page: Page, remote: { body: any }, puts: string[]) {
+    await startWithOwnProject(page);
+    const state = await readStore(page, STATE_KEY);
+    await writeStore(page, STATE_KEY, { ...state, userApiKey: 'GEMINI-TESTWERT' });
+    await writeStore(page, 'banditos_azure_speech_key_v1', 'AZURE-TESTWERT');
+    await writeStore(page, CLOUD_KEY, {
+      enabled: false,
+      endpointUrl: CLOUD_URL,
+      apiKeyOrToken: 'CLOUD-TESTWERT',
+      workspaceId: 'ws',
+      autoSyncOnChange: false,
+      lastSyncedAt: null
+    });
+    await page.route(CLOUD_URL, async (route) => {
+      if (route.request().method() === 'PUT') {
+        puts.push(route.request().postData() || '');
+        remote.body = JSON.parse(route.request().postData() || 'null');
+      }
+      await route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' },
+        contentType: 'application/json',
+        body: JSON.stringify(remote.body)
+      });
+    });
+    await openSystemSection(page);
+  }
+
+  async function openSystemSection(page: Page) {
+    await page.goto('./');
+    await page.locator('[data-testid^="home-project-card-"]').first().click();
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.locator('button:has-text("Daten, Backup & System")').click();
+    await expect(page.getByText('Jetzt hochladen')).toBeVisible();
+  }
+
+  test('Cloud-Upload ohne Schlüssel, fremder Cloud-Stand wird nicht still überschrieben', async ({ page }) => {
+    const remote: { body: any } = { body: null };
+    const puts: string[] = [];
+    await startWithCloud(page, remote, puts);
+
+    await page.getByText('Jetzt hochladen').click();
+    await expect.poll(() => puts.length).toBe(1);
+    expect(puts[0]).toContain('Mein Anhänger');
+    expect(puts[0]).not.toMatch(/GEMINI-TESTWERT|AZURE-TESTWERT|CLOUD-TESTWERT/);
+
+    // Erneuter Upload desselben Geräts: kein Fehlalarm
+    await expect(page.getByText('Zuletzt synchronisiert')).toBeVisible();
+    await page.getByText('Jetzt hochladen').click();
+    await expect.poll(() => puts.length).toBe(2);
+
+    // Anderes Gerät hat inzwischen hochgeladen
+    remote.body = { ...remote.body, updatedAt: '2999-01-01T00:00:00.000Z' };
+    await page.getByText('Jetzt hochladen').click();
+    await expect(page.locator('[data-testid="cloud-push-conflict"]')).toBeVisible();
+    expect(puts.length).toBe(2);
+    await page.locator('[data-testid="cloud-push-conflict-confirm"]').click();
+    await expect.poll(() => puts.length).toBe(3);
+  });
+
+  test('Cloud-Download: Rückfrage, lückenhafte Daten stürzen nicht ab, Stand ist zurückholbar', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const remote = {
+      body: {
+        updatedAt: '2026-12-01T10:00:00.000Z',
+        // Firebase lässt leere Listen weg: kein tasks/cart/knowledge, keine aiLogs usw.
+        snapshot: { projects: [{ id: 'proj-cloud', name: 'Cloud-Projekt', domain: 'business' }] }
+      }
+    };
+    await startWithCloud(page, remote, []);
+    await page.getByText('Jetzt herunterladen').click();
+    await expect(page.locator('[data-testid="cloud-pull-confirm"]')).toBeVisible();
+    expect(await projectNames(page)).toEqual(['Mein Anhänger']);
+    await page.locator('[data-testid="cloud-pull-confirm-confirm"]').click();
+    await expect.poll(() => projectNames(page)).toEqual(['Cloud-Projekt']);
+    expect((await readStore(page, STATE_KEY)).userApiKey).toBe('GEMINI-TESTWERT');
+
+    await page.locator('[data-testid="btn-undo-restore"]').click();
+    await page.locator('[data-testid="backup-restore-confirm-confirm"]').click();
+    await expect.poll(() => projectNames(page)).toEqual(['Mein Anhänger']);
+    expect((await readStore(page, STATE_KEY)).userApiKey).toBe('GEMINI-TESTWERT');
+    expect(await readStore(page, 'banditos_azure_speech_key_v1')).toBe('AZURE-TESTWERT');
+    expect((await readStore(page, CLOUD_KEY)).apiKeyOrToken).toBe('CLOUD-TESTWERT');
+    expect(errors).toEqual([]);
+  });
+
+  test('Backup-Datei enthält keine Schlüssel; Laden fragt nach und behält lokale Schlüssel', async ({ page }) => {
+    await startWithCloud(page, { body: null }, []);
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Backup speichern' }).click();
+    const file = await (await downloadPromise).path();
+    const text = readFileSync(file, 'utf8');
+    expect(text).toContain('Mein Anhänger');
+    expect(text).not.toMatch(/GEMINI-TESTWERT|AZURE-TESTWERT|CLOUD-TESTWERT/);
+
+    const changed = JSON.parse(text);
+    changed.appState.projects[0].name = 'Aus Backup';
+    await page.locator('label:has-text("Backup laden") input').setInputFiles({
+      name: 'sicherung.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(changed))
+    });
+    await expect(page.locator('[data-testid="backup-restore-confirm"]')).toContainText('sicherung.json');
+    expect(await projectNames(page)).toEqual(['Mein Anhänger']);
+    await page.locator('[data-testid="backup-restore-confirm-confirm"]').click();
+    await expect.poll(() => projectNames(page)).toEqual(['Aus Backup']);
+    expect((await readStore(page, STATE_KEY)).userApiKey).toBe('GEMINI-TESTWERT');
+    expect(await readStore(page, 'banditos_azure_speech_key_v1')).toBe('AZURE-TESTWERT');
+    expect((await readStore(page, CLOUD_KEY)).apiKeyOrToken).toBe('CLOUD-TESTWERT');
   });
 });

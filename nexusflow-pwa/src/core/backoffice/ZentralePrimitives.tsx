@@ -92,6 +92,52 @@ interface ZentraleToggleRowProps {
 /**
  * Einheitliche Ein/Aus-Schalter-Zeile mit >= 44 px Touch-Fläche und 390-px-Flex-Wrap-Hygiene.
  */
+interface ConfirmReplaceBoxProps {
+  text: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  testId: string;
+  children?: React.ReactNode;
+}
+
+/** Rückfrage, bevor ein Schritt vorhandene Daten ersetzt oder verändert. */
+export const ConfirmReplaceBox: React.FC<ConfirmReplaceBoxProps> = ({
+  text,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+  testId,
+  children
+}) => (
+  <div
+    role="alert"
+    data-testid={testId}
+    className="p-3 rounded-2xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 space-y-2.5 animate-fadeIn"
+  >
+    <div className="text-xs font-semibold text-[#E5A93C] leading-snug break-words">{text}</div>
+    {children}
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        data-testid={`${testId}-cancel`}
+        onClick={onCancel}
+        className="flex-1 min-w-[110px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/15 active:scale-95 transition cursor-pointer"
+      >
+        Abbrechen
+      </button>
+      <button
+        type="button"
+        data-testid={`${testId}-confirm`}
+        onClick={onConfirm}
+        className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] active:scale-95 transition cursor-pointer"
+      >
+        {confirmLabel}
+      </button>
+    </div>
+  </div>
+);
+
 export const ZentraleToggleRow: React.FC<ZentraleToggleRowProps> = ({
   title,
   description,

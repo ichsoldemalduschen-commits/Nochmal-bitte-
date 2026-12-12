@@ -36,7 +36,7 @@ interface DeepResearchAndAuditModalProps {
   onAddTask?: (projectId: string, title: string, priority?: PriorityType, estimatedMinutes?: number) => void;
   onAddKnowledge?: (projectId: string, kind: KnowledgeKind, title: string, content: string) => void;
   onOpenSettings?: (section?: ZentraleSectionId) => void;
-  onReplaceFullStateFromCloud: (newState: AppStateSnapshot) => void;
+  onReplaceFullStateFromCloud: (newState: AppStateSnapshot) => Promise<boolean>;
   onNotify: (msg: string) => void;
 }
 
