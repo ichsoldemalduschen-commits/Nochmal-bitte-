@@ -423,8 +423,8 @@ export interface AppStateSnapshot {
   schemaVersion?: number;
   /** ISO-Zeitpunkt der letzten Speicherung (entscheidet zwischen IndexedDB und Notkopie) */
   savedAt?: string;
-  /** Früher automatisch gesetzte Standard-Dauern (25 bzw. 31 Min.) wurden einmalig entfernt */
-  inventedDurationsCleared?: boolean;
+  /** Einmaliges Aufräumen erledigt: erfundene Dauern entfernt, Standardprojekte nicht mehr in der KI-Farbe */
+  clarityMigrated?: boolean;
   projects: Project[];
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];

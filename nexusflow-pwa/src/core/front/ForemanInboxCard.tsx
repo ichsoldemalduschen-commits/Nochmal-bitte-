@@ -35,7 +35,7 @@ export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
 
   return (
     <section
-      aria-label="Vorarbeiter-Posteingang"
+      aria-label="Vorschläge"
       data-testid="foreman-inbox-section"
       className="space-y-2.5"
     >
@@ -62,7 +62,7 @@ export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
 
         <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
           <Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0" />
-          <span className="text-xs font-semibold text-[#F1F5F9]">Vorarbeiter</span>
+          <span className="text-xs font-semibold text-[#F1F5F9]">Vorschläge</span>
           <span className="text-xs text-[#94A3B8]" aria-hidden="true">
             ·
           </span>

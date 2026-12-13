@@ -381,7 +381,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     }, UNDO_TOAST_MS);
   };
 
-  const showConfigNotice = (message: string, actionLabel: string = 'Zentrale', section?: ZentraleSectionId) => {
+  const showConfigNotice = (message: string, actionLabel: string = 'Einstellungen', section?: ZentraleSectionId) => {
     if (configNoticeTimerRef.current) clearTimeout(configNoticeTimerRef.current);
     triggerHapticFeedback([20, 30]);
     setConfigNotice({ message, actionLabel, section });
@@ -856,7 +856,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       {appDeckState !== 'closed' && activeProject ? (
         <AppDeckView
           activeAppId={appDeckState === 'home' ? null : appDeckState}
-          backButtonLabel={appDeckOrigin === 'home' ? 'Home' : 'App-Deck'}
+          backButtonLabel={appDeckOrigin === 'home' ? 'Home' : 'Werkzeuge'}
           onSelectApp={(miniId) =>
             setAppDeckState(miniId || (appDeckOrigin === 'home' ? 'closed' : 'home'))
           }
@@ -915,7 +915,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onTriggerSmartHomeSwitch={onTriggerSmartHomeSwitch}
           onOpenSettings={(sec) => onOpenAddonsBackoffice(sec)}
           onRegisterUndo={handleRegisterUndo}
-          onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
+          onConfigMissing={(msg) => showConfigNotice(msg, 'Einstellungen', 'ai')}
           onNotify={onNotify}
         />
       ) : isHomeScreen ? (
@@ -1031,7 +1031,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   externalAddTaskSeq={externalAddTaskSeq}
                   onNotify={onNotify}
                   onRegisterUndo={handleRegisterUndo}
-                  onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
+                  onConfigMissing={(msg) => showConfigNotice(msg, 'Einstellungen', 'ai')}
                 />
               )}
 
@@ -1055,7 +1055,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   onOpenSettings={() => onOpenAddonsBackoffice('projects')}
                   onNotify={onNotify}
                   onRegisterUndo={handleRegisterUndo}
-                  onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
+                  onConfigMissing={(msg) => showConfigNotice(msg, 'Einstellungen', 'ai')}
                 />
               )}
 
@@ -1082,12 +1082,12 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   onOpenSettings={() => onOpenAddonsBackoffice('ai')}
                   onAskAi={(prompt) => {
                     navigator.clipboard?.writeText(prompt);
-                    onNotify('In Zwischenablage kopiert & Deep Research geöffnet.');
+                    onNotify('In Zwischenablage kopiert & Recherche geöffnet.');
                     onOpenDeepResearchModal?.();
                   }}
                   onNotify={onNotify}
                   onRegisterUndo={handleRegisterUndo}
-                  onConfigMissing={(msg) => showConfigNotice(msg, 'Zentrale', 'ai')}
+                  onConfigMissing={(msg) => showConfigNotice(msg, 'Einstellungen', 'ai')}
                 />
               )}
 
@@ -1168,7 +1168,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       <ModalPresence open={foremanSheetOpen && canOpenForemanOverlay}>
         <div
           role="dialog"
-          aria-label="Vorarbeiter-Posteingang"
+          aria-label="Vorschläge"
           data-testid="foreman-overlay-sheet"
           className="fixed inset-0 z-[46] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs bandit-overlay bandit-safe"
         >
@@ -1194,7 +1194,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#F1F5F9] truncate">
-                    Vorarbeiter-Vorschläge
+                    Vorschläge
                   </div>
                   <div className="text-xs text-[#94A3B8] truncate">
                     {activeProject?.name}
@@ -1204,7 +1204,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               <button
                 type="button"
                 data-testid="foreman-overlay-close-btn"
-                aria-label="Vorarbeiter schließen"
+                aria-label="Vorschläge schließen"
                 onClick={() => setForemanSheetOpen(false)}
                 className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-[#252A34] hover:bg-[#2C3340] text-[#94A3B8] hover:text-white border border-white/[0.07] flex items-center justify-center active:scale-95 transition cursor-pointer"
               >

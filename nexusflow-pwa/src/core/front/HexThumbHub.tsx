@@ -343,7 +343,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
               </div>
             )}
 
-            {/* 4. Werkzeuge: 1-Fokus, Einkauf (Schwebend), Vorschriften-Wächter (wenn legalWatchEnabled), Zentrale */}
+            {/* 4. Werkzeuge: 1-Fokus, Einkauf (Schwebend), Vorschriften-Wächter (wenn legalWatchEnabled), Einstellungen */}
             <div className="space-y-1.5">
               <div className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] px-0.5">
                 Werkzeuge
@@ -397,7 +397,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                       onOpenDeepResearch();
                     }}
                     className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                    title="Vorschriften-Wächter &amp; Deep Research"
+                    title="Vorschriften-Wächter &amp; Recherche"
                   >
                     <Scale className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                     <span>Wächter ⚖️</span>
@@ -411,10 +411,10 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                     onOpenZentrale();
                   }}
                   className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                  title="Zentrale öffnen"
+                  title="Einstellungen öffnen"
                 >
                   <Settings className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                  <span>Zentrale</span>
+                  <span>Einstellungen</span>
                 </button>
               </div>
             </div>

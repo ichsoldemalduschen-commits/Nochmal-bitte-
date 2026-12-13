@@ -1234,9 +1234,9 @@ export function buildLocalFallbackPlan(
       needsClarification: false,
       detectedMode: 'quick',
       expectFollowUp: false,
-      spokenFeedback: 'Im App-Werkstatt-Log notiert.',
+      spokenFeedback: 'Unter „Fehler & Ideen“ notiert.',
       directAnswer: `App-Feedback gespeichert: ${cleanFeedbackTitle || trimmed}`,
-      summary: 'App-Werkstatt-Eintrag gespeichert.',
+      summary: 'Eintrag unter „Fehler & Ideen“ gespeichert.',
       actions: [
         {
           actionType: 'LOG_APP_FEEDBACK',
@@ -1244,7 +1244,7 @@ export function buildLocalFallbackPlan(
           targetProjectId: fallbackFeedbackProjectId,
           shortCheckableTitle: enforceMaxSixWords(cleanFeedbackTitle || trimmed, 'App-Feedback'),
           detailedExplanation: trimmed,
-          changeFooterNote: 'App-Werkstatt-Log',
+          changeFooterNote: 'Fehler & Ideen',
           priority: 'Mittel'
         }
       ]
@@ -1280,7 +1280,7 @@ export function buildLocalFallbackPlan(
       expectFollowUp: false,
       spokenFeedback: 'Regel gemerkt.',
       directAnswer: `Gemerkte Regel gespeichert (${scope}): „${finalRuleText}“`,
-      summary: 'Begleiter-Regel gespeichert.',
+      summary: 'Regel gespeichert.',
       actions: [
         {
           actionType: 'SAVE_COMPANION_RULE',
@@ -1289,7 +1289,7 @@ export function buildLocalFallbackPlan(
           ruleScope: scope,
           shortCheckableTitle: enforceMaxSixWords(finalRuleText, 'Regel gemerkt'),
           detailedExplanation: finalRuleText,
-          changeFooterNote: 'Begleiter-Regel',
+          changeFooterNote: 'Regel',
           priority: 'Mittel'
         }
       ]
@@ -1307,7 +1307,7 @@ export function buildLocalFallbackPlan(
       expectFollowUp: false,
       spokenFeedback: 'Regel entfernt.',
       directAnswer: `Regel wird entfernt: ${query || 'Passende Regel'}`,
-      summary: 'Begleiter-Regel entfernt.',
+      summary: 'Regel entfernt.',
       actions: [
         {
           actionType: 'DELETE_COMPANION_RULE',
@@ -1315,7 +1315,7 @@ export function buildLocalFallbackPlan(
           ruleQuery: query || trimmed,
           shortCheckableTitle: enforceMaxSixWords(query || 'Regel gelöscht', 'Regel gelöscht'),
           detailedExplanation: trimmed,
-          changeFooterNote: 'Begleiter-Regel',
+          changeFooterNote: 'Regel',
           priority: 'Mittel'
         }
       ]
@@ -2097,12 +2097,12 @@ REGELN:
   • "DELETE_COMPANION_RULE": Löscht eine gemerkte Regel über "targetItemId" oder "ruleQuery".
 - WOCHENPLAN ("UPSERT_WEEKLY_BLOCK" / "DELETE_WEEKLY_BLOCK"):
   • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTargetMode": "workshop" | "drive" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
-  • "DELETE_WEEKLY_BLOCK": DARF AUSSCHLIESSLICH ausgelöst werden, wenn der Nutzer explizit einen konkreten Wochenplan-Termin/Block löschen möchte – NIEMALS bei allgemeinem Reden über das Wort „Löschen“, Bugs oder die App-Werkstatt! Setze primär "blockId" (exakte ID aus [id: ...] im WOCHENPLAN, z. B. "wb_123", hilfsweise auch "targetItemId") sowie zusätzlich "weeklyWeekday" und/oder "weeklyQuery" (Titel/Zeitfenster).
+  • "DELETE_WEEKLY_BLOCK": DARF AUSSCHLIESSLICH ausgelöst werden, wenn der Nutzer explizit einen konkreten Wochenplan-Termin/Block löschen möchte – NIEMALS bei allgemeinem Reden über das Wort „Löschen“, Bugs oder die Fehler & Ideen! Setze primär "blockId" (exakte ID aus [id: ...] im WOCHENPLAN, z. B. "wb_123", hilfsweise auch "targetItemId") sowie zusätzlich "weeklyWeekday" und/oder "weeklyQuery" (Titel/Zeitfenster).
 - GOOGLE KALENDER ("CREATE_GOOGLE_CALENDAR_EVENT"):
   • Wenn der Nutzer ausdrücklich einen konkreten Termin in seinen Google Kalender eintragen möchte (z. B. "Trag Freitag 10 bis 11:30 Uhr TÜV-Termin in meinen Google Kalender ein"), nutze "actionType": "CREATE_GOOGLE_CALENDAR_EVENT" mit "title", "dateIso" (YYYY-MM-DD aus HEUTIGES DATUM abgeleitet), "startTime" ("HH:mm"), "endTime" ("HH:mm", bei fehlender Endzeit +60 Min) und optional "description".
   • Wenn im DATENBESTAND "GOOGLE KALENDER (NÄCHSTE 7 TAGE)" steht, prüfe bei Termin- oder Verfügbarkeitsfragen direkt freie Zeitfenster und echte Termine daraus.
 - APP-WERKSTATT & BUG-LOG ("LOG_APP_FEEDBACK"):
-  • Sobald der Nutzer sagt "App-Bug...", "App-Feedback...", "Fehler in der App...", "Für die App-Werkstatt..." oder "App-Idee...", lege NIEMALS eine normale Aufgabe ("ADD_TASK") in Smart Home oder anderen Projekten an!
+  • Sobald der Nutzer sagt "App-Bug...", "App-Feedback...", "Fehler in der App...", "Für Fehler & Ideen..." oder "App-Idee...", lege NIEMALS eine normale Aufgabe ("ADD_TASK") in Smart Home oder anderen Projekten an!
   • Nutze stattdessen STRIKT "actionType": "LOG_APP_FEEDBACK" mit "feedbackCategory" ("bug" | "idea" | "ux"), kurzem "shortCheckableTitle" und genauer Beschreibung in "detailedExplanation" und quittiere kurz.
 - Bei einfachen Befehlen ("Merke dir...", "Leg X in den Einkaufswagen", "Lösche X") halte "spokenFeedback" ultrakurz (z. B. "Ist erledigt.").
 - GEDANKENSPRUNG-SAMMLER & STRUKTURIERTE SPRACHNOTIZEN:
@@ -2521,7 +2521,7 @@ function buildOfflineDistilledChat(
 
   const firstTopic = userPoints[0]
     ? userPoints[0].split(/[.!?]/)[0].trim().slice(0, 44)
-    : 'Begleiter-Mitschnitt';
+    : 'Mitschnitt';
   const title = `Verdichtung: ${firstTopic || dateStamp}`;
 
   const sections: string[] = [];
@@ -2579,7 +2579,7 @@ export async function distillCompanionChat(
           parts: [
             {
               text:
-                'Verdichte den folgenden Begleiter-Chat zu genau einer klaren Wissens-Notiz auf Deutsch (ohne Emojis). ' +
+                'Verdichte den folgenden Chat zu genau einer klaren Wissens-Notiz auf Deutsch (ohne Emojis). ' +
                 'Gib JSON mit "title" (prägnant, max. 7 Wörter) und "content" (sauber gegliederte Sinnabschnitte mit Zwischenüberschriften wie "## Kernpunkte", "## Entscheidungen & Ergebnisse", "## Offene Fäden" und knappen Bullet-Points) zurück.'
             }
           ]

@@ -189,7 +189,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
         <div
           onClick={() => onUpdateStage(2)}
           className="w-12 h-1 rounded-full bg-white/20 mx-auto cursor-pointer hover:bg-white/40 transition"
-          title="Nach oben ziehen für vollen Begleiter-Chat"
+          title="Nach oben ziehen für ganzen Chat"
           aria-label="Nach oben ziehen für volles Gespräch"
         />
 
@@ -290,7 +290,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
               onClick={() => onUpdateStage(0)}
               className={HEADER_TAP_TARGET}
               title="Schließen"
-              aria-label="Begleiter schließen"
+              aria-label="Chat schließen"
             >
               <span className={HEADER_ICON_IDLE}>
                 <X className="w-3.5 h-3.5" />
@@ -347,7 +347,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             </p>
           ) : (
             <p className="text-xs text-[#94A3B8] leading-snug">
-              Begleiter bereit – sprechen, Foto wählen oder eintippen
+              {getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} hört zu – sprechen, Foto wählen oder tippen
             </p>
           )}
         </div>

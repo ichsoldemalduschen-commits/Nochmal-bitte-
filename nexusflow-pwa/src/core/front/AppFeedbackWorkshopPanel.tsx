@@ -59,7 +59,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
     };
     onUpdateEntries([entry, ...entries]);
     setNewFeedbackTitle('');
-    onNotify('Eintrag im App-Werkstatt-Log gespeichert.');
+    onNotify('Eintrag unter „Fehler & Ideen“ gespeichert.');
   };
 
   const handleCopyFeedbackMarkdown = async () => {
@@ -157,7 +157,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
 
   return (
     <div data-testid="app-feedback-panel" className="space-y-3">
-      {/* Zentrale Quick-Erfassung ohne ablenkende Kategorie-Knöpfe */}
+      {/* Einstellungen Quick-Erfassung ohne ablenkende Kategorie-Knöpfe */}
       <div className="flex gap-2">
         <input
           type="text"
@@ -211,10 +211,10 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
         </button>
       </div>
 
-      {/* Zentrale Sammelliste: Offene oben, Erledigte sauber abgetrennt/ausklappbar */}
+      {/* Einstellungen Sammelliste: Offene oben, Erledigte sauber abgetrennt/ausklappbar */}
       {entries.length === 0 ? (
         <p className="text-xs text-[#94A3B8]">
-          Noch keine App-Werkstatt-Einträge. Per Sprache z. B. „App-Bug: …“ einsprechen.
+          Noch keine Einträge. Per Sprache z. B. „App-Bug: …“ einsprechen.
         </p>
       ) : (
         <div className="space-y-2.5 max-h-80 overflow-y-auto">

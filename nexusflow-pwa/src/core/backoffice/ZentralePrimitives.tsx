@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 
 interface ZentraleAccordionProps {
-  number: number | string;
+  id: string;
   title: string;
   subtitle?: string;
   statusText?: string;
@@ -15,10 +15,10 @@ interface ZentraleAccordionProps {
 }
 
 /**
- * Einheitliche Akkordeon-Karte für die 5 Überbereiche der BANDIT.OS Zentrale.
+ * Einheitliche Akkordeon-Karte für die 5 Bereiche der Einstellungen.
  */
 export const ZentraleAccordion: React.FC<ZentraleAccordionProps> = ({
-  number,
+  id,
   title,
   subtitle,
   statusText,
@@ -38,6 +38,7 @@ export const ZentraleAccordion: React.FC<ZentraleAccordionProps> = ({
     <button
       type="button"
       aria-expanded={isOpen}
+      data-testid={`settings-${id}`}
       onClick={onToggle}
       className="w-full min-h-[56px] p-4 flex items-center justify-between gap-2 text-left active:bg-white/5 transition cursor-pointer"
       style={isOpen ? { backgroundColor: DESIGN_TOKENS.neptune.surface } : undefined}
@@ -47,7 +48,7 @@ export const ZentraleAccordion: React.FC<ZentraleAccordionProps> = ({
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-semibold text-[#F1F5F9] flex items-center gap-2 flex-wrap">
             <span className="break-words">
-              {number}. {title}
+              {title}
             </span>
             {badge}
           </div>
@@ -75,6 +76,33 @@ export const ZentraleAccordion: React.FC<ZentraleAccordionProps> = ({
     )}
   </div>
 );
+
+/** Selten gebrauchte Schalter: standardmäßig zugeklappt am Ende eines Bereichs. */
+export const ZentraleAdvanced: React.FC<{ id: string; children: React.ReactNode }> = ({
+  id,
+  children
+}) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-2xl border border-white/[0.07] overflow-hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        data-testid={`advanced-${id}`}
+        onClick={() => setOpen((v) => !v)}
+        className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-semibold text-[#94A3B8] active:bg-white/5 transition cursor-pointer"
+      >
+        <span>Für Fortgeschrittene</span>
+        {open ? (
+          <ChevronUp className="w-4 h-4 shrink-0" />
+        ) : (
+          <ChevronDown className="w-4 h-4 shrink-0" />
+        )}
+      </button>
+      {open && <div className="px-3 pb-3 pt-1 space-y-4">{children}</div>}
+    </div>
+  );
+};
 
 interface ZentraleToggleRowProps {
   title: string;

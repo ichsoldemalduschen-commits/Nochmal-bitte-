@@ -3,7 +3,6 @@ import { ArrowLeft } from 'lucide-react';
 import {
   AiVoiceSettings,
   AmbientLightMode,
-  AppFeedbackEntry,
   AppStateSnapshot,
   BanditUserPreferences,
   CompanionRule,
@@ -16,7 +15,6 @@ import {
   SmartHomeSwitchItem
 } from '../types';
 import { DESIGN_TOKENS } from '../config/designTokens';
-import { getActiveBrandMeta } from '../config/brandConfig';
 import {
   loadAmbientLightMode,
   loadUserPrefs,
@@ -51,11 +49,7 @@ interface BackofficeWorkspaceProps {
   onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
   onAssignDayBlock: (projectId: string, taskId: string, block: DayBlockId | null) => void;
   onAutoStructureDay: () => void;
-  onTogglePluginForProject: (projectId: string, pluginId: string) => void;
-  onToggleTabForProject?: (
-    projectId: string,
-    tab: 'tasks' | 'cart' | 'knowledge' | 'extras'
-  ) => void;
+  onOpenProjectSettings: (projectId: string) => void;
   onSaveScratchpadToProject: (projectId: string, title: string, content: string) => void;
   onApplyBlueprint?: (projectId: string, blueprint: BlueprintTemplate) => void;
   onChangeApiKey: (key: string) => void;
@@ -69,8 +63,6 @@ interface BackofficeWorkspaceProps {
   onResetProjectStructure?: () => void;
   onExportFullBackup: () => void;
   onImportFullBackup: (snapshot: AppStateSnapshot) => void;
-  onUploadProjectLogo?: (projectId: string, file: File) => void;
-  onResetProjectLogo?: (projectId: string) => void;
   thumbHubEnabled?: boolean;
   thumbHubPosition?: 'left' | 'center' | 'right';
   remindersEnabled?: boolean;
@@ -91,8 +83,6 @@ interface BackofficeWorkspaceProps {
   onOpenByokOnboarding?: () => void;
   onSwitchToNeutralStarter?: () => void;
   onExportNeutralStarterJson?: () => void;
-  appFeedbackLog?: AppFeedbackEntry[];
-  onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
   companionRules?: CompanionRule[];
   onUpdateCompanionRules?: (rules: CompanionRule[]) => void;
   googleCalendarCache?: GoogleCalendarCacheState;
@@ -120,8 +110,7 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onUpdateProject,
   onAssignDayBlock,
   onAutoStructureDay,
-  onTogglePluginForProject,
-  onToggleTabForProject,
+  onOpenProjectSettings,
   onSaveScratchpadToProject,
   onApplyBlueprint,
   onChangeApiKey,
@@ -134,8 +123,6 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onCreateProject,
   onResetProjectStructure,
   onImportFullBackup,
-  onUploadProjectLogo,
-  onResetProjectLogo,
   thumbHubEnabled = true,
   thumbHubPosition = 'center',
   remindersEnabled = true,
@@ -156,8 +143,6 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onOpenByokOnboarding,
   onSwitchToNeutralStarter,
   onExportNeutralStarterJson,
-  appFeedbackLog,
-  onUpdateAppFeedbackLog,
   companionRules,
   onUpdateCompanionRules,
   googleCalendarCache,
@@ -217,12 +202,9 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         }}
       >
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-extrabold uppercase tracking-wider text-[#3B8B9E]">
-            {getActiveBrandMeta(prefs.starterProfile).zentraleTitle}
+          <h2 data-testid="settings-title" className="text-[15px] font-extrabold uppercase tracking-wider text-[#3B8B9E]">
+            Einstellungen
           </h2>
-          <p className="text-xs text-[#94A3B8]">
-            {getActiveBrandMeta(prefs.starterProfile).zentraleSubtitle}
-          </p>
         </div>
         <button
           type="button"
@@ -235,23 +217,51 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         </button>
       </div>
 
-      {/* 1. Projekte & Werkzeuge */}
       <ProjectsSection
         isOpen={openSection === 'projects'}
         onToggle={() => toggleSection('projects')}
         projects={projects}
         onToggleArchiveProject={onToggleArchiveProject}
-        onUpdateProject={onUpdateProject}
-        onTogglePluginForProject={onTogglePluginForProject}
-        onToggleTabForProject={onToggleTabForProject}
-        onUploadProjectLogo={onUploadProjectLogo}
-        onResetProjectLogo={onResetProjectLogo}
+        onOpenProjectSettings={onOpenProjectSettings}
         onCreateProject={onCreateProject}
         onResetProjectStructure={onResetProjectStructure}
+      />
+
+      <AutomationSection
+        isOpen={openSection === 'automation'}
+        onToggle={() => toggleSection('automation')}
+        remindersEnabled={remindersEnabled}
+        onToggleRemindersEnabled={onToggleRemindersEnabled}
+        prefs={prefs}
+        onUpdatePrefs={updatePrefs}
+        haWebhookUrl={haWebhookUrl}
+        haEmbedUrl={haEmbedUrl}
+        onChangeHaWebhook={onChangeHaWebhook}
+        onChangeHaEmbed={onChangeHaEmbed}
+        smartHomeSwitches={smartHomeSwitches}
+        onUpdateSmartHomeSwitches={onUpdateSmartHomeSwitches}
+        googleCalendarCache={googleCalendarCache}
+        googleCalendarTokenValid={googleCalendarTokenValid}
+        onConnectGoogleCalendar={onConnectGoogleCalendar}
+        onSyncGoogleCalendar={onSyncGoogleCalendar}
+        onDisconnectGoogleCalendar={onDisconnectGoogleCalendar}
         onNotify={onNotify}
       />
 
-      {/* 2. Fokus, Bedienung & Smartphone */}
+      <AiAndVoiceSection
+        isOpen={openSection === 'ai'}
+        onToggle={() => toggleSection('ai')}
+        userApiKey={userApiKey}
+        onChangeApiKey={onChangeApiKey}
+        aiVoiceSettings={aiVoiceSettings}
+        onUpdateAiVoiceSettings={onUpdateAiVoiceSettings}
+        prefs={prefs}
+        onUpdatePrefs={updatePrefs}
+        companionRules={companionRules}
+        onUpdateCompanionRules={onUpdateCompanionRules}
+        onNotify={onNotify}
+      />
+
       <FocusAndSmartphoneSection
         isOpen={openSection === 'focus'}
         onToggle={() => toggleSection('focus')}
@@ -274,44 +284,6 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onOpenSelfCheckModal={onOpenSelfCheckModal}
       />
 
-      {/* 3. KI & Stimme */}
-      <AiAndVoiceSection
-        isOpen={openSection === 'ai'}
-        onToggle={() => toggleSection('ai')}
-        userApiKey={userApiKey}
-        onChangeApiKey={onChangeApiKey}
-        aiVoiceSettings={aiVoiceSettings}
-        onUpdateAiVoiceSettings={onUpdateAiVoiceSettings}
-        prefs={prefs}
-        onUpdatePrefs={updatePrefs}
-        companionRules={companionRules}
-        onUpdateCompanionRules={onUpdateCompanionRules}
-        onNotify={onNotify}
-      />
-
-      {/* 4. Erinnerungen, Vorarbeiter & Smart Home */}
-      <AutomationSection
-        isOpen={openSection === 'automation'}
-        onToggle={() => toggleSection('automation')}
-        remindersEnabled={remindersEnabled}
-        onToggleRemindersEnabled={onToggleRemindersEnabled}
-        prefs={prefs}
-        onUpdatePrefs={updatePrefs}
-        haWebhookUrl={haWebhookUrl}
-        haEmbedUrl={haEmbedUrl}
-        onChangeHaWebhook={onChangeHaWebhook}
-        onChangeHaEmbed={onChangeHaEmbed}
-        smartHomeSwitches={smartHomeSwitches}
-        onUpdateSmartHomeSwitches={onUpdateSmartHomeSwitches}
-        googleCalendarCache={googleCalendarCache}
-        googleCalendarTokenValid={googleCalendarTokenValid}
-        onConnectGoogleCalendar={onConnectGoogleCalendar}
-        onSyncGoogleCalendar={onSyncGoogleCalendar}
-        onDisconnectGoogleCalendar={onDisconnectGoogleCalendar}
-        onNotify={onNotify}
-      />
-
-      {/* 5. Daten, Backup & System */}
       <SystemAndBackupSection
         isOpen={openSection === 'system'}
         onToggle={() => toggleSection('system')}
@@ -329,8 +301,6 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onOpenByokOnboarding={onOpenByokOnboarding}
         onSwitchToNeutralStarter={onSwitchToNeutralStarter}
         onExportNeutralStarterJson={onExportNeutralStarterJson}
-        appFeedbackLog={appFeedbackLog}
-        onUpdateAppFeedbackLog={onUpdateAppFeedbackLog}
         onNotify={onNotify}
       />
 

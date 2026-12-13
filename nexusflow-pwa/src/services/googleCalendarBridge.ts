@@ -668,7 +668,7 @@ export async function syncWeeklyPlanToGoogleCalendar(
   const token = accessToken || getGoogleCalendarAccessToken();
   if (!token) {
     throw new GoogleCalendarAuthError(
-      'Bitte zuerst in der Zentrale (Bereich 4) mit Google verbinden.'
+      'Bitte zuerst in den Einstellungen (Werkzeuge & Erinnerungen) mit Google verbinden.'
     );
   }
 

@@ -62,6 +62,7 @@ import {
   VOICE_START_DEBOUNCE_MS
 } from '../../config/runtimeConfig';
 import { getActiveBrandMeta } from '../../config/brandConfig';
+import { DESIGN_TOKENS } from '../../config/designTokens';
 import { classifyLiveSpeechIntent } from '../../services/voiceModeClassifier';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import {
@@ -1684,8 +1685,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     const currentMsgs = messagesRef.current;
     if (currentMsgs.length === 0) return false;
     const title = enforceMaxSixWords(
-      `Begleiter-Chat ${new Date().toLocaleDateString('de-DE')}`,
-      'Begleiter-Chat'
+      `Chat ${new Date().toLocaleDateString('de-DE')}`,
+      'Chat'
     );
     const content = formatChatAsMarkdown(currentMsgs, activeProjectName);
     try {
@@ -2041,7 +2042,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     Math.max(0, (remainingMs / Math.max(1, silenceLimitMs)) * 100)
   );
   const activeProjects = projects.filter((p) => !p.archived);
-  const projectColor = themeColors?.primary || '#0D9488';
+  const projectColor = themeColors?.primary || DESIGN_TOKENS.companionPetrol;
   const accentColor = themeColors?.highlight || themeColors?.primary || '#14B8A6';
   const glowColor = themeColors?.glow || 'rgba(20, 184, 166, 0.35)';
   const silenceLineColor = remainingMs < 900 ? '#E5A93C' : accentColor;

@@ -425,7 +425,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
             <div className="space-y-2">
               <div className="text-xs font-bold text-[#F1F5F9] flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                <span>Begleiter-Start beim Tippen:</span>
+                <span>Beim Tippen auf das Sechseck:</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -471,7 +471,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
               <span>Zurück</span>
             </button>
           ) : (
-            <span className="text-xs text-[#94A3B8]">Jederzeit in Bereich 5 änderbar</span>
+            <span className="text-xs text-[#94A3B8]">Jederzeit in den Einstellungen änderbar</span>
           )}
 
           {step < 3 ? (

@@ -21,7 +21,7 @@ import {
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { speakText, stopAllSpeech, stopSpeaking, triggerHapticFeedback, unlockAudioPlayback } from '../../services/aiRouter';
-import { formatCaptureTimestamp } from '../../services/storage';
+import { formatCaptureTimestamp, getCompanionName } from '../../services/storage';
 import { extractKnowledgeBlocks } from '../../services/knowledgeBlocks';
 import { useSoftList } from '../../hooks/useSoftList';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
@@ -162,7 +162,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   const handleAskAiClick = (item: KnowledgeItem) => {
     const prompt = `Wissenseintrag "${item.title}":\n${item.content}`;
     if (!userApiKey?.trim()) {
-      onConfigMissing?.('Gemini API-Key fehlt. In der Zentrale unter System/KI hinterlegen.');
+      onConfigMissing?.('Gemini API-Key fehlt. In den Einstellungen hinterlegen.');
       return;
     }
     if (onAskAi) {
@@ -377,7 +377,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
           <EmptyHint testId="knowledge-empty">
             {projectKnowledge.length > 0
               ? 'Kein Eintrag passt zu dieser Auswahl.'
-              : 'Noch kein Wissen gespeichert – tippe auf das Plus oder sag es dem Begleiter.'}
+              : `Noch kein Wissen gespeichert – tippe auf das Plus oder sag es ${getCompanionName()}.`}
           </EmptyHint>
         )}
         {filteredKnowledge.map((item) => {

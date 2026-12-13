@@ -26,14 +26,9 @@ interface ProjectSettingsFieldsProps {
   onResetProjectLogo?: (projectId: string) => void;
   onToggleArchiveProject: (projectId: string) => void;
   onNotify: (msg: string) => void;
-  includePlugins?: boolean;
 }
 
-/**
- * Gemeinsam genutzte Projektdetail-Felder für Direkt-Sheet (Kopf-Zahnrad)
- * und Zentrale (Bereich 1), damit es nur eine einzige Einstellungs-Quelle gibt.
- */
-export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
+const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
   project,
   onUpdateProject,
   onToggleTabForProject,
@@ -41,8 +36,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
   onUploadProjectLogo,
   onResetProjectLogo,
   onToggleArchiveProject,
-  onNotify,
-  includePlugins = true
+  onNotify
 }) => {
   const currentTabs = project.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
   const currentPlugins = project.enabledPlugins || [];
@@ -53,7 +47,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
     id: 'tasks' | 'knowledge' | 'extras';
     label: string;
   }> = [
-    { id: 'tasks', label: 'Tasks' },
+    { id: 'tasks', label: 'Aufgaben' },
     { id: 'knowledge', label: 'Wissen' },
     { id: 'extras', label: 'Extras' }
   ];
@@ -281,12 +275,12 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
         containerClassName="p-3 rounded-2xl bg-[#14171D] border border-white/[0.07]"
       />
 
-      {/* Projekt-Werkzeuge / Plugins */}
-      {includePlugins && onTogglePluginForProject && (
+      {/* Extras (Plugins) */}
+      {onTogglePluginForProject && (
         <div className="space-y-1.5">
           <label className="text-[#94A3B8] font-medium flex items-center gap-1.5">
             <Puzzle className="w-4 h-4 text-[#3B8B9E]" />
-            <span>Projekt-Werkzeuge / Plugins:</span>
+            <span>Extras in diesem Projekt</span>
           </label>
           <div className="flex flex-wrap gap-2">
             {PLUGIN_REGISTRY.map((plugin) => {
@@ -345,7 +339,7 @@ export const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
   );
 };
 
-interface ProjectSettingsSheetProps extends Omit<ProjectSettingsFieldsProps, 'project' | 'includePlugins'> {
+interface ProjectSettingsSheetProps extends Omit<ProjectSettingsFieldsProps, 'project'> {
   isOpen: boolean;
   project?: Project;
   onClose: () => void;
@@ -353,7 +347,7 @@ interface ProjectSettingsSheetProps extends Omit<ProjectSettingsFieldsProps, 'pr
 
 /**
  * Sauberes Bottom-Sheet / Modal für alle projektspezifischen Einstellungen
- * direkt über das Projekt-Zahnrad (⚙) im Projektkopf oder aus Zentrale Bereich 1.
+ * direkt über das Projekt-Zahnrad (⚙) im Projektkopf.
  */
 export const ProjectSettingsSheet: React.FC<ProjectSettingsSheetProps> = ({
   isOpen,
@@ -407,7 +401,7 @@ export const ProjectSettingsSheet: React.FC<ProjectSettingsSheetProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          <ProjectSettingsFields project={project} includePlugins {...fieldProps} />
+          <ProjectSettingsFields project={project} {...fieldProps} />
         </div>
 
         <div className="px-4 py-3 border-t border-white/[0.07] bg-[#14171D]/60 flex justify-end shrink-0">

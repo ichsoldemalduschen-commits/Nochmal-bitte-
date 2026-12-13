@@ -32,7 +32,7 @@ import {
   toLocalDateTimeInputValue
 } from '../../services/cloudSyncAndPush';
 import { rollHurdleTask } from '../../services/adhsDriveEngine';
-import { formatCaptureTimestamp, triggerHapticFeedback } from '../../services/storage';
+import { formatCaptureTimestamp, getCompanionName, triggerHapticFeedback } from '../../services/storage';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { CHECK_GLOW_MS } from '../../config/runtimeConfig';
 import { useSoftList } from '../../hooks/useSoftList';
@@ -511,7 +511,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         <div className="flex items-center gap-2.5 min-w-0">
           <CheckSquare className="w-[18px] h-[18px] text-[#3B8B9E] shrink-0" />
           <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
-            Tasks
+            Aufgaben
           </h3>
           <span className="text-xs font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#1C2028] border border-white/[0.07] font-mono">
             {activeProject.tasks.filter((t) => !t.completed).length} offen
@@ -775,7 +775,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <EmptyHint testId="tasks-empty">
             {searchQuery.trim()
               ? 'Keine Aufgabe passt zu deiner Suche.'
-              : 'Noch keine Aufgaben – tippe auf das Plus oder sag es dem Begleiter.'}
+              : `Noch keine Aufgaben – tippe auf das Plus oder sag es ${getCompanionName()}.`}
           </EmptyHint>
         )}
         {sortedTasks.map((task) => {
@@ -1277,7 +1277,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 title: task.title,
                                 quantity: '1x',
                                 price: '',
-                                reason: 'Aus Tasks übernommen'
+                                reason: 'Aus Aufgaben übernommen'
                               }
                             ]);
                           }

@@ -3,15 +3,15 @@ import { AppStateSnapshot } from '../types';
 const createBlueprintSvg = (title: string, subtitle: string): string => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="460" viewBox="0 0 800 460">
     <rect width="800" height="460" fill="#181A1B"/>
-    <rect x="40" y="40" width="720" height="380" fill="#24292E" stroke="#14B8A6" stroke-width="2" rx="12"/>
-    <line x1="80" y1="120" x2="720" y2="120" stroke="#0A9396" stroke-width="2" stroke-dasharray="8,6"/>
+    <rect x="40" y="40" width="720" height="380" fill="#24292E" stroke="#6BAFCB" stroke-width="2" rx="12"/>
+    <line x1="80" y1="120" x2="720" y2="120" stroke="#3D84A8" stroke-width="2" stroke-dasharray="8,6"/>
     <rect x="80" y="150" width="200" height="220" fill="#2F363D" stroke="#F8F9FA" stroke-width="1.5" rx="6"/>
-    <rect x="300" y="150" width="200" height="220" fill="#2F363D" stroke="#14B8A6" stroke-width="1.5" rx="6"/>
+    <rect x="300" y="150" width="200" height="220" fill="#2F363D" stroke="#6BAFCB" stroke-width="1.5" rx="6"/>
     <rect x="520" y="150" width="200" height="220" fill="#2F363D" stroke="#EF4444" stroke-width="1.5" rx="6"/>
     <text x="80" y="95" fill="#F8F9FA" font-family="monospace" font-size="20" font-weight="bold">${title}</text>
-    <text x="80" y="400" fill="#14B8A6" font-family="monospace" font-size="14">${subtitle}</text>
+    <text x="80" y="400" fill="#6BAFCB" font-family="monospace" font-size="14">${subtitle}</text>
     <text x="95" y="255" fill="#F8F9FA" font-family="monospace" font-size="13">BG 1-2: Auszug/Lift</text>
-    <text x="315" y="255" fill="#14B8A6" font-family="monospace" font-size="13">BG 3-4: Ofen/Wasser</text>
+    <text x="315" y="255" fill="#6BAFCB" font-family="monospace" font-size="13">BG 3-4: Ofen/Wasser</text>
     <text x="535" y="255" fill="#FCA5A5" font-family="monospace" font-size="13">BG 5-6: Shelly/Box</text>
   </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -31,7 +31,7 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
       subtitle: 'Feuerwehranhänger-Ausbau (6 Baugruppen), 450 °C Kuppelofen & Live-Streetfood',
       icon: 'RaccoonBandit',
       customLogoUrl: null,
-      accentColor: '#14B8A6',
+      accentColor: '#3D84A8',
       archived: false,
       enabledPlugins: ['pos-tap-clicker', 'event-quantity-calc', 'haccp-protocol'],
       customMeta: {
@@ -258,7 +258,7 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
       subtitle: 'Sauerteigführung, Etagenöfen, Langzeit-Rezepturen & Rohstoff-Disposition',
       icon: 'Croissant',
       customLogoUrl: null,
-      accentColor: '#0A9396',
+      accentColor: '#D96B43',
       archived: false,
       enabledPlugins: ['event-quantity-calc'],
       customMeta: { standort: 'Backstube', zielTeigausbeute: 'TA 175' },
@@ -412,7 +412,7 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
       subtitle: 'Ruhige Alltags-Routinen, Fokus-Anker & Regeneration ohne Bewertungsdruck',
       icon: 'Repeat',
       customLogoUrl: null,
-      accentColor: '#0D9488',
+      accentColor: '#8B7EC8',
       archived: false,
       enabledPlugins: [],
       customMeta: { leitmotiv: 'Konstanz vor Perfektion' },

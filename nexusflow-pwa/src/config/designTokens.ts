@@ -3,7 +3,7 @@
  * Verbindliche 5-Farben-Design-Charta (Paket 2):
  * 1. Bühne & Tiefe (Schiefer-Anthrazit): #14171D / #1C2028 / #252A34
  * 2. System-Struktur (Montana BLACK Neptune): #0F4C5C / #163A44 / #3B8B9E
- * 3. Begleiter = KI (exklusives Begleiter-Petrol): #14B8A6 / #2DD4BF
+ * 3. Begleiter = KI (nur hier, auch der Punkt an KI-geänderten Einträgen): #14B8A6 / #2DD4BF
  * 4. Projektfarbe: Individuell pro Projekt (über ProjectColorPicker / resolveProjectThemeColors)
  * 5. Gewohnte Semantik: Salbei-Grün (#2E9E6B / #34D399), Signal-Rot (#EF4444), Honig-Gold (#E5A93C)
  */
@@ -38,12 +38,15 @@ export const DESIGN_TOKENS = {
 
   // 4. Kuratierte Projekt-Presets (Standard-Auswahl)
   projectPresets: {
-    pizzaBandit: '#0D9488',
+    pizzaBandit: '#3D84A8',
     backstube: '#D96B43',
     privat: '#8B7EC8',
     olive: '#7C9062',
     sand: '#C4B89B'
   },
+
+  /** Früher Standardfarbe von Projekten, heute der KI vorbehalten */
+  retiredProjectAccents: ['#14B8A6', '#0D9488', '#0A9396'] as string[],
 
   minTouchPx: 44,
   minFontPx: 12

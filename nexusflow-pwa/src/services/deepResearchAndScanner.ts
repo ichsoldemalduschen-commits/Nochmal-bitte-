@@ -239,8 +239,8 @@ STRIKTE ANFORDERUNGEN:
   }
 
   return {
-    title: `Fehler bei Deep Research: ${topic.slice(0, 30)}`,
-    markdownDossier: `Deep Research konnte nicht abgeschlossen werden: ${lastError}`,
+    title: `Fehler bei der Recherche: ${topic.slice(0, 30)}`,
+    markdownDossier: `Die Recherche konnte nicht abgeschlossen werden: ${lastError}`,
     sources: [],
     followUpTasks: [],
     modelUsed: 'Fehler'

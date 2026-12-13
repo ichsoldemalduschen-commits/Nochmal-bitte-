@@ -296,7 +296,7 @@ export async function processOfflineAudioMemo(
   if (!cleanKey) {
     return {
       ok: false,
-      error: 'Kein Gemini API-Key hinterlegt – bitte Key in der Zentrale (KI) ergänzen.'
+      error: 'Kein Gemini API-Key hinterlegt – bitte Key in den Einstellungen ergänzen.'
     };
   }
 

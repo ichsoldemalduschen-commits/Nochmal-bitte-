@@ -146,9 +146,9 @@ const APP_TITLES: Record<AppDeckMiniAppId, string> = {
   inventory: 'Bestandsverwaltung',
   'weekly-plan': 'Wochenplan',
   receipt: 'Beleg- & Rechnungsscanner',
-  research: 'Deep Research',
-  workshop: 'App-Werkstatt',
-  foreman: 'Vorarbeiter-Posteingang',
+  research: 'Recherche',
+  workshop: 'Fehler & Ideen',
+  foreman: 'Vorschläge',
   smarthome: 'Smart Home'
 };
 
@@ -158,7 +158,7 @@ const APP_TITLES: Record<AppDeckMiniAppId, string> = {
  */
 export const AppDeckView: React.FC<AppDeckViewProps> = ({
   activeAppId,
-  backButtonLabel = 'App-Deck',
+  backButtonLabel = 'Werkzeuge',
   onSelectApp,
   onOpenDrawer,
   activeProject,
@@ -345,9 +345,9 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-[15px] font-semibold text-[#F1F5F9]">App-Werkstatt &amp; Bug-Log</h3>
+                <h3 className="text-[15px] font-semibold text-[#F1F5F9]">Fehler &amp; Ideen</h3>
                 <p className="text-xs text-[#94A3B8]">
-                  Synchron mit Zentrale (Bereich 5) · {openFeedbackCount} offen
+                  {openFeedbackCount} offen
                 </p>
               </div>
               <button
@@ -355,14 +355,14 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
                 onClick={() => onOpenSettings('system')}
                 className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-white border border-white/10 cursor-pointer"
               >
-                Zentrale
+                Einstellungen
               </button>
             </div>
             <AppFeedbackWorkshopPanel
               entries={appFeedbackLog}
               onUpdateEntries={onUpdateAppFeedbackLog}
               defaultProjectName={activeProject?.name || 'Allgemein'}
-              screenLabel="App-Deck: App-Werkstatt"
+              screenLabel="Werkzeuge: Fehler & Ideen"
               onNotify={onNotify}
             />
           </div>
@@ -384,7 +384,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               <div className="p-5 rounded-2xl bg-[#1C2028] border border-white/[0.07] text-center space-y-2">
                 <Inbox className="w-7 h-7 text-[#14B8A6] mx-auto" />
                 <div className="text-sm font-semibold text-[#F1F5F9]">
-                  Vorarbeiter-Posteingang leer
+                  Keine Vorschläge offen
                 </div>
                 <p className="text-xs text-[#94A3B8]">
                   Keine offenen Hinweise vom Stillen Mitdenker oder Murmur-Autopilot.
@@ -413,7 +413,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
                   className="min-h-[44px] px-4 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 cursor-pointer"
                   style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
                 >
-                  In Zentrale einrichten
+                  In den Einstellungen einrichten
                 </button>
               </div>
             )}
@@ -459,7 +459,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-base sm:text-lg font-bold text-[#F1F5F9] leading-snug">
-              App-Deck
+              Werkzeuge
             </h1>
             <p className="text-xs text-[#94A3B8] truncate">
               Projektübergreifende Werkzeuge

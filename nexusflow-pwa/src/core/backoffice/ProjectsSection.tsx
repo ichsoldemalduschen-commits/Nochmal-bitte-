@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
   Plus,
   RefreshCw,
   Settings
@@ -9,25 +7,16 @@ import {
 import { DomainType, Project } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { resolveProjectThemeColors } from '../../config/brandConfig';
-import { ZentraleAccordion } from './ZentralePrimitives';
-import { ProjectSettingsFields } from '../front/ProjectSettingsSheet';
+import { ZentraleAccordion, ZentraleAdvanced } from './ZentralePrimitives';
 
 interface ProjectsSectionProps {
   isOpen: boolean;
   onToggle: () => void;
   projects: Project[];
   onToggleArchiveProject: (projectId: string) => void;
-  onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
-  onTogglePluginForProject: (projectId: string, pluginId: string) => void;
-  onToggleTabForProject?: (
-    projectId: string,
-    tab: 'tasks' | 'cart' | 'knowledge' | 'extras'
-  ) => void;
-  onUploadProjectLogo?: (projectId: string, file: File) => void;
-  onResetProjectLogo?: (projectId: string) => void;
+  onOpenProjectSettings: (projectId: string) => void;
   onCreateProject?: (input: { name: string; subtitle?: string; domain: DomainType }) => void;
   onResetProjectStructure?: () => void;
-  onNotify: (msg: string) => void;
 }
 
 /**
@@ -39,16 +28,10 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
   onToggle,
   projects,
   onToggleArchiveProject,
-  onUpdateProject,
-  onTogglePluginForProject,
-  onToggleTabForProject,
-  onUploadProjectLogo,
-  onResetProjectLogo,
+  onOpenProjectSettings,
   onCreateProject,
-  onResetProjectStructure,
-  onNotify
+  onResetProjectStructure
 }) => {
-  const [expandedProjectIds, setExpandedProjectIds] = useState<Record<string, boolean>>({});
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newSubtitle, setNewSubtitle] = useState('');
@@ -56,10 +39,6 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const activeProjects = projects.filter((p) => !p.archived);
-
-  const toggleProjectExpand = (id: string) => {
-    setExpandedProjectIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,9 +57,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
   return (
     <ZentraleAccordion
-      number={1}
-      title="Projekte & Werkzeuge"
-      subtitle={`${projects.length} Projekte · Module, Farben & Export`}
+      id="projects"
+      title="Projekte"
+      subtitle="Anlegen, einstellen, zurückholen"
       statusText={`${activeProjects.length} aktiv`}
       icon={<Settings className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       isOpen={isOpen}
@@ -167,7 +146,6 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
       {/* ── Verschlankte Projektliste mit Direkt-Editor (shared ProjectSettingsFields + Farbkreis) ── */}
       <div className="space-y-3">
         {projects.map((proj) => {
-          const isExpanded = !!expandedProjectIds[proj.id];
           const isPrivate = proj.domain === 'private';
           const resolvedColor = resolveProjectThemeColors(proj, proj.domain).primary;
 
@@ -182,8 +160,10 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             >
               <button
                 type="button"
-                aria-expanded={isExpanded}
-                onClick={() => toggleProjectExpand(proj.id)}
+                data-testid={`settings-project-${proj.id}`}
+                onClick={() =>
+                  proj.archived ? onToggleArchiveProject(proj.id) : onOpenProjectSettings(proj.id)
+                }
                 className="w-full min-h-[52px] p-3.5 flex items-center justify-between gap-2.5 text-left active:bg-white/5 transition cursor-pointer"
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -208,31 +188,10 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#252A34] text-[#CBD5E1] border border-white/[0.07]">
-                    Bearbeiten
+                    {proj.archived ? 'Zurückholen' : 'Einstellen'}
                   </span>
-                  {isExpanded ? (
-                    <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
-                  )}
                 </div>
               </button>
-
-              {isExpanded && (
-                <div className="px-3.5 pb-4 pt-3 border-t border-white/[0.06] animate-fadeIn">
-                  <ProjectSettingsFields
-                    project={proj}
-                    includePlugins
-                    onUpdateProject={onUpdateProject}
-                    onToggleTabForProject={onToggleTabForProject}
-                    onTogglePluginForProject={onTogglePluginForProject}
-                    onUploadProjectLogo={onUploadProjectLogo}
-                    onResetProjectLogo={onResetProjectLogo}
-                    onToggleArchiveProject={onToggleArchiveProject}
-                    onNotify={onNotify}
-                  />
-                </div>
-              )}
             </div>
           );
         })}
@@ -240,15 +199,16 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
 
       {/* ── 2-Stufen-Datenverlust-Schutz für Projekt-Stammdaten aktualisieren ── */}
       {onResetProjectStructure && (
+        <ZentraleAdvanced id="projects">
         <div className="space-y-2 pt-1">
           {!confirmResetOpen ? (
             <button
               type="button"
               onClick={() => setConfirmResetOpen(true)}
-              className="w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+              className="w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold bg-[#252A34] text-[#CBD5E1] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 shrink-0" />
-              <span>Projekt-Stammdaten aktualisieren</span>
+              <span>Alle Projekte durch Beispieldaten ersetzen</span>
             </button>
           ) : (
             <div
@@ -256,7 +216,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
               className="p-3.5 rounded-2xl border border-[#E5A93C]/40 bg-[#E5A93C]/10 space-y-3 animate-fadeIn"
             >
               <div className="text-xs font-semibold text-[#E5A93C] leading-snug">
-                Setzt alle Projekte auf Werkszustand zurück – wirklich ausführen?
+                Alle deine Projekte, Aufgaben und Einkäufe werden durch Beispieldaten ersetzt. Vorher wird eine Kopie auf diesem Gerät abgelegt.
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -274,12 +234,13 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                   }}
                   className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] active:scale-95 transition cursor-pointer"
                 >
-                  Ja, zurücksetzen
+                  Ja, ersetzen
                 </button>
               </div>
             </div>
           )}
         </div>
+        </ZentraleAdvanced>
       )}
     </ZentraleAccordion>
   );

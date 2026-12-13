@@ -67,7 +67,7 @@ const CHAT_AUTO_VISION_SCHEMA = {
     },
     suggestedTaskTitle: {
       type: 'STRING',
-      description: 'Optionaler kurzer To-do-Vorschlag (max. 6 Wörter), falls sinnvoll'
+      description: 'Optionaler kurzer Aufgaben-Vorschlag (max. 6 Wörter), falls sinnvoll'
     },
     suggestedCartItems: {
       type: 'ARRAY',
@@ -176,7 +176,7 @@ export async function analyzeChatPhotoAutoWithGemini(
       categoryLabel: CHAT_AUTO_CATEGORY_LABELS.general,
       title: cleanCaption || cleanFileName || 'Foto-Upload',
       summary:
-        'Kein aktiver Gemini API-Key hinterlegt. Bitte in der Zentrale (KI) einen Key eintragen, damit Fotos automatisch ausgewertet werden können.',
+        'Kein aktiver Gemini API-Key hinterlegt. Bitte in den Einstellungen einen Key eintragen, damit Fotos automatisch ausgewertet werden können.',
       extractedSpecs: cleanCaption ? [`Hinweis: ${cleanCaption}`] : ['Ohne API-Key lokal angehängt'],
       ...(thumbnailDataUrl ? { thumbnailDataUrl } : {})
     };

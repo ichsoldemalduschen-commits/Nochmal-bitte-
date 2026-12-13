@@ -572,7 +572,7 @@ export default function App() {
   const handleConnectGoogleCalendar = async (): Promise<boolean> => {
     const clientId = (prefsRef.current.googleCalendarClientId || '').trim();
     if (!clientId) {
-      const msg = 'Bitte zuerst eine Google OAuth Client-ID in der Zentrale eintragen.';
+      const msg = 'Bitte zuerst eine Google OAuth Client-ID in den Einstellungen eintragen.';
       notify(msg);
       throw new Error(msg);
     }
@@ -1207,7 +1207,7 @@ export default function App() {
 
       setHydrated(true);
       if (hasStarterParam && deviceHasData && effectivePrefs.starterProfile !== 'neutral') {
-        notify('Deine vorhandenen Projekte bleiben erhalten. Profilwechsel: Zentrale, Bereich 5.');
+        notify('Deine vorhandenen Projekte bleiben erhalten. Profilwechsel: Einstellungen, Sicherung & Daten.');
       }
     })().catch((err) => {
       // Nicht hydrieren: sonst würde das Autosave echte Daten mit Beispieldaten überschreiben
@@ -1421,7 +1421,7 @@ export default function App() {
             cloudConflictNotifiedRef.current = false;
           } else if (res.conflict && navigator.onLine !== false && !cloudConflictNotifiedRef.current) {
             cloudConflictNotifiedRef.current = true;
-            notify('Cloud-Sync wartet: bitte Zentrale, Bereich 5 prüfen.');
+            notify('Cloud-Sync wartet: bitte Einstellungen, Sicherung & Daten prüfen.');
           }
         })
         .catch(() => {
@@ -2023,18 +2023,18 @@ export default function App() {
         content: markdownContent,
         attachments: [],
         capturedAt: nowIso,
-        captureContext: `Deep Research · ${p.name}`,
+        captureContext: `Recherche · ${p.name}`,
         lastModified: formatNow(),
-        changeReason: 'Deep Research Beleg',
+        changeReason: 'Beleg aus Recherche',
         source: 'KI-Recherche',
         aiTouched: true,
         updatedAt: nowIso,
-        changeLog: [{ at: nowIso, actor: 'ai', summary: 'Deep Research Beleg' }],
+        changeLog: [{ at: nowIso, actor: 'ai', summary: 'Beleg aus Recherche' }],
         customMeta: {}
       };
       const newTasks: TaskItem[] = (followUpTasks || []).map((tText, idx) => ({
         id: `task-dossier-${Date.now()}-${idx}`,
-        title: enforceMaxSixWords(tText, 'Recherche To-do'),
+        title: enforceMaxSixWords(tText, 'Recherche-Aufgabe'),
         completed: false,
         priority: 'Hoch',
         estimatedMinutes: 0,
@@ -2042,11 +2042,11 @@ export default function App() {
         reminderAt: '',
         aiTouched: true,
         capturedAt: nowIso,
-        captureContext: `Deep Research · ${p.name}`,
+        captureContext: `Recherche · ${p.name}`,
         lastModified: formatNow(),
         updatedAt: nowIso,
-        changeReason: 'Aus Deep Research abgeleitet',
-        source: 'Deep Research',
+        changeReason: 'Aus Recherche abgeleitet',
+        source: 'Recherche',
         assemblyGroup: '',
         customMeta: {}
       }));
@@ -2056,7 +2056,7 @@ export default function App() {
         tasks: [...newTasks, ...p.tasks]
       };
     });
-    notify('Rechts-Dossier & To-dos im Projekt gespeichert.');
+    notify('Rechts-Dossier und Aufgaben im Projekt gespeichert.');
   };
 
   const handleReconcileReceiptWithCart = (
@@ -2313,7 +2313,7 @@ export default function App() {
                     completed: true,
                     boughtAt: c.boughtAt || new Date().toISOString(),
                     lastModified: ts,
-                    changeReason: 'Vorarbeiter-Abgleich'
+                    changeReason: 'Vorschlag übernommen'
                   }
                   : c
               );
@@ -2332,11 +2332,11 @@ export default function App() {
                   reminderAt: '',
                   aiTouched: true,
                   capturedAt: nowIso,
-                  captureContext: `Vorarbeiter · ${p.name}`,
+                  captureContext: `Vorschlag · ${p.name}`,
                   lastModified: ts,
                   updatedAt: nowIso,
-                  changeReason: act.payload.notes || 'Vorarbeiter-Freigabe',
-                  source: 'Vorarbeiter',
+                  changeReason: act.payload.notes || 'Vorschlag übernommen',
+                  source: 'Vorschlag',
                   customMeta: {}
                 },
                 ...nextTasks
@@ -2354,8 +2354,8 @@ export default function App() {
                   completed: false,
                   aiTouched: true,
                   lastModified: ts,
-                  changeReason: act.payload.notes || 'Vorarbeiter-Freigabe',
-                  source: 'Vorarbeiter',
+                  changeReason: act.payload.notes || 'Vorschlag übernommen',
+                  source: 'Vorschlag',
                   procurementCheck: buildProcurementCheck(itemTitle),
                   customMeta: {}
                 },
@@ -2365,7 +2365,7 @@ export default function App() {
           } else if (act.type === 'add-knowledge') {
             const kTitle = enforceMaxSixWords(
               act.payload.title || proposal.title,
-              'Vorarbeiter-Beleg'
+              'Beleg'
             );
             nextKnowledge = [
               {
@@ -2375,11 +2375,11 @@ export default function App() {
                 content: act.payload.content || proposal.detail || proposal.summary,
                 attachments: [],
                 capturedAt: nowIso,
-                captureContext: `Vorarbeiter · ${p.name}`,
+                captureContext: `Vorschlag · ${p.name}`,
                 lastModified: ts,
                 updatedAt: nowIso,
-                changeReason: act.payload.notes || 'Vorarbeiter-Freigabe',
-                source: 'Vorarbeiter',
+                changeReason: act.payload.notes || 'Vorschlag übernommen',
+                source: 'Vorschlag',
                 aiTouched: true,
                 customMeta: {}
               },
@@ -2422,7 +2422,7 @@ export default function App() {
     }
 
     registerExternalUndo({
-      message: 'Vorarbeiter-Vorschlag übernommen',
+      message: 'Vorschlag übernommen',
       undo: () => {
         setState((prev) => ({
           ...prev,
@@ -2435,7 +2435,7 @@ export default function App() {
         notify('Freigabe rückgängig gemacht.');
       }
     });
-    notify('Vorarbeiter-Vorschlag übernommen ✓');
+    notify('Vorschlag übernommen ✓');
   };
 
   const handleReplaceFullStateFromCloud = async (incoming: AppStateSnapshot): Promise<boolean> => {
@@ -2569,7 +2569,7 @@ export default function App() {
         captureContext: captureMeta?.captureContext || `Manuell · ${p.name}`,
         lastModified: ts,
         changeReason: captureMeta?.captureContext || 'Manuell erstellt',
-        source: captureMeta?.captureContext ? 'Begleiter' : 'Manuell',
+        source: captureMeta?.captureContext ? activeBrandMeta.companionName : 'Manuell',
         aiTouched: Boolean(captureMeta?.captureContext),
         updatedAt: nowIso,
         customMeta: {}
@@ -2778,13 +2778,13 @@ export default function App() {
     const currentScreenLabel = flip7CoverMode
       ? 'Cover-Display'
       : isBackoffice
-        ? 'Zentrale'
+        ? 'Einstellungen'
         : floatingCartOpen
           ? 'Einkauf (Schwebend)'
           : singleFocusOpen
             ? '1-Fokus'
             : deepResearchModalOpen
-              ? 'Deep Research / Scanner'
+              ? 'Recherche / Scanner'
               : `Front: ${activeProjectTab}`;
     const buildCommitStr =
       typeof __BUILD_COMMIT__ !== 'undefined' ? __BUILD_COMMIT__ : 'local';
@@ -2854,7 +2854,7 @@ export default function App() {
             actionId,
             actionType: 'LOG_APP_FEEDBACK',
             targetProjectId: target.id,
-            targetProjectName: 'App-Werkstatt',
+            targetProjectName: 'Fehler & Ideen',
             targetSubTab: 'feedback',
             targetItemId: feedbackEntry.id,
             shortCheckableTitle: feedbackEntry.title,
@@ -3018,7 +3018,7 @@ export default function App() {
             actionId,
             actionType: 'SET_COMPANION_MODE',
             targetProjectId: target.id,
-            targetProjectName: 'Begleiter',
+            targetProjectName: activeBrandMeta.companionName,
             targetSubTab: 'companion',
             targetItemId: `mode-${nextMode}`,
             shortCheckableTitle: `Modus: ${modeLabel}`,
@@ -3064,7 +3064,7 @@ export default function App() {
             actionId,
             actionType: 'SAVE_COMPANION_RULE',
             targetProjectId: target.id,
-            targetProjectName: 'Begleiter-Regel',
+            targetProjectName: 'Regel',
             targetSubTab: 'companion',
             targetItemId: newRule.id,
             shortCheckableTitle: enforceMaxSixWords(cleanRuleText, 'Regel gemerkt'),
@@ -3085,7 +3085,7 @@ export default function App() {
             prevRules.find((r) => r.text.toLowerCase().includes(query)) ||
             prevRules.find((r) => query.includes(r.text.toLowerCase()));
           if (!matchedRule) {
-            overrideReplyText = 'Keine passende Begleiter-Regel zum Löschen gefunden.';
+            overrideReplyText = 'Keine passende Regel zum Löschen gefunden.';
             overrideSpokenText = overrideReplyText;
             return;
           }
@@ -3103,7 +3103,7 @@ export default function App() {
             actionId,
             actionType: 'DELETE_COMPANION_RULE',
             targetProjectId: target.id,
-            targetProjectName: 'Begleiter-Regel',
+            targetProjectName: 'Regel',
             targetSubTab: 'companion',
             targetItemId: matchedRule.id,
             shortCheckableTitle: enforceMaxSixWords(
@@ -3745,7 +3745,7 @@ export default function App() {
             stepsText: kKind === 'explanation' ? act.detailedExplanation || rawText : undefined,
             attachments: attachment ? [attachment] : [],
             capturedAt: nowIso,
-            captureContext: `${attachment ? 'Foto-Begleiter' : 'Sprachnotiz'} · ${target.name}`,
+            captureContext: `${attachment ? 'Foto' : 'Sprachnotiz'} · ${target.name}`,
             lastModified: timestamp,
             changeReason: safeNote,
             source: 'KI-Zuordnung',
@@ -3895,7 +3895,7 @@ export default function App() {
             content: act.detailedExplanation || rawText,
             attachments: attachment ? [attachment] : [],
             capturedAt: nowIso,
-            captureContext: `${attachment ? 'Foto-Begleiter' : 'Sprachnotiz'} · ${target.name}`,
+            captureContext: `${attachment ? 'Foto' : 'Sprachnotiz'} · ${target.name}`,
             lastModified: timestamp,
             changeReason: safeNote,
             source: 'KI-Zuordnung',
@@ -3935,7 +3935,7 @@ export default function App() {
             aiTouched: true,
             ...(cleanTaskDesc ? { description: cleanTaskDesc } : {}),
             capturedAt: nowIso,
-            captureContext: `${attachment ? 'Foto-Begleiter' : 'Sprachnotiz'} · ${target.name}`,
+            captureContext: `${attachment ? 'Foto' : 'Sprachnotiz'} · ${target.name}`,
             lastModified: timestamp,
             changeReason: safeNote,
             source: 'KI-Zuordnung',
@@ -4027,7 +4027,7 @@ export default function App() {
       /^(?:bitte\s+)?(?:öffne|oeffne|zeige?|mach(?:e)?(?:\s+mal)?\s+auf|gehe?\s+zu|starte)\s+/.test(
         normalizedNav
       ) ||
-      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager|wochenplan)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
+      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|werkzeuge|einstellungen|zentrale|fehler\s+(?:und|&)\s+ideen|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager|wochenplan)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
         normalizedNav
       );
     if (!isExplicitOpen) return null;
@@ -4066,16 +4066,46 @@ export default function App() {
       };
     }
 
-    if (/\b(?:app[\s-]?deck|apps)\b/.test(normalizedNav)) {
+    if (/\b(?:einstellungen|zentrale)\b/.test(normalizedNav)) {
+      setFloatingCartOpen(false);
+      setVoiceModalOpen(false);
+      openBackoffice(null);
+      return {
+        replyText: 'Ich habe die Einstellungen geöffnet.',
+        spokenText: 'Einstellungen sind geöffnet.',
+        needsClarification: false,
+        expectFollowUp: false,
+        engine: 'Lokal (Navigation)',
+        actions: []
+      };
+    }
+
+    if (/\bfehler\s+(?:und|&)\s+ideen\b/.test(normalizedNav)) {
+      setIsBackoffice(false);
+      setFloatingCartOpen(false);
+      setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
+      setAppDeckState('workshop');
+      setVoiceModalOpen(false);
+      return {
+        replyText: 'Ich habe „Fehler & Ideen“ geöffnet.',
+        spokenText: 'Fehler und Ideen ist geöffnet.',
+        needsClarification: false,
+        expectFollowUp: false,
+        engine: 'Lokal (Navigation)',
+        actions: []
+      };
+    }
+
+    if (/\b(?:app[\s-]?deck|apps|werkzeuge)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
       setAppDeckOrigin('deck');
       setAppDeckState('home');
       setVoiceModalOpen(false);
-      notify('App-Deck geöffnet.');
+      notify('Werkzeuge geöffnet.');
       return {
-        replyText: 'Ich habe das App-Deck für dich geöffnet.',
-        spokenText: 'App-Deck ist geöffnet.',
+        replyText: 'Ich habe die Werkzeuge für dich geöffnet.',
+        spokenText: 'Werkzeuge sind geöffnet.',
         needsClarification: false,
         expectFollowUp: false,
         engine: 'Lokal (Navigation)',
@@ -4198,7 +4228,7 @@ export default function App() {
 
     if (prefsRef.current.googleCalendarSyncEnabled !== true) {
       const disabledMsg =
-        'Google Kalender-Anbindung ist aktuell ausgeschaltet. Aktiviere sie in der Zentrale (Bereich 4).';
+        'Google Kalender-Anbindung ist aktuell ausgeschaltet. Aktiviere sie in den Einstellungen (Werkzeuge & Erinnerungen).';
       notify(disabledMsg);
       return {
         ...baseResult,
@@ -4215,7 +4245,7 @@ export default function App() {
     if (!hasValidGoogleCalendarToken()) {
       setGoogleCalendarTokenValid(false);
       const authMsg =
-        'Google Kalender ist noch nicht verbunden oder die Sitzung ist abgelaufen. Bitte kurz in der Zentrale (Bereich 4) oder im Wochenplan neu verbinden.';
+        'Google Kalender ist noch nicht verbunden oder die Sitzung ist abgelaufen. Bitte kurz in den Einstellungen (Werkzeuge & Erinnerungen) oder im Wochenplan neu verbinden.';
       notify('Google Kalender bitte kurz neu verbinden.');
       return {
         ...baseResult,
@@ -4337,7 +4367,7 @@ export default function App() {
       if (err instanceof GoogleCalendarAuthError || err?.needsReauth) {
         setGoogleCalendarTokenValid(false);
         const reauthMsg =
-          'Google-Kalender-Sitzung abgelaufen – bitte kurz in der Zentrale (Bereich 4) neu verbinden.';
+          'Google-Kalender-Sitzung abgelaufen – bitte kurz in den Einstellungen (Werkzeuge & Erinnerungen) neu verbinden.';
         notify(reauthMsg);
         return {
           ...baseResult,
@@ -4816,7 +4846,7 @@ export default function App() {
               content: ans,
               attachments: newAtts,
               capturedAt: nowIso,
-              captureContext: `Cover-Begleiter · ${activeProject.name}`,
+              captureContext: `Cover-Display · ${activeProject.name}`,
               lastModified: formatNow(),
               changeReason: 'Aus KI-Verlauf gespeichert',
               source: 'KI-Zuordnung',
@@ -4980,12 +5010,19 @@ export default function App() {
                 const ts = formatNow();
                 const doneBefore = state.projects
                   .find((p) => p.id === projId)
-                  ?.tasks.filter((t) => t.completed);
+                  ?.tasks.filter((t) => t.completed || t.subTasks?.some((s) => s.completed));
                 if (!doneBefore?.length) return;
                 updateProject(projId, (p) => ({
                   ...p,
                   tasks: p.tasks.map((t) =>
-                    t.completed ? { ...t, completed: false, lastModified: ts } : t
+                    doneBefore.some((d) => d.id === t.id)
+                      ? {
+                          ...t,
+                          completed: false,
+                          subTasks: t.subTasks?.map((s) => ({ ...s, completed: false })),
+                          lastModified: ts
+                        }
+                      : t
                   )
                 }));
                 registerExternalUndo({
@@ -4996,7 +5033,12 @@ export default function App() {
                       tasks: p.tasks.map((t) => {
                         const before = doneBefore.find((d) => d.id === t.id);
                         return before
-                          ? { ...t, completed: true, lastModified: before.lastModified }
+                          ? {
+                              ...t,
+                              completed: before.completed,
+                              subTasks: before.subTasks,
+                              lastModified: before.lastModified
+                            }
                           : t;
                       })
                     }))
@@ -5178,18 +5220,14 @@ export default function App() {
                 }));
                 notify('Aufgaben auf Tagesblöcke verteilt.');
               }}
-              onTogglePluginForProject={(projId, pluginId) =>
-                updateProject(projId, (p) => ({
-                  ...p,
-                  enabledPlugins: (p.enabledPlugins || []).includes(pluginId)
-                    ? (p.enabledPlugins || []).filter((id) => id !== pluginId)
-                    : [...(p.enabledPlugins || []), pluginId],
-                  ...(pluginId === 'haccp-protocol'
-                    ? { customMeta: { ...p.customMeta, haccpProtocolSeeded: true } }
-                    : {})
-                }))
-              }
-              onToggleTabForProject={handleToggleTabForProject}
+              onOpenProjectSettings={(projId) => {
+                setSelectedProjectId(projId);
+                setIsHomeScreen(false);
+                setAppDeckState('closed');
+                setIsBackoffice(false);
+                setZentraleSection(null);
+                setProjectSettingsOpen(true);
+              }}
               onSaveScratchpadToProject={(projId, title, content) => {
                 handleAddKnowledge(projId, 'info', title, content);
               }}
@@ -5204,7 +5242,13 @@ export default function App() {
               onOpenRealityModal={() => setRealityModalOpen(true)}
               onOpenSelfCheckModal={() => setSelfCheckModalOpen(true)}
               onCreateProject={handleCreateProject}
-              onResetProjectStructure={() => {
+              onResetProjectStructure={async () => {
+                try {
+                  await savePreRestoreBackup(stateRef.current);
+                } catch (err) {
+                  notify(err instanceof Error ? err.message : 'Sicherheitskopie nicht möglich.');
+                  return;
+                }
                 setState((prev) => ({
                   ...INITIAL_APP_SNAPSHOT,
                   userApiKey: prev.userApiKey,
@@ -5213,7 +5257,7 @@ export default function App() {
                   selfChecks: prev.selfChecks,
                   eventSalesLogs: prev.eventSalesLogs
                 }));
-                notify('Projektstruktur aktualisiert.');
+                notify('Beispieldaten geladen. Der alte Stand ist unter „Sicherung & Daten“ zurückholbar.');
               }}
               aiVoiceSettings={aiVoiceSettings}
               onUpdateAiVoiceSettings={handleUpdateAiVoiceSettings}
@@ -5275,11 +5319,6 @@ export default function App() {
                 });
                 notify('Backup geladen.');
               }}
-              appFeedbackLog={appFeedbackLog}
-              onUpdateAppFeedbackLog={(entries) => {
-                setAppFeedbackLog(entries);
-                void saveAppFeedbackLog(entries);
-              }}
               companionRules={companionRules}
               onUpdateCompanionRules={handleUpdateCompanionRules}
               googleCalendarCache={googleCalendarCache}
@@ -5287,18 +5326,6 @@ export default function App() {
               onConnectGoogleCalendar={handleConnectGoogleCalendar}
               onSyncGoogleCalendar={handleSyncGoogleCalendar}
               onDisconnectGoogleCalendar={handleDisconnectGoogleCalendar}
-              onUploadProjectLogo={async (projId, file) => {
-                const { dataUrl } = await compressImageFile(file);
-                updateProject(projId, (p) => ({
-                  ...p,
-                  customLogoUrl: dataUrl
-                }));
-                notify('Projekt-Logo aktualisiert.');
-              }}
-              onResetProjectLogo={(projId) => {
-                updateProject(projId, (p) => ({ ...p, customLogoUrl: './raccoon-logo.png' }));
-                notify('Standard-Logo gesetzt.');
-              }}
               thumbHubEnabled={state.thumbHubEnabled !== false}
               thumbHubPosition={state.thumbHubPosition || 'center'}
               onToggleThumbHub={handleToggleThumbHub}
@@ -5396,7 +5423,7 @@ export default function App() {
                     type="button"
                     onClick={() => setDeepResearchModalOpen(true)}
                     className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#3B8B9E] hover:text-white bg-[#252A34] border border-white/[0.07] active:scale-95 transition shrink-0"
-                    aria-label="Deep Research"
+                    aria-label="Recherche"
                   >
                     <Scale className="w-4 h-4" />
                   </button>
@@ -5579,7 +5606,7 @@ export default function App() {
               content: ans,
               attachments: newAtts,
               capturedAt: nowIso,
-              captureContext: `Begleiter-Antwort · ${activeProject.name}`,
+              captureContext: `Antwort aus dem Chat · ${activeProject.name}`,
               lastModified: formatNow(),
               changeReason: 'Aus KI-Verlauf gespeichert',
               source: 'KI-Zuordnung',
@@ -5683,11 +5710,11 @@ export default function App() {
                       reminderAt: '',
                       aiTouched: false,
                       capturedAt: nowIso,
-                      captureContext: `Deep Research · ${p.name}`,
+                      captureContext: `Recherche · ${p.name}`,
                       lastModified: ts,
                       updatedAt: nowIso,
-                      changeReason: 'Aus Deep Research übernommen',
-                      source: 'Deep Research',
+                      changeReason: 'Aus Recherche übernommen',
+                      source: 'Recherche',
                       customMeta: {}
                     },
                     ...p.tasks

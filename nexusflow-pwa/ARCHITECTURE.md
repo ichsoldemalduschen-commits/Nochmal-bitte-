@@ -26,10 +26,10 @@ Verbindliche Tokens in `src/config/designTokens.ts` und CSS-Custom-Properties in
 | Ebene / Rolle | Farbe / Token | Einsatzregel |
 |---|---|---|
 | 1. Bühne & Tiefe (Schiefer-Anthrazit) | Canvas `#14171D` · Surface `#1C2028` · Elevated `#252A34` · Rahmen `rgba(255,255,255,0.07)` | Ruhiger Grundton ohne tiefschwarze Kontrasthärte |
-| 2. System-Struktur (Montana BLACK **Neptune**) | Basis `#0F4C5C` · Aktive Fläche `#163A44` · Kontur/Branding `#3B8B9E` | Zentrale, System-Buttons, Hamburger-Menü, aktive System-Kacheln & `BANDIT.OS`-Branding |
-| 3. Begleiter = KI (exklusives Begleiter-Petrol) | `#14B8A6` / Highlight `#2DD4BF` | **Strikt reserviert** für Begleiter, Sechseck-Kern + Mikrofon + Schimmer, Vorarbeiter & explizite KI-Vorschläge |
-| 4. Projektfarbe (individuell + Farbkreis) | Frei wählbar über `ProjectColorPicker` (Presets: Petrol `#0D9488`, Terrakotta `#D96B43`, Rauch-Violett `#8B7EC8`, Oliv `#6E9C59`, Kalk-Sand `#B89F72` u. v. m.) | **Ausschließlich** Projektname im Header (`readableText`), 3-px-Kartenstreifen links, Sechseck-Außenring & sanfter Ambient-Glow – niemals in Zentrale/Systemflächen |
-| 5. Semantik | **Salbei-Grün** `#2E9E6B` (`#34D399` hell) vs. **Schiefer-Grau** `#2C3340` · **Signal-Rot** `#EF4444` · **Honig-Gold** `#E5A93C` | Einheitliche An/Aus-Schalter in Salbei/Schiefer; Signal-Rot nur für ungelesene Notifications, echte Warnungen & destruktives Löschen (**keine** Task-Überfälligkeits-Schuld-Badges); Honig-Gold für Alltags-Hinweise |
+| 2. System-Struktur (Montana BLACK **Neptune**) | Basis `#0F4C5C` · Aktive Fläche `#163A44` · Kontur/Branding `#3B8B9E` | Einstellungen, System-Buttons, Hamburger-Menü, aktive System-Kacheln & `BANDIT.OS`-Branding |
+| 3. Begleiter = KI (exklusives Begleiter-Petrol) | `#14B8A6` / Highlight `#2DD4BF` | **Strikt reserviert** für Gisela: Sechseck-Kern, Mikrofon, Schimmer, Vorschläge und der Punkt an allem, was sie geändert hat |
+| 4. Projektfarbe (individuell + Farbkreis) | Frei wählbar über `ProjectColorPicker` (Presets: Neptune-Blau `#3D84A8`, Terrakotta `#D96B43`, Rauch-Violett `#8B7EC8`, Oliv `#6E9C59`, Kalk-Sand `#B89F72` u. v. m.) | **Ausschließlich** Projektname im Header (`readableText`), 3-px-Kartenstreifen links, Sechseck-Außenring & sanfter Ambient-Glow – niemals in Einstellungen/Systemflächen |
+| 5. Semantik | **Salbei-Grün** `#2E9E6B` (`#34D399` hell) vs. **Schiefer-Grau** `#2C3340` · **Signal-Rot** `#EF4444` · **Honig-Gold** `#E5A93C` | Einheitliche An/Aus-Schalter in Salbei/Schiefer; Signal-Rot nur für echte Warnungen & destruktives Löschen (**keine** Task-Überfälligkeits-Schuld-Badges); Honig-Gold für Alltags-Hinweise |
 
 Atmosphäre & Listenaufbau:
 - **Weg mit „Kasten-in-Kasten“:** Einheitliche `rounded-2xl`-Karten sitzen direkt mit ruhigem Abstand auf dem `#14171D`-Canvas; Text steht klar vor dezenteren Icons (`w-4 h-4` / `w-[18px] h-[18px]`), Aufgabentitel (`text-base`/`17px` `#F1F5F9`) & Beschreibungen (`text-sm` `#CBD5E1`).
@@ -151,17 +151,19 @@ Die ehemalige Mono-Datei `FrontWorkspace.tsx` (> 2 500 Zeilen) ist in eigenstän
 
 ---
 
-## 11  Zentrale v2 (ehemals Backoffice/Einstellungen)
+## 11  Einstellungen
 
-Die gesamte Einstellungs-Ansicht heißt für den Nutzer **„Zentrale"** (intern bleibt die schlanke Shell `BackofficeWorkspace.tsx`, aufgeteilt in **5 modulare Bereiche** unter `src/core/backoffice/`). Alle 5 Bereiche sind beim Öffnen standardmäßig **zugeklappt**:
+**Feste Namen für den Nutzer:** Gisela (neutral: „Begleiter“), Einstellungen, Werkzeuge (projektübergreifend), Extras (Reiter im Projekt), Aufgaben, Vorschläge, Fehler & Ideen. Ältere Abschnitte und interne Bezeichner verwenden dafür noch Zentrale, App-Deck, Tasks, Vorarbeiter und App-Werkstatt; in sichtbaren Texten kommen diese Wörter nicht mehr vor. Sprachbefehle verstehen beides.
 
-| Nr | Bereich (`src/core/backoffice/`) | `ZentraleSectionId` | Inhalt |
+Die Shell ist `BackofficeWorkspace.tsx` mit fünf zugeklappten Bereichen unter `src/core/backoffice/`. Offen liegt nur, was im Alltag gebraucht wird; alles andere steckt je Bereich in `ZentraleAdvanced` („Für Fortgeschrittene“, `data-testid="advanced-<id>"`).
+
+| Bereich | `ZentraleSectionId` | Sichtbar | Für Fortgeschrittene |
 |---|---|---|---|
-| 1 | Projekte & Werkzeuge (`ProjectsSection.tsx`) | `projects` | Projektkarten (390px-Fix: nur Farbpunkt + voller Name + Pfeil), Gesamt-Übersicht (`overviewEnabled`), Vorschriften-Wächter (`legalWatchEnabled`), Bild-Tausch, Farb-Presets, Lifecycle, Domain, Module, Plugins, JSON-Export, Archiv, 2-Stufen-Reset-Schutz |
-| 2 | Fokus, Bedienung & Smartphone (`FocusAndSmartphoneSection.tsx`) | `focus` | ADHS-Helfer (+25 %-Puffer separat von Vibration), Antriebs-Würfel (`driveDiceEnabled`), Energie-Planer (`energyPlannerEnabled`), erweiterte Task-Felder (`taskExtendedMetaEnabled`), opt-in „Jetzt-Vorbühne“ (`nowStageEnabled`), echte `uiDensity`-`rem`-Skalierung (`compact` 15 px / `standard` 16 px / `large` 17 px via `data-density`), 3-Stufen-Hintergrundbeleuchtung, `organicMotion`, `hapticsEnabled`, `cartOpenMode` (Schwebend vs. Tab), `flipCoverAutoDetect`, `realityCheckEnabled`, `SelfCheckHistoryPanel` (zugeklappt), Tagesplaner & `.ics` |
-| 3 | KI & Stimme „Gisela" (`AiAndVoiceSection.tsx`) | `ai` | Gemini API-Key & Modellwahl, direkter Start-Modus (`activeAiMode`: `⚡ Sprech (Flash)` ↔ `🧠 Research (Pro)`), KI-Antwortstil & Quick-Commands, Azure Speech + Gisela-Test + `continuousListening` + `autoModeDetection` + Offline-Audio-Puffer (`offlineAudioBufferEnabled`) + Einzelpunkt-Vorlesen (`knowledgeStepReadAloudEnabled`) |
-| 4 | Erinnerungen, Vorarbeiter & Smart Home (`AutomationSection.tsx`) | `automation` | Proaktive Erinnerungen (`remindersEnabled`), separater System-Push-Schalter (`reminderSystemPushEnabled`), Browser-Push-Freigabe, Vorschriften-Wächter (`AUDIT_SETTINGS`), Beleg- & Rechnungs-Vorarbeiter (`receiptForemanEnabled`), Stiller Mitdenker (`silentThinkerEnabled`), „Nebenbei-Murmel“-Autopilot (`murmurAutopilotEnabled`), Allgemeine Bild-Vision (`generalVisionEnabled`), Smart Home / Home Assistant (`smartHomeEnabled` als geschlossene Schublade) |
-| 5 | Daten, Backup & System (`SystemAndBackupSection.tsx`, `CloudSyncPanel.tsx`) | `system` | Cloud-Synchronisation (URL, Token, `autoSyncOnChange` mit 5s-Debounce & Pull/Hydration-Loop-Schutz, Hochladen/Herunterladen), Voll-Backup v2 inkl. `BanditUserPreferences`, Projekt-JSON-Import, CSV-Export, Vorlagen-Tresor (`Blueprints` inkl. Tasks/Cart-Übernahme & Löschen), Änderungs-Chronologie (`changeHistoryEnabled`), zugeklappte `aiLogs`-Einsicht (`aiLogsViewerEnabled`) sowie BYOK-Starter-Werkzeuge (`byokStarterToolsEnabled`) |
+| Projekte (`ProjectsSection.tsx`) | `projects` | Liste, neues Projekt, archivierte zurückholen; Antippen öffnet `ProjectSettingsSheet` im Projekt (einzige Stelle für Projekteinstellungen) | Alle Projekte durch Beispieldaten ersetzen (mit Sicherheitskopie) |
+| Werkzeuge & Erinnerungen (`AutomationSection.tsx`) | `automation` | Erinnerungen, Push-Freigabe, Google Kalender, Smart Home | System-Push, Schultertipp, Vorschriften, Beleg-Prüfung, Mitdenker, Murmel-Autopilot, Gastro-Brücke |
+| Gisela (`AiAndVoiceSection.tsx`) | `ai` | Schlüssel, Denktiefe, Ton, Stimme, Betriebs-Modus, Regeln | Gesprächsverhalten, Offline-Audio, Chat-Fenster |
+| Darstellung & Bedienung (`FocusAndSmartphoneSection.tsx`) | `focus` | Größe, Hintergrund, Sechseck, Vibration, Hauptschalter Fokus-Hilfe | Einzelne Fokus-Helfer, Tagesplaner, Cover-Display, Teilen, Schnellstarts |
+| Sicherung & Daten (`SystemAndBackupSection.tsx`) | `system` | Sichern, zurückholen, übertragen | Cloud, Vorlagen, Chronologie, KI-Protokoll, Starter-Werkzeuge |
 
 **Verbindliche Toggle-Regel (`ZentraleToggleRow`):** Jede neue Einstellung erhält einen einheitlichen Ein-/Ausschalter (`min-h-[44px]`, `ZentraleToggleRow`), bleibt abwärtskompatibel in IndexedDB (`BanditUserPreferences` in `storage.ts`, ohne lose `localStorage`-Keys) und blendet optionale Detail-Felder im Aus-Zustand nach dem Prinzip der geschlossenen Schublade aus.
 

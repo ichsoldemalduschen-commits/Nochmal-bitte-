@@ -138,7 +138,7 @@ test.describe('App-Gefühl', () => {
     expect(await scrollY(page)).toBe(0);
     await scrollToAndSettle(page, 420);
     await openFan(page);
-    await fan(page).getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await fan(page).getByRole('button', { name: 'Einstellungen', exact: true }).click();
     const back = page.getByRole('button', { name: 'Zurück', exact: true });
     await expect(back).toBeInViewport();
     expect(await scrollY(page)).toBe(0);

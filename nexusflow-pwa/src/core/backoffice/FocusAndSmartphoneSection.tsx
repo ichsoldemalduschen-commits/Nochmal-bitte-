@@ -5,7 +5,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
 import { exportDayPlanIcs } from '../../services/exportBridge';
 import { SelfCheckHistoryPanel } from '../../plugins/mindfulChecks';
-import { ZentraleAccordion, ZentraleToggleRow } from './ZentralePrimitives';
+import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
 
 interface FocusAndSmartphoneSectionProps {
   isOpen: boolean;
@@ -61,121 +61,22 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
 
   return (
     <ZentraleAccordion
-      number={2}
-      title="Fokus, Bedienung & Smartphone"
-      subtitle="ADHS, Optik, Daumen-Steuerung, Tagesplaner & Cover-Display"
-      statusText={prefs.adhdMasterEnabled ? 'ADHS aktiv' : 'Standard'}
+      id="focus"
+      title="Darstellung & Bedienung"
+      subtitle="Größe, Hintergrund, Sechseck, Vibration"
       icon={<Brain className="w-[18px] h-[18px] text-[#3B8B9E]" />}
-      badge={
-        prefs.adhdMasterEnabled ? (
-          <span
-            className="w-2 h-2 rounded-full shrink-0"
-            style={{ backgroundColor: DESIGN_TOKENS.toggleSageLight }}
-            title="ADHS-Helfer aktiv"
-          />
-        ) : undefined
-      }
       isOpen={isOpen}
       onToggle={onToggle}
     >
-      {/* ── ADHS & Fokus ── */}
-      <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          ADHS- &amp; Fokus-Unterstützung
-        </div>
-
-        <ZentraleToggleRow
-          title="ADHS-Unterstützung insgesamt"
-          description="Hauptschalter für alle 4 Hintergrund-Helfer"
-          checked={prefs.adhdMasterEnabled}
-          onToggle={() => onUpdatePrefs({ adhdMasterEnabled: !prefs.adhdMasterEnabled })}
-          onLabel="Eingeschaltet"
-          offLabel="Ausgeschaltet"
-        />
-
-        {prefs.adhdMasterEnabled && (
-          <div className="space-y-2 pt-1">
-            {[
-              {
-                key: 'adhdFocusAnchor' as const,
-                title: '1. „Wo war ich gerade?"-Anker (Roter Faden)',
-                desc: 'Pinnt die aktuell bearbeitete Aufgabe dauerhaft oben an'
-              },
-              {
-                key: 'adhdSingleTaskMode' as const,
-                title: '2. „1-Fokus-Blende" gegen Aufgaben-Paralyse',
-                desc: 'Schalter in den Tasks, der nur den nächsten einzelnen Punkt zeigt'
-              },
-              {
-                key: 'adhdTwoMinuteStarter' as const,
-                title: '3. Automatischer „2-Minuten-Einstieg" durch KI',
-                desc: 'KI ergänzt bei neuen Aufgaben sofort den ersten kleinen Handgriff'
-              }
-            ].map((item) => (
-              <ZentraleToggleRow
-                key={item.key}
-                title={item.title}
-                description={item.desc}
-                checked={!!prefs[item.key]}
-                onToggle={() => onUpdatePrefs({ [item.key]: !prefs[item.key] })}
-                onLabel="An"
-                offLabel="Aus"
-                containerClassName="p-3 rounded-2xl bg-[#252A34] border border-white/[0.07]"
-              />
-            ))}
-          </div>
-        )}
-
-        <ZentraleToggleRow
-          title="Antriebs-Würfel („Schweinehund-Pool“)"
-          description="Markiert Hürden-Aufgaben und bietet im 1-Fokus-Modus den schuldfreien Würfel zum Weiterdrehen."
-          checked={prefs.driveDiceEnabled !== false}
-          onToggle={() =>
-            onUpdatePrefs({ driveDiceEnabled: !(prefs.driveDiceEnabled !== false) })
-          }
-          onLabel="An"
-          offLabel="Aus"
-          testId="toggle-drive-dice"
-        />
-
-        <ZentraleToggleRow
-          title="Erweiterte Task-Felder (Priorität, Dauer & Tagesblock)"
-          description="Zeigt beim Bearbeiten und Anlegen von Aufgaben Chips für Priorität, Minuten und Tagesblock."
-          checked={prefs.taskExtendedMetaEnabled !== false}
-          onToggle={() =>
-            onUpdatePrefs({
-              taskExtendedMetaEnabled: !(prefs.taskExtendedMetaEnabled !== false)
-            })
-          }
-          onLabel="An"
-          offLabel="Aus"
-          testId="toggle-task-extended-meta"
-        />
-
-        <ZentraleToggleRow
-          title="„Jetzt-Vorbühne“ (A+C-Modus über Aufgabenliste)"
-          description="Zeigt oben eine einzelne Fokus-Aufgabe zum Durchblättern und klappt die restliche Liste darunter ruhig ein."
-          checked={prefs.nowStageEnabled === true}
-          onToggle={() =>
-            onUpdatePrefs({
-              nowStageEnabled: !(prefs.nowStageEnabled === true)
-            })
-          }
-          onLabel="An"
-          offLabel="Aus"
-          testId="toggle-now-stage"
-        />
-      </div>
-
       {/* ── Optik & Darstellung ── */}
       <div className="space-y-3">
         <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          Optik &amp; Darstellung
+          Aussehen
         </div>
 
         <div className="space-y-1.5">
           <label className="text-xs text-[#94A3B8] block font-medium">
-            Darstellungs-Dichte (Touch- &amp; Textgröße):
+            Größe von Schrift und Knöpfen
           </label>
           <div className="flex flex-wrap gap-2">
             {[
@@ -203,20 +104,10 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           </div>
         </div>
 
-        <ZentraleToggleRow
-          title="Organische Begleiter-Animation"
-          description="Puls-Ringe & sanfte Bewegung beim Zuhören und Öffnen"
-          checked={prefs.organicMotion !== false}
-          onToggle={() => onUpdatePrefs({ organicMotion: !(prefs.organicMotion !== false) })}
-          onLabel="An"
-          offLabel="Aus"
-          testId="toggle-organic-motion"
-        />
-
         <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="text-sm text-[#F1F5F9] font-semibold">
-              Organische Hintergrundbeleuchtung
+              Licht im Hintergrund
             </div>
             <span className="text-xs text-[#94A3B8] font-mono">
               {ambientLightMode === 'off'
@@ -257,11 +148,11 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           </div>
           <div className="text-xs text-[#94A3B8] leading-snug">
             {ambientLightMode === 'off' &&
-              'Komplett ruhiger Schiefer-Hintergrund ohne Beleuchtung.'}
+              'Ruhiges dunkles Schiefergrau ohne Licht.'}
             {ambientLightMode === 'static' &&
-              'Sehr dezenter Grundschimmer (~8–10 % Deckkraft) ohne Bewegung.'}
+              'Ganz leichter Schimmer, der sich nicht bewegt.'}
             {ambientLightMode === 'shimmer' &&
-              'Sanft weichgezeichnete Farbflächen im ruhigen GPU-Schimmern (18–22s Zyklus).'}
+              'Sanfte Farbflächen, die sich langsam bewegen.'}
           </div>
         </div>
       </div>
@@ -273,8 +164,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         </div>
 
         <ZentraleToggleRow
-          title="Sechskant-Daumenmodul (Einhand-Steuerung)"
-          description="Ergonomischer Sechskant mit Daumen-Fächer statt klassischer unterer Leiste"
+          title="Sechseck unten"
+          description="Tippen zum Sprechen, nach oben wischen für mehr"
           checked={thumbHubEnabled}
           onToggle={() => onToggleThumbHub?.(!thumbHubEnabled)}
           onLabel="Eingeschaltet"
@@ -314,12 +205,42 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
 
         <ZentraleToggleRow
           title="Haptik / Vibration"
-          description="Kurzer Vibrations-Impuls bei Aktionen (entkoppelt vom +25 %-Zeitpuffer)"
+          description="Kurze Vibration bei Aktionen"
           checked={prefs.hapticsEnabled !== false}
           onToggle={() => onUpdatePrefs({ hapticsEnabled: !(prefs.hapticsEnabled !== false) })}
           onLabel="An"
           offLabel="Aus"
           testId="toggle-haptics-enabled"
+        />
+
+      </div>
+
+      {/* ── ADHS & Fokus ── */}
+      <div className="space-y-3">
+        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
+          ADHS- &amp; Fokus-Unterstützung
+        </div>
+
+        <ZentraleToggleRow
+          title="ADHS-Unterstützung insgesamt"
+          description="Roter Faden, 1-Fokus und 2-Minuten-Einstieg"
+          checked={prefs.adhdMasterEnabled}
+          onToggle={() => onUpdatePrefs({ adhdMasterEnabled: !prefs.adhdMasterEnabled })}
+          onLabel="Eingeschaltet"
+          offLabel="Ausgeschaltet"
+        />
+      </div>
+
+      <ZentraleAdvanced id="focus">
+      <div className="space-y-3">
+        <ZentraleToggleRow
+          title="Sanfte Bewegung am Sechseck"
+          description="Puls-Ringe & sanfte Bewegung beim Zuhören und Öffnen"
+          checked={prefs.organicMotion !== false}
+          onToggle={() => onUpdatePrefs({ organicMotion: !(prefs.organicMotion !== false) })}
+          onLabel="An"
+          offLabel="Aus"
+          testId="toggle-organic-motion"
         />
 
         <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2">
@@ -350,6 +271,79 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
             })}
           </div>
         </div>
+
+        {prefs.adhdMasterEnabled && (
+          <div className="space-y-2 pt-1">
+            {[
+              {
+                key: 'adhdFocusAnchor' as const,
+                title: '1. „Wo war ich gerade?"-Anker (Roter Faden)',
+                desc: 'Pinnt die aktuell bearbeitete Aufgabe dauerhaft oben an'
+              },
+              {
+                key: 'adhdSingleTaskMode' as const,
+                title: '2. „1-Fokus-Blende" gegen Aufgaben-Paralyse',
+                desc: 'Schalter bei den Aufgaben, der nur den nächsten einzelnen Punkt zeigt'
+              },
+              {
+                key: 'adhdTwoMinuteStarter' as const,
+                title: '3. Automatischer „2-Minuten-Einstieg" durch KI',
+                desc: 'KI ergänzt bei neuen Aufgaben sofort den ersten kleinen Handgriff'
+              }
+            ].map((item) => (
+              <ZentraleToggleRow
+                key={item.key}
+                title={item.title}
+                description={item.desc}
+                checked={!!prefs[item.key]}
+                onToggle={() => onUpdatePrefs({ [item.key]: !prefs[item.key] })}
+                onLabel="An"
+                offLabel="Aus"
+                containerClassName="p-3 rounded-2xl bg-[#252A34] border border-white/[0.07]"
+              />
+            ))}
+          </div>
+        )}
+
+        <ZentraleToggleRow
+          title="Antriebs-Würfel („Schweinehund-Pool“)"
+          description="Markiert Hürden-Aufgaben und bietet im 1-Fokus-Modus den schuldfreien Würfel zum Weiterdrehen."
+          checked={prefs.driveDiceEnabled !== false}
+          onToggle={() =>
+            onUpdatePrefs({ driveDiceEnabled: !(prefs.driveDiceEnabled !== false) })
+          }
+          onLabel="An"
+          offLabel="Aus"
+          testId="toggle-drive-dice"
+        />
+
+        <ZentraleToggleRow
+          title="Mehr Felder bei Aufgaben (Priorität, Dauer & Tagesblock)"
+          description="Zeigt beim Bearbeiten und Anlegen von Aufgaben Chips für Priorität, Minuten und Tagesblock."
+          checked={prefs.taskExtendedMetaEnabled !== false}
+          onToggle={() =>
+            onUpdatePrefs({
+              taskExtendedMetaEnabled: !(prefs.taskExtendedMetaEnabled !== false)
+            })
+          }
+          onLabel="An"
+          offLabel="Aus"
+          testId="toggle-task-extended-meta"
+        />
+
+        <ZentraleToggleRow
+          title="„Jetzt-Vorbühne“ (A+C-Modus über Aufgabenliste)"
+          description="Zeigt oben eine einzelne Fokus-Aufgabe zum Durchblättern und klappt die restliche Liste darunter ruhig ein."
+          checked={prefs.nowStageEnabled === true}
+          onToggle={() =>
+            onUpdatePrefs({
+              nowStageEnabled: !(prefs.nowStageEnabled === true)
+            })
+          }
+          onLabel="An"
+          offLabel="Aus"
+          testId="toggle-now-stage"
+        />
       </div>
 
       {/* ── Tagesplaner & Kalender-Export (390-px-Fix) ── */}
@@ -543,6 +537,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           )}
         </div>
       </div>
+      </ZentraleAdvanced>
     </ZentraleAccordion>
   );
 };

@@ -8,6 +8,12 @@ import { splitOfflineCartItem } from '../src/services/offlineQuantity';
  */
 const STATE_KEY = 'nexusflow_pwa_v1_state';
 
+/** Öffnet einen Bereich der Einstellungen samt „Für Fortgeschrittene“. */
+async function openSettingsSection(page: Page, id: string) {
+  await page.locator(`[data-testid="settings-${id}"]`).click();
+  await page.locator(`[data-testid="advanced-${id}"]`).click();
+}
+
 async function readStore<T = any>(page: Page, key: string): Promise<T> {
   return page.evaluate(
     (k) =>
@@ -182,8 +188,8 @@ test.describe('Datensicherheit', () => {
     await page.goto('./');
     await page.locator('[data-testid^="home-project-card-"]').first().click();
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Daten, Backup & System")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'system');
     await expect(page.getByText('Jetzt hochladen')).toBeVisible();
   }
 
@@ -280,18 +286,18 @@ test.describe('Datensicherheit', () => {
     await title.click();
     await expect(page.locator('main .line-through')).toHaveCount(0);
     expect((await readStore(page, STATE_KEY)).projects[0].tasks[0].aiTouched).toBe(true);
-    await expectRedDots(page.locator('#item-card-t1'), 2);
+    await expectAiDots(page.locator('#item-card-t1'), 2);
   });
 
-  const SIGNAL_RED = 'rgb(239, 68, 68)';
+  const COMPANION = 'rgb(20, 184, 166)';
 
-  /** Aufgeklappte Karte: Punkt in der Zeile und in der Bestätigung, beide rot und wirklich sichtbar. */
-  async function expectRedDots(card: Locator, count: number) {
+  /** Aufgeklappte Karte: Punkt in der Zeile und in der Bestätigung, beide in der KI-Farbe und wirklich sichtbar. */
+  async function expectAiDots(card: Locator, count: number) {
     const dots = card.locator('[data-testid="ai-touched-dot"]');
     await expect(dots).toHaveCount(count);
     for (let i = 0; i < count; i += 1) {
       await expect(dots.nth(i)).toBeVisible();
-      await expect(dots.nth(i)).toHaveCSS('background-color', SIGNAL_RED);
+      await expect(dots.nth(i)).toHaveCSS('background-color', COMPANION);
       expect((await dots.nth(i).boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(6);
     }
   }
@@ -317,7 +323,7 @@ test.describe('Datensicherheit', () => {
     return fan;
   }
 
-  test('KI-Punkt ist auch in Wissen und Einkauf rot', async ({ page }) => {
+  test('KI-Punkt erscheint auch in Wissen und Einkauf', async ({ page }) => {
     await startWithTwoProjects(page);
     const state = await readStore(page, STATE_KEY);
     state.projects[0].cart = [cartEntry('c1', 'Schrauben-Set', true)];
@@ -339,10 +345,10 @@ test.describe('Datensicherheit', () => {
     await page.locator('[data-testid="home-project-card-proj-a"]').click();
 
     await page.getByText('Schrauben-Set', { exact: true }).first().click();
-    await expectRedDots(page.locator('#item-card-c1'), 2);
+    await expectAiDots(page.locator('#item-card-c1'), 2);
 
     await page.getByText('Achslast', { exact: true }).first().click();
-    await expectRedDots(page.locator('#item-card-k1'), 2);
+    await expectAiDots(page.locator('#item-card-k1'), 2);
   });
 
   test('Einkauf im Projekt zeigt nur dieses Projekt, „Alle“ bleibt wählbar', async ({ page }) => {
@@ -389,6 +395,118 @@ test.describe('Datensicherheit', () => {
     await page.goto('./?action=cart');
     await expect(floating.locator('[data-testid="cart-project-select"]')).toHaveValue('ALL');
     await expect(foreignItem).toBeVisible();
+  });
+
+  const task = (id: string, title: string, patch: Record<string, unknown> = {}) => ({
+    id,
+    title,
+    completed: false,
+    priority: 'Mittel',
+    estimatedMinutes: 0,
+    ...patch
+  });
+
+  const tasksOf = async (page: Page, projectId: string) =>
+    (await readStore(page, STATE_KEY)).projects.find((p: any) => p.id === projectId).tasks;
+
+  test('Gelöschte Aufgabe kommt vollständig zurück, Checkliste lässt sich wiederherstellen', async ({ page }) => {
+    await startWithTwoProjects(page);
+    const state = await readStore(page, STATE_KEY);
+    state.projects[0].tasks = [
+      task('t1', 'Licht prüfen', {
+        priority: 'Hoch',
+        estimatedMinutes: 40,
+        subTasks: [{ id: 's1', title: 'Blinker links', completed: true, order: 0 }]
+      }),
+      task('t2', 'Reifen prüfen', { completed: true })
+    ];
+    await writeStore(page, STATE_KEY, state);
+    await page.goto('./');
+    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+    const undo = page.locator('[data-testid="undo-toast-bar"]').getByRole('button', { name: 'Rückgängig' });
+
+    const card = page.locator('#item-card-t1');
+    await card.getByText('Licht prüfen', { exact: true }).click();
+    await card.getByRole('button', { name: 'Löschen', exact: true }).click();
+    await expect(card).toHaveCount(0);
+    await undo.click();
+    await expect(card).toBeVisible();
+    await expect.poll(async () => (await tasksOf(page, 'proj-a')).map((t: any) => t.id)).toEqual(['t1', 't2']);
+    expect((await tasksOf(page, 'proj-a'))[0]).toMatchObject({
+      priority: 'Hoch',
+      estimatedMinutes: 40,
+      subTasks: [{ id: 's1', title: 'Blinker links', completed: true }]
+    });
+
+    const done = async () => {
+      const [t1, t2] = await tasksOf(page, 'proj-a');
+      return [t1.subTasks[0].completed, t2.completed];
+    };
+    await page.locator('button[aria-label="Aufgaben-Aktionen"], button[aria-label="Weitere Aufgaben-Aktionen"]').last().click();
+    await page.getByRole('menuitem', { name: 'Checkliste zurücksetzen' }).click();
+    await expect.poll(done).toEqual([false, false]);
+    await undo.click();
+    await expect.poll(done).toEqual([true, true]);
+  });
+
+  test('Einkauf unter „Alle“ landet ohne Auswahl bei Privat', async ({ page }) => {
+    await startWithTwoProjects(page);
+    const state = await readStore(page, STATE_KEY);
+    state.projects[1].domain = 'private';
+    state.projects[1].businessDomain = 'private';
+    await writeStore(page, STATE_KEY, state);
+    await page.goto('./?action=cart');
+    const cart = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
+    await cart.locator('button[aria-label="Artikel hinzufügen"]').click();
+    const target = cart.locator('[data-testid="cart-add-target"]');
+    await expect(target).toHaveValue('proj-b');
+    await cart.locator('input[placeholder*="Material / Artikel"]').fill('Hafermilch');
+    await cart.locator('form button[type="submit"]').click();
+    await expect.poll(() => entriesOf(page, 'proj-b')).toEqual(['Hafermilch']);
+    expect(await entriesOf(page, 'proj-a')).toEqual([]);
+  });
+
+  test('Erfundene Dauern und die alte Standardfarbe verschwinden einmalig, eigene Angaben bleiben', async ({ page }) => {
+    await startWithTwoProjects(page);
+    const { clarityMigrated: _done, ...state } = await readStore(page, STATE_KEY);
+    state.projects[0] = {
+      ...state.projects[0],
+      id: 'proj-foodtruck',
+      accentColor: '#14B8A6',
+      tasks: [
+        task('t1', 'Automatisch', { estimatedMinutes: 25 }),
+        task('t2', 'Selbst gesetzt', {
+          estimatedMinutes: 25,
+          changeLog: [{ id: 'c1', timestamp: '', summary: 'Dauer geändert' }]
+        }),
+        task('t3', 'Andere Dauer', { estimatedMinutes: 40 })
+      ]
+    };
+    state.projects[1].accentColor = '#14B8A6';
+    await writeStore(page, STATE_KEY, state);
+    await page.goto('./');
+    await page.locator('[data-testid="home-project-card-proj-foodtruck"]').click();
+    const stored = () => readStore(page, STATE_KEY);
+    await expect.poll(async () => (await stored()).clarityMigrated).toBe(true);
+    const [truck, own] = (await stored()).projects;
+    expect(truck.tasks.map((t: any) => t.estimatedMinutes)).toEqual([0, 25, 40]);
+    expect(truck.accentColor).toBe('#3D84A8');
+    expect(own.accentColor).toBe('#14B8A6');
+    await expect(page.locator('#item-card-t1')).not.toContainText('Min.');
+    await expect(page.locator('#item-card-t3')).toContainText('40 Min.');
+  });
+
+  test('Beispieldaten laden legt vorher eine Kopie ab', async ({ page }) => {
+    await startWithOwnProject(page);
+    await page.goto('./');
+    await page.locator('[data-testid^="home-project-card-"]').first().click();
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'projects');
+    await page.getByRole('button', { name: 'Alle Projekte durch Beispieldaten ersetzen' }).click();
+    await page.getByRole('button', { name: 'Ja, ersetzen' }).click();
+    await expect.poll(async () => (await projectNames(page)).length).toBeGreaterThan(1);
+    expect(JSON.stringify(await readStore(page, 'banditos_pre_restore_backup_v1'))).toContain('Mein Anhänger');
   });
 
   test('Mengen werden ohne KI-Schlüssel richtig erkannt', () => {
@@ -473,7 +591,7 @@ test.describe('Datensicherheit', () => {
     const openZentrale = async () => {
       await page.locator('[data-testid^="home-project-card-"]').first().click();
       await page.locator('button[aria-label="Navigation öffnen"]').click();
-      await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+      await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     };
     await page.goto('./');
     const reloaded = page.waitForEvent('load');

@@ -18,7 +18,7 @@ import {
   processOfflineAudioMemo,
   startOfflineAudioRecording
 } from '../../services/offlineAudioQueue';
-import { formatNow, loadOfflineAudioMemosAsync } from '../../services/storage';
+import { formatNow, getCompanionName, loadOfflineAudioMemosAsync } from '../../services/storage';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 
 export interface OfflineAudioBufferBarProps {
@@ -195,7 +195,7 @@ export const OfflineAudioBufferBar: React.FC<OfflineAudioBufferBarProps> = ({
         onSaveMemos(
           memosRef.current.map((m) => (m.id === memo.id ? { ...m, status: 'queued' as const } : m))
         );
-        setInlineNotice('Der Begleiter ist gerade beschäftigt. Das Memo bleibt gepuffert.');
+        setInlineNotice(`${getCompanionName()} ist gerade beschäftigt. Das Memo bleibt gespeichert.`);
         return;
       }
       onSaveMemos(memosRef.current.filter((m) => m.id !== memo.id));

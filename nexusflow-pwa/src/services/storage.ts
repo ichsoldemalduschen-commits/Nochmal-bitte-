@@ -1,5 +1,5 @@
 import { get, set } from 'idb-keyval';
-import { getActiveBrandMeta } from '../config/brandConfig';
+import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
 import { scopedKey, scopeKeys } from '../config/previewScope';
 import { createNeutralStarterSnapshot } from './neutralStarterSeed';
@@ -509,6 +509,14 @@ function clearInventedDurations(tasks: TaskItem[]): TaskItem[] {
   });
 }
 
+/** Die alten Standardfarben dieser Projekte gehören jetzt allein der KI. Selbst gewählte Farben bleiben. */
+function freeCompanionColor(project: Project): string {
+  const standard = BRAND_CONFIG.projects[project.id]?.accentColor;
+  return standard && DESIGN_TOKENS.retiredProjectAccents.includes(project.accentColor.toUpperCase())
+    ? standard
+    : project.accentColor;
+}
+
 export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrated: boolean } {
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
   let migrated = src.schemaVersion !== 2;
@@ -519,9 +527,15 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
     if (res.migrated) migrated = true;
     return res.project;
   }).map((project) =>
-    src.inventedDurationsCleared ? project : { ...project, tasks: clearInventedDurations(project.tasks) }
+    src.clarityMigrated
+      ? project
+      : {
+          ...project,
+          accentColor: freeCompanionColor(project),
+          tasks: clearInventedDurations(project.tasks)
+        }
   );
-  if (!src.inventedDurationsCleared) migrated = true;
+  if (!src.clarityMigrated) migrated = true;
 
   const rawLogs = Array.isArray(src.aiLogs) ? src.aiLogs : [];
   const aiLogs: AiLogEntry[] = rawLogs.map((log: any) => {
@@ -540,7 +554,7 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
   const state: AppStateSnapshot = {
     ...(src as AppStateSnapshot),
     schemaVersion: 2,
-    inventedDurationsCleared: true,
+    clarityMigrated: true,
     projects,
     aiLogs,
     selfChecks: Array.isArray(src.selfChecks) ? src.selfChecks : [],
@@ -1336,6 +1350,11 @@ export async function loadUserPrefsAsync(): Promise<BanditUserPreferences> {
   return normalizeUserPrefs(raw);
 }
 
+/** Name der KI im aktuellen Profil. */
+export function getCompanionName(): string {
+  return getActiveBrandMeta(loadUserPrefs().starterProfile).companionName;
+}
+
 export async function saveUserPrefs(prefs: BanditUserPreferences): Promise<void> {
   const normalized = normalizeUserPrefs(prefs);
   await saveIdbItem(STORAGE_KEYS.USER_PREFS, normalized);
@@ -1512,7 +1531,7 @@ export function normalizeForemanProposals(raw: unknown): ForemanProposal[] {
         id: String(entry.id || `proposal-${Date.now()}-${idx}`),
         kind,
         projectId: String(entry.projectId || ''),
-        title: String(entry.title || 'Vorarbeiter-Vorschlag'),
+        title: String(entry.title || 'Vorschlag'),
         summary: String(entry.summary || ''),
         ...(typeof entry.detail === 'string' && entry.detail ? { detail: entry.detail } : {}),
         status,
@@ -1775,7 +1794,7 @@ export function saveAppFeedbackLog(entries: AppFeedbackEntry[]): Promise<void> {
 export function formatAppFeedbackReportMarkdown(entries: AppFeedbackEntry[]): string {
   const openEntries = normalizeAppFeedbackLog(entries).filter((e) => e.status === 'open');
   if (openEntries.length === 0) {
-    return '# App-Werkstatt & Bug-Report\n\nKeine offenen Einträge vorhanden.';
+    return '# Fehler & Ideen\n\nKeine offenen Einträge vorhanden.';
   }
   const catLabel: Record<AppFeedbackCategory, string> = {
     bug: 'BUG',
@@ -1783,7 +1802,7 @@ export function formatAppFeedbackReportMarkdown(entries: AppFeedbackEntry[]): st
     ux: 'UX'
   };
   const lines = [
-    `# App-Werkstatt & Bug-Report (${openEntries.length} offen)`,
+    `# Fehler & Ideen (${openEntries.length} offen)`,
     ''
   ];
   for (const item of openEntries) {

@@ -145,8 +145,8 @@ test.describe('Vorschau-App', () => {
     await page.waitForTimeout(1200);
 
     const openBackup = async () => {
-      await page.getByRole('button', { name: 'Zur Zentrale' }).first().click();
-      await page.locator('button').filter({ hasText: '5. Daten, Backup' }).click();
+      await page.getByRole('button', { name: 'Zu den Einstellungen' }).first().click();
+      await page.locator('[data-testid="settings-system"]').click();
     };
     await openBackup();
     const [download] = await Promise.all([

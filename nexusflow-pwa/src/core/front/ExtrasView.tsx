@@ -58,8 +58,8 @@ export const ExtrasView: React.FC<ExtrasViewProps> = ({
 
       {activePlugins.length === 0 && !hasSmartHomePanel && (
         <EmptyHint testId="extras-empty">
-          Für dieses Projekt sind keine Werkzeuge eingeschaltet – das geht in der Zentrale unter
-          „Projekte“.
+          Für dieses Projekt sind keine Extras eingeschaltet – das geht über das
+          Zahnrad im Projekt.
         </EmptyHint>
       )}
 

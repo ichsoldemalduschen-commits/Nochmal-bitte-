@@ -51,7 +51,7 @@ import {
   saveTtsEnabled,
   saveVoiceProvider
 } from '../../services/storage';
-import { ZentraleAccordion, ZentraleToggleRow } from './ZentralePrimitives';
+import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
 
 interface AiAndVoiceSectionProps {
   isOpen: boolean;
@@ -190,17 +190,13 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
     }
   };
 
-  const statusText = !currentAiSettings.ttsEnabled
-    ? 'Stumm'
-    : currentAiSettings.voiceProvider === 'azure-gisela'
-      ? companionName
-      : 'Browser';
+  const statusText = currentAiSettings.ttsEnabled ? undefined : 'Stumm';
 
   return (
     <ZentraleAccordion
-      number={3}
-      title={`KI & Stimme „${companionName}"`}
-      subtitle="Gemini API-Key, Modellwahl, KI-Stil & Azure Neural TTS"
+      id="ai"
+      title={companionName}
+      subtitle="Zugang, Stimme, Ton, Feierabend, Regeln"
       statusText={statusText}
       icon={<Key className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       isOpen={isOpen}
@@ -219,7 +215,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         {/* Primäre Auswahl: 3-Stufen-Denktiefe */}
         <div className="space-y-1.5">
           <label className="text-xs text-[#94A3B8] block font-medium">
-            Standard-Denktiefe im Begleiter:
+            Wie gründlich soll {companionName} nachdenken?
           </label>
           <div className="grid grid-cols-3 gap-2">
             {(
@@ -551,164 +547,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             </div>
           )}
         </div>
-
-        {/* Durchgehendes Gespräch */}
-        <div className="pt-2 border-t border-white/5">
-          <ZentraleToggleRow
-            title="Durchgehendes Gespräch (Auto-Re-Listen)"
-            description={`Hört nach ${companionGenitive} Antwort automatisch wieder zu (Stopp per „Danke, reicht“)`}
-            checked={!!currentAiSettings.continuousListening}
-            onToggle={() => {
-              const next = !currentAiSettings.continuousListening;
-              onUpdateAiSettings({ continuousListening: next });
-              onNotify(
-                next
-                  ? 'Durchgehendes Gespräch (Auto-Re-Listen) aktiviert.'
-                  : 'Durchgehendes Gespräch deaktiviert.'
-              );
-            }}
-            onLabel="Aktiv"
-            offLabel="Aus"
-            ariaLabel="Durchgehendes Gespräch umschalten"
-            containerClassName="py-1"
-          />
-        </div>
-
-        {/* Automatische Gesprächsmodus-Erkennung */}
-        <div className="pt-2 border-t border-white/5">
-          <ZentraleToggleRow
-            title="Automatische Gesprächsmodus-Erkennung (Quick / Sammel / Dialog)"
-            description="Passt Denkpause (2,0s / 3,5s / 5,5s) und Nachhören unsichtbar an"
-            checked={currentAiSettings.autoModeDetection !== false}
-            onToggle={() => {
-              const next = !(currentAiSettings.autoModeDetection !== false);
-              onUpdateAiSettings({ autoModeDetection: next });
-              onNotify(
-                next
-                  ? 'Automatische Gesprächsmodus-Erkennung aktiviert.'
-                  : 'Automatische Gesprächsmodus-Erkennung deaktiviert (5,5s Standard-Puffer).'
-              );
-            }}
-            onLabel="Aktiv"
-            offLabel="Aus"
-            ariaLabel="Automatische Gesprächsmodus-Erkennung umschalten"
-            testId="toggle-auto-mode-detection"
-            containerClassName="py-1"
-          />
-        </div>
-
-        {/* Offline-Audio-Puffer (Funkloch-Memo) */}
-        <div className="pt-2 border-t border-white/5">
-          <ZentraleToggleRow
-            title="Offline-Audio-Puffer (Funkloch-Memo)"
-            description="Speichert Sprachmemos bei fehlendem Netz lokal in IndexedDB zur späteren Auswertung."
-            checked={prefs.offlineAudioBufferEnabled !== false}
-            onToggle={() => {
-              const next = !(prefs.offlineAudioBufferEnabled !== false);
-              onUpdatePrefs({ offlineAudioBufferEnabled: next });
-              onNotify(
-                next
-                  ? 'Offline-Audio-Puffer (Funkloch-Memo) aktiviert.'
-                  : 'Offline-Audio-Puffer ausgeblendet.'
-              );
-            }}
-            onLabel="An"
-            offLabel="Aus"
-            icon={<WifiOff className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-            ariaLabel="Offline-Audio-Puffer umschalten"
-            testId="toggle-offline-audio-buffer"
-            containerClassName="py-1"
-          />
-        </div>
-
-        {/* Einzelpunkt-Vorlesen bei Wissen & Abläufen */}
-        <div className="pt-2 border-t border-white/5">
-          <ZentraleToggleRow
-            title="Einzelpunkt-Vorlesen bei Wissen & Abläufen"
-            description="Zeigt bei mehrteiligen Wissens- und Ablauf-Einträgen für jeden Punkt einen Vorlesen-Knopf."
-            checked={prefs.knowledgeStepReadAloudEnabled !== false}
-            onToggle={() => {
-              const next = !(prefs.knowledgeStepReadAloudEnabled !== false);
-              onUpdatePrefs({ knowledgeStepReadAloudEnabled: next });
-              onNotify(
-                next
-                  ? 'Einzelpunkt-Vorlesen bei Wissen aktiviert.'
-                  : 'Einzelpunkt-Vorlesen ausgeblendet.'
-              );
-            }}
-            onLabel="An"
-            offLabel="Aus"
-            ariaLabel="Einzelpunkt-Vorlesen bei Wissen & Abläufen umschalten"
-            testId="toggle-knowledge-step-read"
-            containerClassName="py-1"
-          />
-        </div>
-      </div>
-
-      {/* BEGLEITER-OBERFLÄCHE (Stetiger Begleiter v2) */}
-      <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
-        <div className="text-sm font-semibold text-[#F1F5F9]">Begleiter-Oberfläche</div>
-
-        <ZentraleToggleRow
-          title="Nachrichten-Werkzeuge (Kopieren, Neu verarbeiten & Export)"
-          description="Zeigt Kopieren, Bearbeiten, Neu verarbeiten, Pro-Neulauf und Chat-Export (.md/.txt/Wissen)."
-          checked={prefs.companionMessageToolsEnabled !== false}
-          onToggle={() => {
-            const next = !(prefs.companionMessageToolsEnabled !== false);
-            onUpdatePrefs({ companionMessageToolsEnabled: next });
-            onNotify(
-              next
-                ? 'Nachrichten-Werkzeuge & Export aktiviert.'
-                : 'Nachrichten-Werkzeuge ausgeblendet.'
-            );
-          }}
-          onLabel="An"
-          offLabel="Aus"
-          testId="toggle-companion-tools"
-          containerClassName="py-1"
-        />
-
-        <div className="pt-2 border-t border-white/5">
-          <ZentraleToggleRow
-            title="Quick-Command-Chips im leeren Chat"
-            description="Zeigt Schnellbefehle solange noch keine Nachricht im aktuellen Chat steht."
-            checked={prefs.companionQuickChipsEnabled !== false}
-            onToggle={() => {
-              const next = !(prefs.companionQuickChipsEnabled !== false);
-              onUpdatePrefs({ companionQuickChipsEnabled: next });
-              onNotify(
-                next
-                  ? 'Quick-Command-Chips im leeren Chat aktiviert.'
-                  : 'Quick-Command-Chips ausgeblendet.'
-              );
-            }}
-            onLabel="An"
-            offLabel="Aus"
-            testId="toggle-companion-quick-chips"
-            containerClassName="py-1"
-          />
-        </div>
-
-          <div className="pt-2 border-t border-white/5">
-          <ZentraleToggleRow
-            title="Direkt im vollen Kontext-Chat (Stufe 2) starten"
-            description="Öffnet beim Tipp auf das Sechseck direkt das volle Kontextfenster statt Stufe 1."
-            checked={Boolean(prefs.companionStartExpanded)}
-            onToggle={() => {
-              const next = !prefs.companionStartExpanded;
-              onUpdatePrefs({ companionStartExpanded: next });
-              onNotify(
-                next
-                  ? 'Begleiter startet direkt in Stufe 2.'
-                  : 'Begleiter startet kompakt in Stufe 1.'
-              );
-            }}
-            onLabel="An"
-            offLabel="Aus"
-            testId="toggle-companion-start-expanded"
-            containerClassName="py-1"
-          />
-        </div>
       </div>
 
       {/* BETRIEBS-MODUS & FEIERABEND */}
@@ -924,7 +762,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                     };
                     updateRules([created, ...companionRules]);
                     setNewRuleText('');
-                    onNotify('Begleiter-Regel gespeichert.');
+                    onNotify('Regel gespeichert.');
                   }}
                   className="flex-1 min-w-[140px] min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-40 cursor-pointer"
                   style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
@@ -1004,6 +842,167 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           </div>
         )}
       </div>
+      <ZentraleAdvanced id="ai">
+      <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
+        {/* Durchgehendes Gespräch */}
+        <div >
+          <ZentraleToggleRow
+            title="Durchgehendes Gespräch (Auto-Re-Listen)"
+            description={`Hört nach ${companionGenitive} Antwort automatisch wieder zu (Stopp per „Danke, reicht“)`}
+            checked={!!currentAiSettings.continuousListening}
+            onToggle={() => {
+              const next = !currentAiSettings.continuousListening;
+              onUpdateAiSettings({ continuousListening: next });
+              onNotify(
+                next
+                  ? 'Durchgehendes Gespräch (Auto-Re-Listen) aktiviert.'
+                  : 'Durchgehendes Gespräch deaktiviert.'
+              );
+            }}
+            onLabel="Aktiv"
+            offLabel="Aus"
+            ariaLabel="Durchgehendes Gespräch umschalten"
+            containerClassName="py-1"
+          />
+        </div>
+
+        {/* Automatische Gesprächsmodus-Erkennung */}
+        <div className="pt-2 border-t border-white/5">
+          <ZentraleToggleRow
+            title="Automatische Gesprächsmodus-Erkennung (Quick / Sammel / Dialog)"
+            description="Passt Denkpause (2,0s / 3,5s / 5,5s) und Nachhören unsichtbar an"
+            checked={currentAiSettings.autoModeDetection !== false}
+            onToggle={() => {
+              const next = !(currentAiSettings.autoModeDetection !== false);
+              onUpdateAiSettings({ autoModeDetection: next });
+              onNotify(
+                next
+                  ? 'Automatische Gesprächsmodus-Erkennung aktiviert.'
+                  : 'Automatische Gesprächsmodus-Erkennung deaktiviert (5,5s Standard-Puffer).'
+              );
+            }}
+            onLabel="Aktiv"
+            offLabel="Aus"
+            ariaLabel="Automatische Gesprächsmodus-Erkennung umschalten"
+            testId="toggle-auto-mode-detection"
+            containerClassName="py-1"
+          />
+        </div>
+
+        {/* Offline-Audio-Puffer (Funkloch-Memo) */}
+        <div className="pt-2 border-t border-white/5">
+          <ZentraleToggleRow
+            title="Offline-Audio-Puffer (Funkloch-Memo)"
+            description="Speichert Sprachmemos bei fehlendem Netz lokal in IndexedDB zur späteren Auswertung."
+            checked={prefs.offlineAudioBufferEnabled !== false}
+            onToggle={() => {
+              const next = !(prefs.offlineAudioBufferEnabled !== false);
+              onUpdatePrefs({ offlineAudioBufferEnabled: next });
+              onNotify(
+                next
+                  ? 'Offline-Audio-Puffer (Funkloch-Memo) aktiviert.'
+                  : 'Offline-Audio-Puffer ausgeblendet.'
+              );
+            }}
+            onLabel="An"
+            offLabel="Aus"
+            icon={<WifiOff className="w-4 h-4 text-[#E5A93C] shrink-0" />}
+            ariaLabel="Offline-Audio-Puffer umschalten"
+            testId="toggle-offline-audio-buffer"
+            containerClassName="py-1"
+          />
+        </div>
+
+        {/* Einzelpunkt-Vorlesen bei Wissen & Abläufen */}
+        <div className="pt-2 border-t border-white/5">
+          <ZentraleToggleRow
+            title="Einzelpunkt-Vorlesen bei Wissen & Abläufen"
+            description="Zeigt bei mehrteiligen Wissens- und Ablauf-Einträgen für jeden Punkt einen Vorlesen-Knopf."
+            checked={prefs.knowledgeStepReadAloudEnabled !== false}
+            onToggle={() => {
+              const next = !(prefs.knowledgeStepReadAloudEnabled !== false);
+              onUpdatePrefs({ knowledgeStepReadAloudEnabled: next });
+              onNotify(
+                next
+                  ? 'Einzelpunkt-Vorlesen bei Wissen aktiviert.'
+                  : 'Einzelpunkt-Vorlesen ausgeblendet.'
+              );
+            }}
+            onLabel="An"
+            offLabel="Aus"
+            ariaLabel="Einzelpunkt-Vorlesen bei Wissen & Abläufen umschalten"
+            testId="toggle-knowledge-step-read"
+            containerClassName="py-1"
+          />
+        </div>
+      </div>
+
+      {/* BEGLEITER-OBERFLÄCHE (Stetiger Begleiter v2) */}
+      <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
+        <div className="text-sm font-semibold text-[#F1F5F9]">Chat-Fenster</div>
+
+        <ZentraleToggleRow
+          title="Nachrichten-Werkzeuge (Kopieren, Neu verarbeiten & Export)"
+          description="Zeigt Kopieren, Bearbeiten, Neu verarbeiten, Pro-Neulauf und Chat-Export (.md/.txt/Wissen)."
+          checked={prefs.companionMessageToolsEnabled !== false}
+          onToggle={() => {
+            const next = !(prefs.companionMessageToolsEnabled !== false);
+            onUpdatePrefs({ companionMessageToolsEnabled: next });
+            onNotify(
+              next
+                ? 'Nachrichten-Werkzeuge & Export aktiviert.'
+                : 'Nachrichten-Werkzeuge ausgeblendet.'
+            );
+          }}
+          onLabel="An"
+          offLabel="Aus"
+          testId="toggle-companion-tools"
+          containerClassName="py-1"
+        />
+
+        <div className="pt-2 border-t border-white/5">
+          <ZentraleToggleRow
+            title="Quick-Command-Chips im leeren Chat"
+            description="Zeigt Schnellbefehle solange noch keine Nachricht im aktuellen Chat steht."
+            checked={prefs.companionQuickChipsEnabled !== false}
+            onToggle={() => {
+              const next = !(prefs.companionQuickChipsEnabled !== false);
+              onUpdatePrefs({ companionQuickChipsEnabled: next });
+              onNotify(
+                next
+                  ? 'Quick-Command-Chips im leeren Chat aktiviert.'
+                  : 'Quick-Command-Chips ausgeblendet.'
+              );
+            }}
+            onLabel="An"
+            offLabel="Aus"
+            testId="toggle-companion-quick-chips"
+            containerClassName="py-1"
+          />
+        </div>
+
+          <div className="pt-2 border-t border-white/5">
+          <ZentraleToggleRow
+            title="Direkt im großen Chat starten"
+            description="Ein Tipp auf das Sechseck öffnet gleich den großen Chat."
+            checked={Boolean(prefs.companionStartExpanded)}
+            onToggle={() => {
+              const next = !prefs.companionStartExpanded;
+              onUpdatePrefs({ companionStartExpanded: next });
+              onNotify(
+                next
+                  ? 'Öffnet jetzt direkt den großen Chat.'
+                  : 'Öffnet jetzt das kleine Fenster.'
+              );
+            }}
+            onLabel="An"
+            offLabel="Aus"
+            testId="toggle-companion-start-expanded"
+            containerClassName="py-1"
+          />
+        </div>
+      </div>
+      </ZentraleAdvanced>
     </ZentraleAccordion>
   );
 };

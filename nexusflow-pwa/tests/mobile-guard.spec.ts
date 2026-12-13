@@ -48,6 +48,12 @@ async function openProjectSettingsFromHeader(page: Page) {
   await settingsBtn.click();
 }
 
+/** Öffnet einen Bereich der Einstellungen samt „Für Fortgeschrittene“. */
+async function openSettingsSection(page: Page, id: string) {
+  await page.locator(`[data-testid="settings-${id}"]`).click();
+  await page.locator(`[data-testid="advanced-${id}"]`).click();
+}
+
 /**
  * Attach global error listeners for uncaught page errors and critical console errors.
  */
@@ -112,7 +118,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 1 – Start & Kopfleiste');
   });
 
-  test('Station 2 – NavigationDrawer: ruhiger Apps-Eintrag (App-Deck), Einkauf, Beleg-Scan, Deep Research & Punkt „Zentrale“', async ({ page }) => {
+  test('Station 2 – NavigationDrawer: ruhiger Apps-Eintrag (Werkzeuge), Einkauf, Beleg-Scan, Recherche & Punkt „Einstellungen“', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -137,7 +143,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('div.space-y-3 button:has(svg.lucide-cloud)')).toHaveCount(0);
 
     // Punkt „Zentrale“ im Footer des Drawers vorhanden
-    const zentraleBtn = page.getByRole('button', { name: 'Zentrale', exact: true });
+    const zentraleBtn = page.getByRole('button', { name: 'Einstellungen', exact: true });
     await expect(zentraleBtn).toBeVisible();
 
     // Überlauf im geöffneten Drawer prüfen
@@ -146,24 +152,24 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Klick auf „Apps“ öffnet projektübergreifendes App-Deck
     await appsBtn.click();
     await expect(page.locator('[data-testid="app-deck-view"]')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 2 – App-Deck geöffnet');
+    await assertNoHorizontalOverflow(page, 'Station 2 – Werkzeuge geöffnet');
 
     // 1. Beleg-Scan aus App-Deck öffnen
     await page.locator('[data-testid="app-deck-card-receipt"]').click();
     await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 2 – Beleg-Scan-Ansicht geöffnet');
 
-    // 2. Zurück ins App-Deck und Deep Research öffnen
+    // 2. Zurück ins App-Deck und Recherche öffnen
     await page.locator('[data-testid="app-deck-back-btn"]').click();
     await page.locator('[data-testid="app-deck-card-research"]').click();
-    await expect(page.locator('h3:has-text("Deep Research")')).toBeVisible();
+    await expect(page.locator('h3:has-text("Recherche")')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 2 – Deep-Research-Ansicht geöffnet');
 
     // 3. Zurück ins App-Deck und globalen Einkaufswagen öffnen
     await page.locator('[data-testid="app-deck-back-btn"]').click();
     await page.locator('[data-testid="app-deck-card-cart"]').click();
     await expect(page.locator('h3:has-text("Einkaufswagen")')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 2 – Einkaufswagen über App-Deck');
+    await assertNoHorizontalOverflow(page, 'Station 2 – Einkaufswagen über Werkzeuge');
   });
 
   test('Station 3 – Aufgaben (TasksView): Kopfzeile mit + und ⋮-Menü, 1-Fokus & Reset im Menü, flache Zwei-Zonen-Karten, 4-Sekunden-Rückgängig', async ({ page }) => {
@@ -172,7 +178,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await enterFirstProjectFromHome(page);
 
     // Tasks-Sektion vorhanden
-    const tasksHeading = page.locator('h3:has-text("Tasks")');
+    const tasksHeading = page.locator('h3:has-text("Aufgaben")');
     await expect(tasksHeading).toBeVisible();
 
     // Kopfzeile beruhigt: Nur genau zwei Buttons (+ und ⋮) rechts neben Tasks
@@ -351,7 +357,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(stage1Region.locator('button[aria-label="Textfeld öffnen"]')).toHaveCount(0);
     const fanFromStage1Btn = stage1Region.locator('button[aria-label="Schnellauswahl öffnen"]');
     const expandToStage2Btn = stage1Region.locator('button[aria-label="Vergrößern zu Vollbild"]');
-    const closeStage1Btn = stage1Region.locator('button[aria-label="Begleiter schließen"]');
+    const closeStage1Btn = stage1Region.locator('button[aria-label="Chat schließen"]');
     await expect(fanFromStage1Btn).toBeVisible();
     await expect(expandToStage2Btn).toBeVisible();
     await expect(closeStage1Btn).toBeVisible();
@@ -448,16 +454,16 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // 6b. Organischer Fluss: Stufe 1 erneut öffnen & über ✕ sauber schließen
     await hexBtn.click();
     await expect(stage1Region).toBeVisible();
-    await stage1Region.locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1Region.locator('button[aria-label="Chat schließen"]').click();
     await expect(stage1Region).toBeHidden();
     await expect(hexBtn).toBeVisible(); // Sechseck wieder sichtbar (Stufe 0)
     await assertNoHorizontalOverflow(page, 'Station 6 – Stufe 1 schließt sauber zurück auf Stufe 0');
 
     // 8. Umschalten in der Zentrale auf die klassische Leiste
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
 
-    const section2Btn = page.locator('button:has-text("Fokus, Bedienung & Smartphone")');
+    const section2Btn = page.locator('[data-testid="settings-focus"]');
     await section2Btn.click();
 
     // Umschalter für Sechskant-Daumenmodul betätigen -> ausschalten
@@ -468,7 +474,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(thumbToggleBtn).toContainText('Ausgeschaltet');
 
     // Zurück zur Hauptansicht
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // Sechskant ist ausgeblendet, klassische Leiste ist eingeblendet
     await expect(hexBtn).toBeHidden();
@@ -495,36 +501,36 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 9. Zurück zur Zentrale und Sechskant wieder aktivieren
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     await section2Btn.click();
     const thumbOffBtn = page.locator('button[aria-label="Sechskant-Daumenmodul umschalten"]');
     await expect(thumbOffBtn).toContainText('Ausgeschaltet');
     await thumbOffBtn.click();
     await expect(thumbOffBtn).toContainText('Eingeschaltet');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // Sechskant-Button ist wieder sichtbar
     await expect(hexBtn).toBeVisible();
   });
 
-  test('Station 7 – Die „Zentrale“ (BackofficeWorkspace): Komplettes Inventar, 5 Bereiche zugeklappt, Fußzeile, alle Bereiche funktionstüchtig', async ({ page }) => {
+  test('Station 7 – Die „Einstellungen“ (BackofficeWorkspace): Komplettes Inventar, 5 Bereiche zugeklappt, Fußzeile, alle Bereiche funktionstüchtig', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
 
     // Über NavigationDrawer in die Zentrale navigieren
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
 
     // Zentrale geöffnet
-    const zentraleTitle = page.locator('text=BANDIT.OS Zentrale');
+    const zentraleTitle = page.locator('[data-testid="settings-title"]');
     await expect(zentraleTitle).toBeVisible();
 
     // 5 Überbereiche prüfen
-    const section1Btn = page.locator('button:has-text("Projekte & Werkzeuge")');
-    const section2Btn = page.locator('button:has-text("Fokus, Bedienung & Smartphone")');
-    const section3Btn = page.locator('button:has-text("KI & Stimme")');
-    const section4Btn = page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")');
-    const section5Btn = page.locator('button:has-text("Daten, Backup & System")');
+    const section1Btn = page.locator('[data-testid="settings-projects"]');
+    const section2Btn = page.locator('[data-testid="settings-focus"]');
+    const section3Btn = page.locator('[data-testid="settings-ai"]');
+    const section4Btn = page.locator('[data-testid="settings-automation"]');
+    const section5Btn = page.locator('[data-testid="settings-system"]');
 
     await expect(section1Btn).toBeVisible();
     await expect(section2Btn).toBeVisible();
@@ -536,7 +542,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('text=Aktive Modul-Bereiche')).toBeHidden();
     await expect(page.locator('text=ADHS- & Fokus-Unterstützung')).toBeHidden();
     await expect(page.locator('input[placeholder*="Gemini API-Key"]')).toBeHidden();
-    await expect(page.locator('text=Proaktive Erinnerungen (Banner & Desktop)')).toBeHidden();
+    await expect(page.locator('[data-testid="toggle-reminders-enabled"]')).toBeHidden();
     await expect(page.locator('text=Vorlagen-Tresor (Blueprints)')).toBeHidden();
 
     // Fußzeile: Build-Stempel und „Neu laden“-Button sichtbar
@@ -557,9 +563,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(backstubeCard).toBeVisible();
     await expect(privatCard).toBeVisible();
 
-    // Projekt Pizza Bandit aufklappen
+    // Antippen führt in das Projekt und öffnet dort seine Einstellungen
     await pizzaCard.click();
-    await assertNoHorizontalOverflow(page, 'Station 7 – Projekt Pizza Bandit aufgeklappt');
+    await expect(page.locator('[data-testid="project-settings-sheet"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 7 – Projekt Pizza Bandit geöffnet');
 
     // Schalter „Gesamt-Übersicht“ prüfen
     const overviewToggle = page.locator('button[aria-label="Gesamt-Übersicht für dieses Projekt umschalten"]');
@@ -574,16 +581,20 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('button:has-text("JSON")').first()).toBeVisible();
     await expect(page.locator('button:has-text("Archivieren")').first()).toBeVisible();
 
+    await page.locator('[data-testid="project-settings-close-btn"]').click();
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+
     // ── Bereich 2 aufklappen: Fokus, Bedienung & Optik ──
-    await section2Btn.click();
+    await openSettingsSection(page, 'focus');
     await assertNoHorizontalOverflow(page, 'Station 7 – Bereich 2 geöffnet');
 
     // Sechskant-Daumenmodul & Parkplatz
-    await expect(page.locator('text=Sechskant-Daumenmodul (Einhand-Steuerung)')).toBeVisible();
+    await expect(page.locator('text=Sechseck unten')).toBeVisible();
     await expect(page.locator('text=Parkplatz für Einhand-Bedienung:')).toBeVisible();
 
     // 3-Stufen Hintergrundbeleuchtung
-    await expect(page.locator('text=Organische Hintergrundbeleuchtung')).toBeVisible();
+    await expect(page.locator('text=Licht im Hintergrund')).toBeVisible();
     const ambientOffBtn = page.locator('button[aria-label="Hintergrundbeleuchtung Aus"]');
     const ambientStaticBtn = page.locator('button[aria-label="Hintergrundbeleuchtung Statisch"]');
     const ambientShimmerBtn = page.locator('button[aria-label="Hintergrundbeleuchtung Sanftes Schimmern"]');
@@ -634,15 +645,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // ── Bereich 4 aufklappen: Erinnerungen, Vorarbeiter & Smart Home ──
     await section4Btn.click();
     await assertNoHorizontalOverflow(page, 'Station 7 – Bereich 4 geöffnet');
-    await expect(page.locator('text=Proaktive Erinnerungen (Banner & Desktop)')).toBeVisible();
     await expect(page.locator('[data-testid="toggle-reminders-enabled"]')).toBeVisible();
 
     // ── Bereich 5 aufklappen: Daten, Backup & System ──
-    await section5Btn.click();
+    await openSettingsSection(page, 'system');
     await assertNoHorizontalOverflow(page, 'Station 7 – Bereich 5 geöffnet');
 
     // Cloud-Sync & Push-Konfiguration
-    await expect(page.locator('text=Cloud-Synchronisation & Push-Zentrale')).toBeVisible();
+    await expect(page.locator('text=Cloud-Synchronisation & Benachrichtigungen')).toBeVisible();
     await expect(page.locator('input[placeholder*="https://sync.example.com"]')).toBeVisible();
     await expect(page.locator('input[placeholder*="ws_bandit_geheim"]')).toBeVisible();
     await expect(page.locator('button:has-text("Jetzt hochladen")')).toBeVisible();
@@ -675,11 +685,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('text=Aktuelles Projekt als wiederverwendbare Vorlage sichern')).toBeVisible();
 
     // Zurück zur Hauptansicht
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
     await expect(zentraleTitle).toBeHidden();
   });
 
-  test('Station 8 – Deep-Links & Gesamt-Schalter: Aufgaben-⋮-Menü öffnet gezielt Fokus in Zentrale & Gesamt-Schalter verbirgt Gesamt-Tab', async ({ page }) => {
+  test('Station 8 – Deep-Links & Gesamt-Schalter: Aufgaben-⋮-Menü öffnet gezielt Fokus in Einstellungen & Gesamt-Schalter verbirgt Gesamt-Tab', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -694,7 +704,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await taskSettingsBtn.click();
 
     // Zentrale ist geöffnet
-    const zentraleTitle = page.locator('text=BANDIT.OS Zentrale');
+    const zentraleTitle = page.locator('[data-testid="settings-title"]');
     await expect(zentraleTitle).toBeVisible();
 
     // Bereich „Fokus, Bedienung & Optik“ ist direkt gezielt aufgeklappt
@@ -702,10 +712,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('text=ADHS-Unterstützung insgesamt')).toBeVisible();
 
     // Kein Überlauf
-    await assertNoHorizontalOverflow(page, 'Station 8 – Deep-Link Zentrale Fokus');
+    await assertNoHorizontalOverflow(page, 'Station 8 – Deep-Link Einstellungen Fokus');
 
     // 2. Gesamt-Schalter in Bereich 1 testen: Wenn deaktiviert, verschwindet der Gesamt-Tab
-    await page.locator('button:has-text("Projekte & Werkzeuge")').click();
+    await openSettingsSection(page, 'projects');
     const pizzaCard = page.locator('button:has-text("Pizza Bandit")').first();
     await pizzaCard.click();
 
@@ -717,8 +727,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await overviewToggle.click();
     await expect(overviewToggle).toContainText('Deaktiviert');
 
-    // Zurück zur Hauptansicht
-    await page.locator('button:has-text("Zurück")').click();
+    await page.locator('[data-testid="project-settings-close-btn"]').click();
 
     // Drawer öffnen und prüfen, dass "Gesamt" für Pizza Bandit nicht mehr sichtbar ist
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -737,7 +746,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // In Extras navigieren (über Drawer -> Werkzeuge oder direkt Tab)
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     // Suche nach Werkzeuge-Button im Drawer
-    const extrasBtn = page.locator('button:has-text("Werkzeuge"), button:has-text("Extras")').first();
+    const extrasBtn = page.locator('button:has-text("Extras")').first();
     await expect(extrasBtn).toBeVisible({ timeout: 5000 });
     await extrasBtn.click();
 
@@ -893,7 +902,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(knowledgeSection.locator(`h4:has-text("${firstTitle}")`)).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 10 – Wissen Löschen & Rückgängig');
 
-    // 2. Konsolidiertes Modal (Deep Research & Beleg-Scanner) über Hex-Button -> Schnellauswahl -> Wächter ⚖️ öffnen
+    // 2. Konsolidiertes Modal (Recherche & Beleg-Scanner) über Hex-Button -> Schnellauswahl -> Wächter ⚖️ öffnen
     await page.locator('button[aria-label="Daumen-Steuerung"]').click();
     const stage1Region = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
     await expect(stage1Region).toBeVisible();
@@ -903,10 +912,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(fanRegion).toBeVisible();
     await fanRegion.locator('button:has-text("Wächter ⚖️")').click();
 
-    const researchDialog = page.locator('div[role="dialog"][aria-label="Deep Research, Beleg-Scanner & Cloud"]');
+    const researchDialog = page.locator('div[role="dialog"][aria-label="Recherche, Beleg-Scanner & Cloud"]');
     await expect(researchDialog).toBeVisible();
-    await expect(researchDialog.locator('h3:has-text("Deep Research")')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 10 – Modal Deep Research');
+    await expect(researchDialog.locator('h3:has-text("Recherche")')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 10 – Modal Recherche');
 
     // Auf Beleg-Scanner umschalten & prüfen
     await researchDialog.locator('button:has-text("Beleg-Scanner")').click();
@@ -923,7 +932,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
 
-    const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
+    const tasksSection = page.locator('section:has(h3:has-text("Aufgaben"))');
     await expect(tasksSection).toBeVisible();
 
     // Ersten offenen Task ansteuern und über ID verfolgen
@@ -995,7 +1004,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
 
-    const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
+    const tasksSection = page.locator('section:has(h3:has-text("Aufgaben"))');
     await expect(tasksSection).toBeVisible();
 
     const firstCard = tasksSection.locator('div[id^="item-card-"]').first();
@@ -1061,15 +1070,15 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 12 – Nach +30 Min Snooze');
   });
 
-  test('Station 13 – Unsichtbare 3-Modi-Erkennung: Zentrale-Schalter (min-h-[44px]), Reload-Persistenz & VoiceModal ohne UI-Überladung (390px-Schutz)', async ({ page }) => {
+  test('Station 13 – Unsichtbare 3-Modi-Erkennung: Einstellungen-Schalter (min-h-[44px]), Reload-Persistenz & VoiceModal ohne UI-Überladung (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
 
     // 1. Zentrale -> Sektion 3 KI & Stimme „Gisela“ öffnen
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
-    await assertNoHorizontalOverflow(page, 'Station 13 – Zentrale Sektion 3 geöffnet');
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
+    await assertNoHorizontalOverflow(page, 'Station 13 – Einstellungen Sektion 3 geöffnet');
 
     const continuousToggle = page.locator('button[aria-label="Durchgehendes Gespräch umschalten"]');
     const autoModeToggle = page.locator('button[aria-label="Automatische Gesprächsmodus-Erkennung umschalten"]');
@@ -1095,8 +1104,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
 
     await expect(autoModeToggle).toContainText('Aus');
     await expect(continuousToggle).toContainText('Aus');
@@ -1106,7 +1115,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(autoModeToggle).toContainText('Aktiv');
     await continuousToggle.click();
     await expect(continuousToggle).toContainText('Aktiv');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 3. VoiceModal öffnen & prüfen, dass kein manueller 3-Modi-Klotz den Header überlädt
     const hexBtn = page.locator('button[aria-label="Daumen-Steuerung"]');
@@ -1189,7 +1198,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await stage1HexSend.click();
 
     // Aufgabe wurde lokal angelegt und in TasksView eingetragen
-    const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
+    const tasksSection = page.locator('section:has(h3:has-text("Aufgaben"))');
     await expect(tasksSection.locator('text=/Pizzaofen prüfen/i')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('[data-testid="companion-action-tile"]')).toContainText(/Pizzaofen prüfen/i);
     await assertNoHorizontalOverflow(page, 'Station 14 – Nach Stufe-1-Eingabe & Senden');
@@ -1211,54 +1220,59 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 14 – Langer Grübel-Text ohne blinde Task-Anlage');
 
     // 3. Sauberes Schließen zurück auf Stufe 0 über ✕
-    await stage1Region.locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1Region.locator('button[aria-label="Chat schließen"]').click();
     await expect(stage1Region).toBeHidden();
     await expect(hexBtn).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 14 – Sauber geschlossen zurück auf Stufe 0');
   });
 
-  test('Station 15 – Zentrale v2: 5 Bereiche standardmäßig zugeklappt, 390-px-Hygiene in allen 5 Bereichen, 2-Stufen-Reset-Schutz & Knowledge-Deep-Link auf KI', async ({ page }) => {
+  test('Station 15 – Einstellungen v2: 5 Bereiche standardmäßig zugeklappt, 390-px-Hygiene in allen 5 Bereichen, 2-Stufen-Reset-Schutz & Knowledge-Deep-Link auf KI', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
 
     // 1. Zentrale normal öffnen -> alle 5 Überbereiche sind standardmäßig ZUGEKLAPPT, Build-Stempel sichtbar
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
 
-    await expect(page.locator('text=BANDIT.OS Zentrale')).toBeVisible();
+    await expect(page.locator('[data-testid="settings-title"]')).toBeVisible();
     await expect(page.locator('text=/Build .+/')).toBeVisible();
 
     const sections = [
-      { label: 'Projekte & Werkzeuge', name: 'Bereich 1' },
-      { label: 'Fokus, Bedienung & Smartphone', name: 'Bereich 2' },
-      { label: 'KI & Stimme', name: 'Bereich 3' },
-      { label: 'Erinnerungen, Vorarbeiter & Smart Home', name: 'Bereich 4' },
-      { label: 'Daten, Backup & System', name: 'Bereich 5' }
+      { id: 'projects', name: 'Bereich 1' },
+      { id: 'automation', name: 'Bereich 2' },
+      { id: 'ai', name: 'Bereich 3' },
+      { id: 'focus', name: 'Bereich 4' },
+      { id: 'system', name: 'Bereich 5' }
     ];
 
     for (const sec of sections) {
-      const btn = page.locator(`button:has-text("${sec.label}")`);
+      const btn = page.locator(`[data-testid="settings-${sec.id}"]`);
       await expect(btn).toBeVisible();
       await expect(btn).toHaveAttribute('aria-expanded', 'false');
     }
-    await assertNoHorizontalOverflow(page, 'Station 15 – Zentrale Start (alle 5 zugeklappt)');
+    await assertNoHorizontalOverflow(page, 'Station 15 – Einstellungen Start (alle 5 zugeklappt)');
 
     // 2. Alle 5 Bereiche nacheinander aufklappen & 390px-Überlauf + 2-Stufen-Schutz in Bereich 1 prüfen
     for (const sec of sections) {
-      const btn = page.locator(`button:has-text("${sec.label}")`);
+      const btn = page.locator(`[data-testid="settings-${sec.id}"]`);
       await btn.click();
       await expect(btn).toHaveAttribute('aria-expanded', 'true');
       await assertNoHorizontalOverflow(page, `Station 15 – ${sec.name} aufgeklappt`);
 
+      const advanced = page.locator(`[data-testid="advanced-${sec.id}"]`);
+      await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+      await advanced.click();
+      await assertNoHorizontalOverflow(page, `Station 15 – ${sec.name} für Fortgeschrittene`);
+
       if (sec.name === 'Bereich 1') {
-        const resetBtn = page.locator('button:has-text("Projekt-Stammdaten aktualisieren")');
+        const resetBtn = page.locator('button:has-text("Alle Projekte durch Beispieldaten ersetzen")');
         await expect(resetBtn).toBeVisible();
         await resetBtn.click();
 
-        const warnText = page.locator('text=Setzt alle Projekte auf Werkszustand zurück');
+        const warnText = page.locator('text=werden durch Beispieldaten ersetzt');
         const cancelResetBtn = page.locator('button:has-text("Abbrechen")');
-        const confirmResetBtn = page.locator('button:has-text("Ja, zurücksetzen")');
+        const confirmResetBtn = page.locator('button:has-text("Ja, ersetzen")');
         await expect(warnText).toBeVisible();
         await expect(cancelResetBtn).toBeVisible();
         await expect(confirmResetBtn).toBeVisible();
@@ -1271,7 +1285,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     }
 
     // Zentrale schließen
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 3. Deep-Link aus KnowledgeView -> landet direkt in Bereich 3 (KI & Stimme „Gisela“)
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -1281,25 +1295,25 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(knowledgeSettingsBtn).toBeVisible();
     await knowledgeSettingsBtn.click();
 
-    await expect(page.locator('text=BANDIT.OS Zentrale')).toBeVisible();
-    const section3Btn = page.locator('button:has-text("KI & Stimme")');
+    await expect(page.locator('[data-testid="settings-title"]')).toBeVisible();
+    const section3Btn = page.locator('[data-testid="settings-ai"]');
     await expect(section3Btn).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('input[placeholder*="Gemini API-Key"]')).toBeVisible();
     await expect(page.locator('button:has-text("Stimme Gisela testen")')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 15 – Knowledge-Deep-Link in Bereich 3');
   });
 
-  test('Station 16 – Zentrale v2 Toggle-Offensive: uiDensity large (390px-Schutz), IDB-Persistenz neuer Toggles & Smart-Home geschlossene Schublade', async ({ page }) => {
+  test('Station 16 – Einstellungen v2 Toggle-Offensive: uiDensity large (390px-Schutz), IDB-Persistenz neuer Toggles & Smart-Home geschlossene Schublade', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
 
     // 1. Zentrale öffnen -> Bereich 2 (Fokus, Bedienung & Smartphone) aufklappen
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
 
-    const section2Btn = page.locator('button:has-text("Fokus, Bedienung & Smartphone")');
+    const section2Btn = page.locator('[data-testid="settings-focus"]');
     await expect(section2Btn).toBeVisible();
-    await section2Btn.click();
+    await openSettingsSection(page, 'focus');
     await assertNoHorizontalOverflow(page, 'Station 16 – Bereich 2 geöffnet');
 
     // 2. uiDensity auf Groß umschalten -> data-density="large" & scrollWidth <= 390 prüfen -> zurück auf Standard
@@ -1354,8 +1368,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'focus');
 
     await expect(page.locator('[data-testid="toggle-organic-motion"]')).toContainText('Aus');
     await expect(page.locator('[data-testid="toggle-reality-check"]')).toContainText('Aus');
@@ -1367,7 +1381,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="toggle-flip-cover-auto-detect"]').click();
 
     // 4. Bereich 4 (Erinnerungen, Vorarbeiter & Smart Home) öffnen -> Prinzip der geschlossenen Schublade
-    const section4Btn = page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")');
+    const section4Btn = page.locator('[data-testid="settings-automation"]');
     await section4Btn.click();
     await assertNoHorizontalOverflow(page, 'Station 16 – Bereich 4 geöffnet');
 
@@ -1395,7 +1409,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 16 – Smart Home geschlossen');
   });
 
-  test('Station 17 – Smartphone-Verfügbarkeit Stufe A: App-Shortcut ?action=receipt, Share-Target-Übernahme & Zentrale-Schalter inkl. Reload-Sperre', async ({ page }) => {
+  test('Station 17 – Smartphone-Verfügbarkeit Stufe A: App-Shortcut ?action=receipt, Share-Target-Übernahme & Einstellungen-Schalter inkl. Reload-Sperre', async ({ page }) => {
     // 1. Aufruf mit ?action=receipt -> Beleg-Scanner direkt sichtbar, ?action=receipt bereinigt
     await page.goto('./?action=receipt');
     await page.waitForLoadState('domcontentloaded');
@@ -1424,14 +1438,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 17 – Share-Target Übernahme');
 
     // Begleiter sauber schließen
-    await stage1Region.locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1Region.locator('button[aria-label="Chat schließen"]').click();
     await expect(stage1Region).toBeHidden();
 
     // 3. Zentrale Bereich 2 öffnen -> alle 3 neuen Smartphone-Schalter prüfen
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
-    await assertNoHorizontalOverflow(page, 'Station 17 – Zentrale Bereich 2 geöffnet');
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'focus');
+    await assertNoHorizontalOverflow(page, 'Station 17 – Einstellungen Bereich 2 geöffnet');
 
     const wakeLockToggle = page.locator('[data-testid="toggle-wake-lock"]');
     const shareTargetToggle = page.locator('[data-testid="toggle-share-target"]');
@@ -1453,8 +1467,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'focus');
     await expect(page.locator('[data-testid="toggle-share-target"]')).toContainText('Aus');
 
     // Erneuter Aufruf mit ?share_text -> VoiceModal darf NICHT öffnen, URL wird bereinigt
@@ -1469,23 +1483,23 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Schalter sauber wieder einschalten
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'focus');
     const shareToggleAgain = page.locator('[data-testid="toggle-share-target"]');
     await shareToggleAgain.click();
     await expect(shareToggleAgain).toContainText('An');
     await assertNoHorizontalOverflow(page, 'Station 17 – Abschluss');
   });
 
-  test('Station 18 – Beleg- & Rechnungs-Vorarbeiter: Zentrale-Schalter, geschlossene Schublade, Dubletten-Check, 1-Tipp-Abgleich & Steuerberater-CSV (390px-Schutz)', async ({ page }) => {
+  test('Station 18 – Belege automatisch prüfen: Einstellungen-Schalter, geschlossene Schublade, Dubletten-Check, 1-Tipp-Abgleich & Steuerberater-CSV (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // 1. Zentrale Bereich 4 öffnen -> Toggle prüfen (min-h >= 44px) & ausschalten
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await assertNoHorizontalOverflow(page, 'Station 18 – Bereich 4 geöffnet');
 
     const foremanToggle = page.locator('[data-testid="toggle-receipt-foreman"]');
@@ -1504,10 +1518,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await expect(page.locator('[data-testid="toggle-receipt-foreman"]')).toContainText('Aus');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('[data-testid="drawer-apps-btn"]').click();
@@ -1523,8 +1537,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 2. Vorarbeiter wieder einschalten
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.locator('.bandit-drawer').getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await page.locator('[data-testid="toggle-receipt-foreman"]').click();
     await expect(page.locator('[data-testid="toggle-receipt-foreman"]')).toContainText('An');
     await page.waitForTimeout(250);
@@ -1645,7 +1659,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 18 – Artikel im Einkaufswagen abgehakt');
   });
 
-  test('Station 19 – Stiller Mitdenker & Nebenbei-Murmel-Autopilot: 2 Zentrale-Schalter, geschlossene Schublade, leere Bühne, Ja/Später/Nein-Freigabekarten & Hintergrund-Recherche (390px-Schutz)', async ({ page }) => {
+  test('Station 19 – Stiller Mitdenker & Nebenbei-Murmel-Autopilot: 2 Einstellungen-Schalter, geschlossene Schublade, leere Bühne, Ja/Später/Nein-Freigabekarten & Hintergrund-Recherche (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -1653,8 +1667,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 1. Zentrale Bereich 4 öffnen -> beide neuen Schalter prüfen (min-h >= 44px, Default An) & ausschalten
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await assertNoHorizontalOverflow(page, 'Station 19 – Bereich 4 geöffnet');
 
     const thinkerToggle = page.locator('[data-testid="toggle-silent-thinker"]');
@@ -1685,18 +1699,18 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="header-foreman-btn"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 19 – Front im Aus-Zustand');
 
-    // In Deep Research: Nebenbei-prüfen-Button komplett ausgeblendet
+    // In Recherche: Nebenbei-prüfen-Button komplett ausgeblendet
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('[data-testid="drawer-apps-btn"]').click();
     await page.locator('[data-testid="app-deck-card-research"]').click();
-    await expect(page.locator('h3:has-text("Deep Research")')).toBeVisible();
+    await expect(page.locator('h3:has-text("Recherche")')).toBeVisible();
     await expect(page.locator('[data-testid="btn-murmur-research"]')).toHaveCount(0);
-    await assertNoHorizontalOverflow(page, 'Station 19 – Deep Research im Aus-Zustand');
+    await assertNoHorizontalOverflow(page, 'Station 19 – Recherche im Aus-Zustand');
 
-    // Zentrale Bereich 4 -> beide Schalter wieder einschalten
+    // Einstellungen -> beide Schalter wieder einschalten (die Recherche hat einen gleichnamigen Knopf)
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.locator('.bandit-drawer').getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await expect(page.locator('[data-testid="toggle-silent-thinker"]')).toContainText('Aus');
     await expect(page.locator('[data-testid="toggle-murmur-autopilot"]')).toContainText('Aus');
     await page.locator('[data-testid="toggle-silent-thinker"]').click();
@@ -1704,7 +1718,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="toggle-silent-thinker"]')).toContainText('An');
     await expect(page.locator('[data-testid="toggle-murmur-autopilot"]')).toContainText('An');
     await page.waitForTimeout(250);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 2. Auf sauberes Projekt "Bäckerei" wechseln -> 0 Hinweise -> Bühne zu 100 % leer (kein "0 Hinweise"-Kasten)
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -1900,11 +1914,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="foreman-inbox-header"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="header-foreman-btn"]')).toHaveCount(0);
 
-    // 5. „Nebenbei-Murmel“-Autopilot in Deep Research testen
+    // 5. „Nebenbei-Murmel“-Autopilot in Recherche testen
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('[data-testid="drawer-apps-btn"]').click();
     await page.locator('[data-testid="app-deck-card-research"]').click();
-    await expect(page.locator('h3:has-text("Deep Research")')).toBeVisible();
+    await expect(page.locator('h3:has-text("Recherche")')).toBeVisible();
 
     const topicInput = page.locator('textarea[placeholder*="DVGW G 607"]');
     await topicInput.fill('DVGW G 607 Prüfung Pizzaofen');
@@ -1918,7 +1932,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Ruhiger Honig-Gold-Hinweis erscheint sofort, UI bleibt bedienbar
     const murmurNotice = page.locator('[data-testid="murmur-background-notice"]');
     await expect(murmurNotice).toBeVisible();
-    await expect(murmurNotice).toContainText('Vorarbeiter prüft im Hintergrund');
+    await expect(murmurNotice).toContainText('Die Recherche läuft im Hintergrund');
     await assertNoHorizontalOverflow(page, 'Station 19 – Nebenbei prüfen ausgelöst');
 
     // Zurück in die Projektansicht (Bäckerei -> Tasks/Gesamt) und entstandene Freigabekarte prüfen
@@ -1948,11 +1962,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 1. Zentrale Bereich 3 & Bereich 4: manueller Bild-Vision-Schalter wurde entfernt, Offline-Audio-Puffer bleibt
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await expect(page.locator('[data-testid="toggle-general-vision"]')).toHaveCount(0);
 
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await openSettingsSection(page, 'ai');
     const audioBufferToggle = page.locator('[data-testid="toggle-offline-audio-buffer"]');
     await expect(audioBufferToggle).toBeVisible();
     await expect(audioBufferToggle).toContainText('An');
@@ -1968,13 +1982,13 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
     await expect(page.locator('[data-testid="toggle-offline-audio-buffer"]')).toContainText('Aus');
     await page.locator('[data-testid="toggle-offline-audio-buffer"]').click();
     await expect(page.locator('[data-testid="toggle-offline-audio-buffer"]')).toContainText('An');
     await page.waitForTimeout(250);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 2. Belegscanner: kein Foto-&-Typenschild-Umschalter mehr vorhanden
     await page.goto('./?action=receipt');
@@ -2073,20 +2087,20 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(stage1.locator('[data-testid="offline-audio-buffer-bar"]')).toHaveCount(0);
 
     // Begleiter schließen
-    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1.locator('button[aria-label="Chat schließen"]').click();
     await expect(stage1).toBeHidden();
     await assertNoHorizontalOverflow(page, 'Station 20 – Abschluss');
   });
 
-  test('Station 21 – Stetiger Begleiter v2 (Gemini-UI): 3 Zentrale-Schalter, geschlossene Schublade, Eingabe-Kapsel, Nachrichten-Werkzeuge & Chat-Export (390px-Schutz)', async ({ page }) => {
+  test('Station 21 – Stetiger Begleiter v2 (Gemini-UI): 3 Einstellungen-Schalter, geschlossene Schublade, Eingabe-Kapsel, Nachrichten-Werkzeuge & Chat-Export (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     // 1. Zentrale Bereich 3 öffnen -> alle 3 Begleiter-Schalter prüfen (min-h >= 44px)
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
     await assertNoHorizontalOverflow(page, 'Station 21 – Bereich 3 geöffnet');
 
     const toolsToggle = page.locator('[data-testid="toggle-companion-tools"]');
@@ -2114,10 +2128,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
     await expect(page.locator('[data-testid="toggle-companion-tools"]')).toContainText('Aus');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 2. Begleiter öffnen (Stufe 2) & geschlossene Schublade prüfen (Export-/Werkzeug-Einträge verborgen)
     await page.locator('button[aria-label="Daumen-Steuerung"]').click();
@@ -2144,12 +2158,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Schalter wieder einschalten
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
     await page.locator('[data-testid="toggle-companion-tools"]').click();
     await expect(page.locator('[data-testid="toggle-companion-tools"]')).toContainText('An');
     await page.waitForTimeout(250);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 3. Gemini-Eingabe-Kapsel, Nachrichten-Werkzeuge & Chat-Export testen
     await page.locator('button[aria-label="Daumen-Steuerung"]').click();
@@ -2226,7 +2240,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('Station 22 – Wacher Begleiter, Antriebs-Würfel & Energie-Tagesplaner: 3 Zentrale-Schalter, geschlossene Schublade, Akku-Filter & Schweinehund-Pool im 1-Fokus (390px-Schutz)', async ({ page }) => {
+  test('Station 22 – Wacher Begleiter, Antriebs-Würfel & Energie-Tagesplaner: 3 Einstellungen-Schalter, geschlossene Schublade, Akku-Filter & Schweinehund-Pool im 1-Fokus (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -2234,9 +2248,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 1. Zentrale Bereich 2 & Bereich 4 öffnen -> 3 neue Schalter prüfen
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
 
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await openSettingsSection(page, 'focus');
     const driveDiceToggle = page.locator('[data-testid="toggle-drive-dice"]');
     await expect(driveDiceToggle).toBeVisible();
     await expect(driveDiceToggle).toContainText('An');
@@ -2245,7 +2259,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 22 – Bereich 2 Toggles');
 
     // Bereich 4 öffnen -> Schultertipp initial AUS & Ruhezeiten-Schublade geschlossen
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await openSettingsSection(page, 'automation');
     const shoulderTapToggle = page.locator('[data-testid="toggle-shoulder-tap"]');
     await expect(shoulderTapToggle).toBeVisible();
     await expect(shoulderTapToggle).toContainText('Aus');
@@ -2278,8 +2292,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await expect(page.locator('[data-testid="toggle-shoulder-tap"]')).toContainText('An');
     await expect(page.locator('[data-testid="shoulder-tap-settings-drawer"]')).toBeVisible();
     await page.locator('[data-testid="toggle-shoulder-tap"]').click();
@@ -2287,7 +2301,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="shoulder-tap-settings-drawer"]')).toHaveCount(0);
 
     // 2. Akku-Anzeige vollständig entfernt prüfen, danach zurück zur Aufgabenliste
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
     await expect(page.locator('[data-testid="energy-filter-bar"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 22 – Ohne Akku-Filter');
 
@@ -2305,7 +2319,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('input[placeholder="Neue Aufgabe beschreiben..."]').fill('Schwerlastrahmen ausrichten');
     await page.locator('form button[type="submit"]:has-text("Speichern")').click();
 
-    const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
+    const tasksSection = page.locator('section:has(h3:has-text("Aufgaben"))');
     await expect(tasksSection).toContainText('Belegordner vorsortieren');
     await expect(tasksSection).toContainText('Schwerlastrahmen ausrichten');
     await assertNoHorizontalOverflow(page, 'Station 22 – Neue Aufgaben angelegt');
@@ -2346,7 +2360,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const openExtras = async () => {
       await page.locator('button[aria-label="Navigation öffnen"]').click();
-      const extrasBtn = page.locator('button:has-text("Werkzeuge"), button:has-text("Extras")').first();
+      const extrasBtn = page.locator('button:has-text("Extras")').first();
       if ((await extrasBtn.count()) === 0) {
         await page.locator('button:has-text("Pizza Bandit")').first().click();
         await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -2357,8 +2371,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const openAutomationSection = async () => {
       await page.locator('button[aria-label="Navigation öffnen"]').click();
-      await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-      await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+      await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+      await openSettingsSection(page, 'automation');
     };
 
     // 1. Toggle-Prüfung Bereich 4: gastroCartBridgeEnabled ausschalten -> Reload -> Persistenz -> ExtrasView ausgeblendet
@@ -2378,7 +2392,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await openAutomationSection();
     await expect(page.locator('[data-testid="toggle-gastro-cart-bridge"]')).toContainText('Aus');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await openExtras();
     await expect(page.locator('[aria-label="POS Pizza-Slots"]')).toBeVisible({ timeout: 8000 });
@@ -2393,7 +2407,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="toggle-gastro-cart-bridge"]').click();
     await expect(page.locator('[data-testid="toggle-gastro-cart-bridge"]')).toContainText('An');
     await page.waitForTimeout(250);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 2. Gastro-Einkaufswagen-Brücke End-to-End (POS-Clicker + Dubletten-Schutz im Teigrechner)
     await openExtras();
@@ -2473,7 +2487,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="btn-add-smart-switch"]').click();
     await assertNoHorizontalOverflow(page, 'Station 23 – Smart-Home-Schalter angelegt');
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await openExtras();
     const quickPanel = page.locator('[data-testid="smart-home-quick-panel"]');
@@ -2486,14 +2500,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="toggle-smart-home"]').click();
     await expect(page.locator('[data-testid="toggle-smart-home"]')).toContainText('Aus');
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await openExtras();
     await expect(page.locator('[data-testid="smart-home-quick-panel"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 23 – Abschluss');
   });
 
-  test('Station 24 – Komfort-Politur: 4 Zentrale-Schalter, Task-Edit-Metadaten, Einzelpunkt-Vorlesen, Änderungs-Chronologie & zugeklappte aiLogs-Einsicht (390px-Schutz)', async ({ page }) => {
+  test('Station 24 – Komfort-Politur: 4 Einstellungen-Schalter, Task-Edit-Metadaten, Einzelpunkt-Vorlesen, Änderungs-Chronologie & zugeklappte aiLogs-Einsicht (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -2501,25 +2515,25 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const openZentrale = async () => {
       await page.locator('button[aria-label="Navigation öffnen"]').click();
-      await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
+      await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     };
 
     // 1. Alle 4 neuen Zentrale-Schalter prüfen + aiLogs-Schublade inkl. Reload-Persistenz
     await openZentrale();
 
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await openSettingsSection(page, 'focus');
     const taskMetaToggle = page.locator('[data-testid="toggle-task-extended-meta"]');
     await expect(taskMetaToggle).toBeVisible();
     await expect(taskMetaToggle).toContainText('An');
     expect((await taskMetaToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await openSettingsSection(page, 'ai');
     const stepReadToggle = page.locator('[data-testid="toggle-knowledge-step-read"]');
     await expect(stepReadToggle).toBeVisible();
     await expect(stepReadToggle).toContainText('An');
     expect((await stepReadToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-    await page.locator('button:has-text("Daten, Backup & System")').click();
+    await openSettingsSection(page, 'system');
     const changeHistoryToggle = page.locator('[data-testid="toggle-change-history"]');
     const aiLogsToggle = page.locator('[data-testid="toggle-ai-logs-viewer"]');
     await expect(changeHistoryToggle).toBeVisible();
@@ -2531,7 +2545,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Geschlossene Schublade: aiLogs-Karte im Aus-Zustand unsichtbar
     await expect(page.locator('[data-testid="ai-logs-viewer-card"]')).toHaveCount(0);
-    await assertNoHorizontalOverflow(page, 'Station 24 – Zentrale Toggles initial');
+    await assertNoHorizontalOverflow(page, 'Station 24 – Einstellungen Toggles initial');
 
     // aiLogs-Einsicht einschalten -> Reload -> Persistenz & Aufklappen prüfen -> wieder AUS
     await aiLogsToggle.click();
@@ -2545,7 +2559,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await openZentrale();
-    await page.locator('button:has-text("Daten, Backup & System")').click();
+    await openSettingsSection(page, 'system');
     await expect(page.locator('[data-testid="toggle-ai-logs-viewer"]')).toContainText('An');
     await expect(page.locator('[data-testid="ai-logs-viewer-card"]')).toBeVisible();
     const aiLogsAccordion = page.locator('[data-testid="toggle-ai-logs-accordion"]');
@@ -2558,7 +2572,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="toggle-ai-logs-viewer"]')).toContainText('Aus');
     await expect(page.locator('[data-testid="ai-logs-viewer-card"]')).toHaveCount(0);
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 2. Task-Edit (Priorität, Dauer, Tagesblock) + Chronologie End-to-End
     const targetCard = page.locator('#item-card-tsa-bg5-t1');
@@ -2593,7 +2607,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const metaSummary = reloadedCard.locator('[data-testid="task-meta-summary-tsa-bg5-t1"]');
     await expect(metaSummary).toBeVisible();
     await expect(metaSummary).toContainText('Hoch');
-    await expect(metaSummary).toContainText('30 min');
+    await expect(metaSummary).toContainText('30 Min.');
     await expect(metaSummary).toContainText('Morgens');
 
     const taskChangelogBtn = reloadedCard.locator('[data-testid="changelog-toggle-tsa-bg5-t1"]');
@@ -2609,22 +2623,22 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 3. Geschlossene Schublade bei taskExtendedMetaEnabled = Aus
     await openZentrale();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await openSettingsSection(page, 'focus');
     await page.locator('[data-testid="toggle-task-extended-meta"]').click();
     await expect(page.locator('[data-testid="toggle-task-extended-meta"]')).toContainText('Aus');
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await reloadedCard.getByText('Shelly Plus 2PM').click();
     await reloadedCard.locator('button:has-text("Bearbeiten")').click();
     await expect(reloadedCard.locator('[data-testid="edit-task-extended-meta"]')).toHaveCount(0);
 
     await openZentrale();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await openSettingsSection(page, 'focus');
     await page.locator('[data-testid="toggle-task-extended-meta"]').click();
     await expect(page.locator('[data-testid="toggle-task-extended-meta"]')).toContainText('An');
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 4. Einzelpunkt-Vorlesen in KnowledgeView & Toggle-Schublade
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -2641,11 +2655,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // toggle-knowledge-step-read auf AUS -> Einzelpunkt-Buttons verschwinden
     await openZentrale();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await openSettingsSection(page, 'ai');
     await page.locator('[data-testid="toggle-knowledge-step-read"]').click();
     await expect(page.locator('[data-testid="toggle-knowledge-step-read"]')).toContainText('Aus');
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await expect(knowledgeCard).toBeVisible();
     if ((await knowledgeCard.locator('button:has-text("Audio-Guide")').count()) === 0) {
@@ -2655,15 +2669,15 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Wieder einschalten
     await openZentrale();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await openSettingsSection(page, 'ai');
     await page.locator('[data-testid="toggle-knowledge-step-read"]').click();
     await expect(page.locator('[data-testid="toggle-knowledge-step-read"]')).toContainText('An');
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
     await assertNoHorizontalOverflow(page, 'Station 24 – Abschluss');
   });
 
-  test('Station 25 – Taktil-Politur & opt-in A+C-„Jetzt-Vorbühne“: Zentrale-Schalter (Default Aus), Reload-Persistenz, Fokus-Blättern, Klapp-Riegel & sauberes Ausblenden (390px-Schutz)', async ({ page }) => {
+  test('Station 25 – Taktil-Politur & opt-in A+C-„Jetzt-Vorbühne“: Einstellungen-Schalter (Default Aus), Reload-Persistenz, Fokus-Blättern, Klapp-Riegel & sauberes Ausblenden (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -2671,8 +2685,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const openZentraleFocus = async () => {
       await page.locator('button[aria-label="Navigation öffnen"]').click();
-      await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-      await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+      await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+      await openSettingsSection(page, 'focus');
     };
 
     // 1. Standardmäßig geschlossene Schublade prüfen: keine JETZT IM FOKUS Vorbühne sichtbar
@@ -2698,7 +2712,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await openZentraleFocus();
     await expect(page.locator('[data-testid="toggle-now-stage"]')).toHaveAttribute('aria-checked', 'true');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 2. TasksView mit aktiver A+C-Jetzt-Vorbühne prüfen (ohne redundantes "Jetzt im Fokus"-Label)
     const nowStage = page.locator('[data-testid="tasks-now-stage"]');
@@ -2736,14 +2750,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="toggle-now-stage"]').click();
     await expect(page.locator('[data-testid="toggle-now-stage"]')).toHaveAttribute('aria-checked', 'false');
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await expect(page.locator('[data-testid="tasks-now-stage"]')).toHaveCount(0);
     await expect(page.locator('#item-card-tsa-bg5-t1')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 25 – Abschluss');
   });
 
-  test('Station 26 – BYOK-/Open-Source-Basis: Neutraler Erststart (?starter=neutral), 3-Schritte-Assistent, Persistenz nach Reload & Zentrale Bereich 5 toggle-byok-starter (390px-Schutz)', async ({ page, browser }) => {
+  test('Station 26 – BYOK-/Open-Source-Basis: Neutraler Erststart (?starter=neutral), 3-Schritte-Assistent, Persistenz nach Reload & Einstellungen Bereich 5 toggle-byok-starter (390px-Schutz)', async ({ page, browser }) => {
     // ── Teil A: Neutraler BYOK-Erststart (?starter=neutral) ──
     await page.goto('./?starter=neutral');
     await page.waitForLoadState('domcontentloaded');
@@ -2820,8 +2834,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
       // Zentrale Bereich 5 öffnen
       await stdPage.locator('button[aria-label="Navigation öffnen"]').click();
-      await stdPage.getByRole('button', { name: 'Zentrale', exact: true }).click();
-      await stdPage.locator('button:has-text("Daten, Backup & System")').click();
+      await stdPage.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+      await openSettingsSection(stdPage, 'system');
 
       const byokToggle = stdPage.locator('[data-testid="toggle-byok-starter"]');
       await expect(byokToggle).toBeVisible();
@@ -2856,7 +2870,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       await expect(stdPage.locator('[data-testid="btn-open-byok-onboarding"]')).toBeVisible();
 
       // Zurück zur Hauptansicht -> bestehendes Projekt unverändert
-      await stdPage.locator('button:has-text("Zurück")').click();
+      await stdPage.getByRole('button', { name: 'Zurück', exact: true }).click();
       await expect(stdPage.locator('h1')).toContainText('Pizza Bandit');
       await assertNoHorizontalOverflow(stdPage, 'Station 26 – Abschluss');
     } finally {
@@ -2864,7 +2878,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     }
   });
 
-  test('Station 27 – Paket 1: Stufe-1-Sechseck rechts unten, 3-Stufen-Denktiefe, Zuhör-Lock, App-Werkstatt-Log & zugeklappte Zentrale-Schubladen (390px-Schutz)', async ({ page }) => {
+  test('Station 27 – Paket 1: Stufe-1-Sechseck rechts unten, 3-Stufen-Denktiefe, Zuhör-Lock, Fehler & Ideen & zugeklappte Einstellungen-Schubladen (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -2887,7 +2901,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Tastatur-Button ist entfernt; ⤢ und ✕ sitzen oben über dem Sechseck
     await expect(stage1.locator('button[aria-label="Textfeld öffnen"]')).toHaveCount(0);
     const expandBtn = stage1.locator('button[aria-label="Vergrößern zu Vollbild"]');
-    const closeBtn = stage1.locator('button[aria-label="Begleiter schließen"]');
+    const closeBtn = stage1.locator('button[aria-label="Chat schließen"]');
     await expect(expandBtn).toBeVisible();
     await expect(closeBtn).toBeVisible();
 
@@ -2935,10 +2949,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(lockBtn).toHaveAttribute('aria-pressed', 'false');
 
     // 4. App-Bug per Sechseck absenden -> landet im App-Werkstatt-Log (ohne Task anzulegen)
-    const tasksSection = page.locator('section:has(h3:has-text("Tasks"))');
+    const tasksSection = page.locator('section:has(h3:has-text("Aufgaben"))');
     const taskCountBefore = await tasksSection.locator('div[id^="item-card-"]').count();
     await stage1Hex.click();
-    await expect(stage1.locator('text=/Test-Schalter|App-Werkstatt|App-Feedback/i').first()).toBeVisible({
+    await expect(stage1.locator('text=/Test-Schalter|Fehler & Ideen|App-Feedback/i').first()).toBeVisible({
       timeout: 5000
     });
     await expect(tasksSection.locator('div[id^="item-card-"]')).toHaveCount(taskCountBefore);
@@ -2956,8 +2970,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 6. Zentrale Bereich 3: 3-Stufen-Denktiefe & zugeklappter Modell-Fallback
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
 
     const blitzBtn = page.locator('[data-testid="thinking-depth-blitz"]');
     const standardBtn = page.locator('[data-testid="thinking-depth-standard"]');
@@ -2975,16 +2989,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="advanced-model-fallback-panel"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 27 – Bereich 3 Denktiefe & Fallback');
 
-    // 7. Zentrale Bereich 5: Zugeklapptes App-Werkstatt & Bug-Log
-    await page.locator('button:has-text("Daten, Backup & System")').click();
-    const feedbackAccordion = page.locator('[data-testid="app-feedback-accordion"]');
-    await expect(feedbackAccordion).toBeVisible();
-    await expect(feedbackAccordion).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('[data-testid="app-feedback-panel"]')).toHaveCount(0);
-    await assertNoHorizontalOverflow(page, 'Station 27 – Bereich 5 App-Werkstatt zugeklappt');
-
-    await feedbackAccordion.click();
-    await expect(feedbackAccordion).toHaveAttribute('aria-expanded', 'true');
+    // 7. „Fehler & Ideen“ liegt als Kachel bei den Werkzeugen
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.locator('[data-testid="drawer-apps-btn"]').click();
+    await page.locator('[data-testid="app-deck-card-workshop"]').click();
     const feedbackPanel = page.locator('[data-testid="app-feedback-panel"]');
     await expect(feedbackPanel).toBeVisible();
     await expect(feedbackPanel).toContainText('Test-Schalter flackert im Einsatz');
@@ -3001,13 +3010,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await feedbackPanel.locator('button[aria-label="Als erledigt markieren"]').first().click();
     await page.locator('[data-testid="btn-clear-done-feedback"]').click();
-    await assertNoHorizontalOverflow(page, 'Station 27 – Bereich 5 App-Werkstatt aufgeklappt');
+    await assertNoHorizontalOverflow(page, 'Station 27 – Fehler & Ideen');
 
-    await page.locator('button:has-text("Zurück")').click();
     await assertNoHorizontalOverflow(page, 'Station 27 – Abschluss');
   });
 
-  test('Station 28 – Paket 2: Akku-Anzeige entfernt + Jetzt-Vorbühne aktiv, App-Deck, entschlackter Belegscanner & Projekt-Zahnrad (390px-Schutz)', async ({ page }) => {
+  test('Station 28 – Paket 2: Akku-Anzeige entfernt + Jetzt-Vorbühne aktiv, Werkzeuge, entschlackter Belegscanner & Projekt-Zahnrad (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -3018,11 +3026,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('text=Akku:')).toHaveCount(0);
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'focus');
     await page.locator('[data-testid="toggle-now-stage"]').click();
     await expect(page.locator('[data-testid="toggle-now-stage"]')).toContainText('An');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await expect(page.locator('[data-testid="tasks-now-stage"]')).toBeVisible();
     await expect(page.locator('[data-testid="energy-filter-bar"]')).toHaveCount(0);
@@ -3042,13 +3050,13 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="app-deck-card-research"]')).toBeVisible();
     await expect(page.locator('[data-testid="app-deck-card-workshop"]')).toBeVisible();
     await expect(page.locator('[data-testid="app-deck-card-smarthome"]')).toHaveCount(0);
-    await assertNoHorizontalOverflow(page, 'Station 28 – App-Deck Kacheln');
+    await assertNoHorizontalOverflow(page, 'Station 28 – Werkzeuge Kacheln');
 
     // App-Werkstatt aus App-Deck öffnen & Zurück-Knopf prüfen
     await page.locator('[data-testid="app-deck-card-workshop"]').click();
     await expect(page.locator('[data-testid="app-deck-workshop-view"]')).toBeVisible();
     await expect(page.locator('[data-testid="btn-copy-feedback-markdown"]')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 28 – App-Werkstatt im App-Deck');
+    await assertNoHorizontalOverflow(page, 'Station 28 – Fehler & Ideen im Werkzeuge');
     await page.locator('[data-testid="app-deck-back-btn"]').click();
 
     // 3. Aus App-Deck den Belegscanner öffnen & Entschlackung prüfen
@@ -3092,7 +3100,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(sheet.locator('text=Akzentfarbe:')).toBeVisible();
     await expect(sheet.locator('text=Lebenszyklus')).toBeVisible();
     await expect(sheet.locator('text=Aktive Modul-Bereiche')).toBeVisible();
-    await expect(sheet.locator('text=Projekt-Werkzeuge / Plugins:')).toBeVisible();
+    await expect(sheet.locator('text=Extras in diesem Projekt')).toBeVisible();
     await expect(sheet.locator('button:has-text("Archivieren")')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 28 – Projekt-Zahnrad Sheet offen');
 
@@ -3101,7 +3109,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 28 – Abschluss');
   });
 
-  test('Station 29 – Paket 3: Einkaufsliste-Löschen & Erledigte entfernen, Bestandsverwaltung & Excel-CSV-Roundtrip, Betriebs-Modi, Ruhezeit & Begleiter-Regeln (390px-Schutz)', async ({ page }) => {
+  test('Station 29 – Paket 3: Einkaufsliste-Löschen & Erledigte entfernen, Bestandsverwaltung & Excel-CSV-Roundtrip, Betriebs-Modi, Ruhezeit & Regeln (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -3263,12 +3271,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await hexThumbBtn.click();
     await expect(page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]')).toBeVisible();
     await expect(page.locator('[data-testid="feierabend-quick-chip"]')).toHaveCount(0);
-    await page.locator('button[aria-label="Begleiter schließen"]').click();
+    await page.locator('button[aria-label="Chat schließen"]').click();
 
     // Zentrale Bereich 3: Betriebs-Modus & zugeklapptes Akkordeon "Giselas gemerkte Regeln"
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
 
     await expect(page.locator('[data-testid="zentrale-operating-mode-section"]')).toBeVisible();
     await expect(page.locator('[data-testid="zentrale-mode-feierabend"]')).toHaveAttribute('aria-pressed', 'true');
@@ -3289,7 +3297,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect((await addRuleBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await addRuleBtn.click();
     await expect(rulesPanel).toContainText('Ab 19 Uhr immer locker bleiben');
-    await assertNoHorizontalOverflow(page, 'Station 29 – Zentrale Bereich 3 Regeln offen');
+    await assertNoHorizontalOverflow(page, 'Station 29 – Einstellungen Bereich 3 Regeln offen');
 
     // Reload -> Regel bleibt persistent
     await page.waitForTimeout(250);
@@ -3298,8 +3306,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
     await page.locator('[data-testid="companion-rules-accordion"]').click();
     await expect(page.locator('[data-testid="companion-rules-panel"]')).toContainText(
       'Ab 19 Uhr immer locker bleiben'
@@ -3313,11 +3321,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="zentrale-quiet-reset-btn"]').click();
     await page.locator('[data-testid="zentrale-mode-workshop"]').click();
     await page.waitForTimeout(200);
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
     await assertNoHorizontalOverflow(page, 'Station 29 – Abschluss');
   });
 
-  test('Station 30 – Paket 4.1: Wochenplan (Mo–So) im App-Deck, .ics-Kalender-Export, Reload-Persistenz & Zentrale Auto-Modus-Kopplung (390px-Schutz)', async ({ page }) => {
+  test('Station 30 – Paket 4.1: Wochenplan (Mo–So) im Werkzeuge, .ics-Kalender-Export, Reload-Persistenz & Einstellungen Auto-Modus-Kopplung (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
@@ -3406,15 +3414,15 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 6. Zentrale Bereich 3 -> toggle-weekly-plan-auto-mode prüfen + Reload-Persistenz
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
 
     const autoModeToggle = page.locator('[data-testid="toggle-weekly-plan-auto-mode"]');
     await expect(autoModeToggle).toBeVisible();
     await expect(autoModeToggle).toHaveAttribute('aria-checked', 'false');
     await autoModeToggle.click();
     await expect(autoModeToggle).toHaveAttribute('aria-checked', 'true');
-    await assertNoHorizontalOverflow(page, 'Station 30 – Zentrale Auto-Modus aktiv');
+    await assertNoHorizontalOverflow(page, 'Station 30 – Einstellungen Auto-Modus aktiv');
 
     await page.waitForTimeout(250);
     await page.reload();
@@ -3422,19 +3430,19 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
     const persistedToggle = page.locator('[data-testid="toggle-weekly-plan-auto-mode"]');
     await expect(persistedToggle).toHaveAttribute('aria-checked', 'true');
 
     // Clean reset auf Default false
     await persistedToggle.click();
     await expect(persistedToggle).toHaveAttribute('aria-checked', 'false');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
     await assertNoHorizontalOverflow(page, 'Station 30 – Abschluss');
   });
 
-  test('Station 31 – Paket 4.2: 2-Wege-Google-Kalender (Browser-OAuth2), Zentrale-Schublade, Wochenplan-Sync & Gisela-Termineintrag (390px-Schutz)', async ({ page }) => {
+  test('Station 31 – Paket 4.2: 2-Wege-Google-Kalender (Browser-OAuth2), Einstellungen-Schublade, Wochenplan-Sync & Gisela-Termineintrag (390px-Schutz)', async ({ page }) => {
     const postedEvents: Array<{ id: string; summary?: string; extendedProperties?: any }> = [];
     const now = new Date();
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
@@ -3521,8 +3529,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 1. Zentrale Bereich 4 -> toggle-google-calendar-sync ab Werk false (geschlossene Schublade)
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
 
     const gcalToggle = page.locator('[data-testid="toggle-google-calendar-sync"]');
     await expect(gcalToggle).toBeVisible();
@@ -3545,7 +3553,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       await expect(btn).toBeVisible();
       expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    await assertNoHorizontalOverflow(page, 'Station 31 – Zentrale Google Kalender offen');
+    await assertNoHorizontalOverflow(page, 'Station 31 – Einstellungen Google Kalender offen');
 
     // 3. Verbinden & Termine abrufen (gemocktes OAuth2 + Calendar v3)
     await connectBtn.click();
@@ -3554,7 +3562,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await syncBtn.click();
     await expect(page.locator('[data-testid="google-calendar-status-box"]')).toContainText('1 Termine');
 
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 4. Apps -> Wochenplan: Test-Block anlegen, Google-Kalender-Termine aufklappen & zurückschreiben
     await page.locator('button[aria-label="Navigation öffnen"]').click();
@@ -3609,7 +3617,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       { timeout: 5000 }
     ).toBe(true);
     await expect(stage1).toContainText(/Reifencheck|Google Kalender/i);
-    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1.locator('button[aria-label="Chat schließen"]').click();
 
     // 6. Sauber aufräumen & Schublade wieder schließen
     await page
@@ -3620,15 +3628,15 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     ).toHaveCount(0);
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await page.locator('[data-testid="google-calendar-disconnect-btn"]').click();
     await page.locator('[data-testid="toggle-google-calendar-sync"]').click();
     await expect(page.locator('[data-testid="toggle-google-calendar-sync"]')).toHaveAttribute(
       'aria-checked',
       'false'
     );
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
     await assertNoHorizontalOverflow(page, 'Station 31 – Abschluss');
   });
 
@@ -3702,14 +3710,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="project-settings-close-btn"]').click();
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await expect(page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")')).toBeVisible({
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await expect(page.locator('[data-testid="settings-automation"]')).toBeVisible({
       timeout: 10000
     });
-    await assertNoHorizontalOverflow(page, 'Station 32 – Lazy Zentrale');
+    await assertNoHorizontalOverflow(page, 'Station 32 – Lazy Einstellungen');
 
     // ── 2. Google-Kalender Offline-Verhalten (kein Login-Reset bei Netzwerkfehler) ──
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await openSettingsSection(page, 'automation');
     const gcalToggle = page.locator('[data-testid="toggle-google-calendar-sync"]');
     if ((await gcalToggle.getAttribute('aria-checked')) !== 'true') {
       await gcalToggle.click();
@@ -3719,7 +3727,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       .fill('987654321-hardening.apps.googleusercontent.com');
     await page.locator('[data-testid="google-calendar-connect-btn"]').click();
     await expect(page.locator('[data-testid="google-calendar-status-box"]')).toContainText('Verbunden');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('[data-testid="drawer-apps-btn"]').click();
@@ -3753,18 +3761,18 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Prüfen, dass Verbindung in Zentrale weiterhin aktiv ist -> dann sauber trennen
     simulateOffline = false;
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Erinnerungen, Vorarbeiter & Smart Home")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'automation');
     await expect(page.locator('[data-testid="google-calendar-status-box"]')).toContainText('Verbunden');
     await page.locator('[data-testid="google-calendar-disconnect-btn"]').click();
     await page.locator('[data-testid="toggle-google-calendar-sync"]').click();
 
     // ── 3. Auto-Feierabend-Einmaligkeit (kein erneutes Überschreiben nach manuellem Werkstatt-Wechsel) ──
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await openSettingsSection(page, 'ai');
     const feierabendInput = page.locator('[data-testid="input-feierabend-auto-time"]');
     await expect(feierabendInput).toBeVisible();
     await feierabendInput.fill('00:00');
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute(
@@ -3793,17 +3801,17 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     );
 
     // Aufräumen
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("KI & Stimme")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'ai');
     const clearAutoBtn = page.locator('[data-testid="clear-feierabend-auto-time"]');
     if ((await clearAutoBtn.count()) > 0) {
       await clearAutoBtn.click();
     }
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
     await assertNoHorizontalOverflow(page, 'Station 32 – Abschluss');
   });
 
-  test('Station 33 – Paket 1: Privat-Projektfarbe am Sechseck, Modul-Schalter ohne Einkauf, App-Werkstatt-Sammelliste, Tasks-Haken & Android-Zurück (390px-Schutz)', async ({ page }) => {
+  test('Station 33 – Paket 1: Privat-Projektfarbe am Sechseck, Modul-Schalter ohne Einkauf, Fehler & Ideen, Tasks-Haken & Android-Zurück (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -3813,13 +3821,13 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const taskCheckboxes = page.locator('section button[aria-label="Als erledigt markieren"]');
     await expect(taskCheckboxes.first()).toBeVisible();
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'focus');
     const nowToggle = page.locator('[data-testid="toggle-now-stage"]');
     if (!((await nowToggle.textContent())?.includes('An') ?? false)) {
       await nowToggle.click();
     }
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     const nowCompleteBtn = page.locator('[data-testid="now-stage-complete"]');
     await expect(nowCompleteBtn).toBeVisible();
@@ -3881,7 +3889,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(page.url()).toContain(appBaseUrl.split('?')[0]);
 
     await page.locator('button[aria-label="Daumen-Steuerung"]').click();
-    const closeCompanionBtn = page.locator('button[aria-label="Begleiter schließen"]');
+    const closeCompanionBtn = page.locator('button[aria-label="Chat schließen"]');
     await expect(closeCompanionBtn).toBeVisible();
     await page.goBack();
     await expect(closeCompanionBtn).toHaveCount(0);
@@ -3954,7 +3962,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 2. Zentrale: Neptune-System-Header unabhängig von Projektfarbe, lesbare Kachel-Titel & einheitliches Salbei-Grün bei Schaltern
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    const zentraleNavBtn = page.getByRole('button', { name: 'Zentrale', exact: true });
+    const zentraleNavBtn = page.getByRole('button', { name: 'Einstellungen', exact: true });
     await expect(zentraleNavBtn).toBeVisible();
     expect(
       await zentraleNavBtn.evaluate((el) => getComputedStyle(el).backgroundColor)
@@ -3967,7 +3975,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       await backFromZentraleBtn.evaluate((el) => getComputedStyle(el).backgroundColor)
     ).toBe('rgb(15, 76, 92)');
 
-    const focusAccordionBtn = page.locator('button:has-text("Fokus, Bedienung & Smartphone")');
+    const focusAccordionBtn = page.locator('[data-testid="settings-focus"]');
     const titleMetrics = await focusAccordionBtn.evaluate((el) => {
       const titleSpan = el.querySelector('span');
       const cs = getComputedStyle(titleSpan || el);
@@ -3980,6 +3988,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(titleMetrics.color).toBe('rgb(241, 245, 249)');
 
     await focusAccordionBtn.click();
+    await page.locator('[data-testid="advanced-focus"]').click();
     const organicSwitch = page.locator('[data-testid="toggle-organic-motion"]');
     const hapticsSwitch = page.locator('[data-testid="toggle-haptics-enabled"]');
     await expect(organicSwitch).toBeVisible();
@@ -3998,16 +4007,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(organicSwitch).toHaveCSS('background-color', 'rgb(44, 51, 64)');
     await organicSwitch.click();
     await expect(organicSwitch).toHaveCSS('background-color', 'rgb(46, 158, 107)');
-    await assertNoHorizontalOverflow(page, 'Station 34 – Zentrale Fokus');
+    await assertNoHorizontalOverflow(page, 'Station 34 – Einstellungen Fokus');
 
-    // Auch Zentrale Bereich 1 bindet denselben visuellen ProjectColorPicker ein
-    await page.locator('button:has-text("Projekte & Werkzeuge")').click();
-    await page.locator('button:has-text("Bearbeiten")').first().click();
-    await expect(page.locator('[data-testid="project-color-picker"]').first()).toBeVisible();
-    await backFromZentraleBtn.click();
-
-    // 3. Projekt-Zahnrad: Echter visueller Farbkreis, >= 12 Presets, Live-Update & IndexedDB-Persistenz
-    await openProjectSettingsFromHeader(page);
+    // 3. Projekt in den Einstellungen antippen: Farbkreis, >= 12 Presets, Live-Update & IndexedDB-Persistenz
+    await page.locator('[data-testid="settings-projects"]').click();
+    await page.locator('[data-testid^="settings-project-"]').first().click();
     const sheet = page.locator('[data-testid="project-settings-sheet"]');
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('text=Akzentfarbe:')).toBeVisible();
@@ -4127,14 +4131,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="header-menu-search"]').click();
     await expect(headerSearchBar).toHaveCount(0);
 
-    // ── 3. Kompakter Petrol-Vorarbeiter-Button mit Signal-Rot-Badge + Overlay ──
+    // ── 3. Kompakter Petrol-Vorarbeiter-Button mit Gisela-Punkt + Overlay ──
     const foremanBtn = page.locator('[data-testid="header-foreman-btn"]');
     await expect(foremanBtn).toBeVisible({ timeout: 8000 });
     expect((await foremanBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await expect(page.locator('[data-testid="header-foreman-notif-dot"]')).toBeVisible();
     await expect(page.locator('[data-testid="header-foreman-notif-dot"]')).toHaveCSS(
       'background-color',
-      'rgb(239, 68, 68)'
+      'rgb(20, 184, 166)'
     );
     await expect(page.locator('[data-testid="foreman-overlay-sheet"]')).toHaveCount(0);
 
@@ -4169,7 +4173,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const drawerAppsBtn = page.locator('[data-testid="drawer-apps-btn"]');
     const drawerModeSwitcher = page.locator('[data-testid="drawer-mode-switcher"]');
-    const drawerZentraleBtn = page.getByRole('button', { name: 'Zentrale', exact: true });
+    const drawerZentraleBtn = page.getByRole('button', { name: 'Einstellungen', exact: true });
     await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="drawer-mode-drive"]')).toBeVisible();
     await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toBeVisible();
@@ -4191,12 +4195,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // ── 5. Vorbühne (TasksNowStage): kein „Jetzt im Fokus“-Text, einzelner Salbei-Haken ──
     await drawerZentraleBtn.click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await openSettingsSection(page, 'focus');
     const nowToggle = page.locator('[data-testid="toggle-now-stage"]');
     if ((await nowToggle.getAttribute('aria-checked')) !== 'true') {
       await nowToggle.click();
     }
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     const nowStage = page.locator('[data-testid="tasks-now-stage"]');
     await expect(nowStage).toBeVisible();
@@ -4210,10 +4214,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Vorbühne sauber zurücksetzen
     await page.locator('[data-testid="header-drawer-logo-btn"]').click();
-    await page.getByRole('button', { name: 'Zentrale', exact: true }).click();
-    await page.locator('button:has-text("Fokus, Bedienung & Smartphone")').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettingsSection(page, 'focus');
     await page.locator('[data-testid="toggle-now-stage"]').click();
-    await page.locator('button:has-text("Zurück")').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // ── 6. Entdoppelter Einkaufswagen (1 Dropdown, kompaktes Filter-Icon & „Erledigte entfernen“ im ⋮-Menü) ──
     await page.locator('[data-testid="header-drawer-logo-btn"]').click();
@@ -4414,13 +4418,13 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       'aria-pressed',
       'true'
     );
-    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1.locator('button[aria-label="Chat schließen"]').click();
     await expect(stage1).toBeHidden();
 
     expect(capturedErrors).toEqual([]);
   });
 
-  test('Station 37 – Audit-Ticket 1 Regression-Guard: Companion-Entwurf-Reset (A-03), FloatingCart->Zentrale (B-03), Farbkreis & Domain-Fokus (B-01/B-02)', async ({ page }) => {
+  test('Station 37 – Audit-Ticket 1 Regression-Guard: Companion-Entwurf-Reset (A-03), FloatingCart->Einstellungen (B-03), Farbkreis & Domain-Fokus (B-01/B-02)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -4438,7 +4442,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const stage1Input = stage1.locator('input[placeholder*="Befehl oder Notiz"]');
     await stage1Input.fill('Nicht abgesendeter Alt-Entwurf');
     await expect(stage1Input).toHaveValue('Nicht abgesendeter Alt-Entwurf');
-    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1.locator('button[aria-label="Chat schließen"]').click();
     await expect(stage1).toBeHidden();
 
     await hexBtn.click();
@@ -4449,7 +4453,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       'Spracheingabe starten'
     );
     await assertNoHorizontalOverflow(page, 'Station 37 – A-03 Begleiter Reset');
-    await stage1.locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1.locator('button[aria-label="Chat schließen"]').click();
     await expect(stage1).toBeHidden();
 
     // ── 2. B-03: FloatingCartOverlay -> Einstellungen schließt Overlay & zeigt Zentrale frei ──
@@ -4474,10 +4478,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await floatingCart.locator('[data-testid="cart-menu-settings-btn"]').click();
 
     await expect(floatingCart).toHaveCount(0);
-    const backFromZentraleBtn = page.locator('button:has-text("Zurück")').first();
+    const backFromZentraleBtn = page.getByRole('button', { name: 'Zurück', exact: true }).first();
     await expect(backFromZentraleBtn).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('button:has-text("Projekte & Werkzeuge")')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 37 – B-03 Zentrale ohne Cart-Overlay');
+    await expect(page.locator('[data-testid="settings-projects"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 37 – B-03 Einstellungen ohne Cart-Overlay');
     await backFromZentraleBtn.click();
     await expect(page.locator('header h1')).toBeVisible();
 
@@ -4526,7 +4530,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // ── 1. Extras / Plugins prüfen: >= 44px Touch-Ziele & Salbei/Schiefer statt Alt-Hex/Petrol ──
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    const extrasBtn = page.locator('button:has-text("Werkzeuge"), button:has-text("Extras")').first();
+    const extrasBtn = page.locator('button:has-text("Extras")').first();
     await expect(extrasBtn).toBeVisible({ timeout: 5000 });
     await extrasBtn.click();
 

@@ -4,7 +4,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { deriveProjectColorVariants } from '../../config/brandConfig';
 
 export const CURATED_PROJECT_COLOR_PRESETS: Array<{ hex: string; label: string }> = [
-  { hex: DESIGN_TOKENS.projectPresets.pizzaBandit, label: 'Tief-Petrol' },
+  { hex: DESIGN_TOKENS.projectPresets.pizzaBandit, label: 'Neptune-Blau' },
   { hex: '#0891B2', label: 'Ozean-Cyan' },
   { hex: '#2563EB', label: 'Kobalt-Blau' },
   { hex: '#4F46E5', label: 'Indigo' },
@@ -78,7 +78,7 @@ function rgbTupleToHex(r: number, g: number, b: number): string {
 }
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {
-  const rgb = hexToRgbTuple(hex) || [13, 148, 136];
+  const rgb = hexToRgbTuple(hex) || [61, 132, 168];
   const rn = rgb[0] / 255;
   const gn = rgb[1] / 255;
   const bn = rgb[2] / 255;

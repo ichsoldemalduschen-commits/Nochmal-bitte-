@@ -307,7 +307,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
 
       if (foremanEnabled && (check.isDuplicate || check.warnings.length > 0)) {
         setPendingReview({ receipt: enrichedCandidate, check });
-        onNotify('Vorarbeiter bittet um kurze Beleg-Prüfung.');
+        onNotify('Bitte den Beleg kurz prüfen.');
         return;
       }
 
@@ -577,7 +577,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             className="min-h-[44px] px-3.5 rounded-xl font-bold text-[#14171D] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
             style={{ backgroundColor: '#E5A93C' }}
           >
-            Zentrale (KI)
+            Einstellungen
           </button>
         </div>
       )}
@@ -597,7 +597,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             <AlertTriangle className="w-5 h-5 text-[#E5A93C] shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1 space-y-1">
               <div className="text-base font-bold text-[#F1F5F9]">
-                Vorarbeiter: Bitte kurz gegenprüfen
+                Bitte kurz gegenprüfen
               </div>
               {pendingReview.check.isDuplicate && pendingReview.check.duplicateSummary && (
                 <div className="text-xs font-medium text-[#E5A93C]">
@@ -747,7 +747,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             <AlertTriangle className="w-4 h-4 text-[#E5A93C] shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1 space-y-1">
               <div className="text-xs font-bold text-[#E5A93C]">
-                Vorarbeiter: {flaggedReceipts.length}{' '}
+                {flaggedReceipts.length}{' '}
                 {flaggedReceipts.length === 1 ? 'Beleg mit Hinweis' : 'Belege mit Hinweisen'}
               </div>
               {flaggedReceipts.slice(0, 2).map((fr) => {
@@ -780,7 +780,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             <ShoppingCart className="w-5 h-5 text-[#3B8B9E] shrink-0 mt-0.5" />
             <div className="min-w-0">
               <div className="text-base font-bold text-[#F1F5F9] break-words">
-                Vorarbeiter: {activeReconcileCandidate.matches.length} offene Artikel im Einkaufswagen gefunden
+                {activeReconcileCandidate.matches.length} offene Artikel im Einkaufswagen gefunden
               </div>
               <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
                 Beleg: {activeReconcileCandidate.receipt.storeName || 'Händler'} ·{' '}

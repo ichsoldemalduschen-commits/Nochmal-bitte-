@@ -177,7 +177,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
       onNotify(`Dossier zu "${topic.slice(0, 28)}" erstellt & abgelegt!`);
     } catch (err: any) {
       setIsResearching(false);
-      onNotify(`Fehler bei Deep Research: ${err?.message || 'Unbekannt'}`);
+      onNotify(`Fehler bei der Recherche: ${err?.message || 'Unbekannt'}`);
     }
   };
 
@@ -232,7 +232,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
 
     triggerHapticFeedback(15);
     setSearchTopic('');
-    const noticeMsg = 'Vorarbeiter prüft im Hintergrund – du kannst einfach weiterarbeiten';
+    const noticeMsg = 'Die Recherche läuft im Hintergrund – du kannst einfach weiterarbeiten';
     setMurmurNotice(noticeMsg);
     onNotify(noticeMsg);
 
@@ -275,7 +275,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
     });
     void persistProposal(proposal);
     setParkedDossierIds((prev) => ({ ...prev, [dossier.id]: true }));
-    onNotify('Als Freigabe-Vorschlag für den Vorarbeiter geparkt.');
+    onNotify('Als Vorschlag geparkt.');
   };
 
   const activeProjects = allProjects.filter((p) => !p.archived);
@@ -289,7 +289,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
           <BookOpenCheck className="w-5 h-5 shrink-0" style={{ color: themeColors.highlight }} />
           <div>
             <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
-              Deep Research
+              Recherche
             </h3>
             <p className="text-xs text-[#94A3B8]">
               Rechts-, Normen-, Bau- &amp; Hygiene-Dossiers mit Belegen
@@ -323,7 +323,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
             className="min-h-[44px] px-3.5 rounded-xl font-bold text-[#14171D] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
             style={{ backgroundColor: '#E5A93C' }}
           >
-            Zentrale (KI)
+            Einstellungen
           </button>
         </div>
       )}
@@ -372,7 +372,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
               onChange={(e) => setResearchDepth(e.target.value as any)}
               className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 cursor-pointer"
             >
-              <option value="full_dossier">Voll-Dossier (Gesetze, Zitate &amp; To-dos)</option>
+              <option value="full_dossier">Voll-Dossier (Gesetze, Zitate &amp; Aufgaben)</option>
               <option value="quick">Kompakter Schnell-Beleg</option>
             </select>
           </div>
@@ -489,7 +489,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
           <div className="text-sm font-bold text-[#F1F5F9]">Noch keine Recherche-Dossiers</div>
           <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">
             Gib eine Prüffrage zu Vorschriften, Baugruppen oder Abnahmen ein. Die KI erstellt ein
-            gerichtsfestes Dossier mit Gesetzeszitaten und To-dos für die Behördenabnahme.
+            gerichtsfestes Dossier mit Gesetzeszitaten und Aufgaben für die Behördenabnahme.
           </p>
         </div>
       ) : (

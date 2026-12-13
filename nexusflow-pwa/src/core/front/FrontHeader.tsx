@@ -125,8 +125,8 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
               type="button"
               data-testid="header-foreman-btn"
               onClick={onOpenForeman}
-              aria-label={`Vorarbeiter (${foremanCount})`}
-              title="Vorarbeiter-Vorschläge öffnen"
+              aria-label={`Vorschläge (${foremanCount})`}
+              title="Vorschläge öffnen"
               className="min-h-[44px] px-2.5 rounded-2xl border flex items-center gap-1.5 active:scale-95 transition cursor-pointer relative"
               style={{
                 backgroundColor: 'rgba(20, 184, 166, 0.14)',
@@ -140,7 +140,7 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
                   <span
                     data-testid="header-foreman-notif-dot"
                     className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: DESIGN_TOKENS.signalRed }}
+                    style={{ backgroundColor: DESIGN_TOKENS.companionPetrol }}
                     aria-hidden="true"
                   />
                   <span

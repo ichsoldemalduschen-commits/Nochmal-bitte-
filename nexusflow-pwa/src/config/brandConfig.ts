@@ -19,8 +19,6 @@ export interface BrandProjectConfig {
 export interface NeutralBrandMeta {
   appName: string;
   subtitle: string;
-  zentraleTitle: string;
-  zentraleSubtitle: string;
   defaultProjectId: string;
   defaultProjectName: string;
   exportPrefix: string;
@@ -30,8 +28,6 @@ export interface NeutralBrandMeta {
 export const NEUTRAL_BRAND_META: NeutralBrandMeta = {
   appName: 'FOCUS.OS',
   subtitle: 'Sprachgeführtes externes Gedächtnis (BYOK)',
-  zentraleTitle: 'FOCUS.OS Zentrale',
-  zentraleSubtitle: 'Projekte, Fokus, KI, Automation & System',
   defaultProjectId: 'proj-work',
   defaultProjectName: 'Mein Projekt',
   exportPrefix: 'focusos',
@@ -41,8 +37,6 @@ export const NEUTRAL_BRAND_META: NeutralBrandMeta = {
 export interface ActiveBrandMeta {
   appName: string;
   subtitle: string;
-  zentraleTitle: string;
-  zentraleSubtitle: string;
   navigationTitle: string;
   researchTitle: string;
   defaultProjectId: string;
@@ -87,11 +81,11 @@ export const BRAND_CONFIG: BrandConfig = {
   defaultWorkspaceId: 'pizza-bandit-main',
   defaultDomain: 'business',
   defaultAccentColor: DESIGN_TOKENS.projectPresets.pizzaBandit,
-  defaultHighlightColor: '#14B8A6',
+  defaultHighlightColor: '#6BAFCB',
   domainColors: {
     business: {
       primary: DESIGN_TOKENS.projectPresets.pizzaBandit,
-      highlight: '#14B8A6',
+      highlight: '#6BAFCB',
       label: 'ARBEIT / BETRIEB'
     },
     private: {
@@ -109,7 +103,7 @@ export const BRAND_CONFIG: BrandConfig = {
       lifecycle: 'permanent',
       businessDomain: 'business',
       accentColor: DESIGN_TOKENS.projectPresets.pizzaBandit,
-      highlightColor: '#14B8A6',
+      highlightColor: '#6BAFCB',
       domainLabel: 'ARBEIT / BETRIEB',
       customLogoUrl: './raccoon-logo.png',
       routingKeywords:
@@ -225,10 +219,8 @@ export function getActiveBrandMeta(starterProfile?: 'bandit' | 'neutral'): Activ
     return {
       appName: NEUTRAL_BRAND_META.appName,
       subtitle: NEUTRAL_BRAND_META.subtitle,
-      zentraleTitle: NEUTRAL_BRAND_META.zentraleTitle,
-      zentraleSubtitle: NEUTRAL_BRAND_META.zentraleSubtitle,
       navigationTitle: `${NEUTRAL_BRAND_META.appName} Navigation`,
-      researchTitle: `${NEUTRAL_BRAND_META.appName} Deep Research, Scanner & Cloud`,
+      researchTitle: `${NEUTRAL_BRAND_META.appName} Recherche, Scanner & Cloud`,
       defaultProjectId: NEUTRAL_BRAND_META.defaultProjectId,
       defaultProjectName: NEUTRAL_BRAND_META.defaultProjectName,
       defaultWorkspaceId: 'focus-os-main',
@@ -239,10 +231,8 @@ export function getActiveBrandMeta(starterProfile?: 'bandit' | 'neutral'): Activ
   return {
     appName: BRAND_CONFIG.appName,
     subtitle: 'Workflow & Sprachgedächtnis PWA',
-    zentraleTitle: `${BRAND_CONFIG.appName} Zentrale`,
-    zentraleSubtitle: 'Projekte, Fokus, KI, Automation & System',
     navigationTitle: `${BRAND_CONFIG.appName} Navigation`,
-    researchTitle: `${BRAND_CONFIG.appName} Deep Research, Scanner & Cloud`,
+    researchTitle: `${BRAND_CONFIG.appName} Recherche, Scanner & Cloud`,
     defaultProjectId: BRAND_CONFIG.defaultProjectId,
     defaultProjectName:
       BRAND_CONFIG.projects[BRAND_CONFIG.defaultProjectId]?.name || BRAND_CONFIG.appName,
@@ -333,7 +323,7 @@ function hslToHex(h: number, s: number, l: number): string {
 
 function hexToRgba(hex: string, alpha: number): string {
   const rgb = parseHexRgb(hex);
-  if (!rgb) return `rgba(13, 148, 136, ${alpha})`;
+  if (!rgb) return `rgba(61, 132, 168, ${alpha})`;
   return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
 }
 

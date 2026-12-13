@@ -33,7 +33,7 @@ export function formatChatAsMarkdown(
   const appName = brandMeta.appName;
   const companionName = brandMeta.companionName;
   const header = [
-    `# ${appName} Begleiter-Verlauf`,
+    `# ${appName}: Chat mit ${companionName}`,
     '',
     `- **Projekt:** ${projectName}`,
     `- **Exportiert:** ${formatExportTimestamp()}`,

@@ -6,9 +6,9 @@ const AREA_LABELS: Record<AiExecutedAction['targetSubTab'], string> = {
   knowledge: 'Wissen',
   explanations: 'Wissen',
   infos: 'Wissen',
-  feedback: 'App-Werkstatt',
+  feedback: 'Fehler & Ideen',
   inventory: 'Bestand',
-  companion: 'Begleiter',
+  companion: 'Regel',
   'weekly-plan': 'Wochenplan'
 };
 

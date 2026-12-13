@@ -36,7 +36,7 @@ import {
   buildTsaDefaultSwitches,
   triggerSmartHomeSwitch
 } from '../../services/smartHomeBridge';
-import { ZentraleAccordion, ZentraleToggleRow } from './ZentralePrimitives';
+import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
 
 interface AutomationSectionProps {
   isOpen: boolean;
@@ -241,9 +241,9 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
 
   return (
     <ZentraleAccordion
-      number={4}
-      title="Erinnerungen, Vorarbeiter & Smart Home"
-      subtitle="Proaktive Erinnerungen, Beleg-Vorarbeiter, Vorschriften & Smart Home"
+      id="automation"
+      title="Werkzeuge & Erinnerungen"
+      subtitle="Erinnerungen, Google Kalender, Smart Home"
       statusText={sectionStatusText}
       icon={<Bell className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       isOpen={isOpen}
@@ -252,7 +252,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
       {/* Proaktive Erinnerungen */}
       {onToggleRemindersEnabled && (
         <ZentraleToggleRow
-          title="Proaktive Erinnerungen (Banner & Desktop)"
+          title="Erinnerungen"
           description={`Status: ${notificationStatusText}`}
           checked={remindersEnabled}
           onToggle={() => onToggleRemindersEnabled(!remindersEnabled)}
@@ -262,114 +262,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           testId="toggle-reminders-enabled"
         />
       )}
-
-      {/* System-Push zusätzlich zum In-App-Banner */}
-      <ZentraleToggleRow
-        title="System-Benachrichtigungen (Push) zusätzlich zum In-App-Banner"
-        description={
-          prefs.reminderSystemPushEnabled !== false
-            ? 'Sendet bei Fälligkeit zusätzlich eine System-Notification'
-            : 'Nur ruhiges Honig-Gold-In-App-Banner ohne System-Notification'
-        }
-        checked={prefs.reminderSystemPushEnabled !== false}
-        onToggle={() => {
-          const next = !(prefs.reminderSystemPushEnabled !== false);
-          onUpdatePrefs({ reminderSystemPushEnabled: next });
-          onNotify(
-            next
-              ? 'System-Benachrichtigungen für Erinnerungen aktiviert.'
-              : 'Nur In-App-Banner für Erinnerungen aktiv.'
-          );
-        }}
-        onLabel="An"
-        offLabel="Aus"
-        testId="toggle-reminder-system-push"
-      />
-
-      {/* 4-Stufen-„Festnagel-Schultertipp“ (Geschlossene Schublade, Default Aus) */}
-      <div className="space-y-2.5">
-        <ZentraleToggleRow
-          title="4-Stufen-„Festnagel-Schultertipp“"
-          description="Eskaliert fällige Erinnerungen schuldfrei in bis zu 4 Stufen – respektiert feste Ruhezeiten."
-          checked={prefs.shoulderTapEnabled === true}
-          onToggle={() => {
-            const next = !(prefs.shoulderTapEnabled === true);
-            onUpdatePrefs({ shoulderTapEnabled: next });
-            onNotify(
-              next
-                ? '4-Stufen-Schultertipp aktiviert.'
-                : '4-Stufen-Schultertipp pausiert.'
-            );
-          }}
-          onLabel="An"
-          offLabel="Aus"
-          icon={<Clock className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-          testId="toggle-shoulder-tap"
-        />
-
-        {prefs.shoulderTapEnabled === true && (
-          <div
-            data-testid="shoulder-tap-settings-drawer"
-            className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3 animate-fadeIn"
-          >
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1 min-w-0">
-                <label className="text-xs text-[#94A3B8] block font-medium">
-                  Ruhezeit von
-                </label>
-                <input
-                  type="time"
-                  data-testid="input-quiet-start"
-                  value={prefs.shoulderTapQuietStart || '22:00'}
-                  onChange={(e) => onUpdatePrefs({ shoulderTapQuietStart: e.target.value })}
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
-                />
-              </div>
-              <div className="space-y-1 min-w-0">
-                <label className="text-xs text-[#94A3B8] block font-medium">
-                  Ruhezeit bis
-                </label>
-                <input
-                  type="time"
-                  data-testid="input-quiet-end"
-                  value={prefs.shoulderTapQuietEnd || '08:00'}
-                  onChange={(e) => onUpdatePrefs({ shoulderTapQuietEnd: e.target.value })}
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs text-[#94A3B8] block font-medium">
-                Tonfall-Wahl:
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {([
-                  { id: 'calm', label: 'Ruhiger Begleiter' },
-                  { id: 'direct', label: 'Direkter Werkstatt-Ton' }
-                ] as const).map((toneOpt) => {
-                  const isActive = (prefs.shoulderTapTone || 'calm') === toneOpt.id;
-                  return (
-                    <button
-                      key={toneOpt.id}
-                      type="button"
-                      data-testid={`shoulder-tap-tone-${toneOpt.id}`}
-                      onClick={() => onUpdatePrefs({ shoulderTapTone: toneOpt.id })}
-                      className={`flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
-                        isActive
-                          ? 'bg-[#163A44] text-white border-[#3B8B9E]'
-                          : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
-                      }`}
-                    >
-                      {toneOpt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
 
       {/* Browser-Push-Freigabe (390-px-Fix mit flex-wrap) */}
       <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] flex items-center justify-between gap-2 flex-wrap">
@@ -407,118 +299,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           {pushGranted ? 'Push Aktiv' : 'Freigeben'}
         </button>
       </div>
-
-      {/* Vorschriften-Wächter (AUDIT_SETTINGS) */}
-      <ZentraleToggleRow
-        title="Vorschriften-Wächter & Auto-Watchlist"
-        description={
-          auditSettings.weeklyAutoAuditEnabled
-            ? 'Automatische Prüfung & Watchlist für kritische Normen aktiv'
-            : 'Automatische Prüfungen & Watchlist-Erkennung pausiert'
-        }
-        checked={auditSettings.weeklyAutoAuditEnabled}
-        onToggle={() => {
-          const next: AutoAuditSettings = {
-            ...auditSettings,
-            weeklyAutoAuditEnabled: !auditSettings.weeklyAutoAuditEnabled
-          };
-          setAuditSettings(next);
-          saveAuditSettings(next);
-          onNotify(
-            next.weeklyAutoAuditEnabled
-              ? 'Vorschriften-Wächter Auto-Watchlist aktiviert.'
-              : 'Vorschriften-Wächter Auto-Watchlist pausiert.'
-          );
-        }}
-        onLabel="An"
-        offLabel="Aus"
-        icon={<Scale className="w-4 h-4 text-[#3B8B9E] shrink-0" />}
-        testId="toggle-audit-settings"
-      />
-
-      {/* Beleg- & Rechnungs-Vorarbeiter */}
-      <ZentraleToggleRow
-        title="Beleg- & Rechnungs-Vorarbeiter"
-        description="Prüft Belege auf Dubletten/Lücken, schlägt Einkaufswagen-Abgleich per 1-Tipp vor und erstellt das Steuerberater-Monatspaket."
-        checked={foremanEnabled}
-        onToggle={() => {
-          const next = !foremanEnabled;
-          onUpdatePrefs({ receiptForemanEnabled: next });
-          onNotify(
-            next
-              ? 'Beleg- & Rechnungs-Vorarbeiter aktiviert.'
-              : 'Beleg- & Rechnungs-Vorarbeiter ausgeblendet.'
-          );
-        }}
-        onLabel="An"
-        offLabel="Aus"
-        icon={<Receipt className="w-4 h-4 text-[#3B8B9E] shrink-0" />}
-        ariaLabel="Beleg- & Rechnungs-Vorarbeiter umschalten"
-        testId="toggle-receipt-foreman"
-      />
-
-      {/* Stiller Mitdenker */}
-      <ZentraleToggleRow
-        title="Stiller Mitdenker (Widerspruchs-Wächter)"
-        description="Erkennt im Hintergrund doppelte offene Einkäufe, Maß-/Technik-Widersprüche zwischen Aufgaben & Wissen sowie offene Einkäufe zu erledigten Aufgaben."
-        checked={prefs.silentThinkerEnabled !== false}
-        onToggle={() => {
-          const next = !(prefs.silentThinkerEnabled !== false);
-          onUpdatePrefs({ silentThinkerEnabled: next });
-          onNotify(
-            next
-              ? 'Stiller Mitdenker aktiviert.'
-              : 'Stiller Mitdenker ausgeblendet.'
-          );
-        }}
-        onLabel="An"
-        offLabel="Aus"
-        icon={<BrainCircuit className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-        ariaLabel="Stillen Mitdenker umschalten"
-        testId="toggle-silent-thinker"
-      />
-
-      {/* Nebenbei-Murmel-Autopilot */}
-      <ZentraleToggleRow
-        title="„Nebenbei-Murmel“-Autopilot (Hintergrund-Recherche)"
-        description="Ermöglicht in Deep Research das asynchrone Prüfen im Hintergrund und legt Ergebnisse als ruhige Ja/Nein/Später-Freigabekarte ab."
-        checked={prefs.murmurAutopilotEnabled !== false}
-        onToggle={() => {
-          const next = !(prefs.murmurAutopilotEnabled !== false);
-          onUpdatePrefs({ murmurAutopilotEnabled: next });
-          onNotify(
-            next
-              ? '„Nebenbei-Murmel“-Autopilot aktiviert.'
-              : '„Nebenbei-Murmel“-Autopilot ausgeblendet.'
-          );
-        }}
-        onLabel="An"
-        offLabel="Aus"
-        icon={<Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-        ariaLabel="Nebenbei-Murmel-Autopilot umschalten"
-        testId="toggle-murmur-autopilot"
-      />
-
-      {/* Gastro-Einkaufswagen-Brücke (POS & Teigrechner) */}
-      <ZentraleToggleRow
-        title="Gastro-Einkaufswagen-Brücke (POS & Teigrechner)"
-        description="Ermöglicht 1-Tipp-Verbrauchs- und Zutaten-Abgleich direkt in den Einkaufswagen."
-        checked={prefs.gastroCartBridgeEnabled !== false}
-        onToggle={() => {
-          const next = !(prefs.gastroCartBridgeEnabled !== false);
-          onUpdatePrefs({ gastroCartBridgeEnabled: next });
-          onNotify(
-            next
-              ? 'Gastro-Einkaufswagen-Brücke aktiviert.'
-              : 'Gastro-Einkaufswagen-Brücke ausgeblendet.'
-          );
-        }}
-        onLabel="An"
-        offLabel="Aus"
-        icon={<ShoppingCart className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-        ariaLabel="Gastro-Einkaufswagen-Brücke umschalten"
-        testId="toggle-gastro-cart-bridge"
-      />
 
       {/* Google Kalender (2-Wege-Sync, geschlossene Schublade) */}
       <div className="space-y-2.5">
@@ -891,6 +671,227 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           </div>
         )}
       </div>
+      <ZentraleAdvanced id="automation">
+      {/* System-Push zusätzlich zum In-App-Banner */}
+      <ZentraleToggleRow
+        title="System-Benachrichtigungen (Push) zusätzlich zum In-App-Banner"
+        description={
+          prefs.reminderSystemPushEnabled !== false
+            ? 'Sendet bei Fälligkeit zusätzlich eine System-Notification'
+            : 'Nur ruhiges Honig-Gold-In-App-Banner ohne System-Notification'
+        }
+        checked={prefs.reminderSystemPushEnabled !== false}
+        onToggle={() => {
+          const next = !(prefs.reminderSystemPushEnabled !== false);
+          onUpdatePrefs({ reminderSystemPushEnabled: next });
+          onNotify(
+            next
+              ? 'System-Benachrichtigungen für Erinnerungen aktiviert.'
+              : 'Nur In-App-Banner für Erinnerungen aktiv.'
+          );
+        }}
+        onLabel="An"
+        offLabel="Aus"
+        testId="toggle-reminder-system-push"
+      />
+
+      {/* 4-Stufen-„Festnagel-Schultertipp“ (Geschlossene Schublade, Default Aus) */}
+      <div className="space-y-2.5">
+        <ZentraleToggleRow
+          title="4-Stufen-„Festnagel-Schultertipp“"
+          description="Eskaliert fällige Erinnerungen schuldfrei in bis zu 4 Stufen – respektiert feste Ruhezeiten."
+          checked={prefs.shoulderTapEnabled === true}
+          onToggle={() => {
+            const next = !(prefs.shoulderTapEnabled === true);
+            onUpdatePrefs({ shoulderTapEnabled: next });
+            onNotify(
+              next
+                ? '4-Stufen-Schultertipp aktiviert.'
+                : '4-Stufen-Schultertipp pausiert.'
+            );
+          }}
+          onLabel="An"
+          offLabel="Aus"
+          icon={<Clock className="w-4 h-4 text-[#E5A93C] shrink-0" />}
+          testId="toggle-shoulder-tap"
+        />
+
+        {prefs.shoulderTapEnabled === true && (
+          <div
+            data-testid="shoulder-tap-settings-drawer"
+            className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3 animate-fadeIn"
+          >
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1 min-w-0">
+                <label className="text-xs text-[#94A3B8] block font-medium">
+                  Ruhezeit von
+                </label>
+                <input
+                  type="time"
+                  data-testid="input-quiet-start"
+                  value={prefs.shoulderTapQuietStart || '22:00'}
+                  onChange={(e) => onUpdatePrefs({ shoulderTapQuietStart: e.target.value })}
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
+                />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <label className="text-xs text-[#94A3B8] block font-medium">
+                  Ruhezeit bis
+                </label>
+                <input
+                  type="time"
+                  data-testid="input-quiet-end"
+                  value={prefs.shoulderTapQuietEnd || '08:00'}
+                  onChange={(e) => onUpdatePrefs({ shoulderTapQuietEnd: e.target.value })}
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs text-[#94A3B8] block font-medium">
+                Tonfall-Wahl:
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { id: 'calm', label: 'Ruhig' },
+                  { id: 'direct', label: 'Direkt' }
+                ] as const).map((toneOpt) => {
+                  const isActive = (prefs.shoulderTapTone || 'calm') === toneOpt.id;
+                  return (
+                    <button
+                      key={toneOpt.id}
+                      type="button"
+                      data-testid={`shoulder-tap-tone-${toneOpt.id}`}
+                      onClick={() => onUpdatePrefs({ shoulderTapTone: toneOpt.id })}
+                      className={`flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
+                        isActive
+                          ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                          : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                      }`}
+                    >
+                      {toneOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Vorschriften-Wächter (AUDIT_SETTINGS) */}
+      <ZentraleToggleRow
+        title="Vorschriften-Wächter & Auto-Watchlist"
+        description={
+          auditSettings.weeklyAutoAuditEnabled
+            ? 'Automatische Prüfung & Watchlist für kritische Normen aktiv'
+            : 'Automatische Prüfungen & Watchlist-Erkennung pausiert'
+        }
+        checked={auditSettings.weeklyAutoAuditEnabled}
+        onToggle={() => {
+          const next: AutoAuditSettings = {
+            ...auditSettings,
+            weeklyAutoAuditEnabled: !auditSettings.weeklyAutoAuditEnabled
+          };
+          setAuditSettings(next);
+          saveAuditSettings(next);
+          onNotify(
+            next.weeklyAutoAuditEnabled
+              ? 'Vorschriften-Wächter Auto-Watchlist aktiviert.'
+              : 'Vorschriften-Wächter Auto-Watchlist pausiert.'
+          );
+        }}
+        onLabel="An"
+        offLabel="Aus"
+        icon={<Scale className="w-4 h-4 text-[#3B8B9E] shrink-0" />}
+        testId="toggle-audit-settings"
+      />
+
+      {/* Belege automatisch prüfen */}
+      <ZentraleToggleRow
+        title="Belege automatisch prüfen"
+        description="Prüft Belege auf Dubletten/Lücken, schlägt Einkaufswagen-Abgleich per 1-Tipp vor und erstellt das Steuerberater-Monatspaket."
+        checked={foremanEnabled}
+        onToggle={() => {
+          const next = !foremanEnabled;
+          onUpdatePrefs({ receiptForemanEnabled: next });
+          onNotify(
+            next
+              ? 'Belege automatisch prüfen aktiviert.'
+              : 'Belege automatisch prüfen ausgeblendet.'
+          );
+        }}
+        onLabel="An"
+        offLabel="Aus"
+        icon={<Receipt className="w-4 h-4 text-[#3B8B9E] shrink-0" />}
+        ariaLabel="Belege automatisch prüfen umschalten"
+        testId="toggle-receipt-foreman"
+      />
+
+      {/* Stiller Mitdenker */}
+      <ZentraleToggleRow
+        title="Stiller Mitdenker (Widerspruchs-Wächter)"
+        description="Erkennt im Hintergrund doppelte offene Einkäufe, Maß-/Technik-Widersprüche zwischen Aufgaben & Wissen sowie offene Einkäufe zu erledigten Aufgaben."
+        checked={prefs.silentThinkerEnabled !== false}
+        onToggle={() => {
+          const next = !(prefs.silentThinkerEnabled !== false);
+          onUpdatePrefs({ silentThinkerEnabled: next });
+          onNotify(
+            next
+              ? 'Stiller Mitdenker aktiviert.'
+              : 'Stiller Mitdenker ausgeblendet.'
+          );
+        }}
+        onLabel="An"
+        offLabel="Aus"
+        icon={<BrainCircuit className="w-4 h-4 text-[#E5A93C] shrink-0" />}
+        ariaLabel="Stillen Mitdenker umschalten"
+        testId="toggle-silent-thinker"
+      />
+
+      {/* Nebenbei-Murmel-Autopilot */}
+      <ZentraleToggleRow
+        title="„Nebenbei-Murmel“-Autopilot (Hintergrund-Recherche)"
+        description="Ermöglicht bei der Recherche das asynchrone Prüfen im Hintergrund und legt Ergebnisse als ruhige Ja/Nein/Später-Freigabekarte ab."
+        checked={prefs.murmurAutopilotEnabled !== false}
+        onToggle={() => {
+          const next = !(prefs.murmurAutopilotEnabled !== false);
+          onUpdatePrefs({ murmurAutopilotEnabled: next });
+          onNotify(
+            next
+              ? '„Nebenbei-Murmel“-Autopilot aktiviert.'
+              : '„Nebenbei-Murmel“-Autopilot ausgeblendet.'
+          );
+        }}
+        onLabel="An"
+        offLabel="Aus"
+        icon={<Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0" />}
+        ariaLabel="Nebenbei-Murmel-Autopilot umschalten"
+        testId="toggle-murmur-autopilot"
+      />
+
+      {/* Gastro-Einkaufswagen-Brücke (POS & Teigrechner) */}
+      <ZentraleToggleRow
+        title="Gastro-Einkaufswagen-Brücke (POS & Teigrechner)"
+        description="Ermöglicht 1-Tipp-Verbrauchs- und Zutaten-Abgleich direkt in den Einkaufswagen."
+        checked={prefs.gastroCartBridgeEnabled !== false}
+        onToggle={() => {
+          const next = !(prefs.gastroCartBridgeEnabled !== false);
+          onUpdatePrefs({ gastroCartBridgeEnabled: next });
+          onNotify(
+            next
+              ? 'Gastro-Einkaufswagen-Brücke aktiviert.'
+              : 'Gastro-Einkaufswagen-Brücke ausgeblendet.'
+          );
+        }}
+        onLabel="An"
+        offLabel="Aus"
+        icon={<ShoppingCart className="w-4 h-4 text-[#E5A93C] shrink-0" />}
+        ariaLabel="Gastro-Einkaufswagen-Brücke umschalten"
+        testId="toggle-gastro-cart-bridge"
+      />
+      </ZentraleAdvanced>
     </ZentraleAccordion>
   );
 };

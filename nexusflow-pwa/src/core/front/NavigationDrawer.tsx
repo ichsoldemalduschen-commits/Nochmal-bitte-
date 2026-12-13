@@ -156,7 +156,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                       : {}
                   }
                 >
-                  <span>Tasks</span>
+                  <span>Aufgaben</span>
                   <span className="font-mono text-xs px-1.5 py-0.5 rounded-md bg-black/30">
                     {proj.tasks.filter((t) => !t.completed).length}
                   </span>
@@ -197,7 +197,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                       : {}
                   }
                 >
-                  <span>Werkzeuge</span>
+                  <span>Extras</span>
                   <Puzzle className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -341,9 +341,9 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               <div className="flex items-center gap-3 min-w-0">
                 <LayoutGrid className="w-[18px] h-[18px] text-[#3B8B9E] shrink-0" />
                 <div className="text-left min-w-0">
-                  <div className="text-[15px] font-semibold leading-snug">Apps</div>
+                  <div className="text-[15px] font-semibold leading-snug">Werkzeuge</div>
                   <div className="text-xs text-[#94A3B8] truncate">
-                    Einkauf · Beleg-Scan · Research · Werkstatt
+                    Einkauf · Belege · Recherche
                   </div>
                 </div>
               </div>
@@ -495,7 +495,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
           >
             <Settings className="w-4 h-4" />
-            <span>Zentrale</span>
+            <span>Einstellungen</span>
           </button>
         </div>
       </div>

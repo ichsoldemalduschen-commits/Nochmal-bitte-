@@ -141,7 +141,7 @@ test.describe('Begleiter und Meldungen', () => {
     await expect.poll(() => cartTitles(page)).toEqual(['Klebeband']);
 
     // Alter Verlauf löst beim nächsten Öffnen keine Kachel aus
-    await stage1(page).locator('button[aria-label="Begleiter schließen"]').click();
+    await stage1(page).locator('button[aria-label="Chat schließen"]').click();
     await openCompanion(page);
     await expect(stage1(page)).toBeVisible();
     await expect(tile(page)).toHaveCount(0);
@@ -284,7 +284,7 @@ test.describe('Begleiter und Meldungen', () => {
       .locator('div[role="region"][aria-label="Daumen-Fächer"]')
       .getByRole('button', { name: 'Extras', exact: true })
       .click();
-    await expect(page.locator('[data-testid="extras-empty"]')).toContainText('keine Werkzeuge');
+    await expect(page.locator('[data-testid="extras-empty"]')).toContainText('keine Extras');
   });
 
   test('Befehle, Maße, Meldungen und Mehrzahl werden richtig erkannt', () => {

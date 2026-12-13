@@ -165,7 +165,7 @@ export function buildMiniAppCards(params: {
     {
       id: 'research',
       testId: 'app-deck-card-research',
-      title: 'Deep Research',
+      title: 'Recherche',
       counter: `${dossierCount} Dossiers`,
       subtitle: 'Quellen & Technik',
       icon: <Sparkles className="w-[18px] h-[18px] text-[#14B8A6]" />
@@ -173,7 +173,7 @@ export function buildMiniAppCards(params: {
     {
       id: 'workshop',
       testId: 'app-deck-card-workshop',
-      title: 'App-Werkstatt',
+      title: 'Fehler & Ideen',
       counter: `${openFeedbackCount} offen`,
       subtitle: 'Bugs & Ideen',
       icon: <Bug className="w-[18px] h-[18px] text-[#3B8B9E]" />
@@ -184,7 +184,7 @@ export function buildMiniAppCards(params: {
     cards.push({
       id: 'foreman',
       testId: 'app-deck-card-foreman',
-      title: 'Vorarbeiter-Posteingang',
+      title: 'Vorschläge',
       counter: `${openForemanCount} offen`,
       subtitle: 'Mitdenker & Tipps',
       hasUnreadBadgeDot: openForemanCount > 0,
@@ -241,7 +241,7 @@ export const MiniAppGrid: React.FC<MiniAppGridProps> = ({
               {card.hasUnreadBadgeDot && (
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: DESIGN_TOKENS.signalRed }}
+                  style={{ backgroundColor: DESIGN_TOKENS.companionPetrol }}
                   aria-label="Ungelesene Vorschläge"
                 />
               )}

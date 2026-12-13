@@ -70,7 +70,7 @@ export const DeepResearchAndAuditModal: React.FC<DeepResearchAndAuditModalProps>
 
   const resolvedProject = activeProject || projects.find((p) => !p.archived) || projects[0];
   const tabs = [
-    { id: 'research' as const, label: 'Deep Research', icon: Scale },
+    { id: 'research' as const, label: 'Recherche', icon: Scale },
     { id: 'receipt' as const, label: 'Beleg-Scanner', icon: Receipt },
     { id: 'cloud_push' as const, label: 'Cloud & Push', icon: Cloud }
   ];
@@ -79,7 +79,7 @@ export const DeepResearchAndAuditModal: React.FC<DeepResearchAndAuditModalProps>
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Deep Research, Beleg-Scanner & Cloud"
+      aria-label="Recherche, Beleg-Scanner & Cloud"
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 bandit-overlay bandit-safe"
     >
       <div

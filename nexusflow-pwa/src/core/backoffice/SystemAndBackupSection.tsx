@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Bug,
   ChevronDown,
   ChevronUp,
   Database,
@@ -14,7 +13,6 @@ import {
   X
 } from 'lucide-react';
 import {
-  AppFeedbackEntry,
   AppStateSnapshot,
   BanditUserPreferences,
   EventSalesLog,
@@ -28,15 +26,12 @@ import {
   importFullBackupV2,
   loadPreRestoreBackup,
   importProjectJsonToTarget,
-  loadAppFeedbackLog,
   loadIdbItem,
-  saveAppFeedbackLog,
   saveIdbItem
 } from '../../services/storage';
 import { exportSalesLogsCsv } from '../../services/exportBridge';
-import { AppFeedbackWorkshopPanel } from '../front/AppFeedbackWorkshopPanel';
 import { CloudSyncPanel } from './CloudSyncPanel';
-import { ConfirmReplaceBox, ZentraleAccordion, ZentraleToggleRow } from './ZentralePrimitives';
+import { ConfirmReplaceBox, ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
 
 export interface BlueprintTemplate {
   id: string;
@@ -92,8 +87,6 @@ interface SystemAndBackupSectionProps {
   onOpenByokOnboarding?: () => void;
   onSwitchToNeutralStarter?: () => void;
   onExportNeutralStarterJson?: () => void;
-  appFeedbackLog?: AppFeedbackEntry[];
-  onUpdateAppFeedbackLog?: (entries: AppFeedbackEntry[]) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -117,30 +110,13 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
   onOpenByokOnboarding,
   onSwitchToNeutralStarter,
   onExportNeutralStarterJson,
-  appFeedbackLog: appFeedbackLogProp,
-  onUpdateAppFeedbackLog,
   onNotify
 }) => {
   const activeProjects = projects.filter((p) => !p.archived);
   const [aiLogsOpen, setAiLogsOpen] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [localFeedbackLog, setLocalFeedbackLog] = useState<AppFeedbackEntry[]>(loadAppFeedbackLog);
   const [confirmClearLogs, setConfirmClearLogs] = useState(false);
   const [confirmNeutralSwitch, setConfirmNeutralSwitch] = useState(false);
   const aiLogs = Array.isArray(fullState?.aiLogs) ? fullState.aiLogs : [];
-  const feedbackEntries = appFeedbackLogProp ?? localFeedbackLog;
-
-  const updateFeedbackEntries = (next: AppFeedbackEntry[]) => {
-    if (onUpdateAppFeedbackLog) {
-      onUpdateAppFeedbackLog(next);
-    } else {
-      setLocalFeedbackLog(next);
-      void saveAppFeedbackLog(next);
-    }
-  };
-
-  const openFeedbackCount = feedbackEntries.filter((e) => e.status === 'open').length;
-
   const defaultBlueprints = buildDefaultBlueprints(prefs?.starterProfile);
   const [blueprints, setBlueprints] = useState<BlueprintTemplate[]>(() =>
     getIdbItemSync<BlueprintTemplate[]>(STORAGE_KEYS.BLUEPRINTS, defaultBlueprints)
@@ -325,10 +301,9 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
 
   return (
     <ZentraleAccordion
-      number={5}
-      title="Daten, Backup & System"
-      subtitle="Import/Export, Vorlagen-Tresor & Cloud-Sync"
-      statusText="Backup v2"
+      id="system"
+      title="Sicherung & Daten"
+      subtitle="Sichern, zurückholen, übertragen"
       icon={<Database className="w-[18px] h-[18px] text-[#3B8B9E]" />}
       isOpen={isOpen}
       onToggle={onToggle}
@@ -532,10 +507,11 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
         )}
       </div>
 
-      {/* ── Cloud-Synchronisation & Push-Zentrale (gemeinsame Komponente) ── */}
+      <ZentraleAdvanced id="system">
+      {/* ── Cloud-Synchronisation & Benachrichtigungen (gemeinsame Komponente) ── */}
       <div className="space-y-3">
         <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          Cloud-Synchronisation &amp; Push-Zentrale
+          Cloud-Synchronisation &amp; Benachrichtigungen
         </div>
         <CloudSyncPanel
           fullState={fullState}
@@ -592,7 +568,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-[#F1F5F9] break-words">{bp.name}</div>
                 <div className="text-xs text-[#94A3B8]">
-                  {bp.tasks.length} Tasks • {bp.cart.length} Einkaufs-Artikel
+                  {bp.tasks.length} Aufgaben • {bp.cart.length} Einkaufs-Artikel
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
@@ -655,7 +631,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           />
 
           <ZentraleToggleRow
-            title="KI-Protokoll (aiLogs) in der Zentrale einsehbar"
+            title="KI-Protokoll (aiLogs) in den Einstellungen einsehbar"
             description="Schaltet eine zugeklappte Einsicht in die lokal protokollierten KI-Aktionen frei."
             checked={prefs.aiLogsViewerEnabled === true}
             onToggle={() => {
@@ -790,51 +766,6 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
         </div>
       )}
 
-      {/* ── App-Werkstatt & Bug-Log (standardmäßig zugeklappt) ── */}
-      <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          App-Werkstatt &amp; Bug-Log
-        </div>
-
-        <div className="rounded-2xl bg-[#252A34] border border-white/[0.07] overflow-hidden">
-          <button
-            type="button"
-            aria-expanded={feedbackOpen}
-            data-testid="app-feedback-accordion"
-            onClick={() => setFeedbackOpen((v) => !v)}
-            className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left active:bg-white/5 transition cursor-pointer"
-          >
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <Bug className="w-4 h-4 text-[#E5A93C] shrink-0" />
-              <span className="text-sm font-semibold text-[#F1F5F9] break-words">
-                App-Werkstatt &amp; Bug-Log ({openFeedbackCount} offen
-                {feedbackEntries.length > openFeedbackCount
-                  ? ` · ${feedbackEntries.length} gesamt`
-                  : ''}
-                )
-              </span>
-            </div>
-            {feedbackOpen ? (
-              <ChevronUp className="w-4 h-4 text-[#94A3B8] shrink-0" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-[#94A3B8] shrink-0" />
-            )}
-          </button>
-
-          {feedbackOpen && (
-            <div className="px-3.5 pb-3.5 pt-2.5 border-t border-white/5">
-              <AppFeedbackWorkshopPanel
-                entries={feedbackEntries}
-                onUpdateEntries={updateFeedbackEntries}
-                defaultProjectName={activeProjects[0]?.name || 'Allgemein'}
-                screenLabel="Zentrale: System"
-                onNotify={onNotify}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* ── BYOK & Open-Source-Starter ── */}
       {prefs && onUpdatePrefs && (
         <div className="space-y-3">
@@ -951,6 +882,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           )}
         </div>
       )}
+      </ZentraleAdvanced>
     </ZentraleAccordion>
   );
 };

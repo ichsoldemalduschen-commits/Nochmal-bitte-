@@ -172,7 +172,7 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
 
   return (
     <div data-testid="home-screen-view" className="space-y-5 animate-fadeIn">
-      {/* Ruhiger Homescreen-Kopf: Branding in Neptune + Zentrale + Seitenmenü */}
+      {/* Ruhiger Homescreen-Kopf: Branding in Neptune + Einstellungen + Seitenmenü */}
       <header
         className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-lg"
         style={{
@@ -217,13 +217,12 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
           <button
             type="button"
             data-testid="home-zentrale-btn"
-            aria-label="Zur Zentrale"
+            aria-label="Zu den Einstellungen"
             onClick={onOpenZentrale}
-            className="min-h-[44px] px-3.5 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white border border-[#3B8B9E]/40 flex items-center justify-center shadow-sm active:scale-95 transition cursor-pointer"
             style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
           >
-            <Settings className="w-4 h-4 shrink-0" />
-            <span>Zentrale</span>
+            <Settings className="w-5 h-5" aria-hidden="true" />
           </button>
 
           <button
@@ -246,7 +245,7 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
       {/* Projektübergreifende Mini-App-Kacheln */}
       <section data-testid="home-apps-section" className="space-y-2.5">
         <h2 className="text-xs font-bold uppercase tracking-widest text-[#94A3B8] px-1">
-          Apps &amp; Werkzeuge
+          Werkzeuge
         </h2>
         <MiniAppGrid
           cards={miniAppCards}

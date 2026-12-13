@@ -83,7 +83,7 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
           </span>
           {topTasks.length === 0 ? (
             <div className="p-2.5 rounded-2xl bg-[#252A34] text-center text-xs text-[#3B8B9E]">
-              Alle aktuellen Tasks erledigt!
+              Alle Aufgaben erledigt!
             </div>
           ) : (
             topTasks.map(({ projectId, projectName, task }) => (
