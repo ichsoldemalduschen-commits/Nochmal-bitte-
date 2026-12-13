@@ -75,7 +75,6 @@ export interface BanditUserPreferences {
   adhdFocusAnchor: boolean;
   adhdSingleTaskMode: boolean;
   adhdTwoMinuteStarter: boolean;
-  adhdTimeBufferAndHaptics: boolean;
   // Antriebs-Würfel & 4-Stufen-Schultertipp
   driveDiceEnabled?: boolean;
   shoulderTapEnabled?: boolean;
@@ -192,6 +191,7 @@ export interface TaskItem {
   title: string;
   completed: boolean;
   priority: PriorityType;
+  /** 0 = keine Dauer angegeben */
   estimatedMinutes: number;
   dayBlock: DayBlockId;
   reminderAt: string;
@@ -423,6 +423,8 @@ export interface AppStateSnapshot {
   schemaVersion?: number;
   /** ISO-Zeitpunkt der letzten Speicherung (entscheidet zwischen IndexedDB und Notkopie) */
   savedAt?: string;
+  /** Früher automatisch gesetzte Standard-Dauern (25 bzw. 31 Min.) wurden einmalig entfernt */
+  inventedDurationsCleared?: boolean;
   projects: Project[];
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];

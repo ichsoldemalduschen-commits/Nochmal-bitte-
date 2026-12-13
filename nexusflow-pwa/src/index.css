@@ -547,3 +547,11 @@ html[data-organic-motion="off"] .nf-cold-start-emblem {
     scale: 1 !important;
   }
 }
+/* Erinnerung rückt nach oben, solange die Rückgängig-Leiste darunter sichtbar ist */
+.reminder-banner {
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 5rem);
+  transition: bottom 180ms ease-out;
+}
+body:has([data-testid='undo-toast-bar']) .reminder-banner {
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.5rem);
+}

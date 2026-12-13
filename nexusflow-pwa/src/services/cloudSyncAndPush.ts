@@ -386,8 +386,9 @@ export function buildGoogleCalendarTemplateUrl(
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: `[${projectName}] ${task.title}`,
-    details: `${appName} Projekt: ${projectName}\nPriorität: ${task.priority}\nGeplante Dauer: ${task.estimatedMinutes || 30
-      } Min.`,
+    details: `${appName} Projekt: ${projectName}\nPriorität: ${task.priority}${
+      task.estimatedMinutes > 0 ? `\nGeplante Dauer: ${task.estimatedMinutes} Min.` : ''
+    }`,
     dates: `${fmt(start)}/${fmt(end)}`
   });
 

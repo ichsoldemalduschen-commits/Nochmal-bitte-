@@ -761,7 +761,8 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
             type: 'STRING'
           },
           estimatedMinutes: {
-            type: 'NUMBER'
+            type: 'NUMBER',
+            description: 'Dauer in Minuten. NUR setzen, wenn der Nutzer selbst eine Dauer nennt. Niemals schätzen.'
           },
           priority: {
             type: 'STRING',
@@ -1923,7 +1924,7 @@ export function buildLocalFallbackPlan(
       quantityOrMeasure: cartItem?.quantity ?? '1x',
       estimatedPrice: '',
       changeFooterNote: 'Lokal zugeordnet',
-      estimatedMinutes: 25,
+      estimatedMinutes: 0,
       priority: 'Mittel'
     };
   });
@@ -2287,9 +2288,6 @@ REGELN:
             expectFollowUp: false
           };
         }
-        const bufferMultiplier =
-          prefs.adhdMasterEnabled && prefs.adhdTimeBufferAndHaptics ? 1.25 : 1;
-
         const safeDefaultProjectId =
           (defaultProjectId &&
             (activeProjectsList.length === 0 ||
@@ -2332,7 +2330,7 @@ REGELN:
                 act.changeFooterNote || `Durch ${result.usedModel}`,
                 'Durch KI zugeordnet'
               ),
-              estimatedMinutes: Math.round((Number(act.estimatedMinutes) || 25) * bufferMultiplier),
+              estimatedMinutes: Math.max(0, Math.round(Number(act.estimatedMinutes) || 0)),
               priority: act.priority || 'Mittel'
             };
           })

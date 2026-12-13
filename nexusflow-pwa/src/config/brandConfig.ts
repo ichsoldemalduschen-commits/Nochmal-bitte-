@@ -422,6 +422,12 @@ export function resolveProjectThemeColors(
   };
 }
 
+/** Auffangprojekt für alles, was ohne Projektangabe eingetragen wird: Alltag, sonst das erste private. */
+export function findPrivateDefaultProject(projects: Project[]): Project | undefined {
+  const open = projects.filter((p) => !p.archived && p.domain === 'private');
+  return open.find((p) => p.id === 'proj-alltag') || open[0];
+}
+
 export const COMPANION_MODE_PROMPTS = {
   workshop:
     'BETRIEBS-MODUS WERKSTATT (Standard): Ruhig, sachlich, lösungsorientiert und ohne unnötiges Geplänkel.',

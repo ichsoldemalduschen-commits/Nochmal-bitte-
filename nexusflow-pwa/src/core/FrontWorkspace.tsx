@@ -129,6 +129,7 @@ interface FrontWorkspaceProps {
   externalUndoAction?: { message: string; undo: () => void } | null;
   onClearExternalUndo?: () => void;
   onDeleteTask: (projectId: string, taskId: string) => void;
+  onRestoreTask: (projectId: string, task: TaskItem, index: number) => void;
   onUpdateTask?: (projectId: string, taskId: string, patch: Partial<TaskItem>) => void;
   onMoveTask?: (fromProjectId: string, toProjectId: string, taskId: string) => void;
   onSendTaskToCart?: (projectId: string, title: string) => void;
@@ -245,6 +246,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   externalUndoAction,
   onClearExternalUndo,
   onDeleteTask,
+  onRestoreTask,
   onUpdateTask,
   onMoveTask,
   onSendTaskToCart,
@@ -1015,6 +1017,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   onDeleteSubTask={onDeleteSubTask}
                   onAddTask={onAddTask}
                   onDeleteTask={onDeleteTask}
+                  onRestoreTask={onRestoreTask}
                   onUpdateTask={onUpdateTask}
                   onMoveTask={onMoveTask}
                   onSendTaskToCart={onSendTaskToCart}

@@ -235,9 +235,9 @@ export const SingleFocusOverlay: React.FC<SingleFocusOverlayProps> = ({
                     {displayGroup}
                   </span>
                 )}
-                {currentTask.estimatedMinutes && (
+                {currentTask.estimatedMinutes > 0 && (
                   <span className="text-xs font-mono text-[#94A3B8]">
-                    ~{currentTask.estimatedMinutes} Min.
+                    {currentTask.estimatedMinutes} Min.
                   </span>
                 )}
               </div>

@@ -85,6 +85,7 @@ interface TasksViewProps {
     extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
   ) => void;
   onDeleteTask: (projectId: string, taskId: string) => void;
+  onRestoreTask: (projectId: string, task: TaskItem, index: number) => void;
   onUpdateTask?: (projectId: string, taskId: string, patch: Partial<TaskItem>) => void;
   onMoveTask?: (fromProjectId: string, toProjectId: string, taskId: string) => void;
   onSendTaskToCart?: (projectId: string, title: string) => void;
@@ -117,6 +118,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onDeleteSubTask,
   onAddTask,
   onDeleteTask,
+  onRestoreTask,
   onUpdateTask,
   onMoveTask,
   onSendTaskToCart,
@@ -286,23 +288,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
   };
 
   const handleDeleteWithUndo = (task: TaskItem) => {
-    const taskBackup = { ...task };
+    const index = activeProject.tasks.findIndex((t) => t.id === task.id);
+    const projectId = activeProject.id;
     onDeleteTask(activeProject.id, task.id);
     onRegisterUndo?.({
       message: 'Aufgabe gelöscht',
       undo: () => {
-        onAddTask(
-          activeProject.id,
-          taskBackup.title,
-          taskBackup.priority,
-          taskBackup.estimatedMinutes,
-          taskBackup.assemblyGroup,
-          taskBackup.reminderAt || undefined,
-          taskBackup.reminderRecurrence,
-          {
-            ...(taskBackup.isHurdleTask ? { isHurdleTask: true } : {})
-          }
-        );
+        onRestoreTask(projectId, task, index);
         onNotify('Aufgabe wiederhergestellt.');
       }
     });
@@ -764,9 +756,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
         <TasksNowStage
           openTasks={openTasksForNowStage}
           projectColor={themeColors.primary}
-          timeBufferMultiplier={
-            prefs.adhdMasterEnabled && prefs.adhdTimeBufferAndHaptics ? 1.25 : 1
-          }
           completingTaskId={glowTaskId}
           listExpanded={nowListExpanded}
           onToggleListExpanded={() => setNowListExpanded((v) => !v)}
@@ -895,13 +884,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       </span>
                     )}
 
-                    {task.estimatedMinutes && (
+                    {task.estimatedMinutes > 0 && (
                       <span className="text-xs font-mono text-[#94A3B8]">
-                        {Math.round(
-                          task.estimatedMinutes *
-                          (prefs.adhdMasterEnabled && prefs.adhdTimeBufferAndHaptics ? 1.25 : 1)
-                        )}{' '}
-                        Min.
+                        {task.estimatedMinutes} Min.
                       </span>
                     )}
 
@@ -1156,7 +1141,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 ? {
                                     priority: editTaskPriority,
                                     estimatedMinutes:
-                                      editTaskMinutes > 0 ? Math.round(editTaskMinutes) : 15,
+                                      editTaskMinutes > 0 ? Math.round(editTaskMinutes) : 0,
                                     dayBlock: editTaskDayBlock
                                   }
                                 : {}),
@@ -1185,9 +1170,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07]">
                         Priorität: <span className="text-[#F1F5F9] font-semibold">{task.priority}</span>
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07] font-mono">
-                        {task.estimatedMinutes} min
-                      </span>
+                      {task.estimatedMinutes > 0 && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07] font-mono">
+                          {task.estimatedMinutes} Min.
+                        </span>
+                      )}
                       <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07]">
                         Block:{' '}
                         <span className="text-[#F1F5F9] font-semibold">
@@ -1239,7 +1226,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         setEditTaskRecurrence(task.reminderRecurrence || 'none');
                         setEditTaskHurdle(Boolean(task.isHurdleTask));
                         setEditTaskPriority(task.priority || 'Mittel');
-                        setEditTaskMinutes(task.estimatedMinutes || 15);
+                        setEditTaskMinutes(task.estimatedMinutes || 0);
                         setEditTaskDayBlock(task.dayBlock ?? null);
                         setEditingTaskId(task.id);
                       }}

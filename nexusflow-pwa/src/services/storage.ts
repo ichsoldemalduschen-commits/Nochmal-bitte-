@@ -385,7 +385,7 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
       title: cleanTitle,
       completed: Boolean(t?.completed),
       priority: prioRes.priority,
-      estimatedMinutes: Number(t?.estimatedMinutes) || 15,
+      estimatedMinutes: Math.max(0, Number(t?.estimatedMinutes) || 0),
       dayBlock: (t?.dayBlock as DayBlockId) || null,
       reminderAt: String(t?.reminderAt || ''),
       reminderRecurrence:
@@ -499,6 +499,16 @@ export function migrateProject(rawProject: any): Project {
 /**
  * Reine, idempotente Zustandsmigration auf schemaVersion: 2
  */
+/** 25 und 31 Minuten hat die App früher selbst eingetragen, ohne dass jemand eine Dauer genannt hat. */
+function clearInventedDurations(tasks: TaskItem[]): TaskItem[] {
+  return tasks.map((t) => {
+    const setByHand = t.changeLog?.some((entry) => entry.summary.includes('Dauer'));
+    return (t.estimatedMinutes === 25 || t.estimatedMinutes === 31) && !setByHand
+      ? { ...t, estimatedMinutes: 0 }
+      : t;
+  });
+}
+
 export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrated: boolean } {
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
   let migrated = src.schemaVersion !== 2;
@@ -508,7 +518,10 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
     const res = migrateProjectInternal(p);
     if (res.migrated) migrated = true;
     return res.project;
-  });
+  }).map((project) =>
+    src.inventedDurationsCleared ? project : { ...project, tasks: clearInventedDurations(project.tasks) }
+  );
+  if (!src.inventedDurationsCleared) migrated = true;
 
   const rawLogs = Array.isArray(src.aiLogs) ? src.aiLogs : [];
   const aiLogs: AiLogEntry[] = rawLogs.map((log: any) => {
@@ -527,6 +540,7 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
   const state: AppStateSnapshot = {
     ...(src as AppStateSnapshot),
     schemaVersion: 2,
+    inventedDurationsCleared: true,
     projects,
     aiLogs,
     selfChecks: Array.isArray(src.selfChecks) ? src.selfChecks : [],
@@ -1065,7 +1079,6 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   adhdFocusAnchor: true,
   adhdSingleTaskMode: true,
   adhdTwoMinuteStarter: true,
-  adhdTimeBufferAndHaptics: true,
   driveDiceEnabled: true,
   shoulderTapEnabled: false,
   shoulderTapQuietStart: '22:00',
@@ -1174,10 +1187,6 @@ export function normalizeUserPrefs(
       typeof src.adhdTwoMinuteStarter === 'boolean'
         ? src.adhdTwoMinuteStarter
         : DEFAULT_USER_PREFS.adhdTwoMinuteStarter,
-    adhdTimeBufferAndHaptics:
-      typeof src.adhdTimeBufferAndHaptics === 'boolean'
-        ? src.adhdTimeBufferAndHaptics
-        : DEFAULT_USER_PREFS.adhdTimeBufferAndHaptics,
     driveDiceEnabled:
       typeof src.driveDiceEnabled === 'boolean'
         ? src.driveDiceEnabled

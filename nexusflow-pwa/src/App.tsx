@@ -2037,7 +2037,7 @@ export default function App() {
         title: enforceMaxSixWords(tText, 'Recherche To-do'),
         completed: false,
         priority: 'Hoch',
-        estimatedMinutes: 30,
+        estimatedMinutes: 0,
         dayBlock: null,
         reminderAt: '',
         aiTouched: true,
@@ -2327,7 +2327,7 @@ export default function App() {
                   title: taskTitle,
                   completed: false,
                   priority: 'Mittel',
-                  estimatedMinutes: 25,
+                  estimatedMinutes: 0,
                   dayBlock: null,
                   reminderAt: '',
                   aiTouched: true,
@@ -2479,7 +2479,7 @@ export default function App() {
           title: bracketMatch ? bracketMatch[2].trim() : raw,
           completed: false,
           priority: 'Mittel',
-          estimatedMinutes: 25,
+          estimatedMinutes: 0,
           dayBlock: null,
           reminderAt: '',
           aiTouched: false,
@@ -3929,7 +3929,7 @@ export default function App() {
             title: safeTitle,
             completed: false,
             priority: act.priority || 'Mittel',
-            estimatedMinutes: act.estimatedMinutes || 25,
+            estimatedMinutes: act.estimatedMinutes || 0,
             dayBlock: null,
             reminderAt: '',
             aiTouched: true,
@@ -4915,7 +4915,7 @@ export default function App() {
                 projId,
                 title,
                 prio = 'Mittel',
-                mins = 25,
+                mins = 0,
                 assemblyGroup,
                 reminderAt,
                 reminderRecurrence,
@@ -4962,6 +4962,14 @@ export default function App() {
                   tasks: p.tasks.filter((t) => t.id !== taskId)
                 }))
               }
+              onRestoreTask={(projId, task, index) =>
+                updateProject(projId, (p) => {
+                  if (p.tasks.some((t) => t.id === task.id)) return p;
+                  const tasks = [...p.tasks];
+                  tasks.splice(Math.max(0, index), 0, task);
+                  return { ...p, tasks };
+                })
+              }
               onOpenSingleFocus={(taskId) => {
                 setSingleFocusTaskId(taskId || null);
                 setSingleFocusOpen(true);
@@ -4970,11 +4978,29 @@ export default function App() {
               onMoveTask={handleMoveTask}
               onResetChecklistForDeployment={(projId) => {
                 const ts = formatNow();
+                const doneBefore = state.projects
+                  .find((p) => p.id === projId)
+                  ?.tasks.filter((t) => t.completed);
+                if (!doneBefore?.length) return;
                 updateProject(projId, (p) => ({
                   ...p,
-                  tasks: p.tasks.map((t) => ({ ...t, completed: false, lastModified: ts }))
+                  tasks: p.tasks.map((t) =>
+                    t.completed ? { ...t, completed: false, lastModified: ts } : t
+                  )
                 }));
-                notify('Checkliste zurückgesetzt.');
+                registerExternalUndo({
+                  message: 'Checkliste zurückgesetzt',
+                  undo: () =>
+                    updateProject(projId, (p) => ({
+                      ...p,
+                      tasks: p.tasks.map((t) => {
+                        const before = doneBefore.find((d) => d.id === t.id);
+                        return before
+                          ? { ...t, completed: true, lastModified: before.lastModified }
+                          : t;
+                      })
+                    }))
+                });
               }}
               onAddKnowledge={handleAddKnowledge}
               onUpdateKnowledge={handleUpdateKnowledge}
@@ -5591,7 +5617,7 @@ export default function App() {
                   title,
                   completed: false,
                   priority: 'Mittel',
-                  estimatedMinutes: 25,
+                  estimatedMinutes: 0,
                   dayBlock: null,
                   reminderAt: '',
                   aiTouched: true,
@@ -5641,7 +5667,7 @@ export default function App() {
               onClose={() => setDeepResearchModalOpen(false)}
               onSaveDossierToProject={handleSaveDossierToProject}
               onReconcileReceiptWithCart={handleReconcileReceiptWithCart}
-              onAddTask={(projId, title, prio = 'Mittel', mins = 25) => {
+              onAddTask={(projId, title, prio = 'Mittel', mins = 0) => {
                 const ts = formatNow();
                 const nowIso = new Date().toISOString();
                 updateProject(projId, (p) => ({
@@ -5882,7 +5908,7 @@ export default function App() {
             role="alertdialog"
             aria-label="Aufgaben-Erinnerung"
             data-testid="in-app-reminder-banner"
-            className="fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)] left-1/2 -translate-x-1/2 z-[48] w-[calc(100%-24px)] max-w-[440px] rounded-2xl border p-3.5 shadow-2xl space-y-3 animate-fadeIn backdrop-blur-md"
+            className="reminder-banner fixed left-1/2 -translate-x-1/2 z-[48] w-[calc(100%-24px)] max-w-[440px] rounded-2xl border p-3.5 shadow-2xl space-y-3 animate-fadeIn backdrop-blur-md"
             style={{
               backgroundColor: DESIGN_TOKENS.surface,
               borderColor: `${DESIGN_TOKENS.accentHoney}66`,

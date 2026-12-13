@@ -12,7 +12,7 @@ import {
   X
 } from 'lucide-react';
 import { CartItem, Project } from '../../types';
-import { resolveProjectThemeColors } from '../../config/brandConfig';
+import { findPrivateDefaultProject, resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { ProcurementCheckPanel } from '../../plugins/procurementCheck';
 import { triggerHapticFeedback } from '../../services/aiRouter';
@@ -74,6 +74,7 @@ export const CartView: React.FC<CartViewProps> = ({
   const [newCartTitle, setNewCartTitle] = useState('');
   const [newCartQty, setNewCartQty] = useState('1x');
   const [newCartPrice, setNewCartPrice] = useState('');
+  const [newCartTarget, setNewCartTarget] = useState('');
   const [cartProjectFilter, setCartProjectFilter] = useState<string>(initialProjectFilter);
   const [cartCategoryFilter, setCartCategoryFilter] = useState<'ALL' | 'open' | 'completed'>('ALL');
   const [cartFilterOpen, setCartFilterOpen] = useState(false);
@@ -125,6 +126,12 @@ export const CartView: React.FC<CartViewProps> = ({
           : [],
     [allProjects, activeProject]
   );
+
+  // In der Gesamtansicht nie still in ein Projekt legen: ohne Auswahl gehört es zu Privat
+  const addTargetId =
+    cartProjectFilter !== 'ALL'
+      ? cartProjectFilter
+      : newCartTarget || findPrivateDefaultProject(activeProjectsList)?.id || activeProject.id;
 
   const displayedCart = useMemo(() => {
     const items: Array<CartItem & { originProjectId: string; originProjectName: string }> =
@@ -497,9 +504,7 @@ export const CartView: React.FC<CartViewProps> = ({
           onSubmit={(e) => {
             e.preventDefault();
             if (!newCartTitle.trim()) return;
-            const targetProjectId =
-              cartProjectFilter !== 'ALL' ? cartProjectFilter : activeProject.id;
-            onAddCartItems(targetProjectId, [
+            onAddCartItems(addTargetId, [
               {
                 title: newCartTitle.trim(),
                 quantity: newCartQty.trim() || '1x',
@@ -538,6 +543,23 @@ export const CartView: React.FC<CartViewProps> = ({
               className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 rounded-2xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E] font-mono"
             />
           </div>
+          {cartProjectFilter === 'ALL' && (
+            <label className="flex items-center gap-2 text-xs text-[#94A3B8]">
+              <span className="shrink-0">Gehört zu</span>
+              <select
+                data-testid="cart-add-target"
+                value={addTargetId}
+                onChange={(e) => setNewCartTarget(e.target.value)}
+                className="flex-1 min-w-0 min-h-[44px] px-3 rounded-2xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10"
+              >
+                {activeProjectsList.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"

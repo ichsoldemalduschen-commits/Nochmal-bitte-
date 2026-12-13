@@ -88,7 +88,7 @@ export function exportScheduledTasksToIcs(projects: Project[]): number {
           `DTSTART:${dtStart}`,
           `DTEND:${dtEnd}`,
           `SUMMARY:[${proj.name}] ${t.title}`,
-          `DESCRIPTION:Prioritaet: ${t.priority} | Dauer: ${t.estimatedMinutes} Min.`,
+          `DESCRIPTION:Prioritaet: ${t.priority} ${t.estimatedMinutes > 0 ? `| Dauer: ${t.estimatedMinutes} Min.` : ''}`,
           'END:VEVENT'
         );
       });

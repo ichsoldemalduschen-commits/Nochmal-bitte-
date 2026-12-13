@@ -6,7 +6,6 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 export interface TasksNowStageProps {
   openTasks: TaskItem[];
   projectColor: string;
-  timeBufferMultiplier?: number;
   completingTaskId?: string | null;
   listExpanded: boolean;
   onToggleListExpanded: () => void;
@@ -29,7 +28,6 @@ const DAY_BLOCK_LABELS: Record<Exclude<DayBlockId, null>, string> = {
 export const TasksNowStage: React.FC<TasksNowStageProps> = ({
   openTasks,
   projectColor,
-  timeBufferMultiplier = 1,
   completingTaskId = null,
   listExpanded,
   onToggleListExpanded,
@@ -133,7 +131,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
           {/* Dezente Meta-Chips */}
           {(displayGroup ||
             currentTask.priority ||
-            currentTask.estimatedMinutes ||
+            currentTask.estimatedMinutes > 0 ||
             currentTask.dayBlock) && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#94A3B8]">
               {displayGroup && (
@@ -148,7 +146,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
               )}
               {currentTask.estimatedMinutes ? (
                 <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07] font-mono">
-                  {Math.round(currentTask.estimatedMinutes * timeBufferMultiplier)} Min.
+                  {currentTask.estimatedMinutes} Min.
                 </span>
               ) : null}
               {currentTask.dayBlock && (

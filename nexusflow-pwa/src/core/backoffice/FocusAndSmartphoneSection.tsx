@@ -110,11 +110,6 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                 key: 'adhdTwoMinuteStarter' as const,
                 title: '3. Automatischer „2-Minuten-Einstieg" durch KI',
                 desc: 'KI ergänzt bei neuen Aufgaben sofort den ersten kleinen Handgriff'
-              },
-              {
-                key: 'adhdTimeBufferAndHaptics' as const,
-                title: '4. Zeitblindheits-Puffer (+25 %)',
-                desc: 'Rechnet 25 % Pufferzeit für Rüstwege ein (Vibration separat steuerbar)'
               }
             ].map((item) => (
               <ZentraleToggleRow
