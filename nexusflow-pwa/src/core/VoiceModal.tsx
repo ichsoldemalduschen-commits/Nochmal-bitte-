@@ -58,11 +58,13 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       )}
       <ModalPresence open={stage === 1}>
         <CompanionStageOne
-          resolvedProjectId={session.resolvedProjectId}
-          userApiKey={props.userApiKey}
-          offlineAudioBufferEnabled={props.offlineAudioBufferEnabled !== false}
-          effectiveOfflineMemos={session.effectiveOfflineMemos}
-          onSaveOfflineMemos={session.handleSaveOfflineMemos}
+          memoSeconds={session.memoSeconds}
+          lastThoughtOpen={Boolean(
+            session.lastAssistantMsg?.thoughtId &&
+              session.openThoughtIds.includes(session.lastAssistantMsg.thoughtId)
+          )}
+          onOpenInbox={props.onOpenInbox}
+          onCalendarLinkOpened={session.handleCalendarLinkOpened}
           projectColor={session.projectColor}
           progressPercent={session.progressPercent}
           hasSpokenText={session.hasSpokenText}
@@ -98,11 +100,10 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
       <ModalPresence open={stage === 2}>
         <CompanionChatSheet
           activeProjects={session.activeProjects}
-          resolvedProjectId={session.resolvedProjectId}
-          userApiKey={props.userApiKey}
-          offlineAudioBufferEnabled={props.offlineAudioBufferEnabled !== false}
-          effectiveOfflineMemos={session.effectiveOfflineMemos}
-          onSaveOfflineMemos={session.handleSaveOfflineMemos}
+          memoSeconds={session.memoSeconds}
+          openThoughtIds={session.openThoughtIds}
+          onOpenInbox={props.onOpenInbox}
+          onCalendarLinkOpened={session.handleCalendarLinkOpened}
           messages={session.messages}
           transcript={session.transcript}
           attachment={session.attachment}
@@ -145,7 +146,6 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
           onConfirmAction={session.handleConfirmAction}
           hasUndoHandler={Boolean(props.onUndoAiAction)}
           onRetryMessage={session.handleRetryMessage}
-          onParkAsNote={session.handleParkMessageAsNote}
           onSaveAsInfo={session.handleSaveMessageAsInfo}
           onSaveVisionReceipt={(msg) => void session.handleSaveVisionReceipt(msg)}
           onSaveVisionTask={session.handleSaveVisionTask}

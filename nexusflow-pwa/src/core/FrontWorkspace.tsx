@@ -126,6 +126,10 @@ interface FrontWorkspaceProps {
     reminderRecurrence?: ReminderRecurrence,
     extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
   ) => void;
+  inboxCount?: number;
+  /** Dann liegt die Rückgängig-Leiste vor dem Eingang statt dahinter */
+  inboxOpen?: boolean;
+  onOpenInbox?: () => void;
   externalUndoAction?: { message: string; undo: () => void } | null;
   onClearExternalUndo?: () => void;
   onDeleteTask: (projectId: string, taskId: string) => void;
@@ -243,6 +247,9 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onToggleSubTask,
   onDeleteSubTask,
   onAddTask,
+  inboxCount,
+  inboxOpen = false,
+  onOpenInbox,
   externalUndoAction,
   onClearExternalUndo,
   onDeleteTask,
@@ -737,7 +744,9 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         <div
           role="status"
           data-testid="undo-toast-bar"
-          className="fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4rem)] left-1/2 -translate-x-1/2 z-[47] w-[92%] max-w-[420px] min-h-[44px] px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
+          className={`fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4rem)] left-1/2 -translate-x-1/2 ${
+            inboxOpen ? 'z-[59]' : 'z-[47]'
+          } w-[92%] max-w-[420px] min-h-[44px] px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md`}
           style={{
             backgroundColor: '#1C2028',
             borderColor: 'rgba(255,255,255,0.08)'
@@ -930,6 +939,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           weeklyPlanBlocks={weeklyPlanBlocks}
           foremanProposals={allVisibleForemanProposals}
           smartHomeSwitches={smartHomeSwitches}
+          inboxCount={inboxCount}
+          onOpenInbox={onOpenInbox}
           onSelectProject={(proj) => {
             selectProjectAndSection(
               proj,

@@ -1212,7 +1212,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(stage1HexSend).toHaveAttribute('aria-label', 'Jetzt absenden');
     await stage1HexSend.click();
 
-    await expect(stage1Region.locator('text=/nichts automatisch|Offline|Gisela antwortet/i').first()).toBeVisible({
+    await expect(stage1Region.locator('text=/Liegt im Eingang/i').first()).toBeVisible({
       timeout: 5000
     });
     await expect(tasksSection.locator('div[id^="item-card-"]')).toHaveCount(taskCountBefore);
@@ -1955,39 +1955,19 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 19 – Abschluss');
   });
 
-  test('Station 20 – Chat-Foto-Auto-Vision (ohne Vorab-Auswahl) & Offline-Audio-Puffer (390px-Schutz)', async ({ page }) => {
+  test('Station 20 – Chat-Foto-Auto-Vision (ohne Vorab-Auswahl) (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
 
-    // 1. Zentrale Bereich 3 & Bereich 4: manueller Bild-Vision-Schalter wurde entfernt, Offline-Audio-Puffer bleibt
+    // 1. Zentrale Bereich 3 & Bereich 4: manueller Bild-Vision-Schalter und Offline-Puffer-Schalter wurden entfernt
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     await openSettingsSection(page, 'automation');
     await expect(page.locator('[data-testid="toggle-general-vision"]')).toHaveCount(0);
 
     await openSettingsSection(page, 'ai');
-    const audioBufferToggle = page.locator('[data-testid="toggle-offline-audio-buffer"]');
-    await expect(audioBufferToggle).toBeVisible();
-    await expect(audioBufferToggle).toContainText('An');
-    expect((await audioBufferToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await audioBufferToggle.click();
-    await expect(audioBufferToggle).toContainText('Aus');
-    await assertNoHorizontalOverflow(page, 'Station 20 – Bereich 3 Toggle Aus');
-
-    // Reload -> Persistenz verifizieren
-    await page.waitForTimeout(250);
-    await page.reload();
-    await page.waitForLoadState('domcontentloaded');
-    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
-
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
-    await openSettingsSection(page, 'ai');
-    await expect(page.locator('[data-testid="toggle-offline-audio-buffer"]')).toContainText('Aus');
-    await page.locator('[data-testid="toggle-offline-audio-buffer"]').click();
-    await expect(page.locator('[data-testid="toggle-offline-audio-buffer"]')).toContainText('An');
-    await page.waitForTimeout(250);
+    await expect(page.locator('[data-testid="toggle-offline-audio-buffer"]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
     // 2. Belegscanner: kein Foto-&-Typenschild-Umschalter mehr vorhanden
@@ -2025,70 +2005,6 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.locator('[data-testid="receipt-tax-accordion"]').click();
     await expect(page.locator('text=Noch keine Belege erfasst')).toBeVisible();
-
-    // 4. Offline-Audio-Puffer End-to-End über IDB-Seed
-    await page.evaluate(async () => {
-      const seededMemos = [
-        {
-          id: 'memo-seed-1',
-          projectId: 'proj-foodtruck',
-          createdAt: '26.11.2026, 14:10 Uhr',
-          durationSec: 18,
-          mimeType: 'audio/webm',
-          noteText: 'Funkloch-Check: 2x Silikonspray für Ofen einpacken',
-          status: 'queued'
-        }
-      ];
-      localStorage.setItem('banditos_offline_audio_memos_v1', JSON.stringify(seededMemos));
-      await new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('keyval-store');
-        req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains('keyval')) {
-            req.result.createObjectStore('keyval');
-          }
-        };
-        req.onsuccess = () => {
-          const db = req.result;
-          const tx = db.transaction('keyval', 'readwrite');
-          tx.objectStore('keyval').put(seededMemos, 'banditos_offline_audio_memos_v1');
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        };
-        req.onerror = () => reject(req.error);
-      });
-    });
-
-    await page.reload();
-    await page.waitForLoadState('domcontentloaded');
-    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
-
-    // VoiceModal öffnen -> OfflineAudioBufferBar zeigt Zähler & lässt sich aufklappen
-    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
-    const stage1 = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
-    await expect(stage1).toBeVisible();
-
-    const bufferBar = stage1.locator('[data-testid="offline-audio-buffer-bar"]');
-    await expect(bufferBar).toBeVisible();
-    await expect(bufferBar.locator('[data-testid="offline-buffer-count"]')).toContainText('1 gepuffertes Memo');
-    await assertNoHorizontalOverflow(page, 'Station 20 – Offline-Audio-Puffer sichtbar');
-
-    await bufferBar.locator('[data-testid="offline-buffer-toggle"]').click();
-    await expect(bufferBar.locator('[data-testid="offline-buffer-list"]')).toBeVisible();
-    const memoCard = bufferBar.locator('[data-testid="offline-memo-memo-seed-1"]');
-    await expect(memoCard).toContainText('Funkloch-Check: 2x Silikonspray');
-    const deleteMemoBtn = memoCard.locator('[data-testid="btn-delete-offline-memo-memo-seed-1"]');
-    await expect
-      .poll(async () => (await deleteMemoBtn.boundingBox())?.height ?? 0)
-      .toBeGreaterThanOrEqual(44);
-    await assertNoHorizontalOverflow(page, 'Station 20 – Offline-Audio-Memo aufgeklappt');
-
-    // Memo löschen -> Balken verschwindet im Online-Modus wieder komplett
-    await deleteMemoBtn.click();
-    await expect(stage1.locator('[data-testid="offline-audio-buffer-bar"]')).toHaveCount(0);
-
-    // Begleiter schließen
-    await stage1.locator('button[aria-label="Chat schließen"]').click();
-    await expect(stage1).toBeHidden();
     await assertNoHorizontalOverflow(page, 'Station 20 – Abschluss');
   });
 

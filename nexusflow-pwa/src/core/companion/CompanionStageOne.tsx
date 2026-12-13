@@ -14,10 +14,11 @@ import {
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
-import { Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
-import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
+import { Attachment, ThinkingDepth } from '../../types';
+import { CalendarLinkButtons } from './CalendarLinkButtons';
 import { CompanionDepthDropdown } from './CompanionDepthDropdown';
 import { CompanionHexButton } from './CompanionHexButton';
+import { MemoRecordingHint } from './MemoRecordingHint';
 import { ConversationMessage } from './useVoiceSession';
 import { VoiceWaveformBars } from './VoiceWaveformBars';
 
@@ -28,11 +29,11 @@ const HEADER_ICON_CHIP = 'w-8 h-8 rounded-lg border flex items-center justify-ce
 const HEADER_ICON_IDLE = `${HEADER_ICON_CHIP} bg-[#252A34] border-white/[0.07] text-[#94A3B8]`;
 
 export interface CompanionStageOneProps {
-  resolvedProjectId: string;
-  userApiKey?: string;
-  offlineAudioBufferEnabled: boolean;
-  effectiveOfflineMemos: OfflineAudioMemo[];
-  onSaveOfflineMemos: (next: OfflineAudioMemo[]) => void;
+  memoSeconds: number | null;
+  /** Der letzte Gedanke liegt noch im Eingang */
+  lastThoughtOpen: boolean;
+  onOpenInbox?: () => void;
+  onCalendarLinkOpened: (msg: ConversationMessage) => void;
   projectColor: string;
   progressPercent: number;
   hasSpokenText: boolean;
@@ -60,7 +61,7 @@ export interface CompanionStageOneProps {
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   onClearAttachment: () => void;
   onTranscriptChange: (value: string) => void;
-  onSubmitTranscript: (overrideText?: string, targetProjectId?: string) => boolean;
+  onSubmitTranscript: (overrideText?: string) => boolean;
   onTouchStartY: (clientY: number) => void;
   onTouchEndY: (clientY: number) => void;
 }
@@ -71,11 +72,10 @@ export interface CompanionStageOneProps {
  * Bewahrt die ruhige Bedienung ohne automatisches Vollbild-Aufspringen.
  */
 export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
-  resolvedProjectId,
-  userApiKey = '',
-  offlineAudioBufferEnabled,
-  effectiveOfflineMemos,
-  onSaveOfflineMemos,
+  memoSeconds,
+  lastThoughtOpen,
+  onOpenInbox,
+  onCalendarLinkOpened,
   projectColor,
   progressPercent,
   hasSpokenText,
@@ -118,7 +118,9 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
     }
   }, [transcript, isListening]);
 
-  const statusLabel = isListening
+  const statusLabel = memoSeconds !== null
+    ? 'Nehme auf...'
+    : isListening
     ? listenLockEnabled
       ? 'Dauer-Aufnahme...'
       : 'Höre zu...'
@@ -324,23 +326,16 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                 {lastReplyText || 'Sprachausgabe läuft...'}
               </span>
             </div>
-          ) : isCooldown ? (
-            <p className="text-xs text-[#94A3B8] leading-snug">
-              Mikrofon startet gleich automatisch…
-            </p>
-          ) : lastAssistantMsg?.isErrorFallback ? (
-            <div className="space-y-0.5">
-              <div className="text-xs font-semibold text-[#E5A93C]">
-                Verbindung unterbrochen – nichts angelegt
-              </div>
-              <div className="text-xs text-[#94A3B8]">
-                Antippen für Erneut senden oder Parken
-              </div>
-            </div>
           ) : lastReplyText ? (
-            <p className="text-sm text-[#F1F5F9] leading-snug break-words">
+            <p
+              className={`text-sm leading-snug break-words ${
+                lastAssistantMsg?.isErrorFallback ? 'text-[#E5A93C]' : 'text-[#F1F5F9]'
+              }`}
+            >
               {lastReplyText}
             </p>
+          ) : isCooldown ? (
+            <p className="text-xs text-[#94A3B8] leading-snug">Mikrofon startet gleich…</p>
           ) : isListening ? (
             <p className="text-xs text-[#94A3B8] leading-snug">
               Sprich frei – Live-Text läuft unten mit…
@@ -351,6 +346,24 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             </p>
           )}
         </div>
+
+        {!isProcessing && (
+          <CalendarLinkButtons
+            links={lastAssistantMsg?.calendarLinks}
+            onOpened={() => lastAssistantMsg && onCalendarLinkOpened(lastAssistantMsg)}
+          />
+        )}
+
+        {lastThoughtOpen && !isProcessing && onOpenInbox && (
+          <button
+            type="button"
+            data-testid="companion-open-inbox"
+            onClick={onOpenInbox}
+            className="min-h-[44px] px-1 text-xs font-semibold text-[#E5A93C] cursor-pointer"
+          >
+            Eingang ansehen
+          </button>
+        )}
 
         {/* Ruhige Hinweis-Leisten */}
         {shareIntakeNotice && (
@@ -394,16 +407,7 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
           </div>
         )}
 
-        {/* Isolierter Offline-Audio-Puffer fürs Funkloch */}
-        <OfflineAudioBufferBar
-          enabled={offlineAudioBufferEnabled}
-          activeProjectId={resolvedProjectId}
-          userApiKey={userApiKey}
-          memos={effectiveOfflineMemos}
-          onSaveMemos={onSaveOfflineMemos}
-          onSubmitTranscript={onSubmitTranscript}
-          compact
-        />
+        <MemoRecordingHint seconds={memoSeconds} />
 
         {/* EINZIGE Auto-Scroll-Transkript-/Eingabezeile */}
         <input

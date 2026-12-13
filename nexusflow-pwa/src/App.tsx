@@ -19,6 +19,7 @@ import {
   InventoryItem,
   KnowledgeItem,
   KnowledgeKind,
+  InboxItem,
   OfflineAudioMemo,
   Project,
   ProjectTabId,
@@ -36,7 +37,8 @@ import {
   BRAND_CONFIG,
   NEUTRAL_BRAND_META,
   getActiveBrandMeta,
-  resolveProjectThemeColors
+  resolveProjectThemeColors,
+  findPrivateDefaultProject
 } from './config/brandConfig';
 import { DESIGN_TOKENS } from './config/designTokens';
 import { scopedKey } from './config/previewScope';
@@ -104,7 +106,7 @@ import {
   STORAGE_KEYS
 } from './services/storage';
 import {
-  buildLocalFallbackPlan,
+  buildLocalReminderPlan,
   compressImageFile,
   enforceMaxSixWords,
   routeVoiceCommand,
@@ -135,7 +137,7 @@ import {
 } from './services/googleCalendarBridge';
 import { buildProcurementCheck } from './plugins/procurementCheck';
 import { RealityCheckModal, SelfCheckModal } from './plugins/mindfulChecks';
-import { VoiceModal } from './core/VoiceModal';
+import { VoiceModal, VoiceModalProps } from './core/VoiceModal';
 import { FrontWorkspace } from './core/FrontWorkspace';
 import { HexThumbHub } from './core/front/HexThumbHub';
 import { FloatingCartOverlay } from './core/front/FloatingCartOverlay';
@@ -152,6 +154,18 @@ import {
   pushStateToCloud,
   toLocalDateTimeInputValue
 } from './services/cloudSyncAndPush';
+import { buildCalendarEventUrl } from './services/calendarLink';
+import {
+  decideThoughtOutcome,
+  describeKeptThought,
+  isThoughtWorthKeeping,
+  stripThoughtCommand,
+  ThoughtOutcome
+} from './services/inbox';
+import { describeReminder } from './services/reminderText';
+import { splitOfflineCartItem } from './services/offlineQuantity';
+import { ThoughtResult, useInbox } from './hooks/useInbox';
+import type { CommandResult } from './core/companion/useVoiceSession';
 import { LateLoadingHint } from './components/LateLoadingHint';
 import { ModalPresence } from './components/ModalPresence';
 import { useReminderEngine } from './hooks/useReminderEngine';
@@ -175,6 +189,9 @@ const DeepResearchAndAuditModal = React.lazy(() =>
 );
 const SingleFocusOverlay = React.lazy(() =>
   import('./core/front/SingleFocusOverlay').then((m) => ({ default: m.SingleFocusOverlay }))
+);
+const InboxSheet = React.lazy(() =>
+  import('./core/front/InboxSheet').then((m) => ({ default: m.InboxSheet }))
 );
 const Flip7CoverView = React.lazy(() =>
   import('./core/Flip7CoverView').then((m) => ({ default: m.Flip7CoverView }))
@@ -485,6 +502,11 @@ export default function App() {
   );
   const stateRef = useRef<AppStateSnapshot>(state);
   stateRef.current = state;
+  const isHomeScreenRef = useRef(isHomeScreen);
+  isHomeScreenRef.current = isHomeScreen;
+  const [inboxOpen, setInboxOpen] = useState(false);
+  /** Gedanke aus dem Eingang, der gerade mit dem Begleiter geklärt wird */
+  const [voiceThoughtId, setVoiceThoughtId] = useState<string | null>(null);
   const prefsRef = useRef<BanditUserPreferences>(prefs);
   prefsRef.current = prefs;
   const appFeedbackLogRef = useRef<AppFeedbackEntry[]>(appFeedbackLog);
@@ -1495,6 +1517,7 @@ export default function App() {
         onClose: () => {
           setVoiceModalOpen(false);
           setVoicePrefillText('');
+          setVoiceThoughtId(null);
           setVoiceLatchOnOpen(false);
         }
       });
@@ -1525,6 +1548,9 @@ export default function App() {
     if (newProjectModalOpen) {
       layers.push({ id: 'new-project', onClose: () => setNewProjectModalOpen(false) });
     }
+    if (inboxOpen) {
+      layers.push({ id: 'inbox', onClose: () => setInboxOpen(false) });
+    }
     if (previewAttachment) {
       layers.push({ id: 'preview-attachment', onClose: () => setPreviewAttachment(null) });
     }
@@ -1548,6 +1574,7 @@ export default function App() {
     selfCheckModalOpen,
     onboardingOpen,
     newProjectModalOpen,
+    inboxOpen,
     previewAttachment
   ]);
 
@@ -2744,13 +2771,16 @@ export default function App() {
     engine: string,
     attachment: Attachment | null,
     autoUpscaledToPro?: boolean,
-    contextProjectId?: string
+    contextProjectId?: string,
+    /** Nachträglich im Hintergrund: nicht ins Projekt springen, keine eigene Meldung */
+    quiet = false
   ) => {
     const currentSnapshot = stateRef.current;
     // Offline-Memos gehören zum Projekt ihrer Aufnahme, nicht zum gerade geöffneten
     const contextProject =
-      currentSnapshot.projects.find((p) => p.id === contextProjectId && !p.archived) ||
-      activeProject;
+      currentSnapshot.projects.find(
+        (p) => p.id === (contextProjectId || getEffectiveDefaultProjectId()) && !p.archived
+      ) || activeProject;
     const defaultProjId =
       currentSnapshot.projects.find((p) => !p.archived)?.id || activeBrandMeta.defaultProjectId;
     const timestamp = formatNow();
@@ -3656,6 +3686,14 @@ export default function App() {
               ...(actionType === 'UPDATE_TASK' && act.assemblyGroup
                 ? { assemblyGroup: act.assemblyGroup }
                 : {}),
+              ...(actionType === 'UPDATE_TASK' && act.reminderAt
+                ? {
+                  reminderAt: act.reminderAt === 'none' ? '' : act.reminderAt,
+                  reminderRecurrence: act.reminderRecurrence || 'none',
+                  lastReminderFiredAt: undefined,
+                  lastShoulderTapStage: 0
+                }
+                : {}),
               completed: nextCompleted,
               aiTouched: true,
               lastModified: timestamp,
@@ -3711,6 +3749,9 @@ export default function App() {
                   ? enforceMaxSixWords(`Abgehakt: ${prevTask.title}`, prevTask.title)
                   : updatedTask.title,
               detailedExplanation: act.detailedExplanation,
+              ...(actionType === 'UPDATE_TASK'
+                ? describeReminder(act.reminderAt, act.reminderRecurrence)
+                : {}),
               changeFooterNote: safeNote,
               undone: false
             });
@@ -3931,7 +3972,10 @@ export default function App() {
             priority: act.priority || 'Mittel',
             estimatedMinutes: act.estimatedMinutes || 0,
             dayBlock: null,
-            reminderAt: '',
+            reminderAt: act.reminderAt && act.reminderAt !== 'none' ? act.reminderAt : '',
+            ...(act.reminderAt && act.reminderRecurrence
+              ? { reminderRecurrence: act.reminderRecurrence }
+              : {}),
             aiTouched: true,
             ...(cleanTaskDesc ? { description: cleanTaskDesc } : {}),
             capturedAt: nowIso,
@@ -3953,6 +3997,7 @@ export default function App() {
             targetItemId: itemId,
             shortCheckableTitle: safeTitle,
             detailedExplanation: act.detailedExplanation,
+            ...describeReminder(act.reminderAt, act.reminderRecurrence),
             changeFooterNote: safeNote,
             undone: false
           });
@@ -3978,11 +4023,11 @@ export default function App() {
       }));
 
       // Im geöffneten Begleiter bietet die Bestätigungskachel das Rückgängig an
-      if (latestUndoToast && !voiceModalOpenRef.current) {
+      if (latestUndoToast && !quiet && !voiceModalOpenRef.current) {
         registerExternalUndo(latestUndoToast);
       }
 
-      if (shouldSwitchProjectView) {
+      if (shouldSwitchProjectView && !quiet) {
         const targetProj = nextProjects.find((p) => p.id === firstTargetProjectId);
         if (targetProj && !targetProj.archived) {
           setActiveDomain(targetProj.domain);
@@ -4003,14 +4048,23 @@ export default function App() {
       actions: executedActions,
       autoUpscaledToPro,
       isErrorFallback: plan.isErrorFallback,
-      errorReason: plan.errorReason
+      errorReason: plan.errorReason,
+      thoughtOutcome: decideThoughtOutcome(plan, executedActions.length) as ThoughtOutcome
     };
   };
 
-  const getEffectiveDefaultProjectId = (contextProjectId?: string) => {
+  const getEffectiveDefaultProjectId = (
+    contextProjectId?: string,
+    noOpenProject = isHomeScreenRef.current
+  ) => {
     const activeProjects = stateRef.current.projects.filter((p) => !p.archived);
     const contextProject = activeProjects.find((p) => p.id === contextProjectId);
     if (contextProject) return contextProject.id;
+    // Startseite: kein Projekt ist offen, also keins still unterstellen. Ohne Hinweis gehört es zu Privat.
+    if (noOpenProject) {
+      const neutral = findPrivateDefaultProject(activeProjects);
+      if (neutral) return neutral.id;
+    }
     const defaultProjId = activeBrandMeta.defaultProjectId;
     return (!activeProject || activeProject.archived)
       ? (activeProjects.find((p) => p.id === defaultProjId)?.id || activeProjects[0]?.id || defaultProjId)
@@ -4167,14 +4221,53 @@ export default function App() {
       overrideAiMode?: 'flash' | 'research';
       thinkingDepth?: ThinkingDepth;
       targetProjectId?: string;
+      /** Gesetzt, wenn der Gedanke nachträglich im Hintergrund einsortiert wird */
+      capturedAt?: string;
     }
-  ) => {
-    const navResult = tryHandleNavigationVoiceCommand(rawText, attachment);
+  ): Promise<CommandResult | undefined> => {
+    const quiet = Boolean(options?.capturedAt);
+    const noOpenProject = !options?.targetProjectId && (quiet || isHomeScreenRef.current);
+    const navResult = quiet ? null : tryHandleNavigationVoiceCommand(rawText, attachment);
     if (navResult) {
       return navResult;
     }
+    if (navigator.onLine === false && !attachment) {
+      // Funkloch: nur die Erinnerung klappt sofort, alles andere wartet sicher im Eingang
+      const reminderPlan = buildLocalReminderPlan(
+        rawText,
+        getEffectiveDefaultProjectId(options?.targetProjectId),
+        stateRef.current.projects
+      );
+      if (reminderPlan) {
+        return applyAiPlanToAppState(
+          rawText,
+          reminderPlan,
+          'Lokal (Erinnerung)',
+          null,
+          false,
+          options?.targetProjectId
+        );
+      }
+      if (stateRef.current.userApiKey.trim()) {
+        const text = describeKeptThought('network');
+        return {
+          replyText: text,
+          spokenText: text,
+          needsClarification: false,
+          expectFollowUp: false,
+          engine: 'Kein Netz',
+          actions: [],
+          isErrorFallback: true,
+          errorReason: 'network',
+          thoughtOutcome: 'waiting'
+        };
+      }
+    }
     const activeProjects = stateRef.current.projects.filter((p) => !p.archived);
-    const effectiveDefaultProjId = getEffectiveDefaultProjectId(options?.targetProjectId);
+    const effectiveDefaultProjId = getEffectiveDefaultProjectId(
+      options?.targetProjectId,
+      noOpenProject
+    );
     const baseSettings = options?.settings || aiVoiceSettingsRef.current;
     const effectiveRequestSettings: AiVoiceSettings = options?.overrideAiMode
       ? { ...baseSettings, activeAiMode: options.overrideAiMode }
@@ -4198,7 +4291,9 @@ export default function App() {
         companionMode: prefs.companionMode || 'workshop',
         weeklyPlanBlocks: weeklyPlanBlocksRef.current,
         googleCalendarSyncEnabled: prefsRef.current.googleCalendarSyncEnabled === true,
-        googleCalendarEvents: googleCalendarCacheRef.current.events
+        googleCalendarEvents: googleCalendarCacheRef.current.events,
+        noOpenProject,
+        capturedAt: options?.capturedAt
       }
     );
 
@@ -4213,49 +4308,69 @@ export default function App() {
       (a) => String(a.actionType || '').trim().toUpperCase() !== 'CREATE_GOOGLE_CALENDAR_EVENT'
     );
 
-    const baseResult = applyAiPlanToAppState(
+    const baseResult: CommandResult = applyAiPlanToAppState(
       rawText,
       { ...plan, actions: nonGcalActions },
       engine,
       attachment,
       autoUpscaledToPro,
-      options?.targetProjectId
+      options?.targetProjectId || (quiet ? effectiveDefaultProjId : undefined),
+      quiet
     );
+    // Ohne Zugang zur KI wartet der Gedanke und wird einsortiert, sobald einer hinterlegt ist
+    if (
+      baseResult.thoughtOutcome === 'unclear' &&
+      !plan.needsClarification &&
+      !stateRef.current.userApiKey.trim()
+    ) {
+      baseResult.thoughtOutcome = 'waiting';
+    }
+
+    if (baseResult.thoughtOutcome === 'unclear' && baseResult.actions.length > 0) {
+      baseResult.inboxNote = `${baseResult.actions.length} davon schon einsortiert. Offen: ${baseResult.replyText}`;
+    }
 
     if (gcalActions.length === 0) {
       return baseResult;
     }
 
-    if (prefsRef.current.googleCalendarSyncEnabled !== true) {
-      const disabledMsg =
-        'Google Kalender-Anbindung ist aktuell ausgeschaltet. Aktiviere sie in den Einstellungen (Werkzeuge & Erinnerungen).';
-      notify(disabledMsg);
+    // Googles Verbindung läuft nach etwa einer Stunde ab. Statt den Termin abzulehnen, gibt es ihn fertig
+    // ausgefüllt zum Antippen. Er bleibt so lange im Eingang, bis er wirklich gespeichert ist.
+    const offerCalendarLinks = (): CommandResult => {
+      const calendarLinks = gcalActions.map((act) => {
+        const title = act.title || act.shortCheckableTitle || 'Termin';
+        return {
+          title,
+          url: buildCalendarEventUrl({
+            title,
+            dateIso: act.dateIso,
+            startTime: act.startTime,
+            endTime: act.endTime,
+            description: act.description
+          })
+        };
+      });
+      const hint =
+        calendarLinks.length === 1
+          ? 'Der Termin ist vorbereitet. Tipp drauf, dann steht er im Kalender.'
+          : `${calendarLinks.length} Termine sind vorbereitet. Tipp drauf, dann stehen sie im Kalender.`;
       return {
         ...baseResult,
-        replyText:
-          nonGcalActions.length > 0 ? `${baseResult.replyText}\n${disabledMsg}` : disabledMsg,
-        spokenText:
-          nonGcalActions.length > 0
-            ? `${baseResult.spokenText} Hinweis: Google Kalender-Anbindung ist ausgeschaltet.`
-            : 'Google Kalender-Anbindung ist ausgeschaltet.',
-        needsClarification: false
+        replyText: baseResult.actions.length > 0 ? `${baseResult.replyText}\n${hint}` : hint,
+        spokenText: baseResult.actions.length > 0 ? `${baseResult.spokenText} ${hint}` : hint,
+        needsClarification: false,
+        expectFollowUp: false,
+        calendarLinks,
+        thoughtOutcome: 'unclear',
+        inboxNote: 'Noch nicht im Kalender gespeichert.'
       };
-    }
+    };
+    if (quiet) return offerCalendarLinks();
 
+    if (prefsRef.current.googleCalendarSyncEnabled !== true) return offerCalendarLinks();
     if (!hasValidGoogleCalendarToken()) {
       setGoogleCalendarTokenValid(false);
-      const authMsg =
-        'Google Kalender ist noch nicht verbunden oder die Sitzung ist abgelaufen. Bitte kurz in den Einstellungen (Werkzeuge & Erinnerungen) oder im Wochenplan neu verbinden.';
-      notify('Google Kalender bitte kurz neu verbinden.');
-      return {
-        ...baseResult,
-        replyText: nonGcalActions.length > 0 ? `${baseResult.replyText}\n${authMsg}` : authMsg,
-        spokenText:
-          nonGcalActions.length > 0
-            ? `${baseResult.spokenText} Hinweis: Bitte verbinde Google Kalender kurz neu.`
-            : 'Bitte verbinde Google Kalender zuerst kurz neu.',
-        needsClarification: false
-      };
+      return offerCalendarLinks();
     }
 
     const calId = (prefsRef.current.googleCalendarId || 'primary').trim() || 'primary';
@@ -4361,75 +4476,168 @@ export default function App() {
           nonGcalActions.length > 0
             ? baseResult.spokenText
             : `Ich habe „${createdSummaries[0] || 'den Termin'}“ in deinen Google Kalender eingetragen.`,
-        actions: [...baseResult.actions, ...createdActions]
+        actions: [...baseResult.actions, ...createdActions],
+        thoughtOutcome: baseResult.thoughtOutcome === 'unclear' && plan.openThought === true ? 'unclear' : 'done'
       };
     } catch (err: any) {
       if (err instanceof GoogleCalendarAuthError || err?.needsReauth) {
         setGoogleCalendarTokenValid(false);
-        const reauthMsg =
-          'Google-Kalender-Sitzung abgelaufen – bitte kurz in den Einstellungen (Werkzeuge & Erinnerungen) neu verbinden.';
-        notify(reauthMsg);
-        return {
-          ...baseResult,
-          replyText: nonGcalActions.length > 0 ? `${baseResult.replyText}\n${reauthMsg}` : reauthMsg,
-          spokenText:
-            nonGcalActions.length > 0
-              ? `${baseResult.spokenText} Hinweis: Google Kalender-Sitzung abgelaufen.`
-              : 'Google Kalender-Sitzung ist abgelaufen. Bitte kurz neu verbinden.',
-          needsClarification: false
-        };
       }
-      const errMsg =
-        err?.message || 'Termin konnte nicht in Google Kalender gespeichert werden.';
-      notify(errMsg);
-      return {
-        ...baseResult,
-        replyText: nonGcalActions.length > 0 ? `${baseResult.replyText}\n${errMsg}` : errMsg,
-        spokenText:
-          nonGcalActions.length > 0
-            ? `${baseResult.spokenText} Hinweis: Google-Kalender-Termin konnte nicht gespeichert werden.`
-            : 'Der Termin konnte gerade nicht in Google Kalender eingetragen werden.',
-        needsClarification: false
-      };
+      // Schon gespeicherte Termine nicht noch einmal anbieten
+      gcalActions.splice(0, createdActions.length);
+      return offerCalendarLinks();
     }
   };
 
-  const handleExecuteOfflineFallback = (
-    rawText: string,
-    attachment: Attachment | null,
-    reason = 'Fallback (API-Timeout)',
-    hintMode?: VoiceInteractionMode,
-    previousMode?: VoiceInteractionMode | null
-  ) => {
-    const navResult = tryHandleNavigationVoiceCommand(rawText, attachment);
-    if (navResult) {
-      return navResult;
+  const sortInboxThought = async (item: InboxItem): Promise<ThoughtResult> => {
+    if (item.attachment) {
+      return { outcome: 'unclear', note: 'Das Foto braucht dich kurz dabei.' };
     }
-    if (state.userApiKey.trim()) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 45_000);
+    try {
+      const result = await handleDistributeVoiceCommand(item.text, null, undefined, undefined, {
+        signal: controller.signal,
+        targetProjectId: item.projectId,
+        capturedAt: item.createdAt
+      });
+      if (!result || result.thoughtOutcome === 'waiting') return { outcome: 'waiting' };
+      const { logId, actions, calendarLinks } = result;
+      // Wer nicht im Gespräch ist, hat die Antwort nie gesehen: dann bleibt sie beim Gedanken stehen
+      const unseen = actions.length === 0 || result.thoughtOutcome === 'unclear';
       return {
-        replyText: 'Die Verbindung hat diesmal zu lange gedauert – es wurde nichts angelegt.',
-        spokenText: 'Die Verbindung hat diesmal zu lange gedauert – es wurde nichts angelegt.',
-        needsClarification: false,
-        detectedMode: hintMode,
-        expectFollowUp: false,
-        engine: reason,
-        actions: [],
-        autoUpscaledToPro: false,
-        isErrorFallback: true,
-        errorReason: 'timeout' as const
+        outcome: unseen ? 'unclear' : 'done',
+        note: unseen ? result.inboxNote || result.replyText : undefined,
+        logId,
+        actions,
+        calendarLinks
       };
+    } finally {
+      window.clearTimeout(timer);
     }
-    const activeProjects = state.projects.filter((p) => !p.archived);
-    const effectiveDefaultProjId = getEffectiveDefaultProjectId();
-    const plan = buildLocalFallbackPlan(
-      rawText,
-      effectiveDefaultProjId,
-      activeProjects,
-      hintMode,
-      previousMode,
-      weeklyPlanBlocksRef.current
+  };
+
+  const inbox = state.inbox || [];
+  const { captureThought, claimThought, settleThought, removeThought, restoreThought, editThought } = useInbox({
+    hydrated,
+    userApiKey: state.userApiKey,
+    inbox,
+    memos: offlineAudioMemos,
+    updateInbox: (change) => setState((prev) => ({ ...prev, inbox: change(prev.inbox || []) })),
+    saveMemos: (next) => {
+      setOfflineAudioMemos(next);
+      void saveOfflineAudioMemos(next);
+    },
+    sortThought: sortInboxThought,
+    undoAction: (logId, actionId) => handleUndoAiAction(logId, actionId),
+    offerUndo: registerExternalUndo
+  });
+
+  const getOpenProjectId = () => (isHomeScreenRef.current ? undefined : activeProject?.id);
+
+  /** Nicht abgeschickter Text beim Schließen: behalten, aber nicht ungefragt einsortieren. */
+  const handleKeepUnsentThought = (text: string, source: InboxItem['source'], thoughtId?: string) => {
+    if (!isThoughtWorthKeeping(text)) return;
+    if (thoughtId && inbox.some((i) => i.id === thoughtId)) {
+      editThought(thoughtId, text);
+      return;
+    }
+    const id = captureThought(
+      text,
+      { source, status: 'unclear', projectId: getOpenProjectId(), note: 'Nicht abgeschickt.' },
+      false
     );
-    return applyAiPlanToAppState(rawText, plan, reason, attachment, false);
+    registerExternalUndo({
+      message: 'Nicht abgeschickt: liegt im Eingang',
+      undo: () => {
+        removeThought(id);
+      }
+    });
+  };
+
+  const handleFileInboxThought = (item: InboxItem, kind: 'task' | 'cart' | 'knowledge', projectId: string) => {
+    const project = stateRef.current.projects.find((p) => p.id === projectId);
+    if (!project) return;
+    const title = enforceMaxSixWords(stripThoughtCommand(item.text), 'Eintrag');
+    const nowIso = new Date().toISOString();
+    const stamp = formatNow();
+    const itemId = `in-${Date.now()}`;
+    const longText = item.text.trim() !== title ? item.text.trim() : undefined;
+    const attachments = item.attachment ? [item.attachment] : [];
+    const shared = {
+      id: itemId,
+      title,
+      aiTouched: false,
+      lastModified: stamp,
+      changeReason: 'Aus dem Eingang',
+      source: 'Eingang',
+      customMeta: {}
+    };
+    updateProject(projectId, (p) => {
+      if (kind === 'cart') {
+        const entry = splitOfflineCartItem(stripThoughtCommand(item.text));
+        return {
+          ...p,
+          cart: [
+            {
+              ...shared,
+              title: enforceMaxSixWords(entry.title, title),
+              quantity: entry.quantity,
+              price: '',
+              completed: false,
+              procurementCheck: buildProcurementCheck(entry.title)
+            },
+            ...p.cart
+          ]
+        };
+      }
+      if (kind === 'knowledge') {
+        return {
+          ...p,
+          knowledge: [
+            {
+              ...shared,
+              kind: 'info' as const,
+              content: item.text,
+              attachments,
+              capturedAt: item.createdAt,
+              updatedAt: nowIso
+            },
+            ...(p.knowledge || [])
+          ]
+        };
+      }
+      return {
+        ...p,
+        tasks: [
+          {
+            ...shared,
+            completed: false,
+            priority: 'Mittel' as const,
+            estimatedMinutes: 0,
+            dayBlock: null,
+            reminderAt: '',
+            ...(longText ? { description: longText } : {}),
+            ...(attachments.length ? { attachments } : {}),
+            capturedAt: item.createdAt,
+            updatedAt: nowIso
+          },
+          ...p.tasks
+        ]
+      };
+    });
+    removeThought(item.id);
+    registerExternalUndo({
+      message: `„${title}“ einsortiert: ${project.name}`,
+      undo: () => {
+        const listKey = kind === 'cart' ? 'cart' : kind === 'knowledge' ? 'knowledge' : 'tasks';
+        updateProject(projectId, (p) => ({
+          ...p,
+          [listKey]: ((p[listKey] || []) as Array<{ id: string }>).filter((e) => e.id !== itemId)
+        }));
+        restoreThought(item);
+      }
+    });
   };
 
   const handleUndoAiAction = (logId: string, actionId: string) => {
@@ -4629,7 +4837,20 @@ export default function App() {
       return;
     }
     setBottomAiText('');
-    await handleDistributeVoiceCommand(val, null);
+    const keep = isThoughtWorthKeeping(val);
+    const thoughtId = keep
+      ? captureThought(val, { source: 'typed', projectId: getOpenProjectId() })
+      : null;
+    const result = await handleDistributeVoiceCommand(val, null);
+    if (thoughtId) {
+      settleThought(thoughtId, {
+        outcome: result?.thoughtOutcome || (result ? 'done' : 'waiting'),
+        note: result?.inboxNote || result?.replyText,
+        actions: result?.actions,
+        calendarLinks: result?.calendarLinks
+      });
+    }
+    if (result?.replyText) notify(result.replyText);
   };
 
   const handleJumpToAction = (act: AiExecutedAction) => {
@@ -4777,6 +4998,131 @@ export default function App() {
     </>
   );
 
+  const closeVoiceModal = () => {
+    setVoiceModalOpen(false);
+    setVoicePrefillText('');
+    setVoiceThoughtId(null);
+    setVoiceLatchOnOpen(false);
+  };
+
+  // Auf der Startseite ist kein Projekt offen: dann gehört Gespeichertes zu Privat, nicht zum zuletzt besuchten
+  const voiceProject =
+    state.projects.find((p) => p.id === getEffectiveDefaultProjectId()) || activeProject;
+
+  const voiceModalProps: VoiceModalProps = {
+    open: voiceModalOpen,
+    autoStartMic: autoStartMicOnOpen,
+    initialListenLock: voiceLatchOnOpen,
+    wakeLockEnabled: prefs.wakeLockEnabled !== false,
+    companionMessageToolsEnabled: prefs.companionMessageToolsEnabled !== false,
+    companionQuickChipsEnabled: prefs.companionQuickChipsEnabled !== false,
+    activeProjectId: voiceProject?.id || activeBrandMeta.defaultProjectId,
+    activeProjectName: voiceProject?.name || activeBrandMeta.defaultProjectName,
+    openProjectId: isHomeScreen ? undefined : activeProject?.id,
+    userApiKey: state.userApiKey,
+    offlineAudioMemos,
+    onUpdateOfflineAudioMemos: (next) => {
+      setOfflineAudioMemos(next);
+      void saveOfflineAudioMemos(next);
+    },
+    initialPrefillText: voicePrefillText,
+    initialThoughtId: voiceThoughtId,
+    openThoughtIds: inbox.map((i) => i.id),
+    onCaptureThought: captureThought,
+    onClaimThought: claimThought,
+    onSettleThought: settleThought,
+    onKeepUnsentThought: handleKeepUnsentThought,
+    onOpenInbox: () => {
+      closeVoiceModal();
+      setInboxOpen(true);
+    },
+    projects: state.projects,
+    aiVoiceSettings,
+    onUpdateAiVoiceSettings: handleUpdateAiVoiceSettings,
+    defaultThinkingDepth: prefs.defaultThinkingDepth || 'standard',
+    onUpdateThinkingDepth: (depth) => handleUpdatePrefs({ defaultThinkingDepth: depth }),
+    onClose: closeVoiceModal,
+    onExecuteCommand: handleDistributeVoiceCommand,
+    onSaveAnswerToInfos: (q, ans, att) => {
+        if (!voiceProject) return false;
+        const nowIso = new Date().toISOString();
+        const newAtts = att ? [att] : [];
+        const newK: KnowledgeItem = {
+          id: `k-qa-${Date.now()}`,
+          title: enforceMaxSixWords(q, 'KI-Notiz'),
+          kind: 'info',
+          content: ans,
+          attachments: newAtts,
+          capturedAt: nowIso,
+          captureContext: `Antwort aus dem Chat · ${voiceProject.name}`,
+          lastModified: formatNow(),
+          changeReason: 'Aus KI-Verlauf gespeichert',
+          source: 'KI-Zuordnung',
+          aiTouched: true,
+          updatedAt: nowIso,
+          changeLog: [{ at: nowIso, actor: 'ai', summary: 'Aus KI-Verlauf gespeichert' }],
+          customMeta: {}
+        };
+        updateProject(voiceProject.id, (p) => ({
+          ...p,
+          knowledge: [newK, ...(p.knowledge || [])]
+        }));
+        notify('Unter Wissen & Infos gespeichert.');
+        return true;
+      },
+    onJumpToAction: handleJumpToAction,
+    onUndoAiAction: handleUndoAiAction,
+    onConfirmAiAction: handleConfirmAiAction,
+    onMoveAiAction: handleMoveAiAction,
+    onSaveChatAsKnowledge: (title, content, captureContext) => {
+        if (!voiceProject) return false;
+        handleAddKnowledge(voiceProject.id, 'info', title, content, [], {
+          capturedAt: new Date().toISOString(),
+          captureContext: captureContext || `Chat-Sicherung · ${voiceProject.name}`
+        });
+        return true;
+      },
+    onAddVisionTask: (projId, title) => {
+        const ts = formatNow();
+        const nowIso = new Date().toISOString();
+        updateProject(projId, (p) => ({
+          ...p,
+          tasks: [
+            {
+              id: `t-vis-${Date.now()}`,
+              title,
+              completed: false,
+              priority: 'Mittel',
+              estimatedMinutes: 0,
+              dayBlock: null,
+              reminderAt: '',
+              aiTouched: true,
+              capturedAt: nowIso,
+              captureContext: `Chat-Foto · ${p.name}`,
+              lastModified: ts,
+              updatedAt: nowIso,
+              changeReason: 'Aus Chat-Foto erstellt',
+              source: 'KI-Zuordnung',
+              customMeta: {}
+            },
+            ...p.tasks
+          ]
+        }));
+        notify(`Aufgabe „${title}“ angelegt.`);
+      },
+    onAddVisionCartItems: (projId, titles) => {
+        handleAddCartItems(
+          projId,
+          titles.map((title) => ({
+            title,
+            quantity: '1x',
+            reason: 'Aus Chat-Foto'
+          }))
+        );
+      },
+    onNotifyMessage: notify
+  };
+
   if (flip7CoverMode) {
     return (
       <>
@@ -4802,77 +5148,8 @@ export default function App() {
           />
         </Suspense>
         <VoiceModal
-          open={voiceModalOpen}
-          autoStartMic={autoStartMicOnOpen}
-          initialListenLock={voiceLatchOnOpen}
-          wakeLockEnabled={prefs.wakeLockEnabled !== false}
-          offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
-          companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
-          companionQuickChipsEnabled={prefs.companionQuickChipsEnabled !== false}
-          activeProjectId={
-            activeProject?.id || state.projects[0]?.id || activeBrandMeta.defaultProjectId
-          }
-          userApiKey={state.userApiKey}
-          offlineAudioMemos={offlineAudioMemos}
-          onUpdateOfflineAudioMemos={(next) => {
-            setOfflineAudioMemos(next);
-            void saveOfflineAudioMemos(next);
-          }}
-          initialPrefillText={voicePrefillText}
-          activeProjectName={
-            activeProject?.name || state.projects[0]?.name || activeBrandMeta.defaultProjectName
-          }
-          projects={state.projects}
-          aiVoiceSettings={aiVoiceSettings}
-          onUpdateAiVoiceSettings={handleUpdateAiVoiceSettings}
-          defaultThinkingDepth={prefs.defaultThinkingDepth || 'standard'}
-          onUpdateThinkingDepth={(depth) => handleUpdatePrefs({ defaultThinkingDepth: depth })}
-          onConfirmAiAction={handleConfirmAiAction}
-          onClose={() => {
-            setVoiceModalOpen(false);
-            setVoicePrefillText('');
-            setVoiceLatchOnOpen(false);
-          }}
-          onExecuteCommand={handleDistributeVoiceCommand}
-          onExecuteOfflineFallback={handleExecuteOfflineFallback}
-          onSaveAnswerToInfos={(q, ans, att) => {
-            if (!activeProject) return false;
-            const nowIso = new Date().toISOString();
-            const newAtts = att ? [att] : [];
-            const newK: KnowledgeItem = {
-              id: `k-qa-${Date.now()}`,
-              title: enforceMaxSixWords(q, 'KI-Notiz'),
-              kind: 'info',
-              content: ans,
-              attachments: newAtts,
-              capturedAt: nowIso,
-              captureContext: `Cover-Display · ${activeProject.name}`,
-              lastModified: formatNow(),
-              changeReason: 'Aus KI-Verlauf gespeichert',
-              source: 'KI-Zuordnung',
-              aiTouched: true,
-              updatedAt: nowIso,
-              changeLog: [{ at: nowIso, actor: 'ai', summary: 'Aus KI-Verlauf gespeichert' }],
-              customMeta: {}
-            };
-            updateProject(activeProject.id, (p) => ({
-              ...p,
-              knowledge: [newK, ...(p.knowledge || [])]
-            }));
-            notify('Unter Wissen & Infos gespeichert.');
-            return true;
-          }}
-          onJumpToAction={handleJumpToAction}
-          onUndoAiAction={handleUndoAiAction}
-          onMoveAiAction={handleMoveAiAction}
-          onSaveChatAsKnowledge={(title, content, captureContext) => {
-            if (!activeProject) return false;
-            handleAddKnowledge(activeProject.id, 'info', title, content, [], {
-              capturedAt: new Date().toISOString(),
-              captureContext: captureContext || `Cover-Chat · ${activeProject.name}`
-            });
-            return true;
-          }}
+          {...voiceModalProps}
+          onClose={closeVoiceModal}
         />
         {storageAlerts}
       </>
@@ -4980,6 +5257,9 @@ export default function App() {
                   ]
                 }));
               }}
+              inboxCount={inbox.length + offlineAudioMemos.length}
+              inboxOpen={inboxOpen}
+              onOpenInbox={() => setInboxOpen(true)}
               externalUndoAction={externalUndoAction}
               onClearExternalUndo={() => setExternalUndoAction(null)}
               onToggleTask={handleToggleTask}
@@ -5386,11 +5666,7 @@ export default function App() {
               isFloatingCartOpen={floatingCartOpen}
               isFanOpen={quickFanOpen}
               onToggleFan={setQuickFanOpen}
-              onCloseCompanion={() => {
-                setVoiceModalOpen(false);
-                setVoicePrefillText('');
-                setVoiceLatchOnOpen(false);
-              }}
+              onCloseCompanion={closeVoiceModal}
               companionIsListening={companionIsListening}
               companionIsProcessing={companionIsProcessing}
               companionIsSpeaking={companionIsSpeaking}
@@ -5542,16 +5818,11 @@ export default function App() {
 
         {/* LEBENDIGER SECHSECK-BEGLEITER (3-STUFEN-MORPHING) */}
         <VoiceModal
-          open={voiceModalOpen}
+          {...voiceModalProps}
           stage={companionStage}
           onStageChange={(newStage) => {
-            if (newStage === 0) {
-              setVoiceModalOpen(false);
-              setVoicePrefillText('');
-              setVoiceLatchOnOpen(false);
-            } else {
-              setCompanionStage(newStage);
-            }
+            if (newStage === 0) closeVoiceModal();
+            else setCompanionStage(newStage);
           }}
           themeColors={{
             primary: activeVisualTheme.primary,
@@ -5559,123 +5830,58 @@ export default function App() {
             glow: activeVisualTheme.glow
           }}
           onOpenQuickFan={() => {
-            setVoiceModalOpen(false);
-            setVoiceLatchOnOpen(false);
+            closeVoiceModal();
             setQuickFanOpen(true);
           }}
-          autoStartMic={autoStartMicOnOpen}
-          initialListenLock={voiceLatchOnOpen}
-          wakeLockEnabled={prefs.wakeLockEnabled !== false}
-          offlineAudioBufferEnabled={prefs.offlineAudioBufferEnabled !== false}
-          companionMessageToolsEnabled={prefs.companionMessageToolsEnabled !== false}
-          companionQuickChipsEnabled={prefs.companionQuickChipsEnabled !== false}
-          activeProjectId={
-            activeProject?.id || state.projects[0]?.id || activeBrandMeta.defaultProjectId
-          }
-          userApiKey={state.userApiKey}
-          offlineAudioMemos={offlineAudioMemos}
-          onUpdateOfflineAudioMemos={(next) => {
-            setOfflineAudioMemos(next);
-            void saveOfflineAudioMemos(next);
-          }}
-          initialPrefillText={voicePrefillText}
-          activeProjectName={
-            activeProject?.name || state.projects[0]?.name || activeBrandMeta.defaultProjectName
-          }
-          projects={state.projects}
-          aiVoiceSettings={aiVoiceSettings}
-          onUpdateAiVoiceSettings={handleUpdateAiVoiceSettings}
-          defaultThinkingDepth={prefs.defaultThinkingDepth || 'standard'}
-          onUpdateThinkingDepth={(depth) => handleUpdatePrefs({ defaultThinkingDepth: depth })}
-          onConfirmAiAction={handleConfirmAiAction}
-          onClose={() => {
-            setVoiceModalOpen(false);
-            setVoicePrefillText('');
-            setVoiceLatchOnOpen(false);
-          }}
-          onExecuteCommand={handleDistributeVoiceCommand}
-          onExecuteOfflineFallback={handleExecuteOfflineFallback}
-          onSaveAnswerToInfos={(q, ans, att) => {
-            if (!activeProject) return false;
-            const nowIso = new Date().toISOString();
-            const newAtts = att ? [att] : [];
-            const newK: KnowledgeItem = {
-              id: `k-qa-${Date.now()}`,
-              title: enforceMaxSixWords(q, 'KI-Notiz'),
-              kind: 'info',
-              content: ans,
-              attachments: newAtts,
-              capturedAt: nowIso,
-              captureContext: `Antwort aus dem Chat · ${activeProject.name}`,
-              lastModified: formatNow(),
-              changeReason: 'Aus KI-Verlauf gespeichert',
-              source: 'KI-Zuordnung',
-              aiTouched: true,
-              updatedAt: nowIso,
-              changeLog: [{ at: nowIso, actor: 'ai', summary: 'Aus KI-Verlauf gespeichert' }],
-              customMeta: {}
-            };
-            updateProject(activeProject.id, (p) => ({
-              ...p,
-              knowledge: [newK, ...(p.knowledge || [])]
-            }));
-            notify('Unter Wissen & Infos gespeichert.');
-            return true;
-          }}
-          onJumpToAction={handleJumpToAction}
-          onUndoAiAction={handleUndoAiAction}
-          onMoveAiAction={handleMoveAiAction}
-          onSaveChatAsKnowledge={(title, content, captureContext) => {
-            if (!activeProject) return false;
-            handleAddKnowledge(activeProject.id, 'info', title, content, [], {
-              capturedAt: new Date().toISOString(),
-              captureContext: captureContext || `Chat-Sicherung · ${activeProject.name}`
-            });
-            return true;
-          }}
-          onAddVisionTask={(projId, title) => {
-            const ts = formatNow();
-            const nowIso = new Date().toISOString();
-            updateProject(projId, (p) => ({
-              ...p,
-              tasks: [
-                {
-                  id: `t-vis-${Date.now()}`,
-                  title,
-                  completed: false,
-                  priority: 'Mittel',
-                  estimatedMinutes: 0,
-                  dayBlock: null,
-                  reminderAt: '',
-                  aiTouched: true,
-                  capturedAt: nowIso,
-                  captureContext: `Chat-Foto · ${p.name}`,
-                  lastModified: ts,
-                  updatedAt: nowIso,
-                  changeReason: 'Aus Chat-Foto erstellt',
-                  source: 'KI-Zuordnung',
-                  customMeta: {}
-                },
-                ...p.tasks
-              ]
-            }));
-            notify(`Aufgabe „${title}“ angelegt.`);
-          }}
-          onAddVisionCartItems={(projId, titles) => {
-            handleAddCartItems(
-              projId,
-              titles.map((title) => ({
-                title,
-                quantity: '1x',
-                reason: 'Aus Chat-Foto'
-              }))
-            );
-          }}
-          onNotifyMessage={notify}
           onListeningChange={setCompanionIsListening}
           onProcessingChange={setCompanionIsProcessing}
           onSpeakingChange={setCompanionIsSpeaking}
         />
+        <ModalPresence open={inboxOpen}>
+          <Suspense fallback={LazyOverlayFallback}>
+            <InboxSheet
+              items={inbox}
+              memos={offlineAudioMemos}
+              projects={state.projects.filter((p) => !p.archived)}
+              hasAiAccess={Boolean(state.userApiKey.trim())}
+              onFile={handleFileInboxThought}
+              onAskCompanion={(item) => {
+                setInboxOpen(false);
+                setVoicePrefillText(item.text);
+                setVoiceThoughtId(item.id);
+                handleOpenVoice(1, false);
+              }}
+              onCalendarSaved={(item) => {
+                removeThought(item.id);
+                registerExternalUndo({
+                  message: 'Termin im Kalender geöffnet',
+                  undo: () => restoreThought(item)
+                });
+              }}
+              onDelete={(item) => {
+                removeThought(item.id);
+                registerExternalUndo({
+                  message: 'Gedanke gelöscht',
+                  undo: () => restoreThought(item)
+                });
+              }}
+              onDeleteMemo={(memo) => {
+                const next = offlineAudioMemos.filter((m) => m.id !== memo.id);
+                setOfflineAudioMemos(next);
+                void saveOfflineAudioMemos(next);
+                registerExternalUndo({
+                  message: 'Aufnahme gelöscht',
+                  undo: () => {
+                    const restored = [memo, ...next];
+                    setOfflineAudioMemos(restored);
+                    void saveOfflineAudioMemos(restored);
+                  }
+                });
+              }}
+              onClose={() => setInboxOpen(false)}
+            />
+          </Suspense>
+        </ModalPresence>
 
         <ModalPresence open={deepResearchModalOpen}>
           <Suspense fallback={LazyOverlayFallback}>

@@ -2,6 +2,7 @@ import { get, set } from 'idb-keyval';
 import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
 import { scopedKey, scopeKeys } from '../config/previewScope';
+import { normalizeInbox } from './inbox';
 import { createNeutralStarterSnapshot } from './neutralStarterSeed';
 import {
   AiLogEntry,
@@ -52,6 +53,8 @@ export type { FullBackupV2, BackupImportResult, ProjectImportResult };
 
 export const IDB_STATE_KEY = scopedKey('nexusflow_pwa_v1_state');
 export const LS_FALLBACK_KEY = scopedKey('nexusflow_pwa_v1_fallback');
+/** Stand vor der ersten Umstellung, wird nie überschrieben */
+const PRE_MIGRATION_KEY = scopedKey('banditos_state_before_umbau_v1');
 
 export const STORAGE_KEYS = scopeKeys({
   STATE: 'nexusflow_pwa_v1_state',
@@ -535,7 +538,7 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
           tasks: clearInventedDurations(project.tasks)
         }
   );
-  if (!src.clarityMigrated) migrated = true;
+  if (!src.clarityMigrated || !Array.isArray(src.inbox)) migrated = true;
 
   const rawLogs = Array.isArray(src.aiLogs) ? src.aiLogs : [];
   const aiLogs: AiLogEntry[] = rawLogs.map((log: any) => {
@@ -556,6 +559,7 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
     schemaVersion: 2,
     clarityMigrated: true,
     projects,
+    inbox: normalizeInbox(src.inbox),
     aiLogs,
     selfChecks: Array.isArray(src.selfChecks) ? src.selfChecks : [],
     eventSalesLogs: Array.isArray(src.eventSalesLogs) ? src.eventSalesLogs : [],
@@ -820,6 +824,15 @@ export async function hasPersistedState(): Promise<boolean> {
   return (await readNewestPersistedState()) !== null;
 }
 
+/** Hebt den Stand von vor dem Umbau einmalig auf, falls eine Umstellung etwas falsch macht. */
+async function keepStateBeforeMigration(stored: AppStateSnapshot): Promise<void> {
+  try {
+    if ((await get(PRE_MIGRATION_KEY)) === undefined) await set(PRE_MIGRATION_KEY, stored);
+  } catch {
+    // Ohne Platz für die Kopie trotzdem starten
+  }
+}
+
 /**
  * Lädt den Haupt-Snapshot aus IDB und migriert alle Projekte automatisch auf schemaVersion 2.
  * Wirft `PersistedStateReadError`, wenn unklar ist, ob bereits Daten vorhanden sind.
@@ -839,6 +852,7 @@ export async function loadPersistedState(
       remindersEnabled: typeof stored.remindersEnabled === 'boolean' ? stored.remindersEnabled : true
     };
     if (migrated) {
+      await keepStateBeforeMigration(stored);
       await savePersistedState(finalState);
     }
     return finalState;
@@ -1112,7 +1126,6 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   receiptForemanEnabled: true,
   silentThinkerEnabled: true,
   murmurAutopilotEnabled: true,
-  offlineAudioBufferEnabled: true,
   gastroCartBridgeEnabled: true,
   companionMessageToolsEnabled: true,
   companionQuickChipsEnabled: true,
@@ -1265,10 +1278,6 @@ export function normalizeUserPrefs(
       typeof src.murmurAutopilotEnabled === 'boolean'
         ? src.murmurAutopilotEnabled
         : DEFAULT_USER_PREFS.murmurAutopilotEnabled,
-    offlineAudioBufferEnabled:
-      typeof src.offlineAudioBufferEnabled === 'boolean'
-        ? src.offlineAudioBufferEnabled
-        : DEFAULT_USER_PREFS.offlineAudioBufferEnabled,
     gastroCartBridgeEnabled:
       typeof src.gastroCartBridgeEnabled === 'boolean'
         ? src.gastroCartBridgeEnabled

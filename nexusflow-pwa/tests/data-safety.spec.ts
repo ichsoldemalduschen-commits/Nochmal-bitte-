@@ -547,31 +547,6 @@ test.describe('Datensicherheit', () => {
     expect(await entriesOf(page, 'proj-a')).toEqual([]);
   });
 
-  test('Offline-Memo landet im Projekt der Aufnahme, nicht im geöffneten', async ({ page }) => {
-    await startWithTwoProjects(page);
-    await writeStore(page, 'banditos_offline_audio_memos_v1', [
-      {
-        id: 'm1',
-        projectId: 'proj-b',
-        createdAt: '01.12.2026, 10:00 Uhr',
-        durationSec: 0,
-        mimeType: 'text/plain',
-        noteText: 'Kaufe 2x Backpapier',
-        status: 'queued'
-      }
-    ]);
-    await page.goto('./');
-    await page.locator('[data-testid="home-project-card-proj-a"]').click();
-    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
-    await page.locator('[data-testid="offline-buffer-toggle"]').click();
-    await page.locator('[data-testid="btn-process-offline-memo-m1"]').click();
-    await expect.poll(() => entriesOf(page, 'proj-b')).toEqual(['Backpapier']);
-    const state = await readStore(page, STATE_KEY);
-    expect(state.projects.find((p: any) => p.id === 'proj-b').cart[0].quantity).toBe('2x');
-    expect(await entriesOf(page, 'proj-a')).toEqual([]);
-    expect((await readStore(page, 'banditos_offline_audio_memos_v1')).length).toBe(0);
-  });
-
   test('Eigener Name eines Standardprojekts übersteht den Neustart', async ({ page }) => {
     await page.goto('./');
     const cards = page.locator('[data-testid^="home-project-card-"]');

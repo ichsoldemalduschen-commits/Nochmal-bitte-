@@ -11,6 +11,8 @@ import {
   KnowledgeKind,
   PriorityType,
   Project,
+  ReminderRecurrence,
+  TaskItem,
   ThinkingDepth,
   VoiceInteractionMode,
   WeekdayId,
@@ -45,6 +47,14 @@ import { speakText, stopAllSpeech, stopSpeaking, testGiselaVoice, unlockAudioPla
 import { classifyLiveSpeechIntent } from './voiceModeClassifier';
 import { countLabel } from './germanCount';
 import { moveMeasuresToDetails } from './measureTitle';
+import {
+  formatReminderSpoken,
+  normalizeRecurrence,
+  normalizeReminderAt,
+  parseSpokenReminder
+} from './reminderText';
+import { toLocalDateTimeInputValue } from './reminderTime';
+import { describeKeptThought, isLateActionAllowed } from './inbox';
 import { parseOfflineNumberToken, splitOfflineCartItem } from './offlineQuantity';
 import { isShortClearCommand } from './shortCommand';
 
@@ -213,6 +223,9 @@ interface StructuredAiActionPlan {
   changeFooterNote: string;
   estimatedMinutes?: number;
   priority?: PriorityType;
+  /** Lokale Zeit „YYYY-MM-DDTHH:mm“, „none“ entfernt die Erinnerung */
+  reminderAt?: string;
+  reminderRecurrence?: ReminderRecurrence;
   inventoryName?: string;
   inventoryQuantity?: number;
   inventoryUnit?: string;
@@ -252,6 +265,8 @@ export interface StructuredAiResponse {
   requiresConfirmation?: boolean;
   detectedMode?: VoiceInteractionMode;
   expectFollowUp?: boolean;
+  /** Die Eingabe enthält etwas, das noch nirgends abgelegt ist */
+  openThought?: boolean;
   thinkingDepthUsed?: ThinkingDepth;
   isErrorFallback?: boolean;
   errorReason?: 'timeout' | 'network' | 'api';
@@ -671,6 +686,11 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
       type: 'BOOLEAN',
       description: 'TRUE, wenn nach der Antwort ein direkter Anschlussbeitrag erwartet wird (collect, dialog oder Rückfrage). FALSE bei abgeschlossenen Quick-Befehlen.'
     },
+    openThought: {
+      type: 'BOOLEAN',
+      description:
+        'TRUE, wenn die Eingabe etwas enthält, das der Nutzer wiederfinden will (Vorhaben, Idee, Besorgung, Merkposten) und das du mit deinen Aktionen noch nicht abgelegt hast. FALSE bei reinen Fragen, Plauderei, Abbruch oder wenn alles abgelegt ist.'
+    },
     spokenFeedback: {
       type: 'STRING',
       description: 'Gesprochene Rückmeldung. Bei kurzen Befehlen nur 2-4 Wörter ("Ist erledigt."). Bei Fragen/Briefings eine prägnante gesprochene Antwort.'
@@ -767,6 +787,16 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           priority: {
             type: 'STRING',
             enum: ['Niedrig', 'Mittel', 'Hoch']
+          },
+          reminderAt: {
+            type: 'STRING',
+            description:
+              'Erinnerungszeitpunkt bei ADD_TASK oder UPDATE_TASK als lokale Zeit "YYYY-MM-DDTHH:mm". Nur setzen, wenn der Nutzer Tag oder Uhrzeit nennt. "none" entfernt eine Erinnerung.'
+          },
+          reminderRecurrence: {
+            type: 'STRING',
+            enum: ['none', 'daily', 'weekly'],
+            description: 'Wiederholung der Erinnerung: daily = jeden Tag, weekly = jede Woche am selben Wochentag.'
           },
           inventoryName: {
             type: 'STRING',
@@ -899,6 +929,16 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
   required: ['isQuestion', 'needsClarification', 'spokenFeedback', 'directAnswer', 'summary', 'actions']
 };
 
+/** Priorität, Dauer und Erinnerung, damit Fragen wie „Was ist morgen dran?“ beantwortbar sind. */
+function describeTaskForAi(task: TaskItem): string {
+  const parts = [
+    task.priority && task.priority !== 'Mittel' ? `Priorität ${task.priority}` : '',
+    task.estimatedMinutes > 0 ? `${task.estimatedMinutes} Min.` : '',
+    task.reminderAt ? `Erinnerung ${formatReminderSpoken(task.reminderAt, task.reminderRecurrence)}` : ''
+  ].filter(Boolean);
+  return parts.length > 0 ? ` (${parts.join(', ')})` : '';
+}
+
 function buildWorkspaceContextSummary(
   projects: Project[],
   activeProjectId?: string,
@@ -913,10 +953,9 @@ function buildWorkspaceContextSummary(
   const activeProjects = projects.filter((p) => !p.archived);
   if (activeProjects.length === 0) return 'Keine aktiven Projekte geladen.';
 
+  // Ohne geöffnetes Projekt (Startseite) sind alle Projekte gleich wichtig
   const resolvedActiveId =
-    activeProjectId && activeProjects.some((p) => p.id === activeProjectId)
-      ? activeProjectId
-      : activeProjects[0].id;
+    activeProjectId && activeProjects.some((p) => p.id === activeProjectId) ? activeProjectId : '';
 
   const inventorySummaryLine =
     inventoryItems.length > 0
@@ -963,7 +1002,7 @@ function buildWorkspaceContextSummary(
           const openTasksCompact = p.tasks
             .filter((t) => !t.completed)
             .slice(0, 8)
-            .map((t) => `${t.id}: ${clipBlitzTitle(t.title)}`)
+            .map((t) => `${t.id}: ${clipBlitzTitle(t.title)}${describeTaskForAi(t)}`)
             .join(' | ');
           const openCartCompact = p.cart
             .filter((c) => !c.completed)
@@ -988,7 +1027,17 @@ function buildWorkspaceContextSummary(
   const maxActiveCartOpen = thinkingDepth === 'deep' ? 10 : 8;
   const maxActiveCartDone = thinkingDepth === 'deep' ? 5 : 3;
   const maxActiveKnowledge = thinkingDepth === 'deep' ? 8 : 4;
-  const maxOtherItems = thinkingDepth === 'deep' ? 5 : 3;
+  const maxOtherItems = !resolvedActiveId ? maxActiveTasks : thinkingDepth === 'deep' ? 5 : 3;
+
+  const reminderLines = activeProjects
+    .flatMap((p) =>
+      p.tasks
+        .filter((t) => !t.completed && t.reminderAt?.trim())
+        .map((t) => `- [Task id="${t.id}"] ${t.title} (${p.name})${describeTaskForAi(t)}`)
+    )
+    .slice(0, 12)
+    .join('\n');
+  const reminderBlock = reminderLines ? `\n\nGESTELLTE ERINNERUNGEN:\n${reminderLines}` : '';
 
   const projectLines = activeProjects
     .map((p) => {
@@ -998,7 +1047,7 @@ function buildWorkspaceContextSummary(
           .slice(0, maxActiveTasks)
           .map(
             (t) =>
-              `- [Task id="${t.id}"] ${t.title}${t.assemblyGroup ? ` (Gruppe: ${t.assemblyGroup})` : ''}`
+              `- [Task id="${t.id}"] ${t.title}${t.assemblyGroup ? ` (Gruppe: ${t.assemblyGroup})` : ''}${describeTaskForAi(t)}`
           )
           .join('\n');
         const completedTasks =
@@ -1031,7 +1080,10 @@ function buildWorkspaceContextSummary(
       const anchorTitles = [
         ...p.tasks
           .filter((t) => !t.completed)
-          .map((t) => `- [Task id="${t.id}"] ${String(t.title || '').trim().slice(0, 80)}`),
+          .map(
+            (t) =>
+              `- [Task id="${t.id}"] ${String(t.title || '').trim().slice(0, 80)}${describeTaskForAi(t)}`
+          ),
         ...p.cart
           .filter((c) => !c.completed)
           .map((c) => `- [Einkauf id="${c.id}"] ${String(c.title || '').trim().slice(0, 80)}`)
@@ -1062,7 +1114,7 @@ function buildWorkspaceContextSummary(
     ? `\n\nGOOGLE KALENDER (NÄCHSTE 7 TAGE):\n${gcalSummaryText}`
     : '';
 
-  return `${projectLines}${inventorySummaryLine}${weeklySummaryBlock}${gcalSummaryBlock}`;
+  return `${projectLines}${reminderBlock}${inventorySummaryLine}${weeklySummaryBlock}${gcalSummaryBlock}`;
 }
 
 const APP_FEEDBACK_OFFLINE_REGEX =
@@ -1126,6 +1178,43 @@ function doesTextMatchProject(lowerText: string, project: Project): boolean {
     const pattern = new RegExp(`(?:^|[^a-zäöüß0-9])${escapeRegExp(tok)}(?:$|[^a-zäöüß0-9])`, 'i');
     return pattern.test(lowerText);
   });
+}
+
+/** „Erinnere mich morgen um 9 an …“ klappt immer, auch ohne KI und ohne Netz. */
+export function buildLocalReminderPlan(
+  rawText: string,
+  defaultProjectId: string,
+  projects: Project[]
+): StructuredAiResponse | null {
+  const reminder = parseSpokenReminder(rawText);
+  if (!reminder) return null;
+  const lower = rawText.toLowerCase();
+  const target =
+    projects.find((p) => !p.archived && doesTextMatchProject(lower, p))?.id || defaultProjectId;
+  const when = formatReminderSpoken(reminder.reminderAt, reminder.recurrence);
+  return {
+    isQuestion: false,
+    needsClarification: false,
+    openThought: false,
+    detectedMode: 'quick',
+    expectFollowUp: false,
+    spokenFeedback: `Ich erinnere dich ${when}.`,
+    directAnswer: `Ich erinnere dich ${when}: ${reminder.title}`,
+    summary: `Erinnerung ${when}`,
+    actions: [
+      {
+        actionType: 'ADD_TASK',
+        targetProjectId: target,
+        shortCheckableTitle: reminder.title,
+        detailedExplanation: rawText,
+        changeFooterNote: 'Erinnerung gestellt',
+        estimatedMinutes: 0,
+        priority: 'Mittel',
+        reminderAt: reminder.reminderAt,
+        reminderRecurrence: reminder.recurrence
+      }
+    ]
+  };
 }
 
 export function buildLocalFallbackPlan(
@@ -1198,21 +1287,23 @@ export function buildLocalFallbackPlan(
     };
   }
 
+  const reminderPlan = buildLocalReminderPlan(trimmed, defaultProjectId, activeProjects);
+  if (reminderPlan) return reminderPlan;
+
   const hasExplicitCommand = EXPLICIT_OFFLINE_COMMAND_REGEX.test(trimmed);
   const isLongBrainstorming = words.length > 15 && !hasExplicitCommand;
   const isNonCommandDialog = classifiedHint === 'dialog' && !hasExplicitCommand;
 
-  // Im echten Offline-Fallback bei Grübeln, > 15 Wörtern ohne Kommando oder Dialog-Modus keine blinde Aufgabe anlegen
+  // Ohne KI nur eindeutige Befehle ausführen, alles andere bleibt im Eingang
   if (!hasExplicitCommand || isLongBrainstorming || isNonCommandDialog) {
     return {
       isQuestion: false,
       needsClarification: false,
       detectedMode: 'dialog',
       expectFollowUp: false,
-      spokenFeedback: 'Offline wurde nichts automatisch einsortiert.',
-      directAnswer:
-        'Offline-Modus: Kein eindeutiges Aufgaben- oder Einkaufskommando erkannt – es wurde nichts automatisch einsortiert.',
-      summary: 'Offline-Nachdenken – nichts automatisch angelegt.',
+      spokenFeedback: 'Liegt im Eingang.',
+      directAnswer: 'Liegt im Eingang. Dort kannst du es mit einem Tipp einsortieren.',
+      summary: 'Im Eingang gespeichert.',
       actions: []
     };
   }
@@ -1910,17 +2001,11 @@ export function buildLocalFallbackPlan(
       return `Kernpunkt:\n${lead}\n\nDetails & Punkte:\n${rest.map((item) => `• ${item}`).join('\n')}`;
     };
 
-    const structuredSeg = formatOfflineStructuredNote(seg);
-    const starterHint =
-      prefs.adhdMasterEnabled && prefs.adhdTwoMinuteStarter && actionType === 'ADD_TASK'
-        ? `${structuredSeg}\nErster 2-Minuten-Handgriff: Werkzeug und Maßband am Einsatzort bereitlegen.`
-        : structuredSeg;
-
     return {
       actionType,
       targetProjectId,
       shortCheckableTitle: enforceMaxSixWords(cartItem?.title ?? cleanTitle, 'Neuer Eintrag'),
-      detailedExplanation: starterHint,
+      detailedExplanation: formatOfflineStructuredNote(seg),
       quantityOrMeasure: cartItem?.quantity ?? '1x',
       estimatedPrice: '',
       changeFooterNote: 'Lokal zugeordnet',
@@ -1957,6 +2042,41 @@ export function buildLocalFallbackPlan(
   };
 }
 
+function buildErrorPlan(
+  errorReason: 'timeout' | 'network' | 'api',
+  detectedMode: VoiceInteractionMode
+): StructuredAiResponse {
+  const text = describeKeptThought(errorReason);
+  return {
+    isQuestion: false,
+    needsClarification: false,
+    detectedMode,
+    expectFollowUp: false,
+    isErrorFallback: true,
+    errorReason,
+    spokenFeedback: text,
+    directAnswer: text,
+    summary: text,
+    actions: []
+  };
+}
+
+function resolveReminder(
+  act: StructuredAiActionPlan,
+  capturedAt?: string
+): Pick<StructuredAiActionPlan, 'reminderAt' | 'reminderRecurrence'> {
+  if (String(act.reminderAt || '').trim().toLowerCase() === 'none') {
+    return { reminderAt: 'none', reminderRecurrence: 'none' };
+  }
+  const recurrence = normalizeRecurrence(act.reminderRecurrence);
+  const reminderAt = normalizeReminderAt(act.reminderAt, recurrence, {
+    keepPast: Boolean(capturedAt)
+  });
+  return reminderAt
+    ? { reminderAt, reminderRecurrence: recurrence }
+    : { reminderAt: undefined, reminderRecurrence: undefined };
+}
+
 export async function routeVoiceCommand(
   rawText: string,
   apiKey: string,
@@ -1977,6 +2097,10 @@ export async function routeVoiceCommand(
     weeklyPlanBlocks?: WeeklyPlanBlock[];
     googleCalendarSyncEnabled?: boolean;
     googleCalendarEvents?: GoogleCalendarEventItem[];
+    /** Startseite: kein Projekt geöffnet, also auch keins unterstellen */
+    noOpenProject?: boolean;
+    /** Gedanke wird nachträglich einsortiert, gekommen ist er zu diesem Zeitpunkt */
+    capturedAt?: string;
   }
 ): Promise<{
   plan: StructuredAiResponse;
@@ -2087,7 +2211,13 @@ REGELN:
   • "DELETE_TASK": Löscht gezielt eine bestehende Aufgabe (nutze "targetItemId" falls eindeutig; bei mehreren möglichen Treffern frage kurz nach statt blind zu löschen!).
   • "CHECK_OFF_TASK": Hakt eine bestehende Aufgabe ab (nutze "targetItemId" falls sichtbar).
   • "MOVE_TASK": Verschiebt eine Aufgabe in ein anderes Projekt (setze "targetItemId", Quellprojekt in "targetProjectId", Zielprojekt in "destinationProjectId").
-  • "UPDATE_TASK": Ändert Titel, Priorität, Dauer oder Status ("completed") einer bestehenden Aufgabe (nutze "targetItemId").
+  • "UPDATE_TASK": Ändert Titel, Priorität, Dauer, Erinnerung oder Status ("completed") einer bestehenden Aufgabe (nutze "targetItemId").
+- ERINNERUNGEN ("reminderAt", "reminderRecurrence"):
+  • Nennt der Nutzer Tag oder Uhrzeit ("erinnere mich morgen um 9 an den TÜV", "Dienstag Müll raus", "in 20 Minuten Ofen aus"), setze bei ADD_TASK "reminderAt" als "YYYY-MM-DDTHH:mm", berechnet aus HEUTIGES DATUM, UHRZEIT und NÄCHSTE TAGE. Tag ohne Uhrzeit: 09:00. Der Zeitpunkt gehört nicht in den Titel.
+  • "jeden Tag" = "daily", "jeden Montag" = "weekly" mit dem nächsten passenden Tag. Andere Rhythmen (z. B. alle zwei Wochen) gibt es noch nicht: lege die erste Erinnerung an und sage das dazu.
+  • Gibt es die Aufgabe schon, nutze UPDATE_TASK. "Erinnere mich nicht mehr" = "reminderAt": "none".
+  • Nenne in der Antwort Tag und Uhrzeit.
+- NICHTS GEHT VERLOREN ("openThought"): Enthält die Eingabe ein Vorhaben, eine Idee oder einen Merkposten, lege ihn mit einer Aktion ab. Bleibt etwas davon liegen, setze "openThought": true, sonst false.
 - BESTANDSVERWALTUNG ("UPSERT_INVENTORY_ITEM" / "DELETE_INVENTORY_ITEM"):
   • "UPSERT_INVENTORY_ITEM": Erfasst oder ändert Lagerbestände (setze "inventoryName", "inventoryQuantity", "inventoryUnit", "inventoryMode": "set" oder "delta", optional "inventoryMinQuantity", "inventoryCategory", "inventoryNotes", "targetProjectId"). Bei Verbrauch ("Zwei Sack Mehl verbraucht") nutze "inventoryMode": "delta" mit negativer Zahl (z. B. -2) und vorhandener "targetItemId" aus BESTAND!
   • "DELETE_INVENTORY_ITEM": Entfernt einen Bestandsartikel per "targetItemId" oder "inventoryName".
@@ -2131,7 +2261,7 @@ REGELN:
       const workspaceContext = allProjects
         ? buildWorkspaceContextSummary(
           allProjects,
-          defaultProjectId,
+          options?.noOpenProject ? undefined : defaultProjectId,
           thinkingDepth,
           effectiveInventory,
           activeOperatingMode,
@@ -2157,17 +2287,31 @@ REGELN:
             .join('\n')
           : 'Kein vorheriger Gesprächsverlauf.';
 
-      const nowDate = new Date();
+      const capturedMs = Date.parse(options?.capturedAt || '');
+      const nowDate = Number.isFinite(capturedMs) ? new Date(capturedMs) : new Date();
       const todayIsoStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(
         2,
         '0'
       )}-${String(nowDate.getDate()).padStart(2, '0')}`;
       const todayWeekdayLabel = getWeekdayLabel(dateToWeekdayId(nowDate), true);
+      const timeLabel = `${String(nowDate.getHours()).padStart(2, '0')}:${String(nowDate.getMinutes()).padStart(2, '0')}`;
+      const nextDays = Array.from({ length: 7 }, (_, i) => {
+        const day = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() + i + 1);
+        return `${getWeekdayLabel(dateToWeekdayId(day), true)} ${toLocalDateTimeInputValue(day).slice(0, 10)}`;
+      }).join(', ');
       const userParts: any[] = [
         {
           text: [
-            `HEUTIGES DATUM: ${todayIsoStr} (${todayWeekdayLabel})`,
-            `AKTUELLES PROJEKT: "${defaultProjectId}"`,
+            `HEUTIGES DATUM: ${todayIsoStr} (${todayWeekdayLabel}), UHRZEIT: ${timeLabel}`,
+            `NÄCHSTE TAGE: ${nextDays}`,
+            ...(options?.capturedAt
+              ? [
+                  'NACHTRAG: Der Nutzer hat das vorhin gesagt und ist gerade nicht im Gespräch. Datum und Uhrzeit oben sind der Moment, in dem er es gesagt hat. Lege es ab. Nur wenn wirklich unklar ist, wohin es gehört: "needsClarification": true mit einer kurzen Rückfrage in "directAnswer".'
+                ]
+              : []),
+            options?.noOpenProject
+              ? 'AKTUELLES PROJEKT: keins (Startseite). Wähle das Projekt allein nach dem Inhalt.'
+              : `AKTUELLES PROJEKT: "${defaultProjectId}"`,
             `DENKTIEFE: "${thinkingDepth}" | MODUS-KONTEXT: vorläufiger Hinweis="${autoHint}"${options?.previousMode ? `, vorheriger Modus="${options.previousMode}"` : ''}`,
             `GESPRÄCHSVERLAUF:\n${historyText}`,
             `DATENBESTAND:\n${workspaceContext}`,
@@ -2239,21 +2383,7 @@ REGELN:
       if (!result.ok) {
         const errorReason = result.errorReason || 'api';
         return {
-          plan: {
-            isQuestion: false,
-            needsClarification: false,
-            detectedMode: autoHint,
-            expectFollowUp: false,
-            isErrorFallback: true,
-            errorReason,
-            spokenFeedback: 'Die Verbindung hat diesmal nicht geklappt – es wurde nichts angelegt.',
-            directAnswer:
-              errorReason === 'network'
-                ? 'Die Verbindung hat diesmal zu lange gedauert oder wurde unterbrochen – es wurde nichts angelegt.'
-                : `Die KI-Anfrage hat diesmal nicht geklappt (${result.errorMessage || 'API-Fehler'}) – es wurde nichts angelegt.`,
-            summary: 'Verbindungsfehler – nichts angelegt.',
-            actions: []
-          },
+          plan: buildErrorPlan(errorReason, autoHint),
           engine: `Fehler (${result.errorMessage || 'API'})`,
           autoUpscaledToPro,
           detectedMode: autoHint,
@@ -2268,19 +2398,7 @@ REGELN:
           parsed = parseGeminiJsonResponse<StructuredAiResponse>(rawJsonText);
         } catch {
           return {
-            plan: {
-              isQuestion: false,
-              needsClarification: false,
-              detectedMode: autoHint,
-              expectFollowUp: false,
-              isErrorFallback: true,
-              errorReason: 'api',
-              spokenFeedback: 'Die KI-Antwort war diesmal unvollständig – bitte nochmal versuchen.',
-              directAnswer:
-                'Die KI-Antwort konnte nicht sauber gelesen werden (unvollständiges JSON) – es wurde nichts angelegt.',
-              summary: 'Antwort unvollständig – bitte erneut senden.',
-              actions: []
-            },
+            plan: buildErrorPlan('api', autoHint),
             engine: `Parse-Fehler (${result.usedModel})`,
             thinkingDepthUsed: thinkingDepth,
             autoUpscaledToPro,
@@ -2331,7 +2449,8 @@ REGELN:
                 'Durch KI zugeordnet'
               ),
               estimatedMinutes: Math.max(0, Math.round(Number(act.estimatedMinutes) || 0)),
-              priority: act.priority || 'Mittel'
+              priority: act.priority || 'Mittel',
+              ...resolveReminder(act, options?.capturedAt)
             };
           })
           : [];
@@ -2348,6 +2467,12 @@ REGELN:
         return {
           plan: {
             isQuestion: Boolean(parsed.isQuestion),
+            // Nachträglich nicht erlaubte Aktionen fallen weg, der Gedanke selbst bleibt liegen
+            ...(options?.capturedAt && sanitizedActions.some((a) => !isLateActionAllowed(a.actionType))
+              ? { openThought: true }
+              : typeof parsed.openThought === 'boolean'
+                ? { openThought: parsed.openThought }
+                : {}),
             needsClarification: Boolean(parsed.needsClarification) || Boolean(parsed.requiresConfirmation),
             requiresConfirmation: Boolean(parsed.requiresConfirmation),
             detectedMode: resolvedMode,
@@ -2359,11 +2484,17 @@ REGELN:
             directAnswer:
               parsed.directAnswer ||
               parsed.summary ||
-              `${countLabel(sanitizedActions.length, 'Punkt', 'Punkte')} erledigt.`,
+              (sanitizedActions.length > 0
+                ? `${countLabel(sanitizedActions.length, 'Punkt', 'Punkte')} erledigt.`
+                : parsed.spokenFeedback || 'Verstanden.'),
             summary:
               parsed.summary ||
-              `${countLabel(sanitizedActions.length, 'Punkt', 'Punkte')} erledigt.`,
-            actions: sanitizedActions
+              (sanitizedActions.length > 0
+                ? `${countLabel(sanitizedActions.length, 'Punkt', 'Punkte')} erledigt.`
+                : parsed.spokenFeedback || 'Verstanden.'),
+            actions: options?.capturedAt
+              ? sanitizedActions.filter((act) => isLateActionAllowed(act.actionType))
+              : sanitizedActions
           },
           engine: `${result.usedModel} (${thinkingDepth})`,
           thinkingDepthUsed: thinkingDepth,
@@ -2374,19 +2505,7 @@ REGELN:
       }
 
       return {
-        plan: {
-          isQuestion: false,
-          needsClarification: false,
-          detectedMode: autoHint,
-          expectFollowUp: false,
-          isErrorFallback: true,
-          errorReason: 'api',
-          spokenFeedback: 'Antwort konnte nicht gelesen werden – es wurde nichts angelegt.',
-          directAnswer:
-            'Die KI-Antwort war diesmal unvollständig – es wurde nichts angelegt.',
-          summary: 'Unvollständige Antwort – nichts angelegt.',
-          actions: []
-        },
+        plan: buildErrorPlan('api', autoHint),
         engine: `Fehler (${result.usedModel})`,
         autoUpscaledToPro,
         detectedMode: autoHint,
@@ -2411,19 +2530,7 @@ REGELN:
       console.warn('[AI-Router] Fehler:', err);
       const errorReason: 'network' | 'api' = err instanceof SyntaxError ? 'api' : 'network';
       return {
-        plan: {
-          isQuestion: false,
-          needsClarification: false,
-          detectedMode: autoHint,
-          expectFollowUp: false,
-          isErrorFallback: true,
-          errorReason,
-          spokenFeedback: 'Die Verbindung hat diesmal nicht geklappt – es wurde nichts angelegt.',
-          directAnswer:
-            'Die Verbindung hat diesmal zu lange gedauert oder wurde unterbrochen – es wurde nichts angelegt.',
-          summary: 'Verbindungsfehler – nichts angelegt.',
-          actions: []
-        },
+        plan: buildErrorPlan(errorReason, autoHint),
         engine: 'Fehler (Verbindung)',
         autoUpscaledToPro,
         detectedMode: autoHint,

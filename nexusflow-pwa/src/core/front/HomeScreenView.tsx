@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ChevronRight, FolderPlus, Menu, Settings } from 'lucide-react';
+import { ChevronRight, FolderPlus, Inbox, Menu, Settings } from 'lucide-react';
 import {
   AppFeedbackEntry,
   BanditUserPreferences,
@@ -31,6 +31,9 @@ export interface HomeScreenViewProps {
   weeklyPlanBlocks: WeeklyPlanBlock[];
   foremanProposals: ForemanProposal[];
   smartHomeSwitches: SmartHomeSwitchItem[];
+  /** Gedanken, die noch keinen Platz haben */
+  inboxCount?: number;
+  onOpenInbox?: () => void;
   onSelectProject: (proj: Project) => void;
   onOpenMiniApp: (appId: AppDeckMiniAppId) => void;
   onOpenZentrale: () => void;
@@ -54,6 +57,8 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
   weeklyPlanBlocks,
   foremanProposals,
   smartHomeSwitches,
+  inboxCount = 0,
+  onOpenInbox,
   onSelectProject,
   onOpenMiniApp,
   onOpenZentrale,
@@ -235,6 +240,19 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
           </button>
         </div>
       </header>
+
+      {inboxCount > 0 && (
+        <button
+          type="button"
+          data-testid="home-inbox-btn"
+          onClick={onOpenInbox}
+          className="w-full min-h-[52px] px-4 rounded-2xl border border-[#E5A93C]/30 bg-[#1C2028] flex items-center gap-3 text-left active:scale-[0.99] transition cursor-pointer"
+        >
+          <Inbox className="w-5 h-5 text-[#E5A93C] shrink-0" aria-hidden="true" />
+          <span className="text-sm font-semibold text-[#F1F5F9] flex-1">Eingang · {inboxCount}</span>
+          <ChevronRight className="w-4 h-4 text-[#94A3B8]" aria-hidden="true" />
+        </button>
+      )}
 
       {/* Projekt-Kacheln (Arbeit & Privat) */}
       <div className="space-y-4">

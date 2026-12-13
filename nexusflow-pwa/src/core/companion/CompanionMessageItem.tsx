@@ -18,6 +18,7 @@ import { getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
 import { getActionPlaceLabel } from './companionActionLabels';
 import { copyTextToClipboard } from './companionExport';
+import { CalendarLinkButtons } from './CalendarLinkButtons';
 import { ConversationMessage } from './useVoiceSession';
 
 export interface CompanionMessageItemProps {
@@ -34,7 +35,10 @@ export interface CompanionMessageItemProps {
   onConfirmAction?: (messageId: string, logId: string, actionId: string) => void;
   hasUndoHandler: boolean;
   onRetryMessage: (msg: ConversationMessage) => void;
-  onParkAsNote: (msg: ConversationMessage) => void;
+  onCalendarLinkOpened: (msg: ConversationMessage) => void;
+  /** Der Gedanke zu dieser Antwort liegt noch im Eingang */
+  thoughtOpen: boolean;
+  onOpenInbox?: () => void;
   onSaveAsInfo: (msg: ConversationMessage) => void;
   onSaveVisionReceipt?: (msg: ConversationMessage) => void;
   onSaveVisionTask?: (msg: ConversationMessage) => void;
@@ -59,7 +63,9 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
   onConfirmAction,
   hasUndoHandler,
   onRetryMessage,
-  onParkAsNote,
+  onCalendarLinkOpened,
+  thoughtOpen,
+  onOpenInbox,
   onSaveAsInfo,
   onSaveVisionReceipt,
   onSaveVisionTask,
@@ -403,29 +409,35 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
           </div>
         )}
 
-        {/* Honig-Gold-Fehler-/Timeout-Karte */}
-        {msg.isErrorFallback && (
+        <CalendarLinkButtons links={msg.calendarLinks} onOpened={() => onCalendarLinkOpened(msg)} />
+
+        {/* Noch nicht einsortiert: nochmal versuchen oder im Eingang selbst entscheiden */}
+        {msg.thoughtId && (msg.isErrorFallback || thoughtOpen) && (
           <div className="mt-3 pt-2.5 border-t border-[#E5A93C]/20 flex flex-wrap items-center gap-2">
-            {msg.retryText && (
+            {!thoughtOpen && (
+              <span className="text-xs text-[#94A3B8]">Inzwischen aus dem Eingang erledigt ✓</span>
+            )}
+            {thoughtOpen && msg.isErrorFallback && msg.retryText && (
               <button
                 type="button"
                 disabled={isProcessing}
                 onClick={() => onRetryMessage(msg)}
                 data-testid="btn-retry-voice-message"
-                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] hover:bg-[#eab54d] disabled:opacity-40 active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E5A93C] text-[#14171D] disabled:opacity-40 active:scale-95 transition cursor-pointer"
               >
-                Nochmal senden
+                Nochmal versuchen
               </button>
             )}
-            <button
-              type="button"
-              disabled={Boolean(msg.parkedAsNote)}
-              onClick={() => onParkAsNote(msg)}
-              data-testid="btn-park-as-note"
-              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#E5A93C] border border-[#E5A93C]/40 hover:bg-[#E5A93C]/10 disabled:opacity-50 active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              {msg.parkedAsNote ? 'Als Notiz geparkt ✓' : 'Als Notiz parken'}
-            </button>
+            {thoughtOpen && onOpenInbox && (
+              <button
+                type="button"
+                onClick={onOpenInbox}
+                data-testid="btn-message-open-inbox"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#E5A93C] border border-[#E5A93C]/40 active:scale-95 transition cursor-pointer"
+              >
+                Eingang ansehen
+              </button>
+            )}
           </div>
         )}
       </div>

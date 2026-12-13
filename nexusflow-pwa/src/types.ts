@@ -96,7 +96,6 @@ export interface BanditUserPreferences {
   receiptForemanEnabled?: boolean;
   silentThinkerEnabled?: boolean;
   murmurAutopilotEnabled?: boolean;
-  offlineAudioBufferEnabled?: boolean;
   gastroCartBridgeEnabled?: boolean;
   companionMessageToolsEnabled?: boolean;
   companionQuickChipsEnabled?: boolean;
@@ -419,6 +418,29 @@ export interface DoughCalcDefaults {
   defaultBallsPerBox: number;
 }
 
+/** `waiting`: wird von selbst einsortiert. `unclear`: wartet auf eine Entscheidung. */
+export type InboxStatus = 'waiting' | 'unclear';
+
+export interface InboxItem {
+  id: string;
+  text: string;
+  /** ISO-Zeitpunkt, zu dem der Gedanke kam: „morgen“ bezieht sich darauf */
+  createdAt: string;
+  source: 'voice' | 'typed';
+  status: InboxStatus;
+  /** Nur wenn der Gedanke in einem geöffneten Projekt kam */
+  projectId?: string;
+  /** Warum der Gedanke noch hier liegt, z. B. die Rückfrage */
+  note?: string;
+  attachment?: Attachment;
+  calendarLinks?: CalendarLink[];
+}
+
+export interface CalendarLink {
+  title: string;
+  url: string;
+}
+
 export interface AppStateSnapshot {
   schemaVersion?: number;
   /** ISO-Zeitpunkt der letzten Speicherung (entscheidet zwischen IndexedDB und Notkopie) */
@@ -426,6 +448,8 @@ export interface AppStateSnapshot {
   /** Einmaliges Aufräumen erledigt: erfundene Dauern entfernt, Standardprojekte nicht mehr in der KI-Farbe */
   clarityMigrated?: boolean;
   projects: Project[];
+  /** Gesagtes und Getipptes, das noch nirgends einsortiert ist */
+  inbox?: InboxItem[];
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];
   eventSalesLogs: EventSalesLog[];

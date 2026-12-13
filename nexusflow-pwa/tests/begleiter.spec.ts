@@ -315,7 +315,7 @@ test.describe('Begleiter und Meldungen', () => {
     ]) {
       expect(resolveNoticeTone(text), text).toBe('hint');
     }
-    for (const text of ['In Einkaufswagen übernommen.', 'Offline-Audio-Puffer aktiviert.', 'Eintrag verschoben.']) {
+    for (const text of ['In Einkaufswagen übernommen.', 'Erinnerungen aktiviert.', 'Eintrag verschoben.']) {
       expect(resolveNoticeTone(text), text).toBe('success');
     }
 

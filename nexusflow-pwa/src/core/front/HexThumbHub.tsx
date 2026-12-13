@@ -127,6 +127,8 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    // Der Wisch zählt auch, wenn der Finger dabei über die Rückgängig-Leiste fährt
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     if (e.button !== 0) return;
     setIsScrolledDown(false);
     didTriggerGestureRef.current = false;

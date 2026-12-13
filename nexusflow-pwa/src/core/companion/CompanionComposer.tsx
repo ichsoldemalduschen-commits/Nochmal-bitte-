@@ -9,17 +9,13 @@ import {
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
-import { Attachment, OfflineAudioMemo, ThinkingDepth } from '../../types';
-import { OfflineAudioBufferBar } from '../front/OfflineAudioBufferBar';
+import { Attachment, ThinkingDepth } from '../../types';
+import { MemoRecordingHint } from './MemoRecordingHint';
 import { CompanionDepthDropdown } from './CompanionDepthDropdown';
 import { CompanionHexButton } from './CompanionHexButton';
 
 export interface CompanionComposerProps {
-  offlineAudioBufferEnabled: boolean;
-  resolvedProjectId: string;
-  userApiKey?: string;
-  effectiveOfflineMemos: OfflineAudioMemo[];
-  onSaveOfflineMemos: (next: OfflineAudioMemo[]) => void;
+  memoSeconds: number | null;
   transcript: string;
   attachment: Attachment | null;
   hasSpokenText: boolean;
@@ -37,7 +33,7 @@ export interface CompanionComposerProps {
   onSelectThinkingDepth: (depth: ThinkingDepth) => void;
   onToggleListenLock: () => void;
   onTranscriptChange: (value: string) => void;
-  onSubmitTranscript: (overrideText?: string, targetProjectId?: string) => boolean;
+  onSubmitTranscript: (overrideText?: string) => boolean;
   onManualMicToggle: () => void;
 }
 
@@ -46,11 +42,7 @@ export interface CompanionComposerProps {
  * Schloss-Button für Dauer-Aufnahme und dem Sechseck für Mikrofon/Senden.
  */
 export const CompanionComposer: React.FC<CompanionComposerProps> = ({
-  offlineAudioBufferEnabled,
-  resolvedProjectId,
-  userApiKey = '',
-  effectiveOfflineMemos,
-  onSaveOfflineMemos,
+  memoSeconds,
   transcript,
   attachment,
   hasSpokenText,
@@ -86,16 +78,11 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
 
   return (
     <div className="shrink-0 space-y-2 pt-1">
-      {/* Isolierter Offline-Audio-Puffer fürs Funkloch */}
-      <OfflineAudioBufferBar
-        enabled={offlineAudioBufferEnabled}
-        activeProjectId={resolvedProjectId}
-        userApiKey={userApiKey}
-        memos={effectiveOfflineMemos}
-        onSaveMemos={onSaveOfflineMemos}
-        onSubmitTranscript={onSubmitTranscript}
-        className="mx-3 mt-1 shrink-0"
-      />
+      {memoSeconds !== null && (
+        <div className="mx-3">
+          <MemoRecordingHint seconds={memoSeconds} />
+        </div>
+      )}
 
       {speechNotice && (
         <div className="text-xs text-[#E5A93C] px-4">{speechNotice}</div>

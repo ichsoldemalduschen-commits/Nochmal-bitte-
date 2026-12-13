@@ -13,10 +13,6 @@ export { ForemanInboxCard, type ForemanInboxCardProps } from './ForemanInboxCard
 export { HexThumbHub, type HexThumbHubProps } from './HexThumbHub';
 export { FloatingCartOverlay, type FloatingCartOverlayProps } from './FloatingCartOverlay';
 export {
-  OfflineAudioBufferBar,
-  type OfflineAudioBufferBarProps
-} from './OfflineAudioBufferBar';
-export {
   SmartHomeQuickPanel,
   type SmartHomeQuickPanelProps
 } from './SmartHomeQuickPanel';

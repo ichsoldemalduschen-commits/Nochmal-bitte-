@@ -19,7 +19,7 @@ import {
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
-import { AiExecutedAction, Attachment, OfflineAudioMemo, Project, ThinkingDepth } from '../../types';
+import { AiExecutedAction, Attachment, Project, ThinkingDepth } from '../../types';
 import { CompanionComposer } from './CompanionComposer';
 import { CompanionMessageItem } from './CompanionMessageItem';
 import { ConversationMessage } from './useVoiceSession';
@@ -27,11 +27,10 @@ import { VoiceWaveformBars } from './VoiceWaveformBars';
 
 export interface CompanionChatSheetProps {
   activeProjects: Project[];
-  resolvedProjectId: string;
-  userApiKey?: string;
-  offlineAudioBufferEnabled: boolean;
-  effectiveOfflineMemos: OfflineAudioMemo[];
-  onSaveOfflineMemos: (next: OfflineAudioMemo[]) => void;
+  memoSeconds: number | null;
+  openThoughtIds: string[];
+  onOpenInbox?: () => void;
+  onCalendarLinkOpened: (msg: ConversationMessage) => void;
   messages: ConversationMessage[];
   transcript: string;
   attachment: Attachment | null;
@@ -75,7 +74,6 @@ export interface CompanionChatSheetProps {
   onConfirmAction?: (messageId: string, logId: string, actionId: string) => void;
   hasUndoHandler: boolean;
   onRetryMessage: (msg: ConversationMessage) => void;
-  onParkAsNote: (msg: ConversationMessage) => void;
   onSaveAsInfo: (msg: ConversationMessage) => void;
   onSaveVisionReceipt?: (msg: ConversationMessage) => void;
   onSaveVisionTask?: (msg: ConversationMessage) => void;
@@ -90,11 +88,10 @@ export interface CompanionChatSheetProps {
 
 export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   activeProjects,
-  resolvedProjectId,
-  userApiKey = '',
-  offlineAudioBufferEnabled,
-  effectiveOfflineMemos,
-  onSaveOfflineMemos,
+  memoSeconds,
+  openThoughtIds,
+  onOpenInbox,
+  onCalendarLinkOpened,
   messages,
   transcript,
   attachment,
@@ -138,7 +135,6 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   onConfirmAction,
   hasUndoHandler,
   onRetryMessage,
-  onParkAsNote,
   onSaveAsInfo,
   onSaveVisionReceipt,
   onSaveVisionTask,
@@ -562,7 +558,9 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                   onConfirmAction={onConfirmAction}
                   hasUndoHandler={hasUndoHandler}
                   onRetryMessage={onRetryMessage}
-                  onParkAsNote={onParkAsNote}
+                  onCalendarLinkOpened={onCalendarLinkOpened}
+                  thoughtOpen={Boolean(msg.thoughtId && openThoughtIds.includes(msg.thoughtId))}
+                  onOpenInbox={onOpenInbox}
                   onSaveAsInfo={onSaveAsInfo}
                   onSaveVisionReceipt={onSaveVisionReceipt}
                   onSaveVisionTask={onSaveVisionTask}
@@ -590,11 +588,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
         </div>
 
         <CompanionComposer
-          offlineAudioBufferEnabled={offlineAudioBufferEnabled}
-          resolvedProjectId={resolvedProjectId}
-          userApiKey={userApiKey}
-          effectiveOfflineMemos={effectiveOfflineMemos}
-          onSaveOfflineMemos={onSaveOfflineMemos}
+          memoSeconds={memoSeconds}
           transcript={transcript}
           attachment={attachment}
           hasSpokenText={hasSpokenText}

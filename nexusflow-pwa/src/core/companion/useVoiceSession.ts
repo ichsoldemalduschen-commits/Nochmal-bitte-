@@ -4,6 +4,7 @@ import {
   AiVoiceSettings,
   Attachment,
   BanditUserPreferences,
+  CalendarLink,
   OfflineAudioMemo,
   Project,
   ThinkingDepth,
@@ -65,6 +66,14 @@ import { getActiveBrandMeta } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { classifyLiveSpeechIntent } from '../../services/voiceModeClassifier';
 import { useWakeLock } from '../../hooks/useWakeLock';
+import type { InboxApi, ThoughtResult } from '../../hooks/useInbox';
+import { describeKeptThought, isThoughtWorthKeeping, ThoughtOutcome } from '../../services/inbox';
+import {
+  ActiveAudioRecorderSession,
+  isMediaRecorderSupported,
+  OfflineRecordingResult,
+  startOfflineAudioRecording
+} from '../../services/offlineAudioQueue';
 import {
   copyTextToClipboard,
   formatChatAsMarkdown,
@@ -97,7 +106,28 @@ export interface ConversationMessage {
   retryText?: string;
   retryAttachment?: Attachment | null;
   retryProjectId?: string;
-  parkedAsNote?: boolean;
+  /** Gedanke im Eingang, zu dem diese Antwort gehört */
+  thoughtId?: string;
+  calendarLinks?: CalendarLink[];
+}
+
+export interface CommandResult {
+  replyText: string;
+  spokenText: string;
+  needsClarification: boolean;
+  detectedMode?: VoiceInteractionMode;
+  expectFollowUp?: boolean;
+  engine: string;
+  logId?: string;
+  actions: AiExecutedAction[];
+  autoUpscaledToPro?: boolean;
+  isErrorFallback?: boolean;
+  errorReason?: 'timeout' | 'network' | 'api';
+  /** Ohne Angabe gilt der Gedanke als erledigt (z. B. „Öffne den Wochenplan“) */
+  thoughtOutcome?: ThoughtOutcome;
+  /** Warum der Gedanke im Eingang bleibt, falls es nicht die Antwort selbst ist */
+  inboxNote?: string;
+  calendarLinks?: CalendarLink[];
 }
 
 export interface VoiceModalProps {
@@ -106,14 +136,29 @@ export interface VoiceModalProps {
   autoStartMic?: boolean;
   initialListenLock?: boolean;
   wakeLockEnabled?: boolean;
-  offlineAudioBufferEnabled?: boolean;
   companionMessageToolsEnabled?: boolean;
   companionQuickChipsEnabled?: boolean;
   activeProjectId?: string;
+  /** Nur gesetzt, wenn wirklich ein Projekt geöffnet ist (nicht auf der Startseite) */
+  openProjectId?: string;
   userApiKey?: string;
   offlineAudioMemos?: OfflineAudioMemo[];
   onUpdateOfflineAudioMemos?: (memos: OfflineAudioMemo[]) => void;
   initialPrefillText?: string;
+  /** Der vorausgefüllte Text ist dieser Gedanke aus dem Eingang */
+  initialThoughtId?: string | null;
+  /** IDs der Gedanken, die noch im Eingang liegen */
+  openThoughtIds?: string[];
+  onCaptureThought?: InboxApi['captureThought'];
+  onClaimThought?: InboxApi['claimThought'];
+  onSettleThought?: InboxApi['settleThought'];
+  onKeepUnsentThought?: (
+    text: string,
+    source: 'voice' | 'typed',
+    /** Der Text gehört schon zu diesem Gedanken */
+    thoughtId?: string
+  ) => void;
+  onOpenInbox?: () => void;
   activeProjectName: string;
   projects?: Project[];
   aiVoiceSettings?: AiVoiceSettings;
@@ -142,38 +187,7 @@ export interface VoiceModalProps {
       thinkingDepth?: ThinkingDepth;
       targetProjectId?: string;
     }
-  ) => Promise<{
-    replyText: string;
-    spokenText: string;
-    needsClarification: boolean;
-    detectedMode?: VoiceInteractionMode;
-    expectFollowUp?: boolean;
-    engine: string;
-    logId?: string;
-    actions: AiExecutedAction[];
-    autoUpscaledToPro?: boolean;
-    isErrorFallback?: boolean;
-    errorReason?: 'timeout' | 'network' | 'api';
-  } | void>;
-  onExecuteOfflineFallback?: (
-    rawText: string,
-    attachment: Attachment | null,
-    reason?: string,
-    hintMode?: VoiceInteractionMode,
-    previousMode?: VoiceInteractionMode | null
-  ) => {
-    replyText: string;
-    spokenText: string;
-    needsClarification: boolean;
-    detectedMode?: VoiceInteractionMode;
-    expectFollowUp?: boolean;
-    engine: string;
-    logId?: string;
-    actions: AiExecutedAction[];
-    autoUpscaledToPro?: boolean;
-    isErrorFallback?: boolean;
-    errorReason?: 'timeout' | 'network' | 'api';
-  } | void;
+  ) => Promise<CommandResult | undefined>;
   onSaveAnswerToInfos: (
     question: string,
     answer: string,
@@ -326,7 +340,9 @@ export interface UseVoiceSessionReturn {
   tileMessage: ConversationMessage | undefined;
   dismissTile: () => void;
   resolvedProjectId: string;
-  effectiveOfflineMemos: OfflineAudioMemo[];
+  /** Sekunden der laufenden Aufnahme im Funkloch, sonst `null` */
+  memoSeconds: number | null;
+  openThoughtIds: string[];
 
   // Refs für UI
   scrollEndRef: React.RefObject<HTMLDivElement>;
@@ -336,18 +352,17 @@ export interface UseVoiceSessionReturn {
   handleManualMicToggle: () => void;
   handleStage1HexAction: () => void;
   handleTranscriptChange: (value: string) => void;
-  handleSubmitTranscript: (overrideText?: string, targetProjectId?: string) => boolean;
+  handleSubmitTranscript: (overrideText?: string) => boolean;
   handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   clearAttachment: () => void;
   handleSelectThinkingDepth: (depth: ThinkingDepth) => void;
   handleToggleListenLock: () => void;
   handleToggleTts: () => void;
   handleClearMessages: () => void;
-  handleSaveOfflineMemos: (next: OfflineAudioMemo[]) => void;
   handleUndoAction: (messageId: string, logId: string, actionId: string) => void;
   handleConfirmAction: (messageId: string, logId: string, actionId: string) => void;
   handleRetryMessage: (msg: ConversationMessage) => void;
-  handleParkMessageAsNote: (msg: ConversationMessage) => void;
+  handleCalendarLinkOpened: (msg: ConversationMessage) => void;
   handleSaveMessageAsInfo: (msg: ConversationMessage) => void;
   handleSaveVisionReceipt: (msg: ConversationMessage) => Promise<void>;
   handleSaveVisionTask: (msg: ConversationMessage) => void;
@@ -382,9 +397,16 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     companionMessageToolsEnabled,
     companionQuickChipsEnabled,
     activeProjectId,
+    openProjectId,
     offlineAudioMemos: offlineAudioMemosProp,
     onUpdateOfflineAudioMemos,
     initialPrefillText,
+    initialThoughtId,
+    openThoughtIds = [],
+    onCaptureThought,
+    onClaimThought,
+    onSettleThought,
+    onKeepUnsentThought,
     activeProjectName,
     projects = [],
     aiVoiceSettings,
@@ -441,8 +463,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     loadOfflineAudioMemos()
   );
 
-  const effectiveOfflineMemos = offlineAudioMemosProp ?? localOfflineMemos;
-  const handleSaveOfflineMemos = (next: OfflineAudioMemo[]) => {
+  const offlineMemosRef = useRef<OfflineAudioMemo[]>([]);
+  offlineMemosRef.current = offlineAudioMemosProp ?? localOfflineMemos;
+  const saveOfflineMemos = (next: OfflineAudioMemo[]) => {
     if (onUpdateOfflineAudioMemos) {
       onUpdateOfflineAudioMemos(next);
     } else {
@@ -526,6 +549,14 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   const androidGraceTimerRef = useRef<number | null>(null);
   const accumulatedPrefixRef = useRef('');
   const isTypingPausedRef = useRef(false);
+  /** Kam der Text im Feld vom Mikrofon? Wer tippt, bekommt keine Stimme und kein offenes Mikrofon. */
+  const spokenInputRef = useRef(false);
+  const prefillThoughtIdRef = useRef<string | null>(null);
+  /** Gedanke, zu dem gerade eine Rückfrage offen ist */
+  const clarifyThoughtIdRef = useRef<string | null>(null);
+  const memoRecorderRef = useRef<ActiveAudioRecorderSession | null>(null);
+  const memoStartingRef = useRef(false);
+  const [memoSeconds, setMemoSeconds] = useState<number | null>(null);
 
   const activeRequestIdRef = useRef(0);
   const activeRequestControllerRef = useRef<AbortController | null>(null);
@@ -577,7 +608,12 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     }
   };
 
+  /** Gibt einen Gedanken frei, dessen Bearbeitung abgebrochen wurde: er wird im Hintergrund nachgeholt */
+  const releaseThoughtRef = useRef<(() => void) | null>(null);
+
   const cancelPendingRequest = () => {
+    releaseThoughtRef.current?.();
+    releaseThoughtRef.current = null;
     activeRequestIdRef.current += 1;
     if (activeTimeoutRef.current !== null) {
       window.clearTimeout(activeTimeoutRef.current);
@@ -600,7 +636,68 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     }
   };
 
+  const keepMemo = (res: OfflineRecordingResult) => {
+    memoRecorderRef.current = null;
+    setMemoSeconds(null);
+    if (voicePhaseRef.current === 'LISTENING') setPhase('IDLE');
+    if (!res.ok || !res.audioDataUrl) {
+      setVoiceStatusNotice(res.error || 'Die Aufnahme hat nicht geklappt.');
+      return;
+    }
+    saveOfflineMemos([
+      {
+        id: `memo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        projectId: openProjectId || '',
+        createdAt: new Date().toISOString(),
+        durationSec: res.durationSec,
+        mimeType: res.mimeType,
+        audioDataUrl: res.audioDataUrl,
+        status: 'queued'
+      },
+      ...offlineMemosRef.current
+    ]);
+    setVoiceStatusNotice(
+      props.userApiKey?.trim()
+        ? 'Aufnahme liegt im Eingang. Sobald wieder Netz da ist, wird sie einsortiert.'
+        : 'Aufnahme liegt im Eingang.'
+    );
+  };
+  const keepMemoRef = useRef(keepMemo);
+  keepMemoRef.current = keepMemo;
+
+  const finishMemoRecording = () => {
+    const session = memoRecorderRef.current;
+    if (!session) return;
+    memoRecorderRef.current = null;
+    void session.stop().then((res) => keepMemoRef.current(res));
+  };
+
+  /** Im Funkloch versteht das Handy keine Sprache. Dann nimmt derselbe Knopf die Stimme auf. */
+  const startMemoRecording = async () => {
+    if (memoRecorderRef.current || memoStartingRef.current) return;
+    memoStartingRef.current = true;
+    const started = await startOfflineAudioRecording(
+      (sec) => setMemoSeconds((prev) => (prev === null ? null : sec)),
+      (res) => keepMemoRef.current(res)
+    );
+    memoStartingRef.current = false;
+    if (!started.ok || !started.session) {
+      setPhase('IDLE');
+      setVoiceStatusNotice(started.error || 'Aufnahme nicht möglich. Tipp es kurz ein.');
+      return;
+    }
+    if (!openRef.current) {
+      void started.session.stop();
+      return;
+    }
+    memoRecorderRef.current = started.session;
+    setMemoSeconds(0);
+    setVoiceStatusNotice(null);
+    setPhase('LISTENING');
+  };
+
   const stopMicrophone = () => {
+    finishMemoRecording();
     isListeningRef.current = false;
     if (recognitionRef.current) {
       const rec = recognitionRef.current;
@@ -704,6 +801,11 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     autoSendTriggeredRef.current = false;
     stopAllSpeech();
 
+    if (navigator.onLine === false && isMediaRecorderSupported()) {
+      void startMemoRecording();
+      return;
+    }
+
     const SpeechRec =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -779,6 +881,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         setRemainingMs(classified.silenceTimeoutMs);
         setTranscript(combinedText);
         transcriptRef.current = combinedText;
+        spokenInputRef.current = true;
       };
 
       rec.onerror = (event: any) => {
@@ -1029,6 +1132,13 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     const now = Date.now();
     if (now - lastMicToggleRef.current < VOICE_START_DEBOUNCE_MS) return;
 
+    if (memoRecorderRef.current) {
+      lastMicToggleRef.current = now;
+      sessionActiveRef.current = false;
+      finishMemoRecording();
+      return;
+    }
+
     if (voicePhaseRef.current === 'LISTENING') {
       lastMicToggleRef.current = now;
       if (transcriptRef.current.trim()) {
@@ -1073,12 +1183,18 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       micLockedRef.current = false;
 
       const cleanPrefill = initialPrefillText?.trim() || '';
+      spokenInputRef.current = false;
+      prefillThoughtIdRef.current = cleanPrefill ? initialThoughtId || null : null;
       if (cleanPrefill) {
         setTranscript(cleanPrefill);
         transcriptRef.current = cleanPrefill;
         accumulatedPrefixRef.current = cleanPrefill;
         isTypingPausedRef.current = true;
-        setShareIntakeNotice('Geteilter Inhalt übernommen – kurz prüfen & absenden');
+        setShareIntakeNotice(
+          initialThoughtId
+            ? 'Aus dem Eingang: ergänze, was noch fehlt, und schick es ab.'
+            : 'Geteilter Inhalt übernommen – kurz prüfen & absenden'
+        );
         sessionActiveRef.current = false;
       } else {
         setShareIntakeNotice(null);
@@ -1093,6 +1209,17 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         }
       }
     } else {
+      // Nicht abgeschickt heißt nicht verloren
+      const unsent = transcriptRef.current.trim();
+      if (unsent) {
+        onKeepUnsentThought?.(
+          unsent,
+          spokenInputRef.current ? 'voice' : 'typed',
+          prefillThoughtIdRef.current || undefined
+        );
+      }
+      prefillThoughtIdRef.current = null;
+      clarifyThoughtIdRef.current = null;
       setTileMessageId(null);
       setShareIntakeNotice(null);
       setListenLock(false);
@@ -1219,8 +1346,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     needsClarification: boolean,
     requestId: number,
     lastUserText: string,
-    detectedMode?: VoiceInteractionMode,
-    expectFollowUp?: boolean
+    detectedMode: VoiceInteractionMode | undefined,
+    expectFollowUp: boolean | undefined,
+    { spoken, isError }: { spoken: boolean; isError: boolean }
   ) => {
     if (requestId !== activeRequestIdRef.current || !openRef.current) return;
     clearVoiceTimers();
@@ -1228,6 +1356,15 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     micLockedRef.current = true;
     stopAllSpeech();
     const currentSettings = settingsRef.current;
+
+    // Wer getippt hat, liest auch. Und nach einem Fehler geht das Mikrofon nicht von selbst an.
+    if (!spoken || (isError && !currentSettings.ttsEnabled)) {
+      sessionActiveRef.current = false;
+      micLockedRef.current = false;
+      setPhase('IDLE');
+      return;
+    }
+    if (isError) sessionActiveRef.current = false;
 
     if (!currentSettings.ttsEnabled) {
       scheduleReListenAfterCooldown(
@@ -1286,7 +1423,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     overrideAttachment?: Attachment | null,
     overrideAiMode?: 'flash' | 'research',
     overrideThinkingDepth?: ThinkingDepth,
-    targetProjectId?: string
+    targetProjectId?: string,
+    /** Dieser Gedanke liegt schon im Eingang und wird jetzt weiterbearbeitet */
+    knownThoughtId?: string
   ) => {
     const clean = textToProcess.trim();
     const peekAtt = overrideAttachment !== undefined ? overrideAttachment : attachmentRef.current;
@@ -1362,6 +1501,30 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     }
     setShareIntakeNotice(null);
 
+    const spoken = spokenInputRef.current;
+    spokenInputRef.current = false;
+    // Erst speichern, dann denken
+    const answersId = clarifyThoughtIdRef.current;
+    clarifyThoughtIdRef.current = null;
+    const reusableId = knownThoughtId || prefillThoughtIdRef.current;
+    prefillThoughtIdRef.current = null;
+    const isPhotoOnly = clean === 'Foto oder Datei auswerten';
+    const thoughtId =
+      reusableId && onClaimThought?.(reusableId)
+        ? reusableId
+        : isThoughtWorthKeeping(clean) || currentAtt
+          ? (onCaptureThought?.(isPhotoOnly ? `Foto: ${currentAtt?.name || 'ohne Namen'}` : clean, {
+              source: spoken ? 'voice' : 'typed',
+              projectId: targetProjectId || openProjectId,
+              attachment: currentAtt
+            }) ?? null)
+          : null;
+    const settleThought = (result: ThoughtResult) =>
+      thoughtId ? (onSettleThought?.(thoughtId, result, answersId) ?? null) : null;
+    releaseThoughtRef.current = () => {
+      settleThought(currentAtt ? { outcome: 'unclear', note: 'Abgebrochen.' } : { outcome: 'waiting' });
+    };
+
     const displayUserText =
       clean || (currentAtt ? `Foto gesendet: ${currentAtt.name}` : '');
     const userMsg: ConversationMessage = {
@@ -1400,8 +1563,25 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       errorReason?: 'timeout' | 'network' | 'api';
       retryText?: string;
       retryAttachment?: Attachment | null;
+      thoughtOutcome?: ThoughtOutcome;
+      inboxNote?: string;
+      calendarLinks?: CalendarLink[];
     }) => {
       const isErr = Boolean(result.isErrorFallback);
+      releaseThoughtRef.current = null;
+      const keptId = settleThought(
+        isErr
+          ? currentAtt
+            ? { outcome: 'unclear', note: 'Konnte noch nicht ausgewertet werden.' }
+            : { outcome: 'waiting' }
+          : {
+              outcome: result.thoughtOutcome || 'done',
+              note: result.inboxNote || result.replyText,
+              actions: result.actions,
+              calendarLinks: result.calendarLinks
+            }
+      );
+      if (!isErr && result.needsClarification) clarifyThoughtIdRef.current = keptId;
       const assistantMsg: ConversationMessage = {
         id: `msg-a-${Date.now()}`,
         role: 'assistant',
@@ -1418,7 +1598,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         errorReason: result.errorReason,
         retryText: isErr ? (result.retryText ?? clean) : undefined,
         retryAttachment: isErr ? (result.retryAttachment ?? currentAtt) : undefined,
-        retryProjectId: isErr ? targetProjectId : undefined
+        retryProjectId: isErr ? targetProjectId : undefined,
+        ...(keptId ? { thoughtId: keptId } : {}),
+        ...(result.calendarLinks?.length ? { calendarLinks: result.calendarLinks } : {})
       };
       setMessages((prev) => [...prev, assistantMsg]);
       if (result.actions.length > 0) setTileMessageId(assistantMsg.id);
@@ -1436,7 +1618,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
           requestId,
           clean,
           resolvedMode,
-          isErr ? false : result.expectFollowUp
+          isErr ? false : result.expectFollowUp,
+          { spoken, isError: isErr }
         );
       }, 0);
     };
@@ -1447,13 +1630,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       activeTimeoutRef.current = null;
       controller.abort();
       activeRequestControllerRef.current = null;
-      setVoiceStatusNotice(
-        `Verbindung hat nach ${timeoutSeconds}s zu lange gedauert – es wurde nichts angelegt.`
-      );
-
       finalizeWithResult({
-        replyText: 'Die Verbindung hat diesmal zu lange gedauert – es wurde nichts angelegt.',
-        spokenText: 'Die Verbindung hat diesmal zu lange gedauert – es wurde nichts angelegt.',
+        replyText: describeKeptThought('timeout'),
+        spokenText: describeKeptThought('timeout'),
         needsClarification: false,
         detectedMode: requestHintMode,
         expectFollowUp: false,
@@ -1551,6 +1730,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
         }
         finalizeWithResult(result);
       } else {
+        releaseThoughtRef.current?.();
+        releaseThoughtRef.current = null;
         micLockedRef.current = false;
         setPhase('IDLE');
         isSendingRef.current = false;
@@ -1565,8 +1746,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       activeRequestControllerRef.current = null;
       console.warn('[VoiceModal] Fehler bei Sprachausführung:', err);
       finalizeWithResult({
-        replyText: 'Die Verbindung hat diesmal zu lange gedauert – es wurde nichts angelegt.',
-        spokenText: 'Die Verbindung hat diesmal zu lange gedauert – es wurde nichts angelegt.',
+        replyText: describeKeptThought('network'),
+        spokenText: describeKeptThought('network'),
         needsClarification: false,
         detectedMode: requestHintMode,
         expectFollowUp: false,
@@ -1607,6 +1788,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   };
 
   const handleTranscriptChange = (value: string) => {
+    spokenInputRef.current = false;
     isTypingPausedRef.current = true;
     clearVoiceTimers();
     setTranscript(value);
@@ -1616,7 +1798,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   };
 
   /** Liefert `false`, wenn gerade nichts angenommen werden kann (z. B. läuft noch eine Anfrage). */
-  const handleSubmitTranscript = (overrideText?: string, targetProjectId?: string): boolean => {
+  const handleSubmitTranscript = (overrideText?: string): boolean => {
     const rawCandidate =
       overrideText !== undefined
         ? overrideText
@@ -1625,14 +1807,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     if (voicePhaseRef.current === 'PROCESSING' || isSendingRef.current) return false;
     unlockAudioPlayback();
     autoSendTriggeredRef.current = true;
-    // Memos bringen ihr eigenes Projekt mit und nehmen keinen offenen Anhang mit
-    void triggerProcess(
-      rawCandidate,
-      targetProjectId ? null : undefined,
-      undefined,
-      undefined,
-      targetProjectId
-    );
+    void triggerProcess(rawCandidate);
     return true;
   };
 
@@ -1872,7 +2047,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   };
 
   const handleRetryMessage = (msg: ConversationMessage) => {
-    if (!msg.retryText) return;
+    if (!msg.retryText || voicePhaseRef.current === 'PROCESSING' || isSendingRef.current) return;
+    if (msg.thoughtId && !openThoughtIds.includes(msg.thoughtId)) return;
     unlockAudioPlayback();
     autoSendTriggeredRef.current = true;
     void triggerProcess(
@@ -1880,20 +2056,16 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       msg.retryAttachment ?? null,
       undefined,
       undefined,
-      msg.retryProjectId
+      msg.retryProjectId,
+      msg.thoughtId
     );
   };
 
-  const handleParkMessageAsNote = (msg: ConversationMessage) => {
-    const noteText = msg.retryText || msg.text;
-    onSaveAnswerToInfos(
-      enforceMaxSixWords(noteText, 'Geparkte Notiz'),
-      noteText,
-      msg.retryAttachment ?? null
-    );
-    setMessages((prev) =>
-      prev.map((m) => (m.id === msg.id ? { ...m, parkedAsNote: true } : m))
-    );
+  /** Angetippt heißt: Der Termin steht gleich im Kalender, der Gedanke ist erledigt. */
+  const handleCalendarLinkOpened = (msg: ConversationMessage) => {
+    if (msg.thoughtId && onClaimThought?.(msg.thoughtId)) {
+      onSettleThought?.(msg.thoughtId, { outcome: 'done' });
+    }
   };
 
   const handleSaveMessageAsInfo = (msg: ConversationMessage) => {
@@ -2086,7 +2258,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     tileMessage,
     dismissTile: () => setTileMessageId(null),
     resolvedProjectId,
-    effectiveOfflineMemos,
+    memoSeconds,
+    openThoughtIds,
     scrollEndRef,
     updateStage,
     handleManualMicToggle,
@@ -2099,11 +2272,10 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     handleToggleListenLock,
     handleToggleTts,
     handleClearMessages,
-    handleSaveOfflineMemos,
     handleUndoAction,
     handleConfirmAction,
     handleRetryMessage,
-    handleParkMessageAsNote,
+    handleCalendarLinkOpened,
     handleSaveMessageAsInfo,
     handleSaveVisionReceipt,
     handleSaveVisionTask,

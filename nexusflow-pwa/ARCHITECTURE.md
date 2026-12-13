@@ -161,7 +161,7 @@ Die Shell ist `BackofficeWorkspace.tsx` mit fünf zugeklappten Bereichen unter `
 |---|---|---|---|
 | Projekte (`ProjectsSection.tsx`) | `projects` | Liste, neues Projekt, archivierte zurückholen; Antippen öffnet `ProjectSettingsSheet` im Projekt (einzige Stelle für Projekteinstellungen) | Alle Projekte durch Beispieldaten ersetzen (mit Sicherheitskopie) |
 | Werkzeuge & Erinnerungen (`AutomationSection.tsx`) | `automation` | Erinnerungen, Push-Freigabe, Google Kalender, Smart Home | System-Push, Schultertipp, Vorschriften, Beleg-Prüfung, Mitdenker, Murmel-Autopilot, Gastro-Brücke |
-| Gisela (`AiAndVoiceSection.tsx`) | `ai` | Schlüssel, Denktiefe, Ton, Stimme, Betriebs-Modus, Regeln | Gesprächsverhalten, Offline-Audio, Chat-Fenster |
+| Gisela (`AiAndVoiceSection.tsx`) | `ai` | Schlüssel, Denktiefe, Ton, Stimme, Betriebs-Modus, Regeln | Gesprächsverhalten, Chat-Fenster |
 | Darstellung & Bedienung (`FocusAndSmartphoneSection.tsx`) | `focus` | Größe, Hintergrund, Sechseck, Vibration, Hauptschalter Fokus-Hilfe | Einzelne Fokus-Helfer, Tagesplaner, Cover-Display, Teilen, Schnellstarts |
 | Sicherung & Daten (`SystemAndBackupSection.tsx`) | `system` | Sichern, zurückholen, übertragen | Cloud, Vorlagen, Chronologie, KI-Protokoll, Starter-Werkzeuge |
 
@@ -340,14 +340,32 @@ Beide Werkzeuge besitzen oben rechts einen ruhigen `⚙`-Button (`min-h-[44px] m
 
 ---
 
-## 21  Welle 4 / Ticket 4.3 – Allgemeine Bild-Vision & Offline-Audio-Puffer
+## 21  Welle 4 / Ticket 4.3 – Allgemeine Bild-Vision & Funkloch-Aufnahme
 
 - **Allgemeine Bild-Vision (`src/services/visionCapture.ts`, `ReceiptScanView.tsx`):**
   - Geschlossene Schublade über `generalVisionEnabled` (Zentrale Bereich 4, Default `true`): blendet bei Bedarf den ruhigen 2-Wege-Umschalter (`Beleg & Rechnung` ↔ `Foto & Typenschild`) ein.
   - Kategorien `Typenschild`, `Skizze` und `Baustellen-Foto`, clientseitige Thumbnail-Komprimierung (`<= 480 px`), `gemini-2.5-flash` Multimodal-Schema mit sofort nutzbarem Offline-Fallback, 1-Tipp-Übernahme (`Als Wissen sichern`, `Als Aufgabe anlegen`, `Auf Einkaufsliste`) und aufklappbare Projekt-Foto-Galerie (`VISION_CAPTURES`, max. 40 Einträge, strikt getrennt von `SCANNED_RECEIPTS` & Steuerberater-CSV).
-- **Offline-Audio-Puffer fürs Funkloch (`src/services/offlineAudioQueue.ts`, `src/core/front/OfflineAudioBufferBar.tsx`, `VoiceModal.tsx`):**
-  - Isoliert in `VoiceModal.tsx` eingebunden (5-Zustands-Maschine, STT/TTS-Logik & WakeLock bleiben zu 100 % unangetastet) und steuerbar über `offlineAudioBufferEnabled` (Zentrale Bereich 3, Default `true`).
-  - Im normalen Online-Betrieb bei leerem Puffer komplett unsichtbar; bei `!navigator.onLine` oder gepufferten Memos (`OFFLINE_AUDIO_MEMOS` inkl. Voll-Backup v2) sichert er `MediaRecorder`-Aufnahmen (≤ 1,5 MB / 60 s, inkl. Notiz-Fallback) und übergibt transkribierte Memos per `gemini-2.5-flash` sauber in den bestehenden Sprach-Flow (`Station 20`).
+- **Funkloch-Aufnahme (`src/services/offlineAudioQueue.ts`, `useVoiceSession.ts`):** Ohne Netz startet das Sechseck statt der Spracherkennung eine Aufnahme (höchstens 60 s / 1,5 MB, kein eigener Schalter). Sie liegt in `OFFLINE_AUDIO_MEMOS` und damit im Eingang, siehe Abschnitt „Eingang“.
+
+### Eingang: Gedanken gehen nie verloren
+
+Regel: **erst speichern, dann einsortieren.** Jeder Gedanke liegt als `InboxItem` in `AppStateSnapshot.inbox` (also auch im Backup), bevor eine Anfrage an die KI losgeht.
+
+| Baustein | Aufgabe |
+|---|---|
+| `services/inbox.ts` | Reine Regeln: `decideThoughtOutcome` (`done`, `dropped`, `waiting`, `unclear`), was nachträglich erlaubt ist, Rückfrage und Antwort zusammenführen |
+| `hooks/useInbox.ts` | Festhalten und abschließen; holt `waiting`-Einträge und Aufnahmen im Hintergrund nach (Start, wieder Netz, App sichtbar, neuer Schlüssel; nach Fehlern 30 s bis 30 min Pause) |
+| `front/InboxSheet.tsx` | Ansicht „Eingang“: selbst einsortieren, mit dem Begleiter klären, löschen. Auf der Startseite nur sichtbar, wenn etwas drin liegt |
+| `services/reminderText.ts` | „Erinnere mich morgen um 9 an …“ ohne KI und ohne Netz; `null`, wenn der Zeitpunkt nicht eindeutig ist |
+| `services/calendarLink.ts` | Ausgefüllter Google-Kalendereintrag zum Antippen, wenn die Verbindung (gilt etwa 1 Stunde) abgelaufen oder ausgeschaltet ist |
+
+- Im Hintergrund wird nie gelöscht und nichts umgeschaltet (`LATE_ACTIONS`), es springt kein Projekt auf, und jedes Einsortieren lässt sich zurücknehmen.
+- „morgen“ in einem nachgeholten Gedanken bezieht sich auf den Tag, an dem er kam (`capturedAt`).
+- Auf der Startseite ist kein Projekt offen: Ohne Hinweis gehört ein Gedanke zu Privat, nicht zum zuletzt besuchten Projekt.
+- Wer tippt, bekommt keine Stimme und kein offenes Mikrofon. Nach einem Fehler geht das Mikrofon nie von selbst an.
+- Erinnerungen kommen nur sicher, solange die App offen ist (kein Push-Server).
+- Vor der ersten Umstellung wird der alte Stand einmalig unter `banditos_state_before_umbau_v1` aufgehoben.
+- Tests: `tests/eingang.spec.ts`.
 
 ---
 
@@ -358,11 +376,11 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
 | Modul | Verantwortung |
 |---|---|
 | `VoiceModal.tsx` (Shell) | Schlanker Orchestrator (~110 Zeilen): bindet `useVoiceSession(props)` ein und delegiert an Stufe 1 bzw. Stufe 2 |
-| `companion/useVoiceSession.ts` | Isolierte 5-Zustands-Sprach-Engine (`IDLE \| LISTENING \| PROCESSING \| SPEAKING \| COOLDOWN`), STT-Hardening (`accumulatedPrefixRef`, Android-`onend`-Nachlauf), synchroner Audio-Unlock, TTS-Ausgabe, dynamische Timeouts, Retry-/Parken-Handler, `useWakeLock` & IDB-Chat-Persistenz |
-| `companion/CompanionStageOne.tsx` | Kompakte Stufe-1-Darstellung über dem Sechseck (Mini-Hex, Status, Live-Transkript/Eingabe, `Display wach`, Share-Intake-Banner, `OfflineAudioBufferBar`, Fortschrittslinie, 3 Kontrollen) |
+| `companion/useVoiceSession.ts` | Isolierte 5-Zustands-Sprach-Engine (`IDLE \| LISTENING \| PROCESSING \| SPEAKING \| COOLDOWN`), STT-Hardening (`accumulatedPrefixRef`, Android-`onend`-Nachlauf), synchroner Audio-Unlock, TTS-Ausgabe, dynamische Timeouts, Sichern jedes Gedankens im Eingang, `useWakeLock` & IDB-Chat-Persistenz |
+| `companion/CompanionStageOne.tsx` | Kompakte Stufe-1-Darstellung über dem Sechseck (Mini-Hex, Status, Live-Transkript/Eingabe, `Display wach`, Share-Intake-Banner, `MemoRecordingHint`, `CalendarLinkButtons`, Fortschrittslinie, 3 Kontrollen) |
 | `companion/CompanionChatSheet.tsx` | Vollbild-Stufe-2-Ansicht (Kopfzeile mit Modus-/Stumm-/Stage-Steuerung, Quick-Command-Chips, Nachrichtenliste inkl. 5s-Wartehinweis und `CompanionComposer`) |
-| `companion/CompanionMessageItem.tsx` | Einzelne Chat-Nachricht (Nutzer-/KI-Blase, Aktions-Quittungen mit Projekt-Wechsel & `Rückgängig`, Honig-Gold-Fehler-/Timeout-Karte mit `Nochmal senden` & `Als Notiz parken`, *„Als Projekt-Info sichern“*) |
-| `companion/CompanionComposer.tsx` | Untere Eingabeleiste für Stufe 2 (`OfflineAudioBufferBar`, Denkpause-Fortschrittslinie, Datei-/Foto-Upload, Textfeld mit Auto-Send-Pause, Sechseck für Mikrofon/Senden) |
+| `companion/CompanionMessageItem.tsx` | Einzelne Chat-Nachricht (Nutzer-/KI-Blase, Aktions-Quittungen mit Projekt-Wechsel & `Rückgängig`, `Nochmal versuchen` und `Eingang ansehen`, solange der Gedanke noch im Eingang liegt, *„Als Projekt-Info sichern“*) |
+| `companion/CompanionComposer.tsx` | Untere Eingabeleiste für Stufe 2 (`MemoRecordingHint`, Denkpause-Fortschrittslinie, Datei-/Foto-Upload, Textfeld mit Auto-Send-Pause, Sechseck für Mikrofon/Senden) |
 | `companion/CompanionActionTile.tsx` | Bestätigungskachel für Stufe 1: zeigt alle ausgeführten Aktionen ungekürzt, verschwindet nach 6 s, offene Rückfragen bleiben stehen |
 | `companion/CompanionHexButton.tsx` | Das eine Sechseck in Stufe 1 und 2 (Mikrofon, Zuhören, Senden, Stopp) |
 | `components/ModalPresence.tsx` | Gemeinsame Hülle aller Fenster: blendet beim Schließen weich aus (240 ms ein, 180 ms aus, Werte in `services/motion.ts`) |

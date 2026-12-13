@@ -79,7 +79,7 @@ export async function startOfflineAudioRecording(
   if (!isMediaRecorderSupported()) {
     return {
       ok: false,
-      error: 'Mikrofon-Aufnahme im Browser nicht verfügbar – nutze die Funkloch-Notiz.'
+      error: 'Mikrofon-Aufnahme im Browser nicht verfügbar. Tipp es kurz ein.'
     };
   }
 
@@ -89,7 +89,7 @@ export async function startOfflineAudioRecording(
   } catch {
     return {
       ok: false,
-      error: 'Mikrofonzugriff abgelehnt oder nicht vorhanden – nutze die Funkloch-Notiz.'
+      error: 'Mikrofonzugriff abgelehnt oder nicht vorhanden. Tipp es kurz ein.'
     };
   }
 
@@ -103,7 +103,7 @@ export async function startOfflineAudioRecording(
     stream.getTracks().forEach((t) => t.stop());
     return {
       ok: false,
-      error: 'Audio-Rekorder konnte nicht gestartet werden – nutze die Funkloch-Notiz.'
+      error: 'Audio-Rekorder konnte nicht gestartet werden. Tipp es kurz ein.'
     };
   }
 
@@ -236,7 +236,7 @@ export async function processOfflineAudioMemo(
   if (!isOnline) {
     return {
       ok: false,
-      error: 'Noch kein Netz – Memo bleibt sicher gepuffert.'
+      error: 'Noch kein Netz. Die Aufnahme bleibt sicher im Eingang.'
     };
   }
 
