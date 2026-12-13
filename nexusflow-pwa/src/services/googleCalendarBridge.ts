@@ -10,11 +10,12 @@ import {
   dateToWeekdayId,
   parseTimeToMinutes
 } from './weeklyPlanManager';
+import { scopedKey } from '../config/previewScope';
 
 const GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 const GOOGLE_CALENDAR_API_BASE = 'https://www.googleapis.com/calendar/v3';
 const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-const SESSION_TOKEN_KEY = 'banditos_gcal_oauth_token_v1';
+const SESSION_TOKEN_KEY = scopedKey('banditos_gcal_oauth_token_v1');
 
 interface StoredOAuthToken {
   accessToken: string;

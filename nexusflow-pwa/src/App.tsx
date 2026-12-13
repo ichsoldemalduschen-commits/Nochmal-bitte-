@@ -39,6 +39,7 @@ import {
   resolveProjectThemeColors
 } from './config/brandConfig';
 import { DESIGN_TOKENS } from './config/designTokens';
+import { scopedKey } from './config/previewScope';
 import { UNDO_TOAST_MS } from './config/runtimeConfig';
 import { countLabel } from './services/germanCount';
 import { resolveNoticeDurationMs, resolveNoticeTone } from './services/noticeTone';
@@ -183,7 +184,7 @@ const LazyFullScreenFallback = <LateLoadingHint className="min-h-screen bg-[#141
 
 const LazyOverlayFallback = <LateLoadingHint className="fixed inset-0 z-50 bg-[#14171D]/90" />;
 
-const AUTO_FEIERABEND_DATE_KEY = 'banditos_auto_feierabend_date';
+const AUTO_FEIERABEND_DATE_KEY = scopedKey('banditos_auto_feierabend_date');
 
 function readAutoFeierabendDate(): string {
   if (typeof window === 'undefined') return '';

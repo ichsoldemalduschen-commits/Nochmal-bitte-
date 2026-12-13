@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:vorschau": "vite build --mode vorschau --outDir dist/vorschau",
     "preview": "vite preview",
     "self-check": "node scripts/self-check.mjs",
     "handoff": "node scripts/generate-handoff.mjs",
     "test:guard": "playwright test",
-    "verify": "node scripts/self-check.mjs && tsc && vite build && node scripts/self-check.mjs --dist && playwright test"
+    "verify": "node scripts/self-check.mjs && tsc && vite build && npm run build:vorschau && node scripts/self-check.mjs --dist && playwright test"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

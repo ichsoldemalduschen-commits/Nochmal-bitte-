@@ -42,6 +42,25 @@ jobs:
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
 
+      # Vorschau-App aus dem Zweig "umbau": eigener Unterordner, eigener Speicher.
+      # Fehlt der Zweig oder klappt sein Bau nicht, geht die echte App trotzdem normal raus.
+      - name: Checkout Vorschau
+        id: vorschau
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: umbau
+          path: vorschau-quelle
+
+      - name: Build Vorschau
+        if: steps.vorschau.outcome == 'success'
+        continue-on-error: true
+        working-directory: ./vorschau-quelle/nexusflow-pwa
+        run: |
+          npm ci
+          npm run build:vorschau
+          cp -r dist/vorschau ../../nexusflow-pwa/dist/vorschau
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

@@ -1,5 +1,6 @@
 import { AppStateSnapshot, ReminderRecurrence, TaskItem } from '../types';
 import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
+import { IS_PREVIEW } from '../config/previewScope';
 import {
   STORAGE_KEYS,
   getIdbItemSync,
@@ -40,10 +41,11 @@ export const DEFAULT_CLOUD_CONFIG: CloudSyncConfig = {
 export function loadCloudConfig(): CloudSyncConfig {
   const prefs = loadUserPrefs();
   const brandMeta = getActiveBrandMeta(prefs.starterProfile);
-  return getIdbItemSync<CloudSyncConfig>(STORAGE_KEYS.CLOUD_SYNC, {
+  const cfg = getIdbItemSync<CloudSyncConfig>(STORAGE_KEYS.CLOUD_SYNC, {
     ...DEFAULT_CLOUD_CONFIG,
     workspaceId: brandMeta.defaultWorkspaceId
   });
+  return IS_PREVIEW ? { ...cfg, enabled: false } : cfg;
 }
 
 export function saveCloudConfig(cfg: CloudSyncConfig): void {
@@ -88,6 +90,10 @@ export function pushStateToCloud(
 }
 
 async function pushStateNow(state: AppStateSnapshot, force: boolean): Promise<CloudPushResult> {
+  // Eine geladene Sicherung bringt die echte Cloud-Adresse mit: die Testkopie darf sie nie überschreiben
+  if (IS_PREVIEW) {
+    return { ok: false, message: 'Vorschau: Es wird nichts in die Cloud hochgeladen.' };
+  }
   const cfg = loadCloudConfig();
   if (!cfg.endpointUrl.trim()) {
     return { ok: false, message: 'Keine Cloud-Endpunkt-URL hinterlegt.' };

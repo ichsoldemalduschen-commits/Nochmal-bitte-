@@ -1,6 +1,7 @@
 import { get, set } from 'idb-keyval';
 import { getActiveBrandMeta } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
+import { scopedKey, scopeKeys } from '../config/previewScope';
 import { createNeutralStarterSnapshot } from './neutralStarterSeed';
 import {
   AiLogEntry,
@@ -49,11 +50,11 @@ import {
 
 export type { FullBackupV2, BackupImportResult, ProjectImportResult };
 
-export const IDB_STATE_KEY = 'nexusflow_pwa_v1_state';
-export const LS_FALLBACK_KEY = 'nexusflow_pwa_v1_fallback';
+export const IDB_STATE_KEY = scopedKey('nexusflow_pwa_v1_state');
+export const LS_FALLBACK_KEY = scopedKey('nexusflow_pwa_v1_fallback');
 
-export const STORAGE_KEYS = {
-  STATE: IDB_STATE_KEY,
+export const STORAGE_KEYS = scopeKeys({
+  STATE: 'nexusflow_pwa_v1_state',
   USER_PREFS: 'banditos_user_prefs_v3',
   CLOUD_SYNC: 'banditos_cloud_sync_config_v4',
   PHOTO_PINS: 'banditos_photo_pins_v3',
@@ -85,7 +86,7 @@ export const STORAGE_KEYS = {
   COMPANION_RULES: 'banditos_companion_rules_v1',
   WEEKLY_PLAN_BLOCKS: 'banditos_weekly_plan_blocks_v1',
   GOOGLE_CALENDAR_CACHE: 'banditos_google_calendar_cache_v1'
-} as const;
+} as const);
 
 // In-Memory-Cache für verzögerungsfreie synchrone UI-Abfragen
 const memoryCache = new Map<string, any>();
@@ -2043,9 +2044,9 @@ export function saveGoogleCalendarCache(cache: GoogleCalendarCacheState): Promis
 
 // ── Pizza-Katalog & POS-Slots (Paket 3) ─────────────────────────────────────
 
-export const PIZZA_CATALOG_KEY = 'banditos_pizza_catalog_v1';
-export const POS_SLOTS_KEY = 'banditos_pos_slots_v1';
-export const DOUGH_CALC_DEFAULTS_KEY = 'banditos_dough_calc_defaults_v1';
+export const PIZZA_CATALOG_KEY = scopedKey('banditos_pizza_catalog_v1');
+export const POS_SLOTS_KEY = scopedKey('banditos_pos_slots_v1');
+export const DOUGH_CALC_DEFAULTS_KEY = scopedKey('banditos_dough_calc_defaults_v1');
 
 /** Standard-Stammdaten für den Erststart */
 export const DEFAULT_PIZZA_CATALOG: PizzaCatalogItem[] = [
@@ -2300,7 +2301,7 @@ async function buildFullBackupV2(snapshot: AppStateSnapshot): Promise<FullBackup
   return backup;
 }
 
-const PRE_RESTORE_BACKUP_KEY = 'banditos_pre_restore_backup_v1';
+const PRE_RESTORE_BACKUP_KEY = scopedKey('banditos_pre_restore_backup_v1');
 
 /** Legt den aktuellen Stand lokal ab, bevor Backup oder Cloud alles ersetzen. */
 export async function savePreRestoreBackup(current: AppStateSnapshot): Promise<void> {

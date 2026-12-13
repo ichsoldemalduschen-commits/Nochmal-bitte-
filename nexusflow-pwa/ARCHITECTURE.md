@@ -175,7 +175,7 @@ Die gesamte Einstellungs-Ansicht heißt für den Nutzer **„Zentrale"** (intern
 
 Für jede künftige Änderung gilt ein verbindliches E2E-Qualitätsgate auf mobilem Viewport (**390×844 px**):
 
-- **Befehl:** `npm run verify` im Verzeichnis `nexusflow-pwa` (führt `node scripts/self-check.mjs && tsc && vite build && node scripts/self-check.mjs --dist && playwright test` aus).
+- **Befehl:** `npm run verify` im Verzeichnis `nexusflow-pwa` (führt `node scripts/self-check.mjs && tsc && vite build && npm run build:vorschau && node scripts/self-check.mjs --dist && playwright test` aus).
 - **Pflicht vor jedem Git-Push:**
   1. `node scripts/self-check.mjs` (Pre-Build) und `npm run build` sowie `--dist`-Chunk-Check müssen fehlerfrei durchlaufen.
   2. Playwright Mobile-Guard (`tests/mobile-guard.spec.ts`) muss alle **26 Stationen** (inkl. Stetiger Begleiter v2 in Station 21, Wacher Begleiter / Antriebs-Würfel in Station 22, Gastro-Brücke, 1-Klick-HACCP & Smart-Home-Schnellschalter in Station 23, Komfort-Politur in Station 24, Taktil-Politur & opt-in A+C-Jetzt-Vorbühne in Station 25 sowie BYOK-Erststart-Assistent & neutrales Starter-Profil in Station 26) zu 100 % grün durchlaufen.
