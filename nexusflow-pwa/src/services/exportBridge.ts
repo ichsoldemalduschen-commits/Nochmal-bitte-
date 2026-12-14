@@ -1,5 +1,4 @@
-import { EventSalesLog, Project } from '../types';
-import { parseReminderDate } from './cloudSyncAndPush';
+import { EventSalesLog } from '../types';
 import { getActiveExportPrefix } from './storage';
 
 export function exportEventSalesToCsv(logs: EventSalesLog[]): void {
@@ -49,61 +48,4 @@ export function formatIcsLocalDateTime(date: Date, totalMinutes?: number): strin
   return `${y}${mo}${d}T${h}${mi}${s}`;
 }
 
-export function exportScheduledTasksToIcs(projects: Project[]): number {
-  const blockTimes: Record<string, { start: string; end: string }> = {
-    morning: { start: '063000', end: '083000' },
-    focus: { start: '100000', end: '120000' },
-    errands: { start: '150000', end: '163000' },
-    evening: { start: '183000', end: '193000' }
-  };
-
-  const todayCompact = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//NexusFlow//Modular Workflow PWA//DE'
-  ];
-
-  let count = 0;
-  projects
-    .filter((p) => !p.archived)
-    .forEach((proj) => {
-      proj.tasks.forEach((t, idx) => {
-        if (t.completed) return;
-        const hasExplicitIsoReminder = Boolean(t.reminderAt && (t.reminderAt.includes('T') || t.reminderAt.includes('-')));
-        const parsedReminder = hasExplicitIsoReminder ? parseReminderDate(t.reminderAt) : null;
-        const slot = blockTimes[t.dayBlock ?? 'focus'] || blockTimes.focus;
-        const dtStart = parsedReminder
-          ? formatIcsLocalDateTime(parsedReminder)
-          : `${todayCompact}T${slot.start}`;
-        const dtEnd = parsedReminder
-          ? formatIcsLocalDateTime(new Date(parsedReminder.getTime() + (t.estimatedMinutes || 30) * 60_000))
-          : `${todayCompact}T${slot.end}`;
-
-        count++;
-        lines.push(
-          'BEGIN:VEVENT',
-          `UID:nexusflow-${t.id}-${idx}@local`,
-          `DTSTAMP:${todayCompact}T060000`,
-          `DTSTART:${dtStart}`,
-          `DTEND:${dtEnd}`,
-          `SUMMARY:[${proj.name}] ${t.title}`,
-          `DESCRIPTION:Prioritaet: ${t.priority} ${t.estimatedMinutes > 0 ? `| Dauer: ${t.estimatedMinutes} Min.` : ''}`,
-          'END:VEVENT'
-        );
-      });
-    });
-
-  lines.push('END:VCALENDAR');
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${getActiveExportPrefix()}-tagesplan.ics`;
-  a.click();
-  URL.revokeObjectURL(url);
-  return count;
-}
-
-export const exportDayPlanIcs = exportScheduledTasksToIcs;
 export const exportSalesLogsCsv = exportEventSalesToCsv;

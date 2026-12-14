@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { waitForHome } from './helpers';
 import { decideThoughtOutcome, mergeThoughts, stripThoughtCommand } from '../src/services/inbox';
 import { formatReminderSpoken, parseSpokenReminder } from '../src/services/reminderText';
 import { buildCalendarEventUrl } from '../src/services/calendarLink';
@@ -46,7 +47,7 @@ async function start(
   options: { key?: string; inbox?: unknown[]; memos?: unknown[]; dropInbox?: boolean } = {}
 ) {
   await page.goto('./');
-  await expect(page.locator('[data-testid^="home-project-card-"]').first()).toBeVisible();
+  await waitForHome(page);
   await expect.poll(async () => (await store(page, STATE_KEY))?.projects?.length ?? 0).toBeGreaterThan(0);
   const state = await store(page, STATE_KEY);
   const prefs = await store(page, PREFS_KEY);
@@ -66,7 +67,7 @@ async function start(
   if (options.memos) await store(page, MEMO_KEY, options.memos);
   await store(page, PREFS_KEY, { ...(prefs || {}), onboardingCompleted: true });
   await page.goto('./');
-  await expect(page.locator('[data-testid="home-project-card-proj-a"]')).toBeVisible();
+  await waitForHome(page);
 }
 
 /** Nachgestellte KI: je nach Text eine andere Antwort. */

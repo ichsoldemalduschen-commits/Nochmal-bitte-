@@ -34,7 +34,8 @@ const LATE_ACTIONS = new Set([
   'LOG_APP_FEEDBACK',
   'UPSERT_INVENTORY_ITEM',
   'SAVE_COMPANION_RULE',
-  'CREATE_GOOGLE_CALENDAR_EVENT'
+  'CREATE_GOOGLE_CALENDAR_EVENT',
+  'CHANGE_DAY'
 ]);
 
 const CLOSING_PHRASE = /^(?:ok(?:ay)?|danke|reicht|fertig|stopp?|schluss|pause|bis\s+später|abbrechen|[\s,.!])+$/i;

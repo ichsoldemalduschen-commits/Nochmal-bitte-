@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openProject, waitForHome } from './helpers';
 
 /** Paket 3: Scroll-Stelle, ruhige Fenster, weiche Listen, Bildschirmränder, Schriften. */
 const STATE_KEY = 'nexusflow_pwa_v1_state';
@@ -42,10 +43,10 @@ const makeTasks = (projectId: string, count: number) =>
     customMeta: {}
   }));
 
-/** Acht Projekte, damit schon die Startseite scrollt. Das erste hat viele Aufgaben. */
+/** Acht Projekte, das letzte hat viele Aufgaben. */
 async function openHome(page: Page, prefs: Record<string, unknown> = {}) {
   await page.goto('./');
-  await expect(page.locator('[data-testid^="home-project-card-"]').first()).toBeVisible();
+  await waitForHome(page);
   await expect.poll(async () => (await store(page, STATE_KEY))?.projects?.length ?? 0).toBeGreaterThan(0);
   const state = await store(page, STATE_KEY);
   const savedPrefs = await store(page, PREFS_KEY);
@@ -64,10 +65,9 @@ async function openHome(page: Page, prefs: Record<string, unknown> = {}) {
   });
   await store(page, PREFS_KEY, { ...(savedPrefs || {}), onboardingCompleted: true, ...prefs });
   await page.goto('./');
-  await expect(card(page, 7)).toBeVisible();
+  await waitForHome(page);
 }
 
-const card = (page: Page, i: number) => page.locator(`[data-testid="home-project-card-proj-${i}"]`);
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
 async function scrollToAndSettle(page: Page, y: number) {
@@ -122,18 +122,19 @@ test.describe('App-Gefühl', () => {
 
   test('Ansichten beginnen oben, beim Zurückgehen steht man an der alten Stelle', async ({ page }) => {
     await openHome(page);
-    await scrollToAndSettle(page, 300);
-    await card(page, 7).click();
+    const homeY = 60;
+    await scrollToAndSettle(page, homeY);
+    await openProject(page, 'proj-7');
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
     expect(await scrollY(page)).toBe(0);
 
     // Zurück-Taste: Startseite an alter Stelle
     await page.goBack();
-    await expect(card(page, 7)).toBeVisible();
-    await expect.poll(() => scrollY(page)).toBe(300);
+    await waitForHome(page);
+    await expect.poll(() => scrollY(page)).toBe(homeY);
 
     // Projekt erneut geöffnet: wieder oben. Über die Zentrale und zurück: alte Stelle
-    await card(page, 7).click();
+    await openProject(page, 'proj-7');
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
     expect(await scrollY(page)).toBe(0);
     await scrollToAndSettle(page, 420);
@@ -155,7 +156,7 @@ test.describe('App-Gefühl', () => {
 
   test('Fenster gleiten ein und aus, Zurück-Taste und Schalter gelten weiter', async ({ page }) => {
     await openHome(page);
-    await card(page, 7).click();
+    await openProject(page, 'proj-7');
     const sheet = page.locator('[data-testid="project-settings-sheet"]');
     const openSettings = async () => {
       await page.locator('button[aria-label="Projekt-Menü"]').click();
@@ -202,7 +203,7 @@ test.describe('App-Gefühl', () => {
 
   test('Ohne Animationen erscheinen Fenster und Listen sofort', async ({ page }) => {
     await openHome(page, { organicMotion: false });
-    await card(page, 7).click();
+    await openProject(page, 'proj-7');
     await page.locator('button[aria-label="Projekt-Menü"]').click();
     await page.locator('[data-testid="project-settings-btn"]').click();
     const sheet = page.locator('[data-testid="project-settings-sheet"]');
@@ -221,7 +222,7 @@ test.describe('App-Gefühl', () => {
 
   test('Aufklappen, Abhaken und Löschen verschieben die Liste ohne Sprung', async ({ page }) => {
     await openHome(page);
-    await card(page, 7).click();
+    await openProject(page, 'proj-7');
     const second = '#item-card-p7-t1';
     const third = '#item-card-p7-t2';
     const title = `${second} .cursor-pointer.select-none`;
@@ -278,7 +279,7 @@ test.describe('App-Gefühl', () => {
     const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
     expect(await top('button[aria-label="Navigation öffnen"]')).toBeGreaterThanOrEqual(47);
 
-    await card(page, 0).click();
+    await openProject(page, 'proj-0');
     await expect(page.locator('button[aria-label="Projekt-Menü"]')).toBeVisible();
     expect(await top('button[aria-label="Projekt-Menü"]')).toBeGreaterThanOrEqual(47);
     const hex = (await page.locator('button[aria-label="Daumen-Steuerung"]').boundingBox())!;

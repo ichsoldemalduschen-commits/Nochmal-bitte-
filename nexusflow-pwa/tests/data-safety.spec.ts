@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { test, expect, Locator, Page } from '@playwright/test';
+import { openProject, openProjectList, waitForHome } from './helpers';
 import { splitOfflineCartItem } from '../src/services/offlineQuantity';
 
 /**
@@ -60,7 +61,7 @@ async function projectNames(page: Page): Promise<string[]> {
 /** Startet die App und ersetzt den Stand durch ein eindeutig erkennbares eigenes Projekt. */
 async function startWithOwnProject(page: Page) {
   await page.goto('./');
-  await expect(page.locator('[data-testid^="home-project-card-"]').first()).toBeVisible();
+  await waitForHome(page);
   await expect.poll(async () => (await projectNames(page)).length).toBeGreaterThan(0);
   const state = await readStore(page, STATE_KEY);
   // Seite verlassen, damit das laufende Autosave den Teststand nicht überschreibt
@@ -77,7 +78,6 @@ test.describe('Datensicherheit', () => {
   test('Starter-Link ersetzt keine vorhandenen Projekte', async ({ page }) => {
     await startWithOwnProject(page);
     await page.goto('./?starter=neutral');
-    await expect(page.locator('[data-testid="home-project-card-proj-eigen"]')).toBeVisible();
     await expect(page.getByText('Deine vorhandenen Projekte bleiben erhalten')).toBeVisible();
     await expect(page.locator('[data-testid="byok-onboarding-modal"]')).toHaveCount(0);
     expect(await projectNames(page)).toEqual(['Mein Anhänger']);
@@ -104,12 +104,12 @@ test.describe('Datensicherheit', () => {
     expect(await projectNames(page)).toEqual(['Mein Anhänger']);
 
     await page.locator('[data-testid="storage-read-retry"]').click();
-    await expect(page.locator('[data-testid="home-project-card-proj-eigen"]')).toBeVisible();
+    await waitForHome(page);
 
     // Kurzer Aussetzer: wird still wiederholt, ohne Hinweis
     await page.evaluate(() => sessionStorage.setItem('test_fail_reads', '1'));
     await page.goto('./');
-    await expect(page.locator('[data-testid="home-project-card-proj-eigen"]')).toBeVisible();
+    await waitForHome(page);
     await expect(page.locator('[data-testid="storage-read-failed"]')).toHaveCount(0);
   });
 
@@ -124,6 +124,7 @@ test.describe('Datensicherheit', () => {
       projects: [{ ...state.projects[0], name: 'Neuerer Stand' }]
     });
     await page.goto('./');
+    await openProjectList(page);
     await expect(page.locator('[data-testid="home-project-card-proj-eigen"]')).toContainText('Neuerer Stand');
     await expect.poll(() => projectNames(page)).toEqual(['Neuerer Stand']);
     expect(await page.evaluate(() => localStorage.getItem('nexusflow_pwa_v1_fallback'))).toBeNull();
@@ -186,7 +187,7 @@ test.describe('Datensicherheit', () => {
 
   async function openSystemSection(page: Page) {
     await page.goto('./');
-    await page.locator('[data-testid^="home-project-card-"]').first().click();
+    await openProject(page);
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     await openSettingsSection(page, 'system');
@@ -280,7 +281,7 @@ test.describe('Datensicherheit', () => {
     ];
     await writeStore(page, STATE_KEY, state);
     await page.goto('./');
-    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+    await openProject(page, 'proj-a');
     const title = page.getByText('Fertige Aufgabe', { exact: true }).first();
     await expect(title).toBeVisible();
     await title.click();
@@ -342,11 +343,14 @@ test.describe('Datensicherheit', () => {
     ];
     await writeStore(page, STATE_KEY, state);
     await page.goto('./');
-    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+    await openProject(page, 'proj-a');
 
+    await page.locator('[data-testid="project-tile-cart"]').click();
     await page.getByText('Schrauben-Set', { exact: true }).first().click();
     await expectAiDots(page.locator('#item-card-c1'), 2);
 
+    await page.locator('[data-testid="project-back-btn"]').click();
+    await page.locator('[data-testid="project-tile-knowledge"]').click();
     await page.getByText('Achslast', { exact: true }).first().click();
     await expectAiDots(page.locator('#item-card-k1'), 2);
   });
@@ -357,9 +361,10 @@ test.describe('Datensicherheit', () => {
     state.projects[1].cart = [cartEntry('c-b', 'Backpapier')];
     await writeStore(page, STATE_KEY, state);
     await page.goto('./');
-    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+    await openProject(page, 'proj-a');
 
     // Leeres Projekt: kein fremder Artikel
+    await page.locator('[data-testid="project-tile-cart"]').click();
     const select = page.locator('[data-testid="cart-project-select"]');
     const foreignItem = page.locator('#item-card-c-b');
     await expect(select).toHaveValue('proj-a');
@@ -422,7 +427,7 @@ test.describe('Datensicherheit', () => {
     ];
     await writeStore(page, STATE_KEY, state);
     await page.goto('./');
-    await page.locator('[data-testid="home-project-card-proj-a"]').click();
+    await openProject(page, 'proj-a');
     const undo = page.locator('[data-testid="undo-toast-bar"]').getByRole('button', { name: 'Rückgängig' });
 
     const card = page.locator('#item-card-t1');
@@ -485,7 +490,7 @@ test.describe('Datensicherheit', () => {
     state.projects[1].accentColor = '#14B8A6';
     await writeStore(page, STATE_KEY, state);
     await page.goto('./');
-    await page.locator('[data-testid="home-project-card-proj-foodtruck"]').click();
+    await openProject(page, 'proj-foodtruck');
     const stored = () => readStore(page, STATE_KEY);
     await expect.poll(async () => (await stored()).clarityMigrated).toBe(true);
     const [truck, own] = (await stored()).projects;
@@ -493,13 +498,14 @@ test.describe('Datensicherheit', () => {
     expect(truck.accentColor).toBe('#3D84A8');
     expect(own.accentColor).toBe('#14B8A6');
     await expect(page.locator('#item-card-t1')).not.toContainText('Min.');
+    await page.locator('#item-card-t3').getByText('Andere Dauer').click();
     await expect(page.locator('#item-card-t3')).toContainText('40 Min.');
   });
 
   test('Beispieldaten laden legt vorher eine Kopie ab', async ({ page }) => {
     await startWithOwnProject(page);
     await page.goto('./');
-    await page.locator('[data-testid^="home-project-card-"]').first().click();
+    await openProject(page);
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     await openSettingsSection(page, 'projects');
@@ -550,12 +556,14 @@ test.describe('Datensicherheit', () => {
   test('Eigener Name eines Standardprojekts übersteht den Neustart', async ({ page }) => {
     await page.goto('./');
     const cards = page.locator('[data-testid^="home-project-card-"]');
+    await openProjectList(page);
     await expect(cards.first()).toContainText('Pizza Bandit (Foodtruck)');
     const state = await readStore(page, STATE_KEY);
     await page.goto('./manifest.webmanifest');
     state.projects[0].name = 'Mein Wagen';
     await writeStore(page, STATE_KEY, state);
     await page.goto('./');
+    await openProjectList(page);
     await expect(cards.first()).toContainText('Mein Wagen');
     await expect.poll(async () => (await projectNames(page))[0]).toBe('Mein Wagen');
   });
@@ -564,7 +572,7 @@ test.describe('Datensicherheit', () => {
     await startWithOwnProject(page);
     await page.route('**/assets/BackofficeWorkspace*', (route) => route.abort());
     const openZentrale = async () => {
-      await page.locator('[data-testid^="home-project-card-"]').first().click();
+      await openProject(page);
       await page.locator('button[aria-label="Navigation öffnen"]').click();
       await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     };

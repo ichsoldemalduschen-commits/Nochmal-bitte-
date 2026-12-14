@@ -12,7 +12,6 @@ import {
   CartItem,
   CompanionOperatingMode,
   CompanionRule,
-  DayBlockId,
   DomainType,
   ForemanProposal,
   GoogleCalendarCacheState,
@@ -30,6 +29,7 @@ import {
   THEME,
   ThinkingDepth,
   VoiceInteractionMode,
+  WeekChange,
   WeekdayId,
   WeeklyPlanBlock
 } from './types';
@@ -119,11 +119,20 @@ import {
 } from './services/inventoryManager';
 import {
   deleteWeeklyBlock,
-  getActiveWeeklyBlock,
   getWeekdayLabel,
   parseWeekdayToken,
   upsertWeeklyBlock
 } from './services/weeklyPlanManager';
+import {
+  applyDayChange,
+  getActiveWeeklyBlock,
+  getDueLeadNudges,
+  parseDateKey,
+  toDateKey
+} from './services/weekSchedule';
+import { useNudges } from './hooks/useNudges';
+import { isWithinQuietHours } from './services/adhsDriveEngine';
+import { NudgeBanner } from './core/front/NudgeBanner';
 import {
   GoogleCalendarAuthError,
   buildGoogleEventPayloadFromDateAndTime,
@@ -202,6 +211,8 @@ const LazyFullScreenFallback = <LateLoadingHint className="min-h-screen bg-[#141
 const LazyOverlayFallback = <LateLoadingHint className="fixed inset-0 z-50 bg-[#14171D]/90" />;
 
 const AUTO_FEIERABEND_DATE_KEY = scopedKey('banditos_auto_feierabend_date');
+
+const NO_WEEK_CHANGES: WeekChange[] = [];
 
 function readAutoFeierabendDate(): string {
   if (typeof window === 'undefined') return '';
@@ -527,7 +538,6 @@ export default function App() {
     count: number;
     createdAt: number;
   } | null>(null);
-  const [forceSingleViewSeq, setForceSingleViewSeq] = useState(0);
   const skipNextAutoSyncRef = useRef<boolean>(true);
   const autoSyncTimerRef = useRef<number | null>(null);
   const cloudConflictNotifiedRef = useRef(false);
@@ -557,6 +567,15 @@ export default function App() {
     weeklyPlanBlocksRef.current = next;
     setWeeklyPlanBlocks(next);
     void saveWeeklyPlanBlocks(next);
+  };
+
+  const weekChanges = state.weekChanges || NO_WEEK_CHANGES;
+  const weekChangesRef = useRef<WeekChange[]>(weekChanges);
+  weekChangesRef.current = weekChanges;
+
+  const handleUpdateWeekChanges = (next: WeekChange[]) => {
+    weekChangesRef.current = next;
+    setState((prev) => ({ ...prev, weekChanges: next }));
   };
 
   const handleUpdateGoogleCalendarCache = (next: GoogleCalendarCacheState) => {
@@ -890,6 +909,19 @@ export default function App() {
     onMarkReminderFired: handleMarkReminderFired
   });
 
+  const { activeNudge, dismissNudge } = useNudges({
+    enabled: hydrated && state.remindersEnabled !== false,
+    systemPushEnabled: prefs.reminderSystemPushEnabled !== false,
+    isQuiet: (now) =>
+      Date.parse(prefs.quietUntilIso || '') > now.getTime() ||
+      isWithinQuietHours(
+        now,
+        prefs.shoulderTapQuietStart || '22:00',
+        prefs.shoulderTapQuietEnd || '08:00'
+      ),
+    getDue: (now) => getDueLeadNudges(weeklyPlanBlocks, weekChanges, now)
+  });
+
   useEffect(() => {
     if (!hydrated) return;
     const autoTime = (prefs.feierabendAutoTime || '').trim();
@@ -914,7 +946,9 @@ export default function App() {
 
       const activeBlockHasTargetMode =
         prefsRef.current.weeklyPlanAutoModeEnabled === true &&
-        Boolean(getActiveWeeklyBlock(weeklyPlanBlocksRef.current, now)?.block.targetMode);
+        Boolean(
+          getActiveWeeklyBlock(weeklyPlanBlocksRef.current, now, weekChangesRef.current)?.block.targetMode
+        );
       if (prefsRef.current.companionMode !== 'feierabend' && !activeBlockHasTargetMode) {
         handleUpdatePrefs({ companionMode: 'feierabend' });
         notify('Feierabend-Modus automatisch aktiviert.');
@@ -934,7 +968,11 @@ export default function App() {
     }
 
     const applyActiveWeeklyBlock = () => {
-      const match = getActiveWeeklyBlock(weeklyPlanBlocksRef.current, new Date());
+      const match = getActiveWeeklyBlock(
+        weeklyPlanBlocksRef.current,
+        new Date(),
+        weekChangesRef.current
+      );
       if (!match) {
         lastAppliedBlockKeyRef.current = '';
         return;
@@ -964,7 +1002,7 @@ export default function App() {
       }
       if (Object.keys(patch).length > 0) {
         handleUpdatePrefs(patch);
-        notify(`Wochenplan „${match.block.title}“ aktiv.`);
+        notify(`„${match.block.title}“ läuft.`);
       }
     };
 
@@ -980,7 +1018,7 @@ export default function App() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [hydrated, prefs.weeklyPlanAutoModeEnabled, weeklyPlanBlocks]);
+  }, [hydrated, prefs.weeklyPlanAutoModeEnabled, weeklyPlanBlocks, weekChanges]);
 
   useEffect(() => {
     if (!hydrated || prefs.googleCalendarSyncEnabled !== true) {
@@ -1476,6 +1514,9 @@ export default function App() {
     const layers: AndroidBackLayer[] = [];
     if (!isHomeScreen) {
       layers.push({ id: 'project-stage', onClose: () => setIsHomeScreen(true) });
+      if (activeProjectTab !== 'tasks') {
+        layers.push({ id: 'project-section', onClose: () => setActiveProjectTab('tasks') });
+      }
     }
     if (appDeckState !== 'closed') {
       if (appDeckOrigin === 'home' && appDeckState !== 'home') {
@@ -1558,6 +1599,7 @@ export default function App() {
   }, [
     flip7CoverMode,
     isHomeScreen,
+    activeProjectTab,
     appDeckState,
     appDeckOrigin,
     isBackoffice,
@@ -1744,7 +1786,7 @@ export default function App() {
         }
         if (patch.dayBlock !== undefined && patch.dayBlock !== t.dayBlock) changes.push('Block');
         if (patch.assemblyGroup !== undefined && patch.assemblyGroup !== t.assemblyGroup) {
-          changes.push('Baugruppe');
+          changes.push('Thema');
         }
         if (patch.reminderAt !== undefined && patch.reminderAt !== t.reminderAt) {
           changes.push('Erinnerung');
@@ -1995,7 +2037,6 @@ export default function App() {
           customLogoUrl: null,
           accentColor: defaultColor,
           archived: false,
-          overviewEnabled: true,
           legalWatchEnabled: true,
           customMeta: {},
           enabledPlugins: [],
@@ -2798,7 +2839,6 @@ export default function App() {
         currentSnapshot.projects
       );
     }
-    let firstTab: ProjectTabId = activeProjectTab;
     let shouldSwitchProjectView = false;
     let overrideReplyText: string | undefined;
     let overrideSpokenText: string | undefined;
@@ -3175,7 +3215,13 @@ export default function App() {
             projectId: resolvedProjId,
             targetMode: resolvedMode,
             autoQuiet: Boolean(act.weeklyAutoQuiet),
-            notes: act.weeklyNotes
+            notes: act.weeklyNotes,
+            theme: act.weeklyTheme,
+            leadMinutes: act.weeklyLeadMinutes,
+            takeAlong: act.weeklyTakeAlong,
+            isPrivate: act.weeklyPrivate,
+            everyTwoWeeks: act.weeklyEveryTwoWeeks,
+            rhythmStart: parseDateKey(act.dateIso) ? act.dateIso : toDateKey(new Date())
           });
           handleUpdateWeeklyPlanBlocks(res.nextBlocks);
 
@@ -3193,7 +3239,7 @@ export default function App() {
           };
           actionUndoRegistryRef.current.set(registryKey, undoFn);
           latestUndoToast = {
-            message: `Wochenplan: ${getWeekdayLabel(res.block.weekday)} ${res.block.startTime}–${res.block.endTime}`,
+            message: `Grundwoche: ${getWeekdayLabel(res.block.weekday)} ${res.block.startTime}–${res.block.endTime}`,
             undo: undoFn
           };
 
@@ -3201,7 +3247,7 @@ export default function App() {
             actionId,
             actionType: 'UPSERT_WEEKLY_BLOCK',
             targetProjectId: resolvedProjId || target.id,
-            targetProjectName: 'Wochenplan',
+            targetProjectName: 'Grundwoche',
             targetSubTab: 'weekly-plan',
             targetItemId: res.block.id,
             shortCheckableTitle: enforceMaxSixWords(
@@ -3210,6 +3256,61 @@ export default function App() {
             ),
             detailedExplanation: act.detailedExplanation || rawText,
             quantityOrMeasure: `${res.block.startTime}–${res.block.endTime}`,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
+        if (actionType === 'CHANGE_DAY') {
+          const before = weekChangesRef.current;
+          const isPast = String(act.dateIso || '') < toDateKey(new Date());
+          const result = isPast
+            ? null
+            : applyDayChange(
+                weeklyPlanBlocksRef.current,
+                before,
+                {
+                  dateIso: act.dateIso,
+                  kind: act.dayChange,
+                  blockId: act.blockId || act.targetItemId,
+                  query: act.weeklyQuery,
+                  startTime: act.weeklyStartTime || act.startTime,
+                  endTime: act.weeklyEndTime || act.endTime,
+                  title: act.weeklyTitle || (act.dayChange === 'set' ? act.title : undefined),
+                  projectId: nextProjects.some((p) => p.id === act.weeklyProjectId)
+                    ? act.weeklyProjectId
+                    : undefined,
+                  theme: act.weeklyTheme,
+                  leadMinutes: act.weeklyLeadMinutes,
+                  takeAlong: act.weeklyTakeAlong,
+                  isPrivate: act.weeklyPrivate
+                },
+                new Date()
+              );
+          if (!result) {
+            overrideReplyText = 'Den Tag oder Eintrag habe ich nicht gefunden. Es ist alles so wie vorher.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          handleUpdateWeekChanges(result.changes);
+          const changedDate = act.dateIso;
+          const undoFn = () =>
+            handleUpdateWeekChanges([
+              ...weekChangesRef.current.filter((c) => c.date !== changedDate),
+              ...before.filter((c) => c.date === changedDate)
+            ]);
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = { message: result.message, undo: undoFn };
+          executedActions.push({
+            actionId,
+            actionType: 'CHANGE_DAY',
+            targetProjectId: target.id,
+            targetProjectName: 'Diese Woche',
+            targetSubTab: 'weekly-plan',
+            targetItemId: String(changedDate),
+            shortCheckableTitle: result.message,
+            detailedExplanation: act.detailedExplanation || rawText,
             changeFooterNote: safeNote,
             undone: false
           });
@@ -3265,7 +3366,7 @@ export default function App() {
             actionId,
             actionType: 'DELETE_WEEKLY_BLOCK',
             targetProjectId: removedBlock.projectId || target.id,
-            targetProjectName: 'Wochenplan',
+            targetProjectName: 'Grundwoche',
             targetSubTab: 'weekly-plan',
             targetItemId: removedBlock.id,
             shortCheckableTitle: enforceMaxSixWords(
@@ -3309,7 +3410,6 @@ export default function App() {
           didMutateProjects = true;
           if (idx === 0) {
             firstTargetProjectId = matchedProj.id;
-            firstTab = 'cart';
             shouldSwitchProjectView = true;
           }
 
@@ -3421,7 +3521,6 @@ export default function App() {
           didMutateProjects = true;
           if (idx === 0) {
             firstTargetProjectId = scopeProjects[0].id;
-            firstTab = 'cart';
             shouldSwitchProjectView = true;
           }
 
@@ -3491,7 +3590,6 @@ export default function App() {
           didMutateProjects = true;
           if (idx === 0) {
             firstTargetProjectId = matchedProj.id;
-            firstTab = 'tasks';
             shouldSwitchProjectView = true;
           }
 
@@ -3586,7 +3684,6 @@ export default function App() {
           didMutateProjects = true;
           if (idx === 0) {
             firstTargetProjectId = destProj.id;
-            firstTab = 'tasks';
             shouldSwitchProjectView = true;
           }
 
@@ -3711,7 +3808,6 @@ export default function App() {
             didMutateProjects = true;
             if (idx === 0) {
               firstTargetProjectId = matchedProj.id;
-              firstTab = 'tasks';
               shouldSwitchProjectView = true;
             }
 
@@ -3776,7 +3872,6 @@ export default function App() {
         didMutateProjects = true;
 
         if (actionType === 'ADD_KNOWLEDGE') {
-          if (idx === 0) firstTab = 'knowledge';
           const kKind: KnowledgeKind = (act.knowledgeKind as KnowledgeKind) || 'info';
           const kItem: KnowledgeItem = {
             id: itemId,
@@ -3809,7 +3904,6 @@ export default function App() {
             undone: false
           });
         } else if (actionType === 'ADD_CART_ITEM') {
-          if (idx === 0) firstTab = 'cart';
           target.cart.unshift({
             id: itemId,
             title: safeTitle,
@@ -3837,7 +3931,6 @@ export default function App() {
             undone: false
           });
         } else if (actionType === 'UPDATE_EXPLANATION') {
-          if (idx === 0) firstTab = 'knowledge';
           const existingExpMatch = findBestItemMatch(
             [target],
             (p) => (p.knowledge || []).filter((k) => k.kind === 'explanation'),
@@ -3928,7 +4021,6 @@ export default function App() {
             undone: false
           });
         } else if (actionType === 'ADD_INFO') {
-          if (idx === 0) firstTab = 'knowledge';
           target.knowledge.unshift({
             id: itemId,
             title: safeTitle,
@@ -3958,7 +4050,6 @@ export default function App() {
             undone: false
           });
         } else {
-          if (idx === 0) firstTab = 'tasks';
           const cleanTaskDesc =
             typeof act.detailedExplanation === 'string' &&
             act.detailedExplanation.trim() &&
@@ -4032,7 +4123,7 @@ export default function App() {
         if (targetProj && !targetProj.archived) {
           setActiveDomain(targetProj.domain);
           setSelectedProjectId(targetProj.id);
-          setActiveProjectTab(firstTab);
+          if (targetProj.id !== activeProject?.id) setActiveProjectTab('tasks');
         }
       }
     }
@@ -4081,20 +4172,20 @@ export default function App() {
       /^(?:bitte\s+)?(?:öffne|oeffne|zeige?|mach(?:e)?(?:\s+mal)?\s+auf|gehe?\s+zu|starte)\s+/.test(
         normalizedNav
       ) ||
-      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|werkzeuge|einstellungen|zentrale|fehler\s+(?:und|&)\s+ideen|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager|wochenplan)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
+      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|werkzeuge|einstellungen|zentrale|fehler\s+(?:und|&)\s+ideen|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager|wochenplan|(?:diese\s+|grund)?woche)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
         normalizedNav
       );
     if (!isExplicitOpen) return null;
 
-    if (/\bwochenplan\b/.test(normalizedNav)) {
+    if (/\b(?:wochenplan|(?:diese\s+|grund)?woche)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
       setFloatingCartOpen(false);
       setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
       setAppDeckState('weekly-plan');
       setVoiceModalOpen(false);
-      notify('Wochenplan geöffnet.');
+      notify('Woche geöffnet.');
       return {
-        replyText: 'Ich habe den Wochenplan geöffnet.',
+        replyText: 'Hier ist deine Woche.',
         spokenText: 'Wochenplan ist geöffnet.',
         needsClarification: false,
         expectFollowUp: false,
@@ -4290,6 +4381,7 @@ export default function App() {
         companionRules: companionRulesRef.current,
         companionMode: prefs.companionMode || 'workshop',
         weeklyPlanBlocks: weeklyPlanBlocksRef.current,
+        weekChanges: weekChangesRef.current,
         googleCalendarSyncEnabled: prefsRef.current.googleCalendarSyncEnabled === true,
         googleCalendarEvents: googleCalendarCacheRef.current.events,
         noOpenProject,
@@ -5226,7 +5318,7 @@ export default function App() {
                 assemblyGroup,
                 reminderAt,
                 reminderRecurrence,
-                extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
+                extra?: { isHurdleTask?: boolean }
               ) => {
                 const ts = formatNow();
                 const nowIso = new Date().toISOString();
@@ -5239,7 +5331,7 @@ export default function App() {
                       completed: false,
                       priority: prio,
                       estimatedMinutes: mins,
-                      dayBlock: extra?.dayBlock ?? null,
+                      dayBlock: null,
                       reminderAt: reminderAt || '',
                       reminderRecurrence: reminderAt ? reminderRecurrence || 'none' : undefined,
                       ...(extra?.isHurdleTask ? { isHurdleTask: true } : {}),
@@ -5353,7 +5445,6 @@ export default function App() {
               onOpenAddonsBackoffice={(section?: ZentraleSectionId) => {
                 openBackoffice(section || null);
               }}
-              isFloatingCartOpen={floatingCartOpen}
               prefs={prefs}
               nowStageEnabled={prefs.nowStageEnabled === true}
               onUpdatePrefs={handleUpdatePrefs}
@@ -5374,7 +5465,10 @@ export default function App() {
                   return next;
                 });
               }}
-              forceSingleViewSeq={forceSingleViewSeq}
+              onHighlightItem={(itemId) => {
+                setHighlightedItemId(itemId);
+                window.setTimeout(() => setHighlightedItemId(null), 2400);
+              }}
               isHomeScreen={isHomeScreen}
               onChangeIsHomeScreen={setIsHomeScreen}
               coldStartPulseActive={coldStartPulseActive}
@@ -5411,6 +5505,8 @@ export default function App() {
               onUpdateInventoryItems={handleUpdateInventoryItems}
               weeklyPlanBlocks={weeklyPlanBlocks}
               onUpdateWeeklyPlanBlocks={handleUpdateWeeklyPlanBlocks}
+              weekChanges={weekChanges}
+              onUpdateWeekChanges={handleUpdateWeekChanges}
               googleCalendarCache={googleCalendarCache}
               googleCalendarTokenValid={googleCalendarTokenValid}
               onPushWeeklyPlanToGoogle={handlePushWeeklyPlanToGoogle}
@@ -5468,38 +5564,6 @@ export default function App() {
                 notify('Archiv-Status aktualisiert.');
               }}
               onUpdateProject={handleUpdateProject}
-              onAssignDayBlock={(projId, taskId, block) =>
-                updateProject(projId, (p) => ({
-                  ...p,
-                  tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, dayBlock: block } : t))
-                }))
-              }
-              onAutoStructureDay={() => {
-                setState((prev) => ({
-                  ...prev,
-                  projects: prev.projects.map((p) =>
-                    p.archived
-                      ? p
-                      : {
-                        ...p,
-                        tasks: p.tasks.map((t, i) => {
-                          if (t.completed || t.dayBlock) return t;
-                          const blocks: Array<'morning' | 'focus' | 'errands' | 'evening'> = [
-                            'morning',
-                            'focus',
-                            'errands',
-                            'evening'
-                          ];
-                          return {
-                            ...t,
-                            dayBlock: t.priority === 'Hoch' ? 'focus' : blocks[i % blocks.length]
-                          };
-                        })
-                      }
-                  )
-                }));
-                notify('Aufgaben auf Tagesblöcke verteilt.');
-              }}
               onOpenProjectSettings={(projId) => {
                 setSelectedProjectId(projId);
                 setIsHomeScreen(false);
@@ -5644,7 +5708,6 @@ export default function App() {
                 setAppDeckState('closed');
                 setIsHomeScreen(false);
                 setActiveProjectTab(tab);
-                setForceSingleViewSeq((s) => s + 1);
               }}
               onOpenVoice={(stage, latchMode) =>
                 handleOpenVoice(prefs.companionStartExpanded ? 2 : (stage || 1), true, Boolean(latchMode))
@@ -6272,6 +6335,8 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {activeNudge && !activeReminder && <NudgeBanner nudge={activeNudge} onDismiss={dismissNudge} />}
 
         {storageAlerts}
 

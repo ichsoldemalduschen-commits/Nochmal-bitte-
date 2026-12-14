@@ -15,12 +15,13 @@ import {
   DomainType,
   Project,
   ProjectTabId,
+  WeekChange,
   WeeklyPlanBlock
 } from '../../types';
 import { getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { loadUserPrefs } from '../../services/storage';
-import { getActiveWeeklyBlock } from '../../services/weeklyPlanManager';
+import { getActiveWeeklyBlock } from '../../services/weekSchedule';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 import type { ZentraleSectionId } from '../BackofficeWorkspace';
 import { ThemeColors } from './FrontHeader';
@@ -33,19 +34,19 @@ interface NavigationDrawerProps {
   privateProjects: Project[];
   activeProject?: Project;
   isHomeScreen?: boolean;
-  viewAllSections: boolean;
   activeTab: ProjectTabId;
   isAppDeckOpen?: boolean;
   starterProfile?: 'bandit' | 'neutral';
   companionMode?: CompanionOperatingMode;
   quietUntilIso?: string;
   weeklyPlanBlocks?: WeeklyPlanBlock[];
+  weekChanges?: WeekChange[];
   driveDiceEnabled?: boolean;
   onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
   onSetQuietUntilIso?: (iso: string) => void;
   onRollDriveDice?: () => void;
   onOpenHomeScreen?: () => void;
-  onSelectProjectAndSection: (proj: Project, tab: ProjectTabId | 'ALL') => void;
+  onSelectProjectAndSection: (proj: Project, tab: ProjectTabId) => void;
   onOpenAppDeck?: () => void;
   onClose: () => void;
   onOpenNewProjectModal: (domain?: DomainType) => void;
@@ -60,13 +61,13 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   privateProjects,
   activeProject,
   isHomeScreen = false,
-  viewAllSections,
   activeTab,
   isAppDeckOpen = false,
   starterProfile,
   companionMode = 'workshop',
   quietUntilIso = '',
   weeklyPlanBlocks = [],
+  weekChanges = [],
   driveDiceEnabled = true,
   onChangeCompanionMode,
   onSetQuietUntilIso,
@@ -80,14 +81,6 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   isTabEnabled
 }) => {
   const renderProjectList = (projects: Project[], domainColorKey: 'business' | 'private') => {
-    const getFirstActiveTab = (p: Project): ProjectTabId => {
-      const tabs = p.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
-      if (tabs.includes('tasks')) return 'tasks';
-      if (tabs.includes('knowledge')) return 'knowledge';
-      if (tabs.includes('extras')) return 'extras';
-      return 'tasks';
-    };
-
     return projects.map((proj) => {
       const isActive = !isHomeScreen && !isAppDeckOpen && activeProject?.id === proj.id;
       const pColor = resolveProjectThemeColors(proj, domainColorKey).primary;
@@ -108,12 +101,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
           <button
             type="button"
-            onClick={() =>
-              onSelectProjectAndSection(
-                proj,
-                proj.overviewEnabled !== false ? 'ALL' : getFirstActiveTab(proj)
-              )
-            }
+            onClick={() => onSelectProjectAndSection(proj, 'tasks')}
             className="w-full min-h-[50px] p-3.5 pl-4 flex items-center justify-between text-left active:bg-white/5 transition cursor-pointer"
             style={isActive ? { backgroundColor: `${pColor}22` } : {}}
           >
@@ -128,30 +116,16 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
           {isActive && (
             <div className="p-2.5 pt-1.5 grid grid-cols-2 gap-2 border-t border-white/[0.06] bg-[#14171D]/85">
-              {proj.overviewEnabled !== false && (
-                <button
-                  type="button"
-                  onClick={() => onSelectProjectAndSection(proj, 'ALL')}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${viewAllSections
-                    ? 'text-white'
-                    : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
-                    }`}
-                  style={viewAllSections ? { backgroundColor: pColor } : {}}
-                >
-                  <span>Gesamt</span>
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                </button>
-              )}
               {isTabEnabled(proj, 'tasks') && (
                 <button
                   type="button"
                   onClick={() => onSelectProjectAndSection(proj, 'tasks')}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${!viewAllSections && activeTab === 'tasks'
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${activeTab === 'tasks'
                     ? 'text-white'
                     : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
                   style={
-                    !viewAllSections && activeTab === 'tasks'
+                    activeTab === 'tasks'
                       ? { backgroundColor: pColor }
                       : {}
                   }
@@ -166,13 +140,12 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectProjectAndSection(proj, 'knowledge')}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${!viewAllSections &&
-                    activeTab === 'knowledge'
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${activeTab === 'knowledge'
                     ? 'text-white'
                     : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
                   style={
-                    !viewAllSections && activeTab === 'knowledge'
+                    activeTab === 'knowledge'
                       ? { backgroundColor: pColor }
                       : {}
                   }
@@ -187,12 +160,12 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectProjectAndSection(proj, 'extras')}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between cursor-pointer ${!viewAllSections && activeTab === 'extras'
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between cursor-pointer ${activeTab === 'extras'
                     ? 'text-white'
                     : 'bg-[#252A34] text-[#94A3B8] hover:text-white'
                     }`}
                   style={
-                    !viewAllSections && activeTab === 'extras'
+                    activeTab === 'extras'
                       ? { backgroundColor: pColor }
                       : {}
                   }
@@ -403,14 +376,14 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               </div>
 
               {(() => {
-                const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date());
+                const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date(), weekChanges);
                 if (!activeWeeklyMatch) return null;
                 return (
                   <div
                     data-testid="drawer-active-weekly-block"
                     className="px-2 py-0.5 text-xs text-[#94A3B8] truncate"
                   >
-                    Wochenplan:{' '}
+                    Gerade:{' '}
                     <span className="font-mono text-[#E5A93C]">
                       {activeWeeklyMatch.block.startTime}–{activeWeeklyMatch.block.endTime}
                     </span>{' '}

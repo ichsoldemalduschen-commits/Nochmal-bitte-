@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye } from 'lucide-react';
-import { DayBlockId, TaskItem } from '../../types';
+import { TaskItem } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 
 export interface TasksNowStageProps {
@@ -13,13 +13,6 @@ export interface TasksNowStageProps {
   onCompleteTask: (task: TaskItem) => void;
   onStartSingleFocus?: (taskId: string) => void;
 }
-
-const DAY_BLOCK_LABELS: Record<Exclude<DayBlockId, null>, string> = {
-  morning: 'Morgens',
-  focus: 'Mittags',
-  errands: 'Nachmittags',
-  evening: 'Abends'
-};
 
 /**
  * Opt-in A+C-„Jetzt-Vorbühne“ über der Aufgabenliste:
@@ -131,8 +124,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
           {/* Dezente Meta-Chips */}
           {(displayGroup ||
             currentTask.priority ||
-            currentTask.estimatedMinutes > 0 ||
-            currentTask.dayBlock) && (
+            currentTask.estimatedMinutes > 0) && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#94A3B8]">
               {displayGroup && (
                 <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
@@ -149,11 +141,6 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
                   {currentTask.estimatedMinutes} Min.
                 </span>
               ) : null}
-              {currentTask.dayBlock && (
-                <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07]">
-                  {DAY_BLOCK_LABELS[currentTask.dayBlock]}
-                </span>
-              )}
             </div>
           )}
 

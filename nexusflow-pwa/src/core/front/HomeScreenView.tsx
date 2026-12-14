@@ -1,18 +1,20 @@
 import React, { useMemo } from 'react';
-import { ChevronRight, FolderPlus, Inbox, Menu, Settings } from 'lucide-react';
+import { ChevronRight, Inbox, Menu, Settings } from 'lucide-react';
 import {
   AppFeedbackEntry,
   BanditUserPreferences,
-  DomainType,
   ForemanProposal,
+  GoogleCalendarEventItem,
   InventoryItem,
   Project,
   SmartHomeSwitchItem,
+  TaskItem,
+  WeekChange,
   WeeklyPlanBlock
 } from '../../types';
-import { getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
+import { getActiveBrandMeta } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
-import { ProjectAvatar } from '../../components/RaccoonAvatar';
+import { TodayPanel } from './TodayPanel';
 import {
   AppDeckMiniAppId,
   MiniAppGrid,
@@ -21,49 +23,47 @@ import {
 } from './MiniAppGrid';
 
 export interface HomeScreenViewProps {
-  workProjects: Project[];
-  privateProjects: Project[];
   allProjects: Project[];
   prefs: BanditUserPreferences;
   coldStartPulseActive?: boolean;
   appFeedbackLog: AppFeedbackEntry[];
   inventoryItems: InventoryItem[];
   weeklyPlanBlocks: WeeklyPlanBlock[];
+  weekChanges: WeekChange[];
+  googleEvents: GoogleCalendarEventItem[];
   foremanProposals: ForemanProposal[];
   smartHomeSwitches: SmartHomeSwitchItem[];
   /** Gedanken, die noch keinen Platz haben */
   inboxCount?: number;
   onOpenInbox?: () => void;
-  onSelectProject: (proj: Project) => void;
+  onToggleTask: (projectId: string, taskId: string) => void;
+  onOpenTask: (project: Project, task: TaskItem) => void;
+  onRegisterUndo: (action: { message: string; undo: () => void }) => void;
   onOpenMiniApp: (appId: AppDeckMiniAppId) => void;
   onOpenZentrale: () => void;
   onOpenDrawer: () => void;
-  onOpenNewProjectModal?: (domain?: DomainType) => void;
 }
 
-/**
- * Zentraler Homescreen (Start-Base im Schiefer-Anthrazit- und Neptune-Look):
- * Zeigt Arbeit-/Privat-Projektkacheln, projektübergreifende Mini-Apps
- * sowie den optionalen 1× Kaltstart-Impuls am Marken-Symbol.
- */
+/** Startseite: Heute, darunter Einkauf, Projekte, Woche und die eingeschalteten Werkzeuge. */
 export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
-  workProjects,
-  privateProjects,
   allProjects,
   prefs,
   coldStartPulseActive = false,
   appFeedbackLog,
   inventoryItems,
   weeklyPlanBlocks,
+  weekChanges,
+  googleEvents,
   foremanProposals,
   smartHomeSwitches,
   inboxCount = 0,
   onOpenInbox,
-  onSelectProject,
+  onToggleTask,
+  onOpenTask,
+  onRegisterUndo,
   onOpenMiniApp,
   onOpenZentrale,
-  onOpenDrawer,
-  onOpenNewProjectModal
+  onOpenDrawer
 }) => {
   const brandMeta = getActiveBrandMeta(prefs.starterProfile);
   const { receiptCount, dossierCount } = useMiniAppCounts();
@@ -76,17 +76,19 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
         appFeedbackLog,
         inventoryItems,
         weeklyPlanBlocks,
+        weekChanges,
         foremanProposals,
         smartHomeSwitches,
         receiptCount,
         dossierCount
-      }),
+      }).filter((card) => !prefs.hiddenTools?.includes(card.id)),
     [
       allProjects,
       prefs,
       appFeedbackLog,
       inventoryItems,
       weeklyPlanBlocks,
+      weekChanges,
       foremanProposals,
       smartHomeSwitches,
       receiptCount,
@@ -94,90 +96,8 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
     ]
   );
 
-  const renderProjectGroup = (
-    projects: Project[],
-    domainKey: 'business' | 'private',
-    label: string,
-    sectionTestId: string
-  ) => {
-    if (projects.length === 0) return null;
-
-    return (
-      <section data-testid={sectionTestId} className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[#94A3B8]">
-            {label}
-          </h2>
-          {domainKey === 'business' && onOpenNewProjectModal && (
-            <button
-              type="button"
-              data-testid="home-new-project-btn"
-              onClick={() => onOpenNewProjectModal('business')}
-              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#3B8B9E] hover:text-white hover:bg-[#1C2028] flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <FolderPlus className="w-4 h-4 shrink-0" />
-              <span>Neu</span>
-            </button>
-          )}
-        </div>
-
-        <div className="space-y-2.5">
-          {projects.map((proj) => {
-            const pTheme = resolveProjectThemeColors(proj, domainKey);
-            const openTasksCount = proj.tasks.filter((t) => !t.completed).length;
-
-            return (
-              <button
-                key={proj.id}
-                type="button"
-                data-testid={`home-project-card-${proj.id}`}
-                onClick={() => onSelectProject(proj)}
-                className="w-full min-h-[64px] rounded-2xl border border-white/[0.07] bg-[#1C2028] hover:bg-[#252A34] relative overflow-hidden p-3.5 pl-4 flex items-center justify-between gap-3 text-left shadow-sm active:scale-[0.99] transition cursor-pointer"
-              >
-                <div
-                  className="absolute left-0 top-0 bottom-0 w-[3px]"
-                  style={{ backgroundColor: pTheme.primary }}
-                  aria-hidden="true"
-                />
-
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <ProjectAvatar project={proj} sizeClass="w-9 h-9" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: pTheme.primary }}
-                        aria-hidden="true"
-                      />
-                      <span className="text-base font-semibold text-[#F1F5F9] leading-snug break-words">
-                        {proj.name}
-                      </span>
-                    </div>
-                    {proj.subtitle && (
-                      <div className="text-xs text-[#94A3B8] truncate mt-0.5">
-                        {proj.subtitle}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs font-mono font-semibold text-[#CBD5E1] px-2.5 py-1 rounded-xl bg-[#14171D] border border-white/[0.07]">
-                    {openTasksCount} offen
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-    );
-  };
-
   return (
     <div data-testid="home-screen-view" className="space-y-5 animate-fadeIn">
-      {/* Ruhiger Homescreen-Kopf: Branding in Neptune + Einstellungen + Seitenmenü */}
       <header
         className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-lg"
         style={{
@@ -241,6 +161,17 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
         </div>
       </header>
 
+      <TodayPanel
+        projects={allProjects}
+        blocks={weeklyPlanBlocks}
+        changes={weekChanges}
+        googleEvents={googleEvents}
+        onToggleTask={onToggleTask}
+        onOpenTask={onOpenTask}
+        onOpenWeek={() => onOpenMiniApp('weekly-plan')}
+        onRegisterUndo={onRegisterUndo}
+      />
+
       {inboxCount > 0 && (
         <button
           type="button"
@@ -254,17 +185,7 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
         </button>
       )}
 
-      {/* Projekt-Kacheln (Arbeit & Privat) */}
-      <div className="space-y-4">
-        {renderProjectGroup(workProjects, 'business', 'ARBEIT', 'home-section-work')}
-        {renderProjectGroup(privateProjects, 'private', 'PRIVAT', 'home-section-private')}
-      </div>
-
-      {/* Projektübergreifende Mini-App-Kacheln */}
-      <section data-testid="home-apps-section" className="space-y-2.5">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-[#94A3B8] px-1">
-          Werkzeuge
-        </h2>
+      <section data-testid="home-apps-section">
         <MiniAppGrid
           cards={miniAppCards}
           onSelectApp={onOpenMiniApp}

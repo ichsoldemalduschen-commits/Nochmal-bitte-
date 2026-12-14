@@ -6,7 +6,6 @@ import {
   AppStateSnapshot,
   BanditUserPreferences,
   CompanionRule,
-  DayBlockId,
   DomainType,
   EventSalesLog,
   GoogleCalendarCacheState,
@@ -47,8 +46,6 @@ interface BackofficeWorkspaceProps {
   onCloseBackoffice: () => void;
   onToggleArchiveProject: (projectId: string) => void;
   onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
-  onAssignDayBlock: (projectId: string, taskId: string, block: DayBlockId | null) => void;
-  onAutoStructureDay: () => void;
   onOpenProjectSettings: (projectId: string) => void;
   onSaveScratchpadToProject: (projectId: string, title: string, content: string) => void;
   onApplyBlueprint?: (projectId: string, blueprint: BlueprintTemplate) => void;
@@ -108,8 +105,6 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onCloseBackoffice,
   onToggleArchiveProject,
   onUpdateProject,
-  onAssignDayBlock,
-  onAutoStructureDay,
   onOpenProjectSettings,
   onSaveScratchpadToProject,
   onApplyBlueprint,
@@ -265,7 +260,6 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
       <FocusAndSmartphoneSection
         isOpen={openSection === 'focus'}
         onToggle={() => toggleSection('focus')}
-        projects={projects}
         selfChecks={selfChecks}
         prefs={prefs}
         onUpdatePrefs={updatePrefs}
@@ -277,8 +271,6 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onChangeThumbHubPosition={onChangeThumbHubPosition}
         realityCheckEnabled={realityCheckEnabled}
         onToggleRealityCheck={onToggleRealityCheck}
-        onAssignDayBlock={onAssignDayBlock}
-        onAutoStructureDay={onAutoStructureDay}
         onOpenFlip7Cover={onOpenFlip7Cover}
         onOpenRealityModal={onOpenRealityModal}
         onOpenSelfCheckModal={onOpenSelfCheckModal}

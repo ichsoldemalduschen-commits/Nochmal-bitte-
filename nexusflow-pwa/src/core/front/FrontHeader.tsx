@@ -24,14 +24,12 @@ export interface ThemeColors {
 interface FrontHeaderProps {
   activeProject: Project;
   themeColors: ThemeColors;
-  viewAllSections?: boolean;
   showSearch?: boolean;
   searchQuery?: string;
   foremanCount?: number;
   showForemanButton?: boolean;
   driveDiceEnabled?: boolean;
   hasCompletedTasks?: boolean;
-  onToggleViewAll?: () => void;
   onToggleSearch?: () => void;
   onSetSearchQuery?: (q: string) => void;
   onOpenDrawer: () => void;
@@ -46,14 +44,12 @@ interface FrontHeaderProps {
 export const FrontHeader: React.FC<FrontHeaderProps> = ({
   activeProject,
   themeColors,
-  viewAllSections: _viewAllSections,
   showSearch = false,
   searchQuery = '',
   foremanCount = 0,
   showForemanButton = false,
   driveDiceEnabled = true,
   hasCompletedTasks = false,
-  onToggleViewAll: _onToggleViewAll,
   onToggleSearch,
   onSetSearchQuery,
   onOpenDrawer,

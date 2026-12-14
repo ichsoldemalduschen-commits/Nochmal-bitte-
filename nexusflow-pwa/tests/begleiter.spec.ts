@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { openProject, waitForHome } from './helpers';
 import { countLabel } from '../src/services/germanCount';
 import { moveMeasuresToDetails } from '../src/services/measureTitle';
 import { resolveNoticeTone } from '../src/services/noticeTone';
@@ -37,7 +38,7 @@ async function openEmptyProject(
   options: { state?: Record<string, unknown>; project?: Record<string, unknown>; prefs?: Record<string, unknown> } = {}
 ) {
   await page.goto('./');
-  await expect(page.locator('[data-testid^="home-project-card-"]').first()).toBeVisible();
+  await waitForHome(page);
   await expect.poll(async () => (await store(page, STATE_KEY))?.projects?.length ?? 0).toBeGreaterThan(0);
   const state = await store(page, STATE_KEY);
   const prefs = await store(page, PREFS_KEY);
@@ -60,7 +61,7 @@ async function openEmptyProject(
   });
   await store(page, PREFS_KEY, { ...(prefs || {}), onboardingCompleted: true, ...options.prefs });
   await page.goto('./');
-  await page.locator('[data-testid="home-project-card-proj-a"]').click();
+  await openProject(page, 'proj-a');
 }
 
 const stage1 = (page: Page) => page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
@@ -269,7 +270,10 @@ test.describe('Begleiter und Meldungen', () => {
   test('Leere Bereiche erklären sich, Einkaufszähler liegt frei, alte Schalter stören nicht', async ({ page }) => {
     await openEmptyProject(page, { prefs: { feierabendQuickChipEnabled: true } });
     await expect(page.locator('[data-testid="tasks-empty"]')).toContainText('Noch keine Aufgaben');
+    await page.locator('[data-testid="project-tile-knowledge"]').click();
     await expect(page.locator('[data-testid="knowledge-empty"]')).toContainText('Noch kein Wissen');
+    await page.locator('[data-testid="project-back-btn"]').click();
+    await page.locator('[data-testid="project-tile-cart"]').click();
 
     const count = (await page.locator('[data-testid="cart-open-count"]').boundingBox())!;
     const search = (await page.locator('[data-testid="cart-filter-toggle-btn"]').boundingBox())!;
@@ -310,7 +314,7 @@ test.describe('Begleiter und Meldungen', () => {
     for (const text of [
       'Backup-Fehler: kaputt',
       'CSV konnte nicht gelesen werden.',
-      'Bitte einen Titel für den Wochenblock angeben.',
+      'Wie soll der Eintrag heißen?',
       'Keine offenen Aufgaben für den Antriebs-Würfel.'
     ]) {
       expect(resolveNoticeTone(text), text).toBe('hint');

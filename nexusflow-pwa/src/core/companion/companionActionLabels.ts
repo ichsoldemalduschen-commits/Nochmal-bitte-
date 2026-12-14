@@ -9,7 +9,7 @@ const AREA_LABELS: Record<AiExecutedAction['targetSubTab'], string> = {
   feedback: 'Fehler & Ideen',
   inventory: 'Bestand',
   companion: 'Regel',
-  'weekly-plan': 'Wochenplan'
+  'weekly-plan': 'Woche'
 };
 
 const DONE_LABELS: Record<AiActionType, string> = {
@@ -30,8 +30,9 @@ const DONE_LABELS: Record<AiActionType, string> = {
   SET_COMPANION_MODE: 'Modus umgestellt',
   SAVE_COMPANION_RULE: 'Regel gemerkt',
   DELETE_COMPANION_RULE: 'Regel gelöscht',
-  UPSERT_WEEKLY_BLOCK: 'Wochenplan gespeichert',
-  DELETE_WEEKLY_BLOCK: 'Aus dem Wochenplan gelöscht',
+  UPSERT_WEEKLY_BLOCK: 'Grundwoche gespeichert',
+  DELETE_WEEKLY_BLOCK: 'Aus der Grundwoche gelöscht',
+  CHANGE_DAY: 'Tag geändert',
   CREATE_GOOGLE_CALENDAR_EVENT: 'Termin eingetragen'
 };
 

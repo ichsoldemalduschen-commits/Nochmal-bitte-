@@ -5,11 +5,8 @@ import {
   WeekdayId,
   WeeklyPlanBlock
 } from '../types';
-import {
-  WEEKDAY_SHORT_LABELS,
-  dateToWeekdayId,
-  parseTimeToMinutes
-} from './weeklyPlanManager';
+import { WEEKDAY_SHORT_LABELS } from './weeklyPlanManager';
+import { dateToWeekdayId, firstOccurrence, parseTimeToMinutes, publicTitle } from './weekSchedule';
 import { scopedKey } from '../config/previewScope';
 
 const GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
@@ -678,7 +675,6 @@ export async function syncWeeklyPlanToGoogleCalendar(
     projMap.set(p.id, p.name);
   }
 
-  const todayJsDay = now.getDay();
   let created = 0;
   let updated = 0;
   const workingExisting = [...existingEvents];
@@ -689,17 +685,7 @@ export async function syncWeeklyPlanToGoogleCalendar(
     const endMin = parseTimeToMinutes(block.endTime);
     if (startMin === null || endMin === null) continue;
 
-    const targetJsDay = WEEKDAY_TO_JS_DAY[block.weekday] ?? 1;
-    const dayOffset = (targetJsDay - todayJsDay + 7) % 7;
-    const startDate = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + dayOffset,
-      0,
-      0,
-      0,
-      0
-    );
+    const startDate = firstOccurrence(block, now);
     const isOvernight = endMin <= startMin;
     const endDate = new Date(
       startDate.getFullYear(),
@@ -712,12 +698,13 @@ export async function syncWeeklyPlanToGoogleCalendar(
     );
 
     const projName = block.projectId ? projMap.get(block.projectId) : undefined;
-    const summary = projName ? `${block.title} (${projName})` : block.title;
+    const title = publicTitle(block);
+    const summary = projName ? `${title} (${projName})` : title;
     const descParts: string[] = [];
     if (projName) descParts.push(`Projekt: ${projName}`);
     if (block.targetMode) descParts.push(`Betriebs-Modus: ${MODE_LABELS[block.targetMode]}`);
     if (block.autoQuiet) descParts.push('Ruhezeit: Erinnerungen während Block stumm');
-    if (block.notes) descParts.push(`Notiz: ${block.notes}`);
+    if (block.notes && !block.isPrivate) descParts.push(`Notiz: ${block.notes}`);
 
     const payload: UpsertGoogleEventPayload = {
       summary,
@@ -725,7 +712,9 @@ export async function syncWeeklyPlanToGoogleCalendar(
       endIso: buildLocalRfc3339(endDate, block.endTime),
       allDay: false,
       description: descParts.join('\n') || undefined,
-      recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=${WEEKDAY_TO_BYDAY[block.weekday] || 'MO'}`],
+      recurrence: [
+        `RRULE:FREQ=WEEKLY;${block.everyTwoWeeks ? 'INTERVAL=2;' : ''}BYDAY=${WEEKDAY_TO_BYDAY[block.weekday] || 'MO'}`
+      ],
       banditBlockId: block.id
     };
 

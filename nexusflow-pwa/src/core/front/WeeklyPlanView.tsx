@@ -1,13 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   BellOff,
-  Calendar,
-  ChevronDown,
-  ChevronUp,
   Download,
   Edit3,
   Plus,
-  RefreshCw,
   Sparkles,
   Trash2,
   Upload
@@ -15,8 +11,8 @@ import {
 import {
   CompanionOperatingMode,
   GoogleCalendarCacheState,
-  GoogleCalendarEventItem,
   Project,
+  WeekChange,
   WeekdayId,
   WeeklyPlanBlock
 } from '../../types';
@@ -24,21 +20,20 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
 import {
-  WEEKDAY_FULL_LABELS,
   WEEKDAY_ORDER,
   WEEKDAY_SHORT_LABELS,
-  dateToWeekdayId,
   downloadWeeklyPlanIcs,
-  getActiveWeeklyBlock,
   getBlocksForWeekday,
   getWeekdayLabel,
   upsertWeeklyBlock
 } from '../../services/weeklyPlanManager';
-import { getGoogleEventsNextSevenDays } from '../../services/googleCalendarBridge';
+import { dateToWeekdayId, getActiveWeeklyBlock, parseDateKey } from '../../services/weekSchedule';
 import { countLabel } from '../../services/germanCount';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import { useSoftList } from '../../hooks/useSoftList';
 import { ThemeColors } from './FrontHeader';
+import { NextDaysView } from './NextDaysView';
+import { WeekBlockDraft, WeekBlockForm } from './WeekBlockForm';
 
 export interface WeeklyPlanViewProps {
   activeProject: Project;
@@ -46,6 +41,8 @@ export interface WeeklyPlanViewProps {
   themeColors: ThemeColors;
   blocks: WeeklyPlanBlock[];
   onUpdateBlocks: (blocks: WeeklyPlanBlock[]) => void;
+  changes: WeekChange[];
+  onUpdateChanges: (changes: WeekChange[]) => void;
   googleCalendarSyncEnabled?: boolean;
   googleCalendarCache?: GoogleCalendarCacheState;
   googleCalendarTokenValid?: boolean;
@@ -63,11 +60,27 @@ const MODE_LABELS: Record<CompanionOperatingMode, string> = {
   feierabend: 'Feierabend'
 };
 
+function describeExtras(block: WeeklyPlanBlock): string {
+  const start = parseDateKey(block.rhythmStart);
+  return [
+    block.theme && `Thema ${block.theme}`,
+    block.everyTwoWeeks &&
+      `alle 2 Wochen${start ? ` ab ${start.getDate()}.${start.getMonth() + 1}.` : ''}`,
+    block.leadMinutes && `${block.leadMinutes} Min. vorher anstupsen`,
+    block.takeAlong && `Mitnehmen: ${block.takeAlong}`,
+    block.isPrivate && 'privat'
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   allProjects,
   themeColors,
   blocks,
   onUpdateBlocks,
+  changes,
+  onUpdateChanges,
   googleCalendarSyncEnabled = false,
   googleCalendarCache = { events: [] },
   googleCalendarTokenValid = false,
@@ -80,25 +93,15 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
 }) => {
   const sectionRef = useSoftList<HTMLDivElement>();
   const listRef = useSoftList<HTMLDivElement>();
-  const activeProjects = useMemo(
-    () => allProjects.filter((p) => !p.archived),
-    [allProjects]
+  // Ohne Grundwoche gibt es noch keine Tage zu zeigen
+  const [tab, setTab] = useState<'days' | 'base'>(() =>
+    blocks.length === 0 && changes.length === 0 ? 'base' : 'days'
   );
-
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
   const [dayFilter, setDayFilter] = useState<'ALL' | WeekdayId>('ALL');
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [formWeekday, setFormWeekday] = useState<WeekdayId>(() => dateToWeekdayId(new Date()));
-  const [formStartTime, setFormStartTime] = useState('09:00');
-  const [formEndTime, setFormEndTime] = useState('17:00');
-  const [formTitle, setFormTitle] = useState('');
-  const [formProjectId, setFormProjectId] = useState('');
-  const [formTargetMode, setFormTargetMode] = useState<'' | CompanionOperatingMode>('');
-  const [formAutoQuiet, setFormAutoQuiet] = useState(false);
-  const [formNotes, setFormNotes] = useState('');
   const [icsExportNotice, setIcsExportNotice] = useState<string | null>(null);
-  const [gcalAccordionOpen, setGcalAccordionOpen] = useState(false);
   const [gcalBusy, setGcalBusy] = useState<'push' | 'sync' | 'connect' | null>(null);
   const [gcalReceipt, setGcalReceipt] = useState<{
     text: string;
@@ -112,7 +115,10 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   }, []);
 
   const todayId = dateToWeekdayId(nowTick);
-  const activeMatch = useMemo(() => getActiveWeeklyBlock(blocks, nowTick), [blocks, nowTick]);
+  const activeMatch = useMemo(
+    () => getActiveWeeklyBlock(blocks, nowTick, changes),
+    [blocks, nowTick, changes]
+  );
 
   const projectById = useMemo(() => {
     const map = new Map<string, Project>();
@@ -131,39 +137,6 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
     () => blocks.filter((b) => b.enabled !== false).length,
     [blocks]
   );
-
-  const nextSevenGoogleEvents = useMemo(
-    () =>
-      googleCalendarSyncEnabled
-        ? getGoogleEventsNextSevenDays(googleCalendarCache?.events || [], nowTick)
-        : [],
-    [googleCalendarSyncEnabled, googleCalendarCache, nowTick]
-  );
-
-  const formatGoogleEventWindow = (ev: GoogleCalendarEventItem): string => {
-    let startDt: Date;
-    if (ev.allDay && /^\d{4}-\d{2}-\d{2}$/.test(ev.startIso)) {
-      const [y, m, d] = ev.startIso.split('-').map(Number);
-      startDt = new Date(y, m - 1, d, 0, 0, 0, 0);
-    } else {
-      startDt = new Date(ev.startIso);
-    }
-    if (Number.isNaN(startDt.getTime())) return ev.startIso;
-    const wd = WEEKDAY_SHORT_LABELS[dateToWeekdayId(startDt)] || 'Mo';
-    const ddMm = `${String(startDt.getDate()).padStart(2, '0')}.${String(
-      startDt.getMonth() + 1
-    ).padStart(2, '0')}.`;
-    if (ev.allDay) return `${wd}, ${ddMm} · Ganztägig`;
-    const startClock = startDt.toLocaleTimeString('de-DE', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-    const endDt = new Date(ev.endIso);
-    const endClock = !Number.isNaN(endDt.getTime())
-      ? endDt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-      : '';
-    return `${wd}, ${ddMm} · ${endClock ? `${startClock}–${endClock}` : startClock}`;
-  };
 
   const isOfflineOrNetworkError = (err: any): boolean => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
@@ -314,27 +287,11 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
 
   const openAddForm = () => {
     setEditingId(null);
-    setFormWeekday(dayFilter === 'ALL' ? todayId : dayFilter);
-    setFormStartTime('09:00');
-    setFormEndTime('17:00');
-    setFormTitle('');
-    setFormProjectId('');
-    setFormTargetMode('');
-    setFormAutoQuiet(false);
-    setFormNotes('');
     setFormOpen(true);
   };
 
   const openEditForm = (block: WeeklyPlanBlock) => {
     setEditingId(block.id);
-    setFormWeekday(block.weekday);
-    setFormStartTime(block.startTime);
-    setFormEndTime(block.endTime);
-    setFormTitle(block.title);
-    setFormProjectId(block.projectId || '');
-    setFormTargetMode(block.targetMode || '');
-    setFormAutoQuiet(Boolean(block.autoQuiet));
-    setFormNotes(block.notes || '');
     setFormOpen(true);
   };
 
@@ -343,43 +300,24 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
     setEditingId(null);
   };
 
-  const handleSaveForm = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanTitle = formTitle.trim();
-    if (!cleanTitle) {
-      onNotify('Bitte einen Titel für den Wochenblock angeben.');
+  const handleSaveForm = (draft: WeekBlockDraft) => {
+    if (!draft.title) {
+      onNotify('Wie soll der Eintrag heißen?');
       return;
     }
-
-    const prevSnapshot = [...blocks];
+    const before = blocks;
     const { nextBlocks, block, action } = upsertWeeklyBlock(blocks, {
+      ...draft,
       ...(editingId ? { id: editingId } : {}),
-      weekday: formWeekday,
-      startTime: formStartTime || '09:00',
-      endTime: formEndTime || '17:00',
-      title: cleanTitle,
-      projectId: formProjectId || undefined,
-      targetMode: formTargetMode || undefined,
-      autoQuiet: formAutoQuiet,
-      notes: formNotes.trim() || undefined
+      projectId: draft.projectId || undefined,
+      targetMode: draft.targetMode || undefined
     });
-
     onUpdateBlocks(nextBlocks);
-    if (onRegisterUndo) {
-      onRegisterUndo({
-        message:
-          action === 'updated'
-            ? `Block „${block.title}“ geändert`
-            : `Block „${block.title}“ angelegt`,
-        undo: () => onUpdateBlocks(prevSnapshot)
-      });
-    }
+    onRegisterUndo?.({
+      message: `„${block.title}“ ${action === 'updated' ? 'geändert' : 'in der Grundwoche'}`,
+      undo: () => onUpdateBlocks(before)
+    });
     triggerHapticFeedback(20);
-    onNotify(
-      action === 'updated'
-        ? `Wochenblock „${block.title}“ aktualisiert.`
-        : `Wochenblock „${block.title}“ gespeichert.`
-    );
     closeForm();
   };
 
@@ -428,21 +366,11 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
         }}
       >
         <div className="flex items-start justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-center shrink-0">
-              <Calendar className="w-[18px] h-[18px] text-[#3B8B9E]" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-base font-bold text-[#F1F5F9] leading-snug">
-                Wochenplan
-              </h3>
-              <p className="text-xs font-mono text-[#94A3B8]">
-                {enabledCount} aktive Blöcke · Mo–So
-              </p>
-            </div>
-          </div>
+          <p className="text-sm text-[#94A3B8]">
+            {tab === 'days' ? 'Änderungen gelten nur für den Tag' : 'So läuft es normalerweise'}
+          </p>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          {tab === 'base' && <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               data-testid="weekly-plan-ics-btn"
@@ -460,7 +388,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
             >
               <Plus className="w-4 h-4 shrink-0" />
-              <span>Block</span>
+              <span>Eintrag</span>
             </button>
             {googleCalendarSyncEnabled && (
               <button
@@ -478,7 +406,36 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                 </span>
               </button>
             )}
-          </div>
+          </div>}
+        </div>
+
+        <div
+          role="group"
+          aria-label="Ansicht"
+          className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#14171D] border border-white/[0.07]"
+        >
+          {(
+            [
+              ['days', 'Nächste Tage'],
+              ['base', 'Grundwoche']
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              data-testid={`week-tab-${id}`}
+              aria-pressed={tab === id}
+              onClick={() => {
+                setTab(id);
+                closeForm();
+              }}
+              className={`min-h-[44px] rounded-xl text-sm font-bold transition cursor-pointer ${
+                tab === id ? 'bg-[#163A44] text-white' : 'text-[#94A3B8]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {gcalReceipt && (
@@ -529,8 +486,23 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
         )}
       </div>
 
+      {tab === 'days' && (
+        <NextDaysView
+          projects={allProjects}
+          blocks={blocks}
+          changes={changes}
+          onUpdateChanges={onUpdateChanges}
+          now={nowTick}
+          googleCalendarCache={googleCalendarSyncEnabled ? googleCalendarCache : undefined}
+          isRefreshing={gcalBusy === 'sync'}
+          onRefreshGoogle={() => void handleRefreshGoogleEvents()}
+          onRegisterUndo={onRegisterUndo}
+          onNotify={onNotify}
+        />
+      )}
+
       {/* Jetzt aktiver Block */}
-      {activeMatch && (
+      {tab === 'base' && activeMatch && (
         <div
           data-testid="weekly-plan-active-banner"
           className="p-3.5 rounded-3xl bg-[#E5A93C]/10 border border-[#E5A93C]/35 space-y-1.5"
@@ -568,296 +540,22 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
         </div>
       )}
 
-      {/* Progressiv aufklappbares Block-Formular */}
-      {formOpen && (
-        <form
-          onSubmit={handleSaveForm}
-          data-testid="weekly-plan-form"
-          className="p-4 rounded-2xl bg-[#1C2028] border border-[#3B8B9E]/35 space-y-3 shadow-lg"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-bold text-[#F1F5F9]">
-              {editingId ? 'Wochenblock bearbeiten' : 'Neuer Wochenblock'}
-            </h4>
-            <button
-              type="button"
-              onClick={closeForm}
-              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#14171D] border border-white/10 cursor-pointer"
-            >
-              Abbrechen
-            </button>
-          </div>
-
-          <div className="space-y-2.5">
-            <div>
-              <label
-                htmlFor="weekly-form-weekday"
-                className="block text-xs text-[#94A3B8] mb-1 font-medium"
-              >
-                Wochentag
-              </label>
-              <select
-                id="weekly-form-weekday"
-                data-testid="weekly-form-weekday"
-                value={formWeekday}
-                onChange={(e) => setFormWeekday(e.target.value as WeekdayId)}
-                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-sm text-[#F1F5F9] border border-white/10"
-              >
-                {WEEKDAY_ORDER.map((day) => (
-                  <option key={day} value={day}>
-                    {WEEKDAY_FULL_LABELS[day]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="min-w-0">
-                <label
-                  htmlFor="weekly-form-start"
-                  className="block text-xs text-[#94A3B8] mb-1 font-medium"
-                >
-                  Startzeit
-                </label>
-                <input
-                  id="weekly-form-start"
-                  data-testid="weekly-form-start"
-                  type="time"
-                  value={formStartTime}
-                  onChange={(e) => setFormStartTime(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-sm font-mono text-[#F1F5F9] border border-white/10"
-                />
-              </div>
-              <div className="min-w-0">
-                <label
-                  htmlFor="weekly-form-end"
-                  className="block text-xs text-[#94A3B8] mb-1 font-medium"
-                >
-                  Endzeit
-                </label>
-                <input
-                  id="weekly-form-end"
-                  data-testid="weekly-form-end"
-                  type="time"
-                  value={formEndTime}
-                  onChange={(e) => setFormEndTime(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-sm font-mono text-[#F1F5F9] border border-white/10"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="weekly-form-title"
-                className="block text-xs text-[#94A3B8] mb-1 font-medium"
-              >
-                Titel
-              </label>
-              <input
-                id="weekly-form-title"
-                data-testid="weekly-form-title"
-                type="text"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="z. B. Werkstatt-Block, Fokuszeit, Feierabend"
-                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-sm text-[#F1F5F9] placeholder-[#64748B] border border-white/10"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div className="min-w-0">
-                <label
-                  htmlFor="weekly-form-project"
-                  className="block text-xs text-[#94A3B8] mb-1 font-medium"
-                >
-                  Projekt (optional)
-                </label>
-                <select
-                  id="weekly-form-project"
-                  data-testid="weekly-form-project"
-                  value={formProjectId}
-                  onChange={(e) => setFormProjectId(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-xs text-[#F1F5F9] border border-white/10"
-                >
-                  <option value="">Kein Projekt</option>
-                  {activeProjects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="min-w-0">
-                <label
-                  htmlFor="weekly-form-mode"
-                  className="block text-xs text-[#94A3B8] mb-1 font-medium"
-                >
-                  Betriebs-Modus
-                </label>
-                <select
-                  id="weekly-form-mode"
-                  data-testid="weekly-form-mode"
-                  value={formTargetMode}
-                  onChange={(e) =>
-                    setFormTargetMode(e.target.value as '' | CompanionOperatingMode)
-                  }
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-xs text-[#F1F5F9] border border-white/10"
-                >
-                  <option value="">Kein Wechsel</option>
-                  <option value="workshop">Werkstatt</option>
-                  <option value="drive">Antrieb</option>
-                  <option value="feierabend">Feierabend</option>
-                </select>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={formAutoQuiet}
-              data-testid="weekly-form-auto-quiet"
-              onClick={() => setFormAutoQuiet((prev) => !prev)}
-              className={`w-full min-h-[44px] px-3 py-2 rounded-2xl border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
-                formAutoQuiet
-                  ? 'bg-[#2E9E6B]/12 border-[#34D399]/40 text-[#F1F5F9]'
-                  : 'bg-[#14171D] border-white/10 text-[#94A3B8]'
-              }`}
-            >
-              <span className="text-xs font-medium flex items-center gap-2 min-w-0">
-                <BellOff className="w-4 h-4 text-[#E5A93C] shrink-0" />
-                <span>Erinnerungen während Block stummschalten (Ruhezeit)</span>
-              </span>
-              <span
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold shrink-0 border ${
-                  formAutoQuiet
-                    ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
-                    : 'bg-[#2C3340] text-[#CBD5E1] border-white/10'
-                }`}
-              >
-                {formAutoQuiet ? 'An' : 'Aus'}
-              </span>
-            </button>
-
-            <div>
-              <label
-                htmlFor="weekly-form-notes"
-                className="block text-xs text-[#94A3B8] mb-1 font-medium"
-              >
-                Notiz (optional)
-              </label>
-              <input
-                id="weekly-form-notes"
-                data-testid="weekly-form-notes"
-                type="text"
-                value={formNotes}
-                onChange={(e) => setFormNotes(e.target.value)}
-                placeholder="Kurzer Hinweis für diesen Block"
-                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-[#14171D] text-xs text-[#F1F5F9] placeholder-[#64748B] border border-white/10"
-              />
-            </div>
-
-            <button
-              type="submit"
-              data-testid="weekly-form-save-btn"
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl text-sm font-bold text-white border border-[#3B8B9E]/40 shadow-sm active:scale-95 transition cursor-pointer"
-              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-            >
-              {editingId ? 'Änderungen speichern' : 'Wochenblock speichern'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Zugeklappte Google-Kalender-Termine (nächste 7 Tage) */}
-      {googleCalendarSyncEnabled && (
-        <div className="rounded-2xl bg-[#1C2028] border border-white/[0.07] overflow-hidden shadow-md">
-          <button
-            type="button"
-            data-testid="weekly-plan-gcal-events-accordion"
-            aria-expanded={gcalAccordionOpen}
-            onClick={() => setGcalAccordionOpen((prev) => !prev)}
-            className="w-full min-h-[44px] p-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition cursor-pointer"
-          >
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <Calendar className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-              <span className="text-sm font-semibold text-[#F1F5F9] break-words">
-                Google-Kalender-Termine (nächste 7 Tage)
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[#14171D] text-[#3B8B9E] border border-[#3B8B9E]/35">
-                {nextSevenGoogleEvents.length}
-              </span>
-              {gcalAccordionOpen ? (
-                <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
-              )}
-            </div>
-          </button>
-
-          {gcalAccordionOpen && (
-            <div
-              data-testid="weekly-plan-gcal-events-panel"
-              className="px-3.5 pb-3.5 pt-2 border-t border-white/[0.06] space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-mono text-[#94A3B8]">
-                  {googleCalendarCache?.lastSyncedAt
-                    ? `Stand: ${new Date(googleCalendarCache.lastSyncedAt).toLocaleTimeString(
-                        'de-DE',
-                        { hour: '2-digit', minute: '2-digit' }
-                      )}`
-                    : 'Noch nicht synchronisiert'}
-                </span>
-                <button
-                  type="button"
-                  data-testid="weekly-plan-gcal-refresh-btn"
-                  disabled={gcalBusy !== null}
-                  onClick={() => void handleRefreshGoogleEvents()}
-                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] border border-white/10 disabled:opacity-50 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 shrink-0 ${gcalBusy === 'sync' ? 'animate-spin' : ''}`}
-                  />
-                  <span>Aktualisieren</span>
-                </button>
-              </div>
-
-              {nextSevenGoogleEvents.length === 0 ? (
-                <div className="p-3 rounded-2xl bg-[#14171D] border border-white/[0.07] text-xs text-[#94A3B8] leading-relaxed">
-                  Keine anstehenden Google-Kalender-Termine in den nächsten 7 Tagen im Cache.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {nextSevenGoogleEvents.map((ev) => (
-                    <div
-                      key={ev.id}
-                      data-testid="weekly-plan-gcal-event-item"
-                      className="p-3 rounded-2xl bg-[#14171D] border border-white/10 space-y-1"
-                    >
-                      <div className="text-xs font-mono font-bold text-[#3B8B9E]">
-                        {formatGoogleEventWindow(ev)}
-                      </div>
-                      <div className="text-sm font-semibold text-[#F1F5F9] leading-snug break-words">
-                        {ev.summary}
-                      </div>
-                      {ev.location && (
-                        <div className="text-xs text-[#94A3B8] break-words">
-                          Ort: {ev.location}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+      {tab === 'base' && formOpen && (
+        <WeekBlockForm
+          key={editingId ?? 'new'}
+          heading={editingId ? 'Grundwoche ändern' : 'Neu in der Grundwoche'}
+          saveLabel="Speichern"
+          block={blocks.find((b) => b.id === editingId)}
+          defaultWeekday={dayFilter === 'ALL' ? todayId : dayFilter}
+          projects={allProjects}
+          now={nowTick}
+          onSave={handleSaveForm}
+          onCancel={closeForm}
+        />
       )}
 
       {/* Wochentags-Streifen */}
-      <div
+      {tab === 'base' && <div
         data-testid="weekly-plan-day-filter"
         className="p-3 rounded-2xl bg-[#1C2028] border border-white/[0.07] flex flex-wrap gap-1.5"
       >
@@ -898,19 +596,19 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {/* Block-Liste */}
-      {visibleBlocks.length === 0 ? (
+      {tab === 'days' ? null : visibleBlocks.length === 0 ? (
         <div
           data-testid="weekly-plan-empty"
           className="p-6 rounded-2xl bg-[#1C2028] border border-white/[0.07] text-center space-y-2"
         >
           <p className="text-sm font-semibold text-[#F1F5F9]">
-            Noch keine Blöcke in dieser Ansicht
+            Hier steht noch nichts
           </p>
           <p className="text-xs text-[#94A3B8]">
-            Lege feste Zeiten über „Block“ oder per Sprache (z. B. „Leg Donnerstag 14 bis 18 Uhr Fokus fest“) an.
+            Was bei dir jede Woche gleich ist, trägst du einmal ein. Oder du sagst es mir.
           </p>
         </div>
       ) : (
@@ -974,7 +672,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                   </button>
                 </div>
 
-                {(proj || block.targetMode || block.autoQuiet || block.notes) && (
+                {(proj || block.targetMode || block.autoQuiet || block.notes || describeExtras(block)) && (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {proj && (
@@ -994,6 +692,9 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                         </span>
                       )}
                     </div>
+                    {describeExtras(block) && (
+                      <p className="text-sm text-[#CBD5E1] break-words">{describeExtras(block)}</p>
+                    )}
                     {block.notes && (
                       <p className="text-xs text-[#CBD5E1] break-words">{block.notes}</p>
                     )}

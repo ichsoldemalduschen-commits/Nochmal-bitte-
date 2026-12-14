@@ -1,16 +1,14 @@
 import React, { useState } from 'react';
 import { Brain, ChevronDown, ChevronUp, Compass, HeartHandshake } from 'lucide-react';
-import { AmbientLightMode, BanditUserPreferences, DayBlockId, Project, SelfCheckEntry } from '../../types';
+import { AmbientLightMode, BanditUserPreferences, SelfCheckEntry } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
-import { exportDayPlanIcs } from '../../services/exportBridge';
 import { SelfCheckHistoryPanel } from '../../plugins/mindfulChecks';
 import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
 
 interface FocusAndSmartphoneSectionProps {
   isOpen: boolean;
   onToggle: () => void;
-  projects: Project[];
   selfChecks?: SelfCheckEntry[];
   prefs: BanditUserPreferences;
   onUpdatePrefs: (patch: Partial<BanditUserPreferences>) => void;
@@ -22,20 +20,26 @@ interface FocusAndSmartphoneSectionProps {
   onChangeThumbHubPosition?: (pos: 'left' | 'center' | 'right') => void;
   realityCheckEnabled?: boolean;
   onToggleRealityCheck?: () => void;
-  onAssignDayBlock: (projectId: string, taskId: string, block: DayBlockId | null) => void;
-  onAutoStructureDay: () => void;
   onOpenFlip7Cover: () => void;
   onOpenRealityModal?: () => void;
   onOpenSelfCheckModal?: () => void;
 }
 
+/** Einkauf, Projekte und Woche stehen immer auf der Startseite. */
+const HOME_TOOLS = [
+  { id: 'receipt', title: 'Belege' },
+  { id: 'research', title: 'Recherche' },
+  { id: 'inventory', title: 'Bestand' },
+  { id: 'workshop', title: 'Fehler & Ideen' },
+  { id: 'foreman', title: 'Vorschläge' }
+];
+
 /**
- * Bereich 2 der Zentrale: ADHS-Helfer, Optik, Daumen-Steuerung, Tagesplaner & Cover-Display.
+ * Bereich 2 der Zentrale: ADHS-Helfer, Optik, Daumen-Steuerung & Cover-Display.
  */
 export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps> = ({
   isOpen,
   onToggle,
-  projects,
   selfChecks = [],
   prefs,
   onUpdatePrefs,
@@ -47,17 +51,11 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
   onChangeThumbHubPosition,
   realityCheckEnabled = true,
   onToggleRealityCheck,
-  onAssignDayBlock,
-  onAutoStructureDay,
   onOpenFlip7Cover,
   onOpenRealityModal,
   onOpenSelfCheckModal
 }) => {
   const [historyOpen, setHistoryOpen] = useState(false);
-  const activeProjects = projects.filter((p) => !p.archived);
-  const allOpenTasks = activeProjects.flatMap((p) =>
-    p.tasks.filter((t) => !t.completed).map((t) => ({ project: p, task: t }))
-  );
 
   return (
     <ZentraleAccordion
@@ -346,63 +344,33 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         />
       </div>
 
-      {/* ── Tagesplaner & Kalender-Export (390-px-Fix) ── */}
-      <div className="space-y-3">
+      {/* ── Startseite ── */}
+      <div className="space-y-3" data-testid="settings-home-tools">
         <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          Tagesplaner &amp; Kalender-Export ({allOpenTasks.length} offen)
+          Kacheln auf der Startseite
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={onAutoStructureDay}
-            className="flex-1 min-w-[170px] min-h-[44px] py-2 px-3.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer"
-            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-          >
-            Tag automatisch strukturieren
-          </button>
-          <button
-            type="button"
-            onClick={() => exportDayPlanIcs(projects)}
-            className="min-h-[44px] py-2 px-4 rounded-xl text-xs font-semibold bg-[#252A34] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
-          >
-            .ics Export
-          </button>
-        </div>
-        <div className="space-y-2 max-h-60 overflow-y-auto">
-          {allOpenTasks.map(({ project, task }) => (
-            <div
-              key={task.id}
-              className="p-3 rounded-2xl bg-[#252A34] border border-white/[0.07] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="text-xs text-[#3B8B9E] font-bold break-words">
-                  {project.name}
-                </div>
-                <div className="text-sm text-[#F1F5F9] font-medium break-words">
-                  {task.title}
-                </div>
-              </div>
-              <select
-                value={task.dayBlock || ''}
-                onChange={(e) =>
-                  onAssignDayBlock(
-                    project.id,
-                    task.id,
-                    (e.target.value || null) as DayBlockId | null
-                  )
-                }
-                aria-label={`Tagesblock für ${task.title}`}
-                className="w-full sm:w-auto min-h-[44px] px-3 py-1.5 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 shrink-0"
-              >
-                <option value="">Kein Block</option>
-                <option value="morning">Morgen</option>
-                <option value="focus">Fokus</option>
-                <option value="errands">Besorgung</option>
-                <option value="evening">Abend</option>
-              </select>
-            </div>
-          ))}
-        </div>
+        {HOME_TOOLS.map(({ id, title }) => {
+          const hidden = prefs.hiddenTools ?? [];
+          const isShown = !hidden.includes(id);
+          return (
+            <ZentraleToggleRow
+              key={id}
+              title={title}
+              checked={isShown}
+              onToggle={() =>
+                onUpdatePrefs({
+                  hiddenTools: isShown ? [...hidden, id] : hidden.filter((tool) => tool !== id)
+                })
+              }
+              onLabel="An"
+              offLabel="Aus"
+              testId={`toggle-home-tool-${id}`}
+            />
+          );
+        })}
+        <p className="text-sm text-[#94A3B8] px-1">
+          Ausgeblendetes bleibt erhalten. Im Seitenmenü unter „Werkzeuge“ findest du immer alles.
+        </p>
       </div>
 
       {/* ── Frontdisplay & Checks ── */}

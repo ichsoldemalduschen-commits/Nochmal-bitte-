@@ -236,26 +236,6 @@ const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
         </div>
       </div>
 
-      {/* Gesamt-Übersicht */}
-      <ZentraleToggleRow
-        title="Gesamt-Übersicht"
-        description={
-          project.overviewEnabled !== false
-            ? 'Im Menü aktiv (alle Bereiche gemeinsam)'
-            : 'Ausgeblendet (nur gezielte Einzelbereiche)'
-        }
-        checked={project.overviewEnabled !== false}
-        onToggle={() =>
-          onUpdateProject?.(project.id, {
-            overviewEnabled: !(project.overviewEnabled !== false)
-          })
-        }
-        onLabel="Aktiviert"
-        offLabel="Deaktiviert"
-        ariaLabel="Gesamt-Übersicht für dieses Projekt umschalten"
-        containerClassName="p-3 rounded-2xl bg-[#14171D] border border-white/[0.07]"
-      />
-
       {/* Vorschriften-Wächter */}
       <ZentraleToggleRow
         title="Vorschriften-Wächter (⚖️) im Fächer anzeigen"

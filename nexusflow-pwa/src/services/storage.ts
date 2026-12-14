@@ -3,6 +3,7 @@ import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
 import { scopedKey, scopeKeys } from '../config/previewScope';
 import { normalizeInbox } from './inbox';
+import { parseDateKey, toDateKey } from './weekSchedule';
 import { createNeutralStarterSnapshot } from './neutralStarterSeed';
 import {
   AiLogEntry,
@@ -43,6 +44,7 @@ import {
   InventoryItem,
   CompanionOperatingMode,
   CompanionRule,
+  WeekChange,
   WeekdayId,
   WeeklyPlanBlock,
   GoogleCalendarEventItem,
@@ -449,7 +451,6 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
     typeof src.legalWatchEnabled === 'boolean'
       ? src.legalWatchEnabled
       : domainRes.domain === 'business';
-  const overviewEnabled = typeof src.overviewEnabled === 'boolean' ? src.overviewEnabled : true;
 
   const { explanations: _dropExp, infos: _dropInfo, ...cleanRest } = src;
 
@@ -480,7 +481,6 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
     accentColor: String(src.accentColor || DESIGN_TOKENS.projectPresets.pizzaBandit),
     archived,
     legalWatchEnabled,
-    overviewEnabled,
     customMeta,
     enabledPlugins,
     enabledTabs,
@@ -538,7 +538,9 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
           tasks: clearInventedDurations(project.tasks)
         }
   );
-  if (!src.clarityMigrated || !Array.isArray(src.inbox)) migrated = true;
+  if (!src.clarityMigrated || !Array.isArray(src.inbox) || !Array.isArray(src.weekChanges)) {
+    migrated = true;
+  }
 
   const rawLogs = Array.isArray(src.aiLogs) ? src.aiLogs : [];
   const aiLogs: AiLogEntry[] = rawLogs.map((log: any) => {
@@ -560,6 +562,7 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
     clarityMigrated: true,
     projects,
     inbox: normalizeInbox(src.inbox),
+    weekChanges: normalizeWeekChanges(src.weekChanges),
     aiLogs,
     selfChecks: Array.isArray(src.selfChecks) ? src.selfChecks : [],
     eventSalesLogs: Array.isArray(src.eventSalesLogs) ? src.eventSalesLogs : [],
@@ -1146,6 +1149,7 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   googleCalendarSyncEnabled: false,
   googleCalendarClientId: '',
   googleCalendarId: 'primary',
+  hiddenTools: ['inventory'],
   quickCommands: [
     'Gib mir ein kurzes 3-Punkte-Briefing für dieses Projekt',
     'Welche Materialien fehlen noch im Einkaufswagen?',
@@ -1331,6 +1335,9 @@ export function normalizeUserPrefs(
     googleCalendarSyncEnabled,
     googleCalendarClientId,
     googleCalendarId,
+    hiddenTools: Array.isArray(src.hiddenTools)
+      ? src.hiddenTools.filter((id: unknown) => typeof id === 'string')
+      : DEFAULT_USER_PREFS.hiddenTools,
     quickCommands: Array.isArray(src.quickCommands)
       ? src.quickCommands
       : DEFAULT_USER_PREFS.quickCommands,
@@ -1947,12 +1954,43 @@ function normalizeHhMmTime(raw: unknown, fallback: string): string {
   return `${String(hh).padStart(2, '0')}:${match[2]}`;
 }
 
+function readText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+/** Ungültiges wird verworfen, alles andere bleibt genau so stehen. */
+export function normalizeWeekChanges(raw: unknown): WeekChange[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry: any, idx): WeekChange[] => {
+    if (!parseDateKey(entry?.date)) return [];
+    const block = normalizeWeeklyPlanBlocks([entry.block])[0];
+    const blockId = readText(entry.blockId);
+    const needsBlock = entry.kind === 'change' || entry.kind === 'extra';
+    const needsId = entry.kind === 'change' || entry.kind === 'skip';
+    if (!needsBlock && !needsId && entry.kind !== 'day-off') return [];
+    if ((needsBlock && !block) || (needsId && !blockId)) return [];
+    return [
+      {
+        id: String(entry.id || `wchg-${Date.now()}-${idx}`),
+        date: entry.date,
+        kind: entry.kind,
+        ...(needsId ? { blockId } : {}),
+        ...(needsBlock ? { block } : {}),
+        updatedAt: readText(entry.updatedAt) || new Date().toISOString()
+      }
+    ];
+  });
+}
+
 export function normalizeWeeklyPlanBlocks(raw: unknown): WeeklyPlanBlock[] {
   if (!Array.isArray(raw)) return [];
   const nowIso = new Date().toISOString();
   return raw
     .filter((entry) => entry && typeof entry === 'object')
     .map((entry: any, idx: number): WeeklyPlanBlock => {
+      const theme = readText(entry.theme);
+      const takeAlong = readText(entry.takeAlong);
+      const leadMinutes = Math.min(720, Math.max(0, Math.round(Number(entry.leadMinutes) || 0)));
       const weekday: WeekdayId = VALID_WEEKDAYS.has(entry.weekday) ? entry.weekday : 'mon';
       const targetMode: CompanionOperatingMode | undefined = VALID_MODES.has(entry.targetMode)
         ? entry.targetMode
@@ -1973,6 +2011,18 @@ export function normalizeWeeklyPlanBlocks(raw: unknown): WeeklyPlanBlock[] {
         ...(targetMode ? { targetMode } : {}),
         autoQuiet: Boolean(entry.autoQuiet),
         ...(notes ? { notes } : {}),
+        ...(theme ? { theme } : {}),
+        ...(takeAlong ? { takeAlong } : {}),
+        ...(leadMinutes ? { leadMinutes } : {}),
+        ...(entry.isPrivate === true ? { isPrivate: true } : {}),
+        ...(entry.everyTwoWeeks === true
+          ? {
+              everyTwoWeeks: true,
+              rhythmStart: parseDateKey(entry.rhythmStart)
+                ? entry.rhythmStart
+                : toDateKey(new Date(entry.updatedAt || nowIso))
+            }
+          : {}),
         enabled: typeof entry.enabled === 'boolean' ? entry.enabled : true,
         updatedAt:
           typeof entry.updatedAt === 'string' && entry.updatedAt.trim()

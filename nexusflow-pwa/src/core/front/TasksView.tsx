@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import {
   BanditUserPreferences,
-  DayBlockId,
   PriorityType,
   Project,
   ReminderRecurrence,
@@ -41,21 +40,6 @@ import { TasksNowStage } from './TasksNowStage';
 import { AiTouchedDot } from './AiTouchedDot';
 import { EmptyHint } from './EmptyHint';
 import { ThemeColors } from './FrontHeader';
-
-const DAY_BLOCK_OPTIONS: Array<{ id: DayBlockId; label: string; testKey: string }> = [
-  { id: null, label: 'Ohne', testKey: 'none' },
-  { id: 'morning', label: 'Morgens', testKey: 'morning' },
-  { id: 'focus', label: 'Mittags', testKey: 'focus' },
-  { id: 'errands', label: 'Nachmittags', testKey: 'errands' },
-  { id: 'evening', label: 'Abends', testKey: 'evening' }
-];
-
-const DAY_BLOCK_LABEL_MAP: Record<Exclude<DayBlockId, null>, string> = {
-  morning: 'Morgens',
-  focus: 'Mittags',
-  errands: 'Nachmittags',
-  evening: 'Abends'
-};
 
 const PRIORITY_OPTIONS: PriorityType[] = ['Hoch', 'Mittel', 'Niedrig'];
 const DURATION_PRESETS = [5, 15, 30, 60] as const;
@@ -82,7 +66,7 @@ interface TasksViewProps {
     assemblyGroup?: string,
     reminderAt?: string,
     reminderRecurrence?: ReminderRecurrence,
-    extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
+    extra?: { isHurdleTask?: boolean }
   ) => void;
   onDeleteTask: (projectId: string, taskId: string) => void;
   onRestoreTask: (projectId: string, task: TaskItem, index: number) => void;
@@ -101,6 +85,10 @@ interface TasksViewProps {
   onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
   onConfigMissing?: (msg: string) => void;
 }
+
+/** Thema einer Aufgabe, bei alten Einträgen steht es in eckigen Klammern vor dem Titel */
+const getTaskTheme = (task: TaskItem): string =>
+  task.assemblyGroup?.trim() || task.title.match(/^\[(.*?)\]/)?.[1]?.trim() || '';
 
 export const TasksView: React.FC<TasksViewProps> = ({
   activeProject,
@@ -144,7 +132,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [newTaskHurdle, setNewTaskHurdle] = useState(false);
   const [newTaskPriority, setNewTaskPriority] = useState<PriorityType>('Mittel');
   const [newTaskMinutes, setNewTaskMinutes] = useState<number>(25);
-  const [newTaskDayBlock, setNewTaskDayBlock] = useState<DayBlockId>(null);
   const [showNewTaskExtendedMeta, setShowNewTaskExtendedMeta] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTaskTitle, setEditTaskTitle] = useState('');
@@ -154,7 +141,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [editTaskHurdle, setEditTaskHurdle] = useState(false);
   const [editTaskPriority, setEditTaskPriority] = useState<PriorityType>('Mittel');
   const [editTaskMinutes, setEditTaskMinutes] = useState<number>(15);
-  const [editTaskDayBlock, setEditTaskDayBlock] = useState<DayBlockId>(null);
   const [singleFocusActive, setSingleFocusActive] = useState(false);
   const [nowListExpanded, setNowListExpanded] = useState(false);
   const [expandedActionCards, setExpandedActionCards] = useState<Record<string, boolean>>({});
@@ -228,6 +214,33 @@ export const TasksView: React.FC<TasksViewProps> = ({
     }
     return filtered;
   }, [activeProject, searchQuery, prefs, singleFocusActive]);
+
+  // Ohne Themen bleibt es eine schlichte Liste, mit Themen stehen Überschriften dazwischen
+  const taskRows = useMemo<Array<{ task: TaskItem } | { heading: string; count: number }>>(() => {
+    const open = sortedTasks.filter((t) => !t.completed);
+    if (singleFocusActive || !open.some(getTaskTheme)) return sortedTasks.map((task) => ({ task }));
+    const themes = Array.from(new Set(open.map(getTaskTheme))).sort((a, b) =>
+      a && b ? a.localeCompare(b, 'de', { numeric: true }) : Number(!a) - Number(!b)
+    );
+    const groups = themes.map((theme) => ({
+      heading: theme || 'Ohne Thema',
+      tasks: open.filter((t) => getTaskTheme(t) === theme)
+    }));
+    const done = sortedTasks.filter((t) => t.completed);
+    if (done.length > 0) groups.push({ heading: 'Erledigt', tasks: done });
+    return groups.flatMap(({ heading, tasks }) => [
+      { heading, count: tasks.length },
+      ...tasks.map((task) => ({ task }))
+    ]);
+  }, [sortedTasks, singleFocusActive]);
+  const isGrouped = taskRows.some((row) => 'heading' in row);
+
+  useEffect(() => {
+    if (!highlightedItemId) return;
+    document
+      .getElementById(`item-card-${highlightedItemId}`)
+      ?.scrollIntoView({ block: 'center' });
+  }, [highlightedItemId]);
 
   const openTasksForNowStage = useMemo(
     () => sortedTasks.filter((t) => !t.completed),
@@ -401,10 +414,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const renderExtendedMetaPicker = (
     priorityVal: PriorityType,
     minutesVal: number,
-    dayBlockVal: DayBlockId,
     onChangePriority: (p: PriorityType) => void,
     onChangeMinutes: (m: number) => void,
-    onChangeDayBlock: (b: DayBlockId) => void,
     prefix: string
   ) => (
     <div
@@ -475,30 +486,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
             />
             <span className="text-xs font-mono text-[#94A3B8]">min</span>
           </div>
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <div className="text-xs font-semibold text-[#94A3B8]">Tagesblock</div>
-        <div className="flex flex-wrap gap-1.5">
-          {DAY_BLOCK_OPTIONS.map((opt) => {
-            const active = (dayBlockVal ?? null) === opt.id;
-            return (
-              <button
-                key={opt.testKey}
-                type="button"
-                data-testid={`${prefix}-dayblock-${opt.testKey}`}
-                onClick={() => onChangeDayBlock(opt.id)}
-                className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
-                  active
-                    ? 'bg-[#163A44] text-white border-[#3B8B9E] font-bold'
-                    : 'bg-[#1C2028] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
         </div>
       </div>
     </div>
@@ -636,10 +623,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               newTaskGroup.trim() || undefined,
               newTaskReminderAt || undefined,
               newTaskReminderAt ? newTaskRecurrence : undefined,
-              {
-                ...(driveDiceEnabled && newTaskHurdle ? { isHurdleTask: true } : {}),
-                ...(showExtendedMeta && newTaskDayBlock ? { dayBlock: newTaskDayBlock } : {})
-              }
+              driveDiceEnabled && newTaskHurdle ? { isHurdleTask: true } : undefined
             );
             setNewTaskTitle('');
             setNewTaskGroup('');
@@ -648,7 +632,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
             setNewTaskHurdle(false);
             setNewTaskPriority('Mittel');
             setNewTaskMinutes(25);
-            setNewTaskDayBlock(null);
             setShowNewTaskExtendedMeta(false);
             setIsAddingTask(false);
             if (isNowStageActive) {
@@ -671,7 +654,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               type="text"
               value={newTaskGroup}
               onChange={(e) => setNewTaskGroup(e.target.value)}
-              placeholder="Baugruppe (optional)"
+              placeholder="Thema (optional)"
               className="sm:w-44 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
@@ -703,17 +686,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border border-white/10 transition cursor-pointer"
               >
                 {showNewTaskExtendedMeta
-                  ? 'Priorität, Dauer & Tagesblock ausblenden'
-                  : '+ Priorität, Dauer & Tagesblock'}
+                  ? 'Priorität & Dauer ausblenden'
+                  : '+ Priorität & Dauer'}
               </button>
               {showNewTaskExtendedMeta &&
                 renderExtendedMetaPicker(
                   newTaskPriority,
                   newTaskMinutes,
-                  newTaskDayBlock,
                   setNewTaskPriority,
                   setNewTaskMinutes,
-                  setNewTaskDayBlock,
                   'add-task'
                 )}
             </div>
@@ -778,7 +759,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
               : `Noch keine Aufgaben – tippe auf das Plus oder sag es ${getCompanionName()}.`}
           </EmptyHint>
         )}
-        {sortedTasks.map((task) => {
+        {taskRows.map((row) => {
+          if ('heading' in row) {
+            return (
+              <h4
+                key={`heading-${row.heading}`}
+                data-testid="task-group-heading"
+                className="pt-2 px-1 text-sm font-semibold text-[#94A3B8] break-words"
+              >
+                {row.heading} · {row.count}
+              </h4>
+            );
+          }
+          const { task } = row;
           const isAnchored = prefs.activeFocusTaskId === task.id;
           const isTrayOpen = !!expandedActionCards[task.id];
           const isGlowing = glowTaskId === task.id;
@@ -878,15 +871,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       </span>
                     )}
 
-                    {displayGroup && (
+                    {displayGroup && (!isGrouped || task.completed) && (
                       <span className="text-xs font-medium text-[#CBD5E1] px-2 py-0.5 rounded-md bg-[#14171D]">
                         {displayGroup}
-                      </span>
-                    )}
-
-                    {task.estimatedMinutes > 0 && (
-                      <span className="text-xs font-mono text-[#94A3B8]">
-                        {task.estimatedMinutes} Min.
                       </span>
                     )}
 
@@ -899,27 +886,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         )}
                       </span>
                     )}
-
-                    {driveDiceEnabled && task.isHurdleTask === true && (
-                      <span className="text-xs font-semibold text-[#E5A93C] bg-[#E5A93C]/10 px-2 py-0.5 rounded-md border border-[#E5A93C]/20">
-                        Schweinehund
-                      </span>
-                    )}
                   </div>
-
-                  {/* Zugeklappter Sammel-Task: Genau eine ruhige Vorschauzeile mit erstem offenen Schritt */}
-                  {!isTrayOpen && hasSubTasks && firstOpenSubTask && (
-                    <div className="mt-2 flex items-start gap-2 text-sm text-[#CBD5E1] leading-relaxed break-words">
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0 mt-2"
-                        style={{ backgroundColor: DESIGN_TOKENS.accentHoney }}
-                      />
-                      <span className="min-w-0 break-words">
-                        <span className="text-[#94A3B8]">Nächster:</span>{' '}
-                        <span className="text-[#E2E8F0]">{firstOpenSubTask.title}</span>
-                      </span>
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -1080,7 +1047,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         type="text"
                         value={editTaskGroup}
                         onChange={(e) => setEditTaskGroup(e.target.value)}
-                        placeholder="Baugruppe (optional)"
+                        placeholder="Thema (optional)"
                         className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                       />
                       {driveDiceEnabled && (
@@ -1108,10 +1075,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         renderExtendedMetaPicker(
                           editTaskPriority,
                           editTaskMinutes,
-                          editTaskDayBlock,
                           setEditTaskPriority,
                           setEditTaskMinutes,
-                          setEditTaskDayBlock,
                           'edit-task'
                         )}
                       {renderReminderPicker(
@@ -1141,8 +1106,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 ? {
                                     priority: editTaskPriority,
                                     estimatedMinutes:
-                                      editTaskMinutes > 0 ? Math.round(editTaskMinutes) : 0,
-                                    dayBlock: editTaskDayBlock
+                                      editTaskMinutes > 0 ? Math.round(editTaskMinutes) : 0
                                   }
                                 : {}),
                               reminderAt: nextReminder,
@@ -1170,17 +1134,16 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07]">
                         Priorität: <span className="text-[#F1F5F9] font-semibold">{task.priority}</span>
                       </span>
+                      {driveDiceEnabled && task.isHurdleTask && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07] text-[#E5A93C]">
+                          Schweinehund
+                        </span>
+                      )}
                       {task.estimatedMinutes > 0 && (
                         <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07] font-mono">
                           {task.estimatedMinutes} Min.
                         </span>
                       )}
-                      <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07]">
-                        Block:{' '}
-                        <span className="text-[#F1F5F9] font-semibold">
-                          {task.dayBlock ? DAY_BLOCK_LABEL_MAP[task.dayBlock] : 'Ohne'}
-                        </span>
-                      </span>
                     </div>
                   ) : null}
 
@@ -1227,7 +1190,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         setEditTaskHurdle(Boolean(task.isHurdleTask));
                         setEditTaskPriority(task.priority || 'Mittel');
                         setEditTaskMinutes(task.estimatedMinutes || 0);
-                        setEditTaskDayBlock(task.dayBlock ?? null);
                         setEditingTaskId(task.id);
                       }}
                       className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] hover:text-[#3B8B9E] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"

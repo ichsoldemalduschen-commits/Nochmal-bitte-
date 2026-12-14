@@ -26,7 +26,29 @@ export interface WeeklyPlanBlock {
   targetMode?: CompanionOperatingMode;
   autoQuiet?: boolean;
   notes?: string;
+  /** Tagesthema, passend zum Thema der Aufgaben (assemblyGroup) */
+  theme?: string;
+  /** Nur jede zweite Woche, gerechnet ab der Woche von rhythmStart (YYYY-MM-DD) */
+  everyTwoWeeks?: boolean;
+  rhythmStart?: string;
+  /** So viele Minuten vor Beginn meldet sich die App */
+  leadMinutes?: number;
+  takeAlong?: string;
+  /** Titel erscheint nur in der App, in Meldungen und für die KI steht „Termin“ */
+  isPrivate?: boolean;
   enabled: boolean;
+  updatedAt: string;
+}
+
+/** Abweichung von der Grundwoche an genau einem Datum */
+export interface WeekChange {
+  id: string;
+  date: string;
+  kind: 'day-off' | 'skip' | 'change' | 'extra';
+  /** Betroffener Block der Grundwoche (skip, change) */
+  blockId?: string;
+  /** So sieht es an diesem Tag aus (change, extra) */
+  block?: WeeklyPlanBlock;
   updatedAt: string;
 }
 
@@ -123,6 +145,8 @@ export interface BanditUserPreferences {
   googleCalendarSyncEnabled?: boolean;
   googleCalendarClientId?: string;
   googleCalendarId?: string;
+  /** Werkzeuge, die nicht auf der Startseite stehen */
+  hiddenTools?: string[];
   quickCommands: string[];
   activeFocusTaskId: string | null;
   activeFocusTaskTitle: string | null;
@@ -267,8 +291,6 @@ export interface Project {
   archivedAt?: string;
   /** Vorschriften-Wächter (⚖️) im Daumen-Fächer anzeigen */
   legalWatchEnabled?: boolean;
-  /** Gesamt-Übersicht im Menü ein- oder ausblenden. Default: true */
-  overviewEnabled?: boolean;
   customMeta: CustomMeta;
   enabledPlugins: string[];
   enabledTabs?: ('tasks' | 'cart' | 'knowledge' | 'extras')[];
@@ -297,6 +319,7 @@ export type AiActionType =
   | 'DELETE_COMPANION_RULE'
   | 'UPSERT_WEEKLY_BLOCK'
   | 'DELETE_WEEKLY_BLOCK'
+  | 'CHANGE_DAY'
   | 'CREATE_GOOGLE_CALENDAR_EVENT';
 
 export interface AiExecutedAction {
@@ -450,6 +473,8 @@ export interface AppStateSnapshot {
   projects: Project[];
   /** Gesagtes und Getipptes, das noch nirgends einsortiert ist */
   inbox?: InboxItem[];
+  /** Was in einer einzelnen Woche anders ist als in der Grundwoche */
+  weekChanges?: WeekChange[];
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];
   eventSalesLogs: EventSalesLog[];

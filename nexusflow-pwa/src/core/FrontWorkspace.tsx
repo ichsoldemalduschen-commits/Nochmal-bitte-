@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Crosshair,
   RotateCcw,
   Sparkles,
@@ -12,7 +13,6 @@ import {
   CartItem,
   CompanionOperatingMode,
   CustomMeta,
-  DayBlockId,
   DomainType,
   EventSalesLog,
   ForemanProposal,
@@ -27,6 +27,7 @@ import {
   SmartHomeSwitchItem,
   TaskItem,
   AmbientLightMode,
+  WeekChange,
   WeeklyPlanBlock
 } from '../types';
 import { resolveProjectThemeColors } from '../config/brandConfig';
@@ -59,6 +60,8 @@ import {
   AppDeckView,
   AppDeckMiniAppId
 } from './front';
+
+import { ProjectTiles } from './front/ProjectTiles';
 
 const ReceiptScanView = React.lazy(() =>
   import('./front/ReceiptScanView').then((m) => ({ default: m.ReceiptScanView }))
@@ -124,7 +127,7 @@ interface FrontWorkspaceProps {
     assemblyGroup?: string,
     reminderAt?: string,
     reminderRecurrence?: ReminderRecurrence,
-    extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
+    extra?: { isHurdleTask?: boolean }
   ) => void;
   inboxCount?: number;
   /** Dann liegt die Rückgängig-Leiste vor dem Eingang statt dahinter */
@@ -173,7 +176,6 @@ interface FrontWorkspaceProps {
   onRecordEventSale: (entry: EventSalesLog) => void;
   onOpenSingleFocus?: (taskId?: string) => void;
   onOpenAddonsBackoffice: (section?: ZentraleSectionId) => void;
-  isFloatingCartOpen?: boolean;
   prefs?: BanditUserPreferences;
   nowStageEnabled?: boolean;
   onUpdatePrefs?: (patch: Partial<BanditUserPreferences>) => void;
@@ -186,7 +188,6 @@ interface FrontWorkspaceProps {
   smartHomeSwitches?: SmartHomeSwitchItem[];
   haWebhookUrl?: string;
   onTriggerSmartHomeSwitch?: (switchId: string, triggeredAt: string) => void;
-  forceSingleViewSeq?: number;
   isHomeScreen?: boolean;
   onChangeIsHomeScreen?: (home: boolean) => void;
   coldStartPulseActive?: boolean;
@@ -207,6 +208,9 @@ interface FrontWorkspaceProps {
   onUpdateInventoryItems?: (items: InventoryItem[]) => void;
   weeklyPlanBlocks?: WeeklyPlanBlock[];
   onUpdateWeeklyPlanBlocks?: (blocks: WeeklyPlanBlock[]) => void;
+  weekChanges?: WeekChange[];
+  onUpdateWeekChanges?: (changes: WeekChange[]) => void;
+  onHighlightItem?: (itemId: string) => void;
   googleCalendarCache?: GoogleCalendarCacheState;
   googleCalendarTokenValid?: boolean;
   onPushWeeklyPlanToGoogle?: () => Promise<{ created: number; updated: number } | null>;
@@ -275,7 +279,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onRecordEventSale,
   onOpenSingleFocus,
   onOpenAddonsBackoffice,
-  isFloatingCartOpen = false,
   prefs: prefsProp,
   nowStageEnabled,
   onUpdatePrefs: onUpdatePrefsProp,
@@ -288,7 +291,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   smartHomeSwitches = [],
   haWebhookUrl = '',
   onTriggerSmartHomeSwitch,
-  forceSingleViewSeq = 0,
   isHomeScreen = false,
   onChangeIsHomeScreen,
   coldStartPulseActive = false,
@@ -313,6 +315,9 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onUpdateInventoryItems,
   weeklyPlanBlocks = [],
   onUpdateWeeklyPlanBlocks,
+  weekChanges = [],
+  onUpdateWeekChanges,
+  onHighlightItem,
   googleCalendarCache,
   googleCalendarTokenValid = false,
   onPushWeeklyPlanToGoogle,
@@ -363,7 +368,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       onAudioGuideOpenChange?.(isOpen, () => setActiveAudioGuideExp(null));
     }
   }, [activeAudioGuideExp]);
-  const [viewAllSections, setViewAllSections] = useState(true);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -479,54 +483,23 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     return tabs.includes(tab);
   };
 
-  const getFirstActiveTab = (proj?: Project): ProjectTabId => {
-    if (!proj) return 'tasks';
-    const tabs = proj.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
-    if (tabs.includes('tasks')) return 'tasks';
-    if (tabs.includes('knowledge')) return 'knowledge';
-    if (tabs.includes('extras')) return 'extras';
-    return 'tasks';
-  };
-
-  // Sicherheits-Fallback: Wenn Gesamt oder der aktive Modul-Tab deaktiviert wird
+  // Ausgeblendeter Bereich: zurück auf die Anfangsseite des Projekts
   useEffect(() => {
-    if (!activeProject) return;
-    if (activeProject.overviewEnabled === false && viewAllSections) {
-      setViewAllSections(false);
-      onChangeTab(getFirstActiveTab(activeProject));
-      return;
-    }
     if (
-      !viewAllSections &&
-      (activeTab === 'tasks' || activeTab === 'knowledge' || activeTab === 'extras') &&
+      activeProject &&
+      (activeTab === 'cart' || activeTab === 'knowledge' || activeTab === 'extras') &&
       !isTabEnabled(activeProject, activeTab)
     ) {
-      onChangeTab(getFirstActiveTab(activeProject));
+      onChangeTab('tasks');
     }
-  }, [activeProject, activeTab, viewAllSections, onChangeTab]);
+  }, [activeProject, activeTab, onChangeTab]);
 
-  useEffect(() => {
-    if (forceSingleViewSeq > 0) {
-      setViewAllSections(false);
-    }
-  }, [forceSingleViewSeq]);
-
-  const selectProjectAndSection = (proj: Project, tab: ProjectTabId | 'ALL') => {
+  const selectProjectAndSection = (proj: Project, tab: ProjectTabId) => {
     setAppDeckState('closed');
     onChangeIsHomeScreen?.(false);
     if (proj.domain !== activeDomain) onSwitchDomain(proj.domain);
     onSelectProject(proj.id);
-    if (tab === 'ALL') {
-      if (proj.overviewEnabled === false) {
-        setViewAllSections(false);
-        onChangeTab(getFirstActiveTab(proj));
-      } else {
-        setViewAllSections(true);
-      }
-    } else {
-      setViewAllSections(false);
-      onChangeTab(tab);
-    }
+    onChangeTab(tab);
     setDrawerOpen(false);
   };
 
@@ -540,17 +513,14 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     }
   };
 
-  const showTasksSection =
-    (viewAllSections || activeTab === 'tasks') && isTabEnabled(activeProject, 'tasks');
+  const isProjectStart = activeTab === 'tasks';
+  const showTasksSection = isProjectStart && isTabEnabled(activeProject, 'tasks');
   const showCartSection =
-    !isFloatingCartOpen && (viewAllSections || activeTab === 'cart') && isTabEnabled(activeProject, 'cart');
-  const showKnowledgeSection =
-    (viewAllSections || activeTab === 'knowledge') &&
-    isTabEnabled(activeProject, 'knowledge');
-  const showExtrasSection =
-    (!viewAllSections && activeTab === 'extras') && isTabEnabled(activeProject, 'extras');
-  const showReceiptSection = !viewAllSections && activeTab === 'receipt';
-  const showResearchSection = !viewAllSections && activeTab === 'research';
+    activeTab === 'cart' && isTabEnabled(activeProject, 'cart');
+  const showKnowledgeSection = activeTab === 'knowledge' && isTabEnabled(activeProject, 'knowledge');
+  const showExtrasSection = activeTab === 'extras' && isTabEnabled(activeProject, 'extras');
+  const showReceiptSection = activeTab === 'receipt';
+  const showResearchSection = activeTab === 'research';
 
   const visibleForemanProposals = useMemo(() => {
     if (!activeProject) return [];
@@ -645,11 +615,11 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   }, [foremanSheetOpen, visibleForemanProposals.length]);
 
   // Startseite → Projekt → App-Deck → einzelne App: je tiefer, desto größer
-  const projectView = `project:${activeProject?.id}:${viewAllSections ? 'all' : activeTab}`;
+  const projectView = `project:${activeProject?.id}:${activeTab}`;
   const isDeckOpen = appDeckState !== 'closed';
   useViewScroll(
     isDeckOpen ? `deck:${appDeckState}` : isHomeScreen ? 'home' : projectView,
-    isDeckOpen ? (appDeckState === 'home' ? 2 : 3) : isHomeScreen ? 0 : 1
+    isDeckOpen ? (appDeckState === 'home' ? 3 : 4) : isHomeScreen ? 0 : isProjectStart ? 1 : 2
   );
 
   const ambientStageColor =
@@ -832,13 +802,13 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         privateProjects={privateProjects}
         activeProject={activeProject}
         isHomeScreen={isHomeScreen}
-        viewAllSections={viewAllSections}
         activeTab={activeTab}
         isAppDeckOpen={appDeckState !== 'closed'}
         starterProfile={prefs.starterProfile}
         companionMode={prefs.companionMode || 'workshop'}
         quietUntilIso={prefs.quietUntilIso || ''}
         weeklyPlanBlocks={weeklyPlanBlocks}
+        weekChanges={weekChanges}
         driveDiceEnabled={prefs.driveDiceEnabled !== false}
         onChangeCompanionMode={(mode) => {
           if (onChangeCompanionMode) onChangeCompanionMode(mode);
@@ -910,6 +880,10 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onUpdateInventoryItems={onUpdateInventoryItems}
           weeklyPlanBlocks={weeklyPlanBlocks}
           onUpdateWeeklyPlanBlocks={onUpdateWeeklyPlanBlocks}
+          weekChanges={weekChanges}
+          onUpdateWeekChanges={onUpdateWeekChanges}
+          onSelectProject={(proj) => selectProjectAndSection(proj, 'tasks')}
+          onOpenNewProjectModal={onOpenNewProjectModal}
           googleCalendarCache={googleCalendarCache}
           googleCalendarTokenValid={googleCalendarTokenValid}
           onPushWeeklyPlanToGoogle={onPushWeeklyPlanToGoogle}
@@ -929,24 +903,24 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         />
       ) : isHomeScreen ? (
         <HomeScreenView
-          workProjects={workProjects}
-          privateProjects={privateProjects}
           allProjects={projectsSource}
           prefs={prefs}
           coldStartPulseActive={coldStartPulseActive}
           appFeedbackLog={appFeedbackLog}
           inventoryItems={inventoryItems}
           weeklyPlanBlocks={weeklyPlanBlocks}
+          weekChanges={weekChanges}
+          googleEvents={prefs.googleCalendarSyncEnabled ? googleCalendarCache?.events || [] : []}
           foremanProposals={allVisibleForemanProposals}
           smartHomeSwitches={smartHomeSwitches}
           inboxCount={inboxCount}
           onOpenInbox={onOpenInbox}
-          onSelectProject={(proj) => {
-            selectProjectAndSection(
-              proj,
-              proj.overviewEnabled !== false ? 'ALL' : getFirstActiveTab(proj)
-            );
+          onToggleTask={onToggleTask}
+          onOpenTask={(proj, task) => {
+            selectProjectAndSection(proj, 'tasks');
+            onHighlightItem?.(task.id);
           }}
+          onRegisterUndo={handleRegisterUndo}
           onOpenMiniApp={(miniAppId) => {
             if (onOpenMiniAppFromHome) {
               onOpenMiniAppFromHome(miniAppId);
@@ -956,7 +930,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           }}
           onOpenZentrale={() => onOpenAddonsBackoffice()}
           onOpenDrawer={() => setDrawerOpen(true)}
-          onOpenNewProjectModal={onOpenNewProjectModal}
         />
       ) : (
         <>
@@ -965,14 +938,12 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             <FrontHeader
               activeProject={activeProject}
               themeColors={themeColors}
-              viewAllSections={viewAllSections}
               showSearch={showSearch}
               searchQuery={searchQuery}
               foremanCount={visibleForemanProposals.length}
               showForemanButton={canOpenForemanOverlay}
               driveDiceEnabled={prefs.driveDiceEnabled !== false}
               hasCompletedTasks={activeProject.tasks.some((t) => t.completed)}
-              onToggleViewAll={() => setViewAllSections((v) => !v)}
               onToggleSearch={() => {
                 setShowSearch((s) => !s);
                 if (showSearch) setSearchQuery('');
@@ -994,7 +965,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               onRequestAddTask={() => {
                 if (!activeProject) return;
                 if (!showTasksSection) {
-                  setViewAllSections(false);
                   onChangeTab('tasks');
                 }
                 setExternalAddTaskSeq((seq) => seq + 1);
@@ -1006,6 +976,28 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           {/* HAUPTARBEITSFELD */}
           {activeProject && (
             <div className="space-y-4">
+              {isProjectStart ? (
+                <ProjectTiles
+                  project={activeProject}
+                  tabs={(['cart', 'knowledge', 'extras'] as const).filter(
+                    (tab) =>
+                      isTabEnabled(activeProject, tab) &&
+                      (tab !== 'extras' || activePlugins.length > 0 || prefs.smartHomeEnabled === true)
+                  )}
+                  onOpen={onChangeTab}
+                />
+              ) : (
+                <button
+                  type="button"
+                  data-testid="project-back-btn"
+                  onClick={() => onChangeTab('tasks')}
+                  className="min-h-[44px] px-3.5 rounded-2xl bg-[#1C2028] text-[#F1F5F9] border border-white/[0.07] flex items-center gap-2 text-sm font-semibold active:scale-95 transition cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4 text-[#3B8B9E] shrink-0" />
+                  Aufgaben
+                </button>
+              )}
+
               {/* SEKTION 1: TASKS */}
               {showTasksSection && (
                 <TasksView

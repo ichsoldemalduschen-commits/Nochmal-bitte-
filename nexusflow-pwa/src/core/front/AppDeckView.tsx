@@ -9,7 +9,7 @@ import {
   AppFeedbackEntry,
   BanditUserPreferences,
   CartItem,
-  DayBlockId,
+  DomainType,
   ForemanProposal,
   GoogleCalendarCacheState,
   InventoryItem,
@@ -18,6 +18,7 @@ import {
   Project,
   ReminderRecurrence,
   SmartHomeSwitchItem,
+  WeekChange,
   WeeklyPlanBlock
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
@@ -27,6 +28,7 @@ import type { ZentraleSectionId } from '../BackofficeWorkspace';
 import { LateLoadingHint } from '../../components/LateLoadingHint';
 import { ThemeColors } from './FrontHeader';
 import { CartView } from './CartView';
+import { ProjectsView } from './ProjectsView';
 import { ForemanInboxCard } from './ForemanInboxCard';
 import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
 import { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
@@ -108,7 +110,7 @@ interface AppDeckViewProps {
     assemblyGroup?: string,
     reminderAt?: string,
     reminderRecurrence?: ReminderRecurrence,
-    extra?: { isHurdleTask?: boolean; dayBlock?: DayBlockId }
+    extra?: { isHurdleTask?: boolean }
   ) => void;
   onSaveDossierToProject?: (
     projectId: string,
@@ -123,6 +125,10 @@ interface AppDeckViewProps {
   onUpdateInventoryItems?: (items: InventoryItem[]) => void;
   weeklyPlanBlocks?: WeeklyPlanBlock[];
   onUpdateWeeklyPlanBlocks?: (blocks: WeeklyPlanBlock[]) => void;
+  weekChanges?: WeekChange[];
+  onUpdateWeekChanges?: (changes: WeekChange[]) => void;
+  onSelectProject: (project: Project) => void;
+  onOpenNewProjectModal?: (domain?: DomainType) => void;
   googleCalendarCache?: GoogleCalendarCacheState;
   googleCalendarTokenValid?: boolean;
   onPushWeeklyPlanToGoogle?: () => Promise<{ created: number; updated: number } | null>;
@@ -144,7 +150,8 @@ interface AppDeckViewProps {
 const APP_TITLES: Record<AppDeckMiniAppId, string> = {
   cart: 'Einkaufswagen',
   inventory: 'Bestandsverwaltung',
-  'weekly-plan': 'Wochenplan',
+  'weekly-plan': 'Woche',
+  projects: 'Projekte',
   receipt: 'Beleg- & Rechnungsscanner',
   research: 'Recherche',
   workshop: 'Fehler & Ideen',
@@ -188,6 +195,10 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onUpdateInventoryItems,
   weeklyPlanBlocks = [],
   onUpdateWeeklyPlanBlocks,
+  weekChanges = [],
+  onUpdateWeekChanges,
+  onSelectProject,
+  onOpenNewProjectModal,
   googleCalendarCache,
   googleCalendarTokenValid = false,
   onPushWeeklyPlanToGoogle,
@@ -244,6 +255,14 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
           </button>
         </div>
 
+        {activeAppId === 'projects' && (
+          <ProjectsView
+            projects={allProjects}
+            onSelectProject={onSelectProject}
+            onOpenNewProjectModal={onOpenNewProjectModal}
+          />
+        )}
+
         {activeAppId === 'cart' && (
           <CartView
             activeProject={activeProject}
@@ -288,6 +307,8 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               themeColors={themeColors}
               blocks={weeklyPlanBlocks}
               onUpdateBlocks={onUpdateWeeklyPlanBlocks || (() => {})}
+              changes={weekChanges}
+              onUpdateChanges={onUpdateWeekChanges || (() => {})}
               googleCalendarSyncEnabled={prefs.googleCalendarSyncEnabled === true}
               googleCalendarCache={googleCalendarCache}
               googleCalendarTokenValid={googleCalendarTokenValid}
@@ -429,6 +450,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
     appFeedbackLog,
     inventoryItems,
     weeklyPlanBlocks,
+    weekChanges,
     foremanProposals,
     smartHomeSwitches,
     receiptCount,

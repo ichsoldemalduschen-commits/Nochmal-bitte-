@@ -110,7 +110,8 @@ test.describe('Vorschau-App', () => {
     await openApp(page, VORSCHAU);
     await expect(page.getByTestId('preview-badge')).toBeVisible();
     await expect(page.getByText('Testprojekt Ahorn')).toHaveCount(0);
-    await page.locator('button').filter({ hasText: 'Feuerwehranhänger' }).first().click();
+    await page.locator('[data-testid="home-app-tile-projects"]').click();
+    await page.locator('[data-testid^="home-project-card-"]').first().click();
     await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).click();
     await page.getByPlaceholder('Neue Aufgabe beschreiben...').fill('Nur in der Vorschau');
     await page.keyboard.press('Enter');

@@ -3,6 +3,7 @@ import {
   Bug,
   Calendar,
   Camera,
+  FolderOpen,
   Home,
   Inbox,
   Package,
@@ -16,11 +17,12 @@ import {
   InventoryItem,
   Project,
   SmartHomeSwitchItem,
+  WeekChange,
   WeeklyPlanBlock
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { countLowStockInventoryItems } from '../../services/inventoryManager';
-import { getActiveWeeklyBlock } from '../../services/weeklyPlanManager';
+import { getActiveWeeklyBlock } from '../../services/weekSchedule';
 import {
   loadSavedDossiers,
   loadScannedReceipts,
@@ -29,6 +31,7 @@ import {
 
 export type AppDeckMiniAppId =
   | 'cart'
+  | 'projects'
   | 'inventory'
   | 'weekly-plan'
   | 'receipt'
@@ -79,6 +82,7 @@ export function buildMiniAppCards(params: {
   appFeedbackLog: AppFeedbackEntry[];
   inventoryItems: InventoryItem[];
   weeklyPlanBlocks: WeeklyPlanBlock[];
+  weekChanges: WeekChange[];
   foremanProposals: ForemanProposal[];
   smartHomeSwitches: SmartHomeSwitchItem[];
   receiptCount: number;
@@ -90,6 +94,7 @@ export function buildMiniAppCards(params: {
     appFeedbackLog,
     inventoryItems,
     weeklyPlanBlocks,
+    weekChanges,
     foremanProposals,
     smartHomeSwitches,
     receiptCount,
@@ -103,8 +108,7 @@ export function buildMiniAppCards(params: {
   const openFeedbackCount = appFeedbackLog.filter((e) => e.status === 'open').length;
   const openForemanCount = foremanProposals.length;
   const lowStockCount = countLowStockInventoryItems(inventoryItems);
-  const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date());
-  const enabledWeeklyCount = weeklyPlanBlocks.filter((b) => b.enabled !== false).length;
+  const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date(), weekChanges);
   const showForemanCard =
     openForemanCount > 0 ||
     prefs.silentThinkerEnabled !== false ||
@@ -115,21 +119,25 @@ export function buildMiniAppCards(params: {
     {
       id: 'cart',
       testId: 'app-deck-card-cart',
-      title: 'Einkaufswagen',
+      title: 'Einkauf',
       counter: `${openCartCount} offen`,
       subtitle: 'Alle Projekte',
       icon: <ShoppingCart className="w-[18px] h-[18px] text-[#3B8B9E]" />
     },
     {
+      id: 'projects',
+      testId: 'appdeck-tile-projects',
+      title: 'Projekte',
+      counter: `${activeProjects.length}`,
+      subtitle: 'Arbeit & Privat',
+      icon: <FolderOpen className="w-[18px] h-[18px] text-[#3B8B9E]" />
+    },
+    {
       id: 'weekly-plan',
       testId: 'appdeck-tile-weekly-plan',
-      title: 'Wochenplan',
-      counter: activeWeeklyMatch
-        ? `${activeWeeklyMatch.block.startTime}–${activeWeeklyMatch.block.endTime}`
-        : `${enabledWeeklyCount} Blöcke`,
-      subtitle: activeWeeklyMatch
-        ? `Aktiv: ${activeWeeklyMatch.block.title}`
-        : 'Mo–So & Kalender (.ics)',
+      title: 'Woche',
+      counter: activeWeeklyMatch ? `bis ${activeWeeklyMatch.block.endTime}` : '',
+      subtitle: activeWeeklyMatch ? activeWeeklyMatch.block.title : 'Tage & Grundwoche',
       highlightHoney: Boolean(activeWeeklyMatch),
       icon: (
         <Calendar
@@ -142,7 +150,7 @@ export function buildMiniAppCards(params: {
     {
       id: 'inventory',
       testId: 'appdeck-tile-inventory',
-      title: 'Bestandsverwaltung',
+      title: 'Bestand',
       counter: `${inventoryItems.length} Artikel`,
       subtitle: lowStockCount > 0 ? `${lowStockCount} niedrig` : 'Lager & Excel-CSV',
       highlightHoney: lowStockCount > 0,
@@ -157,7 +165,7 @@ export function buildMiniAppCards(params: {
     {
       id: 'receipt',
       testId: 'app-deck-card-receipt',
-      title: 'Beleg- & Rechnungsscanner',
+      title: 'Belege',
       counter: `${receiptCount} Belege`,
       subtitle: 'Kassenbon & CSV',
       icon: <Camera className="w-[18px] h-[18px] text-[#3B8B9E]" />
@@ -231,7 +239,7 @@ export const MiniAppGrid: React.FC<MiniAppGridProps> = ({
             <span className="w-9 h-9 rounded-xl bg-[#14171D] border border-white/[0.07] flex items-center justify-center shrink-0">
               {card.icon}
             </span>
-            <span
+            {card.counter && !card.counter.startsWith('0 ') && <span
               className={`inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2 py-0.5 rounded-lg border ${
                 card.highlightHoney
                   ? 'bg-[#E5A93C]/12 text-[#E5A93C] border-[#E5A93C]/30'
@@ -246,10 +254,10 @@ export const MiniAppGrid: React.FC<MiniAppGridProps> = ({
                 />
               )}
               <span>{card.counter}</span>
-            </span>
+            </span>}
           </div>
           <div className="min-w-0 w-full">
-            <div className="text-sm font-semibold text-[#F1F5F9] leading-snug break-words hyphens-auto">
+            <div className="text-[17px] font-semibold text-[#F1F5F9] leading-snug break-words hyphens-auto">
               {card.title}
             </div>
             <div

@@ -162,7 +162,7 @@ Die Shell ist `BackofficeWorkspace.tsx` mit fünf zugeklappten Bereichen unter `
 | Projekte (`ProjectsSection.tsx`) | `projects` | Liste, neues Projekt, archivierte zurückholen; Antippen öffnet `ProjectSettingsSheet` im Projekt (einzige Stelle für Projekteinstellungen) | Alle Projekte durch Beispieldaten ersetzen (mit Sicherheitskopie) |
 | Werkzeuge & Erinnerungen (`AutomationSection.tsx`) | `automation` | Erinnerungen, Push-Freigabe, Google Kalender, Smart Home | System-Push, Schultertipp, Vorschriften, Beleg-Prüfung, Mitdenker, Murmel-Autopilot, Gastro-Brücke |
 | Gisela (`AiAndVoiceSection.tsx`) | `ai` | Schlüssel, Denktiefe, Ton, Stimme, Betriebs-Modus, Regeln | Gesprächsverhalten, Chat-Fenster |
-| Darstellung & Bedienung (`FocusAndSmartphoneSection.tsx`) | `focus` | Größe, Hintergrund, Sechseck, Vibration, Hauptschalter Fokus-Hilfe | Einzelne Fokus-Helfer, Tagesplaner, Cover-Display, Teilen, Schnellstarts |
+| Darstellung & Bedienung (`FocusAndSmartphoneSection.tsx`) | `focus` | Größe, Hintergrund, Sechseck, Vibration, Kacheln auf der Startseite, Hauptschalter Fokus-Hilfe | Einzelne Fokus-Helfer, Cover-Display, Teilen, Schnellstarts |
 | Sicherung & Daten (`SystemAndBackupSection.tsx`) | `system` | Sichern, zurückholen, übertragen | Cloud, Vorlagen, Chronologie, KI-Protokoll, Starter-Werkzeuge |
 
 **Verbindliche Toggle-Regel (`ZentraleToggleRow`):** Jede neue Einstellung erhält einen einheitlichen Ein-/Ausschalter (`min-h-[44px]`, `ZentraleToggleRow`), bleibt abwärtskompatibel in IndexedDB (`BanditUserPreferences` in `storage.ts`, ohne lose `localStorage`-Keys) und blendet optionale Detail-Felder im Aus-Zustand nach dem Prinzip der geschlossenen Schublade aus.
@@ -265,7 +265,7 @@ Beide Werkzeuge besitzen oben rechts einen ruhigen `⚙`-Button (`min-h-[44px] m
 ### 100-%-Voll-Backup (backupVersion: 2) & 1-Klick-Projekt-Import
 
 - **Vollständiger JSON-Export (Zentrale Bereich 4):** Exportiert abwärtskompatibel alle lokalen IndexedDB-Daten:
-  1. `AppStateSnapshot`: Projekte (inkl. `overviewEnabled`, `legalWatchEnabled`, `enabledTabs`, `lifecycle`, `domain`, `archived`), alle Tasks, Einkäufe, Wissens-Einträge.
+  1. `AppStateSnapshot`: Projekte (inkl. `legalWatchEnabled`, `enabledTabs`, `lifecycle`, `domain`, `archived`), alle Tasks, Einkäufe, Wissens-Einträge.
   2. Alle Zusatz-Stores aus `storage.ts`: Nutzer-Präferenzen (`ambientLightMode`, `thumbHubEnabled`, `thumbHubPosition`), Vorlagen-Blueprints, Foto-Pins, persistenter KI-Chat, Beleg-Scans (`scannedReceipts`) und Deep-Research-Dossiers (`savedDossiers`).
   3. Paket-3-Werkzeugdaten: `pizzaCatalog`, `posSlots` (inkl. lokaler Event-Überschreibungen) und `doughCalcDefaults`.
 - **Dateiname:** `bandit-os-vollbackup-YYYY-MM-DD.json`.
@@ -366,6 +366,26 @@ Regel: **erst speichern, dann einsortieren.** Jeder Gedanke liegt als `InboxItem
 - Erinnerungen kommen nur sicher, solange die App offen ist (kein Push-Server).
 - Vor der ersten Umstellung wird der alte Stand einmalig unter `banditos_state_before_umbau_v1` aufgehoben.
 - Tests: `tests/eingang.spec.ts`.
+
+### Woche, Heute und Projekte
+
+Regel: **Die Grundwoche ist ein lockeres Korsett.** Sie wird in der App eingetragen, nie im Code. Änderungen gelten nur für einen Tag und werden nie kommentiert.
+
+| Baustein | Aufgabe |
+|---|---|
+| `services/weekSchedule.ts` | Reine Logik: Was gilt an welchem Tag (`runsOnDate`, Zwei-Wochen-Rhythmus), Ausnahmen (`WeekChange`, `applyDayChange`), Tagesablauf, Auswahl der Aufgaben, Anstupser |
+| `front/TodayPanel.tsx` | Startseite: was gerade läuft oder als Nächstes kommt, drei passende Aufgaben, Rest des Tages, abends ein Blick auf morgen |
+| `front/WeeklyPlanView.tsx` | Ansicht „Woche“ mit „Nächste Tage“ (`NextDaysView.tsx`) und „Grundwoche“; Formular in `WeekBlockForm.tsx` |
+| `front/ProjectsView.tsx`, `ProjectTiles.tsx` | Eigene Projektliste; im Projekt zuerst die Aufgaben nach Themen, darüber Kacheln für Einkauf, Wissen und Extras |
+| `hooks/useNudges.ts`, `front/NudgeBanner.tsx` | Alles, womit sich die App von sich aus meldet: höchstens `MAX_NUDGES_PER_DAY` am Tag, jeder Anlass einmal, Ruhezeit beachtet. „Vor dem Bus“ (`urgent`) zählt nicht mit und geht vor |
+
+- Die Grundwoche liegt in `WEEKLY_PLAN_BLOCKS`, die Ausnahmen in `AppStateSnapshot.weekChanges` (beides im Backup).
+- Nach Google und in die `.ics` geht nur die Grundwoche. Private Einträge heißen dort neutral „Termin“.
+- Anstupser kommen nur, solange die App offen ist (kein Push-Server).
+- `TaskItem.assemblyGroup` heißt in der Oberfläche „Thema“. `TaskItem.dayBlock` bleibt gespeichert, hat aber keine Oberfläche mehr.
+- Entfernt: projektübergreifende „Gesamt“-Ansicht samt `overviewEnabled`, Tagesplaner in den Einstellungen.
+- Welche Kacheln die Startseite zeigt, steht in `prefs.hiddenTools` (Einstellungen → Darstellung & Bedienung).
+- Tests: `tests/woche.spec.ts`.
 
 ---
 

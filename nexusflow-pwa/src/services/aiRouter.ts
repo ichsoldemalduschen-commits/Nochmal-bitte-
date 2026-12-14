@@ -15,6 +15,7 @@ import {
   TaskItem,
   ThinkingDepth,
   VoiceInteractionMode,
+  WeekChange,
   WeekdayId,
   WeeklyPlanBlock
 } from '../types';
@@ -35,13 +36,15 @@ import {
   saveIdbItem,
   triggerHapticFeedback
 } from './storage';
+import { WEEKDAY_ORDER, getWeekdayLabel, parseWeekdayToken } from './weeklyPlanManager';
 import {
-  WEEKDAY_ORDER,
   dateToWeekdayId,
-  formatWeeklyPlanCompactSummary,
-  getWeekdayLabel,
-  parseWeekdayToken
-} from './weeklyPlanManager';
+  describeBaseWeek,
+  describeDay,
+  describeNextDays,
+  parseDateKey,
+  parseFreeDay
+} from './weekSchedule';
 import { formatGoogleEventsCompactSummary } from './googleCalendarBridge';
 import { speakText, stopAllSpeech, stopSpeaking, testGiselaVoice, unlockAudioPlayback } from './azureSpeech';
 import { classifyLiveSpeechIntent } from './voiceModeClassifier';
@@ -247,7 +250,14 @@ interface StructuredAiActionPlan {
   weeklyTargetMode?: CompanionOperatingMode;
   weeklyAutoQuiet?: boolean;
   weeklyNotes?: string;
+  weeklyTheme?: string;
+  weeklyEveryTwoWeeks?: boolean;
+  weeklyLeadMinutes?: number;
+  weeklyTakeAlong?: string;
+  weeklyPrivate?: boolean;
   weeklyQuery?: string;
+  /** Nur für dieses Datum: frei, einen Eintrag streichen, eintragen/ändern, wie Grundwoche */
+  dayChange?: 'free' | 'skip' | 'set' | 'restore';
   blockId?: string;
   title?: string;
   dateIso?: string;
@@ -730,6 +740,7 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
               'DELETE_COMPANION_RULE',
               'UPSERT_WEEKLY_BLOCK',
               'DELETE_WEEKLY_BLOCK',
+              'CHANGE_DAY',
               'CREATE_GOOGLE_CALENDAR_EVENT'
             ]
           },
@@ -885,6 +896,28 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
             type: 'STRING',
             description: 'Optionale Notiz für UPSERT_WEEKLY_BLOCK.'
           },
+          weeklyTheme: {
+            type: 'STRING',
+            description: 'Thema des Blocks, möglichst wörtlich ein vorhandenes Thema (Gruppe) der Aufgaben.'
+          },
+          weeklyEveryTwoWeeks: {
+            type: 'BOOLEAN',
+            description: 'TRUE, wenn der Block nur jede zweite Woche ist. Dann "dateIso" = nächster Termin.'
+          },
+          weeklyLeadMinutes: {
+            type: 'NUMBER',
+            description: 'So viele Minuten vorher soll die App sich melden (z. B. 30 vor dem Bus).'
+          },
+          weeklyTakeAlong: { type: 'STRING', description: 'Was mitzunehmen ist, kommagetrennt.' },
+          weeklyPrivate: {
+            type: 'BOOLEAN',
+            description: 'TRUE, wenn der Titel nicht in Meldungen erscheinen soll (Arzt, Therapie, Privates).'
+          },
+          dayChange: {
+            type: 'STRING',
+            enum: ['free', 'skip', 'set', 'restore'],
+            description: 'Art der Änderung bei CHANGE_DAY, gilt nur für "dateIso".'
+          },
           weeklyQuery: {
             type: 'STRING',
             description: 'Suchbegriff (Titel/Zeitfenster) bei DELETE_WEEKLY_BLOCK.'
@@ -892,7 +925,7 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           blockId: {
             type: 'STRING',
             description:
-              'Exakte Block-ID aus [id: ...] im WOCHENPLAN (z. B. wb_123) bei DELETE_WEEKLY_BLOCK.'
+              'Exakte Block-ID aus [id: ...] in GRUNDWOCHE oder DIE NÄCHSTEN TAGE bei DELETE_WEEKLY_BLOCK und CHANGE_DAY.'
           },
           title: {
             type: 'STRING',
@@ -900,7 +933,7 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           },
           dateIso: {
             type: 'STRING',
-            description: 'Datum YYYY-MM-DD bei CREATE_GOOGLE_CALENDAR_EVENT (aus HEUTIGES DATUM ableiten).'
+            description: 'Datum YYYY-MM-DD bei CREATE_GOOGLE_CALENDAR_EVENT und CHANGE_DAY (aus HEUTIGES DATUM ableiten).'
           },
           startTime: {
             type: 'STRING',
@@ -946,6 +979,7 @@ function buildWorkspaceContextSummary(
   inventoryItems: InventoryItem[] = [],
   companionMode: CompanionOperatingMode = 'workshop',
   weeklyPlanBlocks: WeeklyPlanBlock[] = [],
+  weekChanges: WeekChange[] = [],
   googleCalendarSyncEnabled = false,
   googleCalendarEvents: GoogleCalendarEventItem[] = []
 ): string {
@@ -969,27 +1003,11 @@ function buildWorkspaceContextSummary(
         .join('\n')}`
       : '';
 
-  const formatWeeklyContextWithIds = (): string => {
-    if (!Array.isArray(weeklyPlanBlocks) || weeklyPlanBlocks.length === 0) return '';
-    const orderMap = new Map(WEEKDAY_ORDER.map((d, idx) => [d, idx]));
-    return [...weeklyPlanBlocks]
-      .sort((a, b) => {
-        const wdDiff = (orderMap.get(a.weekday) ?? 9) - (orderMap.get(b.weekday) ?? 9);
-        if (wdDiff !== 0) return wdDiff;
-        return String(a.startTime || '').localeCompare(String(b.startTime || ''));
-      })
-      .map((b) => {
-        const proj = b.projectId ? activeProjects.find((p) => p.id === b.projectId) : undefined;
-        const projNote = proj ? ` [Projekt: ${proj.name}]` : '';
-        const modeNote = b.targetMode ? ` [Modus: ${b.targetMode}]` : '';
-        const quietNote = b.autoQuiet ? ' [Auto-Ruhe]' : '';
-        const pausedNote = b.enabled === false ? ' [pausiert]' : '';
-        return `- [id: ${b.id}] ${getWeekdayLabel(b.weekday)} ${b.startTime}-${b.endTime} – ${b.title}${projNote}${modeNote}${quietNote}${pausedNote}`;
-      })
-      .join('\n');
-  };
-  const weeklyContextText = formatWeeklyContextWithIds();
-  const weeklySummaryBlock = weeklyContextText ? `\n\nWOCHENPLAN:\n${weeklyContextText}` : '';
+  const nextDays = describeNextDays(weeklyPlanBlocks, weekChanges, activeProjects, new Date(), true);
+  const weeklySummaryBlock = nextDays
+    ? `\n\nGRUNDWOCHE (wiederholt sich):\n${describeBaseWeek(weeklyPlanBlocks, activeProjects) || '(leer)'}` +
+      `\n\nDIE NÄCHSTEN TAGE (so läuft es wirklich):\n${nextDays}`
+    : '';
 
   if (thinkingDepth === 'blitz') {
     const clipBlitzTitle = (rawTitle: string): string => {
@@ -1224,6 +1242,7 @@ export function buildLocalFallbackPlan(
   hintMode?: VoiceInteractionMode,
   previousMode?: VoiceInteractionMode | null,
   weeklyPlanBlocks?: WeeklyPlanBlock[],
+  weekChanges: WeekChange[] = [],
   googleCalendarContext?: { enabled?: boolean; events?: GoogleCalendarEventItem[] }
 ): StructuredAiResponse {
   const prefs: BanditUserPreferences = loadUserPrefs();
@@ -1244,6 +1263,32 @@ export function buildLocalFallbackPlan(
       trimmed
     );
 
+  const freeDay = isQuestion ? null : parseFreeDay(trimmed, new Date());
+  if (freeDay) {
+    const day = describeDay(parseDateKey(freeDay)!, new Date());
+    return {
+      isQuestion: false,
+      needsClarification: false,
+      detectedMode: 'quick',
+      expectFollowUp: false,
+      spokenFeedback: `Alles klar, ${day} ist frei.`,
+      directAnswer: `Alles klar, ${day} ist frei. Deine Aufgaben bleiben liegen, bis du sie brauchst.`,
+      summary: 'Tag freigeräumt.',
+      actions: [
+        {
+          actionType: 'CHANGE_DAY',
+          targetProjectId: activeProjects[0]?.id || brandMeta.defaultProjectId,
+          dateIso: freeDay,
+          dayChange: 'free',
+          shortCheckableTitle: 'Tag freigeräumt',
+          detailedExplanation: trimmed,
+          changeFooterNote: 'Nur dieser eine Tag',
+          priority: 'Mittel'
+        }
+      ]
+    };
+  }
+
   if (isQuestion) {
     if (
       /\b(?:wochenplan|wochenblock|kalender|termin|termine|luft|frei|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|morgen|heute)\b/i.test(
@@ -1251,14 +1296,14 @@ export function buildLocalFallbackPlan(
       ) &&
       (effectiveWeekly.length > 0 || (effectiveGcalEnabled && effectiveGcalEvents.length > 0))
     ) {
-      const compactPlan = formatWeeklyPlanCompactSummary(effectiveWeekly, activeProjects);
+      const compactPlan = describeNextDays(effectiveWeekly, weekChanges, activeProjects, new Date());
       const compactGcal =
         effectiveGcalEnabled && effectiveGcalEvents.length > 0
           ? formatGoogleEventsCompactSummary(effectiveGcalEvents)
           : '';
       const answerParts: string[] = [];
       if (compactGcal) answerParts.push(`Google Kalender (nächste 7 Tage):\n${compactGcal}`);
-      if (compactPlan) answerParts.push(`Aktueller Wochenplan (lokal):\n${compactPlan}`);
+      if (compactPlan) answerParts.push(`Deine nächsten Tage:\n${compactPlan}`);
       if (answerParts.length > 0) {
         return {
           isQuestion: true,
@@ -1267,7 +1312,7 @@ export function buildLocalFallbackPlan(
           expectFollowUp: true,
           spokenFeedback: compactGcal
             ? 'Hier sind deine nächsten Kalender-Termine.'
-            : 'Hier ist dein aktueller Wochenplan.',
+            : 'Hier sind deine nächsten Tage.',
           directAnswer: answerParts.join('\n\n'),
           summary: compactGcal ? 'Kalender- & Wochenplan-Auskunft' : 'Wochenplan-Auskunft',
           actions: []
@@ -2095,6 +2140,7 @@ export async function routeVoiceCommand(
     companionRules?: CompanionRule[];
     companionMode?: CompanionOperatingMode;
     weeklyPlanBlocks?: WeeklyPlanBlock[];
+    weekChanges?: WeekChange[];
     googleCalendarSyncEnabled?: boolean;
     googleCalendarEvents?: GoogleCalendarEventItem[];
     /** Startseite: kein Projekt geöffnet, also auch keins unterstellen */
@@ -2225,9 +2271,12 @@ REGELN:
   • "SET_COMPANION_MODE": Schaltet zwischen "workshop" (Werkstatt), "drive" (Antrieb) und "feierabend" (Feierabend) über "companionMode". Bei Sätzen wie "Mach 10 Stunden Feierabend" setze zusätzlich "quietHours": 10; bei "Feierabend bis morgen früh" setze "quietUntilHour": 7. Bei Feierabend/Tagesabschluss gib direkt im selben Zug die warme A/B/C-Tagesabschluss-Antwort!
   • "SAVE_COMPANION_RULE": Speichert eine selbst-anpassbare Regel für dich ("ruleText" und "ruleScope": "always" | "workshop" | "drive" | "feierabend"), wenn der Nutzer z. B. sagt "Merk dir als Regel: ...".
   • "DELETE_COMPANION_RULE": Löscht eine gemerkte Regel über "targetItemId" oder "ruleQuery".
-- WOCHENPLAN ("UPSERT_WEEKLY_BLOCK" / "DELETE_WEEKLY_BLOCK"):
-  • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTargetMode": "workshop" | "drive" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
-  • "DELETE_WEEKLY_BLOCK": DARF AUSSCHLIESSLICH ausgelöst werden, wenn der Nutzer explizit einen konkreten Wochenplan-Termin/Block löschen möchte – NIEMALS bei allgemeinem Reden über das Wort „Löschen“, Bugs oder die Fehler & Ideen! Setze primär "blockId" (exakte ID aus [id: ...] im WOCHENPLAN, z. B. "wb_123", hilfsweise auch "targetItemId") sowie zusätzlich "weeklyWeekday" und/oder "weeklyQuery" (Titel/Zeitfenster).
+- WOCHE: Es gibt die GRUNDWOCHE (wiederholt sich) und einzelne Tage, die abweichen. Der Plan ist ein Geländer, kein Zaun: nie „geht nicht“, kein Vorwurf, keine Frage nach dem Grund.
+  • "CHANGE_DAY" gilt NUR für das Datum "dateIso" und lässt die Grundwoche in Ruhe. "Montag mach ich nicht", "morgen hab ich frei" = "dayChange": "free". Fällt nur ein Eintrag aus = "skip" mit "blockId". Einmalig anders oder zusätzlich ("am Dienstag erst ab 11", "Mittwoch 15 Uhr Zahnarzt") = "set" mit "weeklyStartTime", "weeklyEndTime", "weeklyTitle" und bei vorhandenen Einträgen "blockId". Doch wieder wie immer = "restore".
+  • Im Zweifel gilt eine Änderung nur einmal. Die Grundwoche änderst du nur bei "immer", "ab jetzt", "jeden ...", "alle zwei Wochen" oder wenn die Grundwoche ausdrücklich gemeint ist.
+  • Für Bus, Bahn und Termine außer Haus setze "weeklyLeadMinutes" (ohne Angabe 30) und "weeklyTakeAlong", wenn etwas mitzunehmen ist. Bei Arzt oder Therapie "weeklyPrivate": true.
+  • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTheme", "weeklyEveryTwoWeeks" mit "dateIso", "weeklyLeadMinutes", "weeklyTakeAlong", "weeklyPrivate", "weeklyTargetMode": "workshop" | "drive" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
+  • "DELETE_WEEKLY_BLOCK": DARF AUSSCHLIESSLICH ausgelöst werden, wenn der Nutzer explizit einen konkreten Wochenplan-Termin/Block löschen möchte – NIEMALS bei allgemeinem Reden über das Wort „Löschen“, Bugs oder die Fehler & Ideen! Setze primär "blockId" (exakte ID aus [id: ...] in der GRUNDWOCHE, hilfsweise auch "targetItemId") sowie zusätzlich "weeklyWeekday" und/oder "weeklyQuery" (Titel/Zeitfenster).
 - GOOGLE KALENDER ("CREATE_GOOGLE_CALENDAR_EVENT"):
   • Wenn der Nutzer ausdrücklich einen konkreten Termin in seinen Google Kalender eintragen möchte (z. B. "Trag Freitag 10 bis 11:30 Uhr TÜV-Termin in meinen Google Kalender ein"), nutze "actionType": "CREATE_GOOGLE_CALENDAR_EVENT" mit "title", "dateIso" (YYYY-MM-DD aus HEUTIGES DATUM abgeleitet), "startTime" ("HH:mm"), "endTime" ("HH:mm", bei fehlender Endzeit +60 Min) und optional "description".
   • Wenn im DATENBESTAND "GOOGLE KALENDER (NÄCHSTE 7 TAGE)" steht, prüfe bei Termin- oder Verfügbarkeitsfragen direkt freie Zeitfenster und echte Termine daraus.
@@ -2266,6 +2315,7 @@ REGELN:
           effectiveInventory,
           activeOperatingMode,
           effectiveWeeklyBlocks,
+          options?.weekChanges,
           effectiveGcalEnabled,
           effectiveGcalEvents
         )
@@ -2546,6 +2596,7 @@ REGELN:
     autoHint,
     options?.previousMode,
     effectiveWeeklyBlocks,
+    options?.weekChanges,
     { enabled: effectiveGcalEnabled, events: effectiveGcalEvents }
   );
   return {

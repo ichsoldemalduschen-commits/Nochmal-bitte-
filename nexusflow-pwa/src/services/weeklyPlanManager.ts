@@ -6,6 +6,7 @@ import {
 } from '../types';
 import { formatIcsLocalDateTime } from './exportBridge';
 import { getActiveExportPrefix } from './storage';
+import { firstOccurrence, parseTimeToMinutes, publicTitle } from './weekSchedule';
 
 export const WEEKDAY_ORDER: WeekdayId[] = [
   'mon',
@@ -37,18 +38,6 @@ export const WEEKDAY_FULL_LABELS: Record<WeekdayId, string> = {
   sun: 'Sonntag'
 };
 
-const WEEKDAY_TO_JS_DAY: Record<WeekdayId, number> = {
-  sun: 0,
-  mon: 1,
-  tue: 2,
-  wed: 3,
-  thu: 4,
-  fri: 5,
-  sat: 6
-};
-
-const JS_DAY_TO_WEEKDAY: WeekdayId[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-
 const WEEKDAY_TO_ICS_BYDAY: Record<WeekdayId, string> = {
   mon: 'MO',
   tue: 'TU',
@@ -73,13 +62,6 @@ export function getWeekdayLabel(id: WeekdayId, full = false): string {
 }
 
 /**
- * Wandelt ein JS-Date-Objekt in die passende WeekdayId um.
- */
-export function dateToWeekdayId(date: Date): WeekdayId {
-  return JS_DAY_TO_WEEKDAY[date.getDay()] || 'mon';
-}
-
-/**
  * Normalisiert deutsche/englische Wochentagsangaben zu einer WeekdayId.
  */
 export function parseWeekdayToken(token: string): WeekdayId | null {
@@ -96,18 +78,6 @@ export function parseWeekdayToken(token: string): WeekdayId | null {
 }
 
 /**
- * Parst HH:mm in Minuten seit Mitternacht (0–1439) oder null bei ungültiger Zeit.
- */
-export function parseTimeToMinutes(hhmm: string): number | null {
-  const match = String(hhmm || '').trim().match(/^(\d{1,2}):([0-5]\d)$/);
-  if (!match) return null;
-  const hh = Number(match[1]);
-  const mm = Number(match[2]);
-  if (!Number.isInteger(hh) || hh < 0 || hh > 23) return null;
-  return hh * 60 + mm;
-}
-
-/**
  * Formatiert HH:mm zero-padded mit Fallback.
  */
 function normalizeClockTime(hhmm: string, fallback = '09:00'): string {
@@ -116,129 +86,6 @@ function normalizeClockTime(hhmm: string, fallback = '09:00'): string {
   const hh = String(Math.floor(mins / 60)).padStart(2, '0');
   const mm = String(mins % 60).padStart(2, '0');
   return `${hh}:${mm}`;
-}
-
-function getLocalDateKey(date: Date): string {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-export interface ActiveWeeklyBlockMatch {
-  block: WeeklyPlanBlock;
-  endsAtIso: string;
-  blockKey: string;
-}
-
-/**
- * Findet den zum Zeitpunkt `now` aktuell laufenden aktiven Wochenplan-Block
- * inkl. Über-Mitternacht-Fenstern (z. B. 20:00–07:00) und berechnet das Endzeit-ISO.
- */
-export function getActiveWeeklyBlock(
-  blocks: WeeklyPlanBlock[],
-  now: Date = new Date()
-): ActiveWeeklyBlockMatch | null {
-  if (!Array.isArray(blocks) || blocks.length === 0) return null;
-
-  const todayId = dateToWeekdayId(now);
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12, 0, 0, 0);
-  const yesterdayId = dateToWeekdayId(yesterday);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-
-  const matches: Array<{
-    priority: number;
-    startMin: number;
-    match: ActiveWeeklyBlockMatch;
-  }> = [];
-
-  for (const block of blocks) {
-    if (!block || block.enabled === false) continue;
-    const startMin = parseTimeToMinutes(block.startTime);
-    const endMin = parseTimeToMinutes(block.endTime);
-    if (startMin === null || endMin === null || startMin === endMin) continue;
-
-    const isOvernight = endMin < startMin;
-
-    // 1. Block startet heute
-    if (block.weekday === todayId) {
-      if (!isOvernight) {
-        if (nowMin >= startMin && nowMin < endMin) {
-          const endDate = new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            now.getDate(),
-            Math.floor(endMin / 60),
-            endMin % 60,
-            0,
-            0
-          );
-          const dateKey = getLocalDateKey(now);
-          matches.push({
-            priority: 1,
-            startMin,
-            match: {
-              block,
-              endsAtIso: endDate.toISOString(),
-              blockKey: `${block.id}:${dateKey}`
-            }
-          });
-        }
-      } else if (nowMin >= startMin) {
-        const endDate = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() + 1,
-          Math.floor(endMin / 60),
-          endMin % 60,
-          0,
-          0
-        );
-        const dateKey = getLocalDateKey(now);
-        matches.push({
-          priority: 1,
-          startMin,
-          match: {
-            block,
-            endsAtIso: endDate.toISOString(),
-            blockKey: `${block.id}:${dateKey}`
-          }
-        });
-      }
-    }
-
-    // 2. Gestriger Über-Mitternacht-Block läuft noch in den heutigen Morgen hinein
-    if (isOvernight && endMin > 0 && block.weekday === yesterdayId && nowMin < endMin) {
-      const endDate = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        Math.floor(endMin / 60),
-        endMin % 60,
-        0,
-        0
-      );
-      const yesterdayKey = getLocalDateKey(yesterday);
-      matches.push({
-        priority: 0,
-        startMin,
-        match: {
-          block,
-          endsAtIso: endDate.toISOString(),
-          blockKey: `${block.id}:${yesterdayKey}`
-        }
-      });
-    }
-  }
-
-  if (matches.length === 0) return null;
-
-  matches.sort((a, b) => {
-    if (b.priority !== a.priority) return b.priority - a.priority;
-    return b.startMin - a.startMin;
-  });
-
-  return matches[0].match;
 }
 
 /**
@@ -258,50 +105,6 @@ export function getBlocksForWeekday(
     });
 }
 
-/**
- * Erstellt eine kompakte Text-Zusammenfassung für Heute und die Woche (für aiRouter.ts).
- */
-export function formatWeeklyPlanCompactSummary(
-  blocks: WeeklyPlanBlock[],
-  projects: Project[],
-  now: Date = new Date()
-): string {
-  const activeBlocks = (blocks || []).filter((b) => b.enabled !== false);
-  if (activeBlocks.length === 0) return '';
-
-  const projMap = new Map<string, string>();
-  for (const p of projects || []) {
-    projMap.set(p.id, p.name);
-  }
-
-  const todayId = dateToWeekdayId(now);
-  const currentMatch = getActiveWeeklyBlock(activeBlocks, now);
-  const formatLine = (b: WeeklyPlanBlock): string => {
-    const projName = b.projectId ? projMap.get(b.projectId) : undefined;
-    const extras: string[] = [];
-    if (projName) extras.push(`Projekt: ${projName}`);
-    if (b.targetMode) extras.push(`Modus: ${MODE_LABELS[b.targetMode]}`);
-    if (b.autoQuiet) extras.push('Ruhezeit');
-    return `${b.startTime}–${b.endTime} ${b.title}${extras.length ? ` (${extras.join(', ')})` : ''}`;
-  };
-
-  const lines: string[] = [];
-  if (currentMatch) {
-    lines.push(
-      `JETZT AKTIV (${getWeekdayLabel(todayId, true)}): ${formatLine(currentMatch.block)}`
-    );
-  }
-
-  for (const day of WEEKDAY_ORDER) {
-    const dayBlocks = getBlocksForWeekday(activeBlocks, day);
-    if (dayBlocks.length === 0) continue;
-    const prefix = day === todayId ? `${getWeekdayLabel(day)} (Heute)` : getWeekdayLabel(day);
-    lines.push(`- ${prefix}: ${dayBlocks.map(formatLine).join(' | ')}`);
-  }
-
-  return lines.join('\n');
-}
-
 export interface UpsertWeeklyBlockInput {
   id?: string;
   weekday: WeekdayId;
@@ -312,7 +115,32 @@ export interface UpsertWeeklyBlockInput {
   targetMode?: CompanionOperatingMode;
   autoQuiet?: boolean;
   notes?: string;
+  theme?: string;
+  everyTwoWeeks?: boolean;
+  rhythmStart?: string;
+  leadMinutes?: number;
+  takeAlong?: string;
+  isPrivate?: boolean;
   enabled?: boolean;
+}
+
+type BlockExtras = Pick<
+  WeeklyPlanBlock,
+  'theme' | 'everyTwoWeeks' | 'rhythmStart' | 'leadMinutes' | 'takeAlong' | 'isPrivate'
+>;
+
+/** Angaben, die nur gesetzt werden, wenn sie genannt sind. Weggelassenes bleibt beim Ändern stehen. */
+function readBlockExtras(incoming: UpsertWeeklyBlockInput): Partial<BlockExtras> {
+  const extras: Partial<BlockExtras> = {};
+  if (incoming.theme !== undefined) extras.theme = incoming.theme.trim() || undefined;
+  if (incoming.takeAlong !== undefined) extras.takeAlong = incoming.takeAlong.trim() || undefined;
+  if (incoming.leadMinutes !== undefined) extras.leadMinutes = incoming.leadMinutes || undefined;
+  if (incoming.isPrivate !== undefined) extras.isPrivate = incoming.isPrivate || undefined;
+  if (incoming.everyTwoWeeks !== undefined) {
+    extras.everyTwoWeeks = incoming.everyTwoWeeks || undefined;
+    extras.rhythmStart = incoming.everyTwoWeeks ? incoming.rhythmStart : undefined;
+  }
+  return extras;
 }
 
 /**
@@ -364,6 +192,7 @@ export function upsertWeeklyBlock(
       targetMode: incoming.targetMode || undefined,
       autoQuiet: Boolean(incoming.autoQuiet),
       notes: incoming.notes?.trim() ? incoming.notes.trim() : undefined,
+      ...readBlockExtras(incoming),
       enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : prev.enabled,
       updatedAt: nowIso
     };
@@ -389,6 +218,7 @@ export function upsertWeeklyBlock(
     ...(incoming.targetMode ? { targetMode: incoming.targetMode } : {}),
     autoQuiet: Boolean(incoming.autoQuiet),
     ...(incoming.notes?.trim() ? { notes: incoming.notes.trim() } : {}),
+    ...readBlockExtras(incoming),
     enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : true,
     updatedAt: nowIso
   };
@@ -668,7 +498,6 @@ function exportWeeklyPlanToIcs(
 
   const activeBlocks = (blocks || []).filter((b) => b.enabled !== false);
   const dtStamp = formatIcsUtcStamp(now);
-  const todayJsDay = now.getDay();
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -684,17 +513,7 @@ function exportWeeklyPlanToIcs(
     const endMin = parseTimeToMinutes(block.endTime);
     if (startMin === null || endMin === null) continue;
 
-    const targetJsDay = WEEKDAY_TO_JS_DAY[block.weekday];
-    const dayOffset = (targetJsDay - todayJsDay + 7) % 7;
-    const startDate = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + dayOffset,
-      0,
-      0,
-      0,
-      0
-    );
+    const startDate = firstOccurrence(block, now);
     const isOvernight = endMin <= startMin;
     const endDate = new Date(
       startDate.getFullYear(),
@@ -708,20 +527,21 @@ function exportWeeklyPlanToIcs(
 
     const byDay = WEEKDAY_TO_ICS_BYDAY[block.weekday] || 'MO';
     const projName = block.projectId ? projMap.get(block.projectId) : undefined;
-    const summaryText = projName ? `${block.title} (${projName})` : block.title;
+    const title = publicTitle(block);
+    const summaryText = projName ? `${title} (${projName})` : title;
 
     const descParts: string[] = [];
     if (projName) descParts.push(`Projekt: ${projName}`);
     if (block.targetMode) descParts.push(`Betriebs-Modus: ${MODE_LABELS[block.targetMode]}`);
     if (block.autoQuiet) descParts.push('Ruhezeit: Erinnerungen während Block stumm');
-    if (block.notes) descParts.push(`Notiz: ${block.notes}`);
+    if (block.notes && !block.isPrivate) descParts.push(`Notiz: ${block.notes}`);
 
     lines.push('BEGIN:VEVENT');
     lines.push(`UID:weekly-${block.id}@nexusflow.local`);
     lines.push(`DTSTAMP:${dtStamp}`);
     lines.push(`DTSTART:${formatIcsLocalDateTime(startDate, startMin)}`);
     lines.push(`DTEND:${formatIcsLocalDateTime(endDate, endMin)}`);
-    lines.push(`RRULE:FREQ=WEEKLY;BYDAY=${byDay}`);
+    lines.push(`RRULE:FREQ=WEEKLY;${block.everyTwoWeeks ? 'INTERVAL=2;' : ''}BYDAY=${byDay}`);
     lines.push(`SUMMARY:${escapeIcsText(summaryText)}`);
     if (descParts.length > 0) {
       lines.push(`DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`);
