@@ -504,7 +504,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             onClick={() => setIsAddingTask((v) => !v)}
             className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 ${
               isAddingTask
-                ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]/50'
+                ? 'bg-[#013C4A] text-white border-[#3B8B9E]/50'
                 : 'bg-[#1C2028] hover:bg-[#252A34] text-[#3B8B9E] border-white/[0.07]'
             }`}
             aria-label="Aufgabe hinzufügen"

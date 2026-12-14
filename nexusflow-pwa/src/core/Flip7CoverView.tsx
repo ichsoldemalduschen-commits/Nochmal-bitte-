@@ -35,7 +35,7 @@ export const Flip7CoverView: React.FC<Flip7Props> = ({
           backgroundColor: THEME.bgMain,
           borderColor: THEME.accentPrimary,
           minHeight: '348px',
-          boxShadow: '0 20px 60px rgba(15, 76, 92, 0.32)'
+          boxShadow: '0 20px 60px rgba(1, 60, 74, 0.32)'
         }}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-2">

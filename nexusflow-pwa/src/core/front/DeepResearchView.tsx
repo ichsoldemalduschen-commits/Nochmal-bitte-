@@ -465,7 +465,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                   type="button"
                   disabled={isResearching}
                   onClick={() => handleStartResearch(item.topic, item.id)}
-                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold text-[#3B8B9E] bg-[#163A44] hover:bg-[#0F4C5C] border border-[#3B8B9E]/35 flex items-center gap-1.5 active:scale-95 transition shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold text-[#3B8B9E] bg-[#163A44] hover:bg-[#013C4A] border border-[#3B8B9E]/35 flex items-center gap-1.5 active:scale-95 transition shrink-0 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Prüfen</span>

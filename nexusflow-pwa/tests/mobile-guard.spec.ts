@@ -3734,9 +3734,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     });
 
     expect(themeDiagnostics.nfCanvasVar).toBe('#14171D');
-    expect(themeDiagnostics.nfNeptuneVar).toBe('#0F4C5C');
+    expect(themeDiagnostics.nfNeptuneVar).toBe('#013C4A');
     expect(themeDiagnostics.bodyBg).toBe('rgb(20, 23, 29)');
-    expect(themeDiagnostics.menuBg).toBe('rgb(15, 76, 92)');
+    expect(themeDiagnostics.menuBg).toBe('rgb(1, 60, 74)');
     expect(themeDiagnostics.micColor).toBe('rgb(45, 212, 191)');
     expect(themeDiagnostics.scrollWidth).toBeLessThanOrEqual(390);
     await assertNoHorizontalOverflow(page, 'Station 34 – Bühne');
@@ -3748,14 +3748,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(zentraleNavBtn).toBeVisible();
     expect(
       await zentraleNavBtn.evaluate((el) => getComputedStyle(el).backgroundColor)
-    ).toBe('rgb(15, 76, 92)');
+    ).toBe('rgb(1, 60, 74)');
     await zentraleNavBtn.click();
 
     const backFromZentraleBtn = page.getByRole('button', { name: 'Zurück', exact: true });
     await expect(backFromZentraleBtn).toBeVisible();
     expect(
       await backFromZentraleBtn.evaluate((el) => getComputedStyle(el).backgroundColor)
-    ).toBe('rgb(15, 76, 92)');
+    ).toBe('rgb(1, 60, 74)');
 
     const focusAccordionBtn = page.locator('[data-testid="settings-focus"]');
     const titleMetrics = await focusAccordionBtn.evaluate((el) => {

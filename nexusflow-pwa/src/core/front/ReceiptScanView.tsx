@@ -516,7 +516,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           className={`w-full min-h-[56px] px-4 py-3.5 rounded-2xl border border-dashed flex items-center justify-center gap-2.5 text-sm font-bold transition active:scale-98 cursor-pointer shadow-sm ${
             isScanning
               ? 'bg-[#14171D] text-[#94A3B8] border-white/20 cursor-not-allowed'
-              : 'bg-[#163A44]/70 hover:bg-[#0F4C5C]/70 text-[#3B8B9E] border-[#3B8B9E]/45'
+              : 'bg-[#163A44]/70 hover:bg-[#013C4A]/70 text-[#3B8B9E] border-[#3B8B9E]/45'
           }`}
         >
           {isScanning ? (

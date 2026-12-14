@@ -640,7 +640,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
               type="button"
               aria-label={`${amt} Euro Trinkgeld hinzufügen`}
               onClick={() => setTipFund((t) => Number((t + amt).toFixed(2)))}
-              className="min-h-[44px] rounded-xl text-xs font-bold bg-[#1C2028] hover:bg-[#0F4C5C] text-white border border-white/10 transition"
+              className="min-h-[44px] rounded-xl text-xs font-bold bg-[#1C2028] hover:bg-[#013C4A] text-white border border-white/10 transition"
             >
               +{amt} €
             </button>
@@ -1005,7 +1005,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         type="button"
         aria-label="Katalog-Eintrag speichern"
         onClick={onSave}
-        className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold bg-[#0F4C5C] text-white hover:bg-[#163A44] transition"
+        className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold bg-[#013C4A] text-white hover:bg-[#163A44] transition"
       >
         <Save className="w-3.5 h-3.5" />
         Speichern

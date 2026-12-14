@@ -16,7 +16,7 @@ export default {
           sub: '#252A34'
         },
         neptune: {
-          base: '#0F4C5C',
+          base: '#013C4A',
           surface: '#163A44',
           highlight: '#3B8B9E'
         },

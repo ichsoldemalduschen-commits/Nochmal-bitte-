@@ -233,7 +233,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
           type="button"
           onClick={() => setIsAddingKnowledge((v) => !v)}
           className={`min-h-[44px] min-w-[44px] px-3.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${isAddingKnowledge
-            ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]/50'
+            ? 'bg-[#013C4A] text-white border-[#3B8B9E]/50'
             : 'bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border-white/[0.07]'
             }`}
           aria-label="Wissenseintrag hinzufügen"

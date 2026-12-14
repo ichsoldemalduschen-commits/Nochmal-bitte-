@@ -19,7 +19,7 @@ Zeilennummern gelten für `2aedbce` und sind durch die Pakete verschoben. Vor de
 - „Ruhe vor Funktionsflut“: keine neuen Features, geschlossene Schublade/Toggle-Regeln erhalten, genau EIN interaktives Sechseck sichtbar.
 - Farb-Charta (überwacht durch `scripts/self-check.mjs`):
   1. Schiefer-Anthrazit `#14171D` / `#1C2028` / `#252A34`: Bühne
-  2. Neptune `#0F4C5C` / `#163A44` / `#3B8B9E`: System und Zentrale
+  2. Neptune `#013C4A` / `#163A44` / `#3B8B9E`: System und Zentrale
   3. Begleiter-Petrol `#14B8A6` / `#2DD4BF`: ausschließlich KI, Begleiter, Sechseck-Kern
   4. Projektfarbe: nur Header-Projektname, 3-px-Streifen, Sechseck-Außenring, sanfter Schimmer
   5. Salbei `#2E9E6B` An/Aus, Signal-Rot `#EF4444` Warnung/Neuigkeit/KI-Punkt, Honig-Gold `#E5A93C` Hinweise

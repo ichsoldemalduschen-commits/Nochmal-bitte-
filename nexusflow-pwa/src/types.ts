@@ -171,7 +171,7 @@ export const THEME = {
   bgMain: '#14171D',
   bgCard: '#1C2028',
   bgSub: '#252A34',
-  accentPrimary: '#0F4C5C',
+  accentPrimary: '#013C4A',
   accentHighlight: '#3B8B9E',
   textMain: '#F1F5F9',
   textMeta: '#94A3B8',

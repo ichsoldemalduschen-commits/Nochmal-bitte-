@@ -18,7 +18,7 @@ export const PizzaBanditRaccoonSvg: React.FC<{ className?: string }> = ({
   className = 'w-8 h-8'
 }) => (
   <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-    <circle cx="60" cy="60" r="56" fill="#1C2028" stroke="#0F4C5C" strokeWidth="4" />
+    <circle cx="60" cy="60" r="56" fill="#1C2028" stroke="#013C4A" strokeWidth="4" />
     <circle
       cx="60"
       cy="60"

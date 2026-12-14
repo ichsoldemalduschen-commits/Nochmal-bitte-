@@ -621,7 +621,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   );
 
   const ambientStageColor =
-    isHomeScreen && appDeckState === 'closed' ? '#0F4C5C' : themeColors.primary;
+    isHomeScreen && appDeckState === 'closed' ? '#013C4A' : themeColors.primary;
 
   return (
     <div

@@ -2,7 +2,7 @@
  * Zentrale Design-DNA Tokens (Single Source of Truth) für BANDIT.OS / NexusFlow PWA.
  * Verbindliche 5-Farben-Design-Charta (Paket 2):
  * 1. Bühne & Tiefe (Schiefer-Anthrazit): #14171D / #1C2028 / #252A34
- * 2. System-Struktur (Montana BLACK Neptune): #0F4C5C / #163A44 / #3B8B9E
+ * 2. System-Struktur (Montana BLACK, BLK 6170 Neptune): #013C4A / #163A44 / #3B8B9E
  * 3. Begleiter = KI (nur hier, auch der Punkt an KI-geänderten Einträgen): #14B8A6 / #2DD4BF
  * 4. Projektfarbe: Individuell pro Projekt (über ProjectColorPicker / resolveProjectThemeColors)
  * 5. Gewohnte Semantik: Salbei-Grün (#2E9E6B / #34D399), Signal-Rot (#EF4444), Honig-Gold (#E5A93C)
@@ -17,9 +17,9 @@ export const DESIGN_TOKENS = {
   textSecondary: '#CBD5E1',
   textMeta: '#94A3B8',
 
-  // 2. System-Struktur (Montana BLACK Neptune)
+  // 2. System-Struktur (Basis = Herstellerwert von Montana BLACK, BLK 6170 Neptune)
   neptune: {
-    base: '#0F4C5C',
+    base: '#013C4A',
     surface: '#163A44',
     highlight: '#3B8B9E',
     border: '#3B8B9E'

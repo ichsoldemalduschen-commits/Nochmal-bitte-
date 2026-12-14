@@ -87,7 +87,7 @@ export const ProcurementCheckPanel: React.FC<{
           <button
             type="button"
             onClick={() => openSearch('https://www.bauhaus.info/suche/produkte?text=')}
-            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#0F4C5C] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
+            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#013C4A] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
           >
             <span className="truncate">Bauhaus</span>
             <ExternalLink className="w-3 h-3 shrink-0" />
@@ -95,7 +95,7 @@ export const ProcurementCheckPanel: React.FC<{
           <button
             type="button"
             onClick={() => openSearch('https://www.hornbach.de/s/')}
-            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#0F4C5C] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
+            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#013C4A] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
           >
             <span className="truncate">Hornbach</span>
             <ExternalLink className="w-3 h-3 shrink-0" />
@@ -103,7 +103,7 @@ export const ProcurementCheckPanel: React.FC<{
           <button
             type="button"
             onClick={() => openSearch('https://www.amazon.de/s?k=')}
-            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#0F4C5C] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
+            className="min-h-[44px] min-w-0 py-2 px-1.5 rounded-xl bg-[#252A34] hover:bg-[#013C4A] text-white font-semibold text-xs flex items-center justify-center gap-1 border border-white/10 transition"
           >
             <span className="truncate">Amazon</span>
             <ExternalLink className="w-3 h-3 shrink-0" />

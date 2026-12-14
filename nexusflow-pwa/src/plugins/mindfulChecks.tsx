@@ -195,7 +195,7 @@ export const SelfCheckModal: React.FC<{
                   onClick={() => setEnergy(opt)}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs border transition ${
                     energy === opt
-                      ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]'
+                      ? 'bg-[#013C4A] text-white border-[#3B8B9E]'
                       : 'bg-[#14171D] text-[#9CA3AF] border-white/10'
                   }`}
                 >
@@ -217,7 +217,7 @@ export const SelfCheckModal: React.FC<{
                   onClick={() => setFocus(opt)}
                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs border transition ${
                     focus === opt
-                      ? 'bg-[#0F4C5C] text-white border-[#3B8B9E]'
+                      ? 'bg-[#013C4A] text-white border-[#3B8B9E]'
                       : 'bg-[#14171D] text-[#9CA3AF] border-white/10'
                   }`}
                 >
