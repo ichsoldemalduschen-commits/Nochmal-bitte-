@@ -221,7 +221,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       .map((c) => c.title);
 
     if (isTitleInOpenCart(item.name, openTitles)) {
-      onNotify(`„${item.name}“ steht bereits im Einkaufswagen.`);
+      onNotify(`„${item.name}“ steht bereits auf der Einkaufsliste.`);
       return;
     }
 

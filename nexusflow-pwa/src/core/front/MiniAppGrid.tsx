@@ -22,6 +22,7 @@ import {
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { countLowStockInventoryItems } from '../../services/inventoryManager';
+import { isOpenNow } from '../../services/shopping';
 import { getActiveWeeklyBlock } from '../../services/weekSchedule';
 import {
   loadSavedDossiers,
@@ -107,7 +108,7 @@ export function buildMiniAppCards(params: {
   const activeProjects = allProjects.filter((p) => !p.archived);
   const openCartCount = activeProjects
     .flatMap((p) => p.cart || [])
-    .filter((c) => !c.completed).length;
+    .filter(isOpenNow).length;
   const openFeedbackCount = appFeedbackLog.filter((e) => e.status === 'open').length;
   const openForemanCount = foremanProposals.length;
   const lowStockCount = countLowStockInventoryItems(inventoryItems);

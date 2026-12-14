@@ -10,7 +10,7 @@ const REALITY_CHECK_POOL = [
     category: 'Vorbereitung & Fokus',
     questions: [
       'Habe ich für den nächsten Baugruppen- oder Back-Schritt alle Maße und Werkzeuge griffbereit?',
-      'Fehlt Material, das sofort in den Einkaufswagen gehört?',
+      'Fehlt Material, das sofort auf die Einkaufsliste gehört?',
       'Sind kritische Maße oder Anschlüsse vor Ort schon als Foto unter „Infos“ gesichert?'
     ]
   },

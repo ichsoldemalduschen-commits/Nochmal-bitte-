@@ -4,7 +4,7 @@
  * Neu in Paket 3:
  * - ⚙-Einstell-Button (Progressive Disclosure, zugeklappt) oben rechts
  * - Standard-Vorgaben (Ballen-Gewicht, Hydration, Ballen/Eurobox) persistent in IndexedDB
- * - Alle bestehenden Berechnungen und der Einkaufswagen-Übertrag vollständig erhalten
+ * - Alle bestehenden Berechnungen und der Einkaufs-Übertrag vollständig erhalten
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calculator, Settings, ShoppingCart, Save, X } from 'lucide-react';
@@ -119,7 +119,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
       benoetigteEuroboxen: calc.euroBoxesNeeded
     });
 
-    onNotify(`${calc.targetBalls} Ballen berechnet & Rohstoffe in Einkaufswagen gelegt!`);
+    onNotify(`${calc.targetBalls} Ballen berechnet & Rohstoffe auf die Einkaufsliste gelegt!`);
   };
 
   const handleSyncMissingIngredients = () => {
@@ -138,7 +138,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
     const skippedCount = suggestions.length - missing.length;
 
     if (missing.length === 0) {
-      const msg = 'Alle berechneten Zutaten sind bereits im Einkaufswagen.';
+      const msg = 'Alle berechneten Zutaten sind bereits auf der Einkaufsliste.';
       setRestockStatus(msg);
       onNotify(msg);
       return;
@@ -326,7 +326,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
         </div>
       </div>
 
-      {/* ── Einkaufswagen-Übertrag (exakt wie bisher) ── */}
+      {/* ── Einkaufs-Übertrag (exakt wie bisher) ── */}
       <button
         type="button"
         onClick={transferIngredientsToCart}
@@ -334,10 +334,10 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
         style={{ backgroundColor: THEME.accentPrimary }}
       >
         <ShoppingCart className="w-3.5 h-3.5" />
-        Mengen direkt in den Einkaufswagen übertragen
+        Mengen direkt auf die Einkaufsliste übertragen
       </button>
 
-      {/* ── Gastro-Einkaufswagen-Brücke (1-Tipp-Abgleich ohne Dubletten) ── */}
+      {/* ── Gastro-Einkaufs-Brücke (1-Tipp-Abgleich ohne Dubletten) ── */}
       {gastroCartBridgeEnabled !== false && (
         <div data-testid="dough-restock-bridge" className="space-y-1.5">
           <button

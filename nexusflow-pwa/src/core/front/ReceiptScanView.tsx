@@ -780,7 +780,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             <ShoppingCart className="w-5 h-5 text-[#3B8B9E] shrink-0 mt-0.5" />
             <div className="min-w-0">
               <div className="text-base font-bold text-[#F1F5F9] break-words">
-                {activeReconcileCandidate.matches.length} offene Artikel im Einkaufswagen gefunden
+                {activeReconcileCandidate.matches.length} offene Artikel auf der Einkaufsliste gefunden
               </div>
               <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
                 Beleg: {activeReconcileCandidate.receipt.storeName || 'Händler'} ·{' '}
@@ -1216,7 +1216,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                               style={{ backgroundColor: themeColors.primary }}
                             >
                               <ShoppingCart className="w-4 h-4 shrink-0" />
-                              <span>Mit Einkaufswagen abgleichen</span>
+                              <span>Mit Einkauf abgleichen</span>
                             </button>
 
                             <button

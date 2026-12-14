@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, Puzzle, ShoppingCart } from 'lucide-react';
 import { Project } from '../../types';
+import { countProjectOpen } from '../../services/shopping';
 
 type TileTab = 'cart' | 'knowledge' | 'extras';
 
@@ -20,7 +21,7 @@ interface ProjectTilesProps {
 export const ProjectTiles: React.FC<ProjectTilesProps> = ({ project, tabs, onOpen }) => {
   if (tabs.length === 0) return null;
   const counts: Record<TileTab, number> = {
-    cart: project.cart.filter((c) => !c.completed).length,
+    cart: countProjectOpen(project),
     knowledge: project.knowledge.length,
     extras: 0
   };

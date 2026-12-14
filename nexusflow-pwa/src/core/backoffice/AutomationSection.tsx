@@ -838,7 +838,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
       {/* Belege automatisch prüfen */}
       <ZentraleToggleRow
         title="Belege automatisch prüfen"
-        description="Prüft Belege auf Dubletten/Lücken, schlägt Einkaufswagen-Abgleich per 1-Tipp vor und erstellt das Steuerberater-Monatspaket."
+        description="Prüft Belege auf Dubletten/Lücken, schlägt Einkaufs-Abgleich per 1-Tipp vor und erstellt das Steuerberater-Monatspaket."
         checked={foremanEnabled}
         onToggle={() => {
           const next = !foremanEnabled;
@@ -898,24 +898,24 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         testId="toggle-murmur-autopilot"
       />
 
-      {/* Gastro-Einkaufswagen-Brücke (POS & Teigrechner) */}
+      {/* Gastro-Einkaufs-Brücke (POS & Teigrechner) */}
       <ZentraleToggleRow
-        title="Gastro-Einkaufswagen-Brücke (POS & Teigrechner)"
-        description="Ermöglicht 1-Tipp-Verbrauchs- und Zutaten-Abgleich direkt in den Einkaufswagen."
+        title="Gastro-Einkaufs-Brücke (POS & Teigrechner)"
+        description="Ermöglicht 1-Tipp-Verbrauchs- und Zutaten-Abgleich direkt auf die Einkaufsliste."
         checked={prefs.gastroCartBridgeEnabled !== false}
         onToggle={() => {
           const next = !(prefs.gastroCartBridgeEnabled !== false);
           onUpdatePrefs({ gastroCartBridgeEnabled: next });
           onNotify(
             next
-              ? 'Gastro-Einkaufswagen-Brücke aktiviert.'
-              : 'Gastro-Einkaufswagen-Brücke ausgeblendet.'
+              ? 'Gastro-Einkaufs-Brücke aktiviert.'
+              : 'Gastro-Einkaufs-Brücke ausgeblendet.'
           );
         }}
         onLabel="An"
         offLabel="Aus"
         icon={<ShoppingCart className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-        ariaLabel="Gastro-Einkaufswagen-Brücke umschalten"
+        ariaLabel="Gastro-Einkaufs-Brücke umschalten"
         testId="toggle-gastro-cart-bridge"
       />
       </ZentraleAdvanced>

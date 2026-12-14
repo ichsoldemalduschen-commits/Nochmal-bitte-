@@ -6,12 +6,10 @@ export { AppDeckView, type AppDeckMiniAppId } from './AppDeckView';
 export { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
 export { TasksView } from './TasksView';
 export { TasksNowStage, type TasksNowStageProps } from './TasksNowStage';
-export { CartView } from './CartView';
 export { KnowledgeView } from './KnowledgeView';
 export { ExtrasView } from './ExtrasView';
 export { ForemanInboxCard, type ForemanInboxCardProps } from './ForemanInboxCard';
 export { HexThumbHub, type HexThumbHubProps } from './HexThumbHub';
-export { FloatingCartOverlay, type FloatingCartOverlayProps } from './FloatingCartOverlay';
 export {
   SmartHomeQuickPanel,
   type SmartHomeQuickPanelProps

@@ -10,7 +10,6 @@ type QuickAiMode = 'flash' | 'research';
 export type ThinkingDepth = 'blitz' | 'standard' | 'deep';
 export type VoiceInteractionMode = 'quick' | 'collect' | 'dialog';
 type UiDensityMode = 'compact' | 'standard' | 'large';
-export type CartOpenMode = 'floating' | 'tab';
 export type EnergyLevel = 'low' | 'medium' | 'high';
 export type ShoulderTapTone = 'calm' | 'direct';
 export type CompanionOperatingMode = 'workshop' | 'drive' | 'feierabend';
@@ -108,7 +107,6 @@ export interface BanditUserPreferences {
   aiTone: 'short' | 'partner' | 'coach';
   organicMotion: boolean;
   hapticsEnabled?: boolean;
-  cartOpenMode?: CartOpenMode;
   flipCoverAutoDetect?: boolean;
   reminderSystemPushEnabled?: boolean;
   smartHomeEnabled?: boolean;
@@ -272,6 +270,10 @@ export interface CartItem {
   price: string;
   completed: boolean;
   boughtAt?: string;
+  /** Steht auf dem Wocheneinkauf statt auf der Projektliste. */
+  list?: 'week';
+  /** „Irgendwann“ statt „Jetzt kaufen“. */
+  later?: boolean;
   aiTouched: boolean;
   lastModified: string;
   changeReason: string;

@@ -41,11 +41,11 @@ const CONNECTOR = /^(?:mit|ohne|für|fuer|aus|von|zum|zur|und|oder|in)(?=\s)/i;
 const ORDER_PREFIX =
   /^(?:(?:bitte|ich|wir|du|noch|mal|mir|uns|muss|müssen|musst|will|wollen|kaufen?|kauf|besorgen?|besorg|bestellen?|bestell|brauchen?|brauch|holen?|hol|packen?|pack|ergänzen?|notieren?|füge|lege|leg|schreibe?|setze?|merke?|dir|einkaufen|einkauf)(?:\s*:\s*|\s+))+/i;
 const ORDER_SUFFIX =
-  /\s+(?:(?:noch\s+)?(?:ein)?(?:kaufen|besorgen|bestellen|holen)|(?:auf|in|zu|zum|zur)\s+(?:(?:die|den|der|dem|meine|meinen|meiner)\s+)?einkauf(?:swagen|sliste|szettel)?(?:\s+hinzu(?:fügen)?)?)\s*[.!]?$/i;
+  /\s+(?:(?:noch\s+)?(?:ein)?(?:kaufen|besorgen|bestellen|holen)|(?:auf|in|zu|zum|zur)\s+(?:(?:die|den|der|dem|meine|meinen|meiner)\s+)?(?:wochen)?einkauf(?:swagen|sliste|szettel)?(?:\s+hinzu(?:fügen)?)?)\s*[.!]?$/i;
 
 /** Trennt einen Einkaufs-Satz in Artikel und Menge. Ohne erkennbare Menge gilt „1x“. */
 export function splitOfflineCartItem(text: string): { title: string; quantity: string } {
-  const rest = text.trim().replace(/\s+/g, ' ').replace(ORDER_PREFIX, '').replace(ORDER_SUFFIX, '').trim();
+  const rest = text.trim().replace(/\s+/g, ' ').replace(/\birgendwann\b\s*/i, '').replace(ORDER_PREFIX, '').replace(ORDER_SUFFIX, '').trim();
   const fallback = { title: rest || text.trim(), quantity: '1x' };
 
   const few = rest.match(/^ein paar\s+(.+)$/);

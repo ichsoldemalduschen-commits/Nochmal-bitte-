@@ -241,35 +241,6 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           testId="toggle-organic-motion"
         />
 
-        <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2">
-          <label className="text-xs text-[#94A3B8] block font-medium">
-            Einkaufswagen-Startmodus:
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { id: 'floating' as const, label: 'Schwebend (Overlay)' },
-              { id: 'tab' as const, label: 'Vollbild-Tab' }
-            ].map((modeOpt) => {
-              const isSelected = (prefs.cartOpenMode || 'floating') === modeOpt.id;
-              return (
-                <button
-                  type="button"
-                  key={modeOpt.id}
-                  data-testid={`cart-open-mode-${modeOpt.id}`}
-                  onClick={() => onUpdatePrefs({ cartOpenMode: modeOpt.id })}
-                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
-                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
-                  }`}
-                >
-                  {modeOpt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         {prefs.adhdMasterEnabled && (
           <div className="space-y-2 pt-1">
             {[

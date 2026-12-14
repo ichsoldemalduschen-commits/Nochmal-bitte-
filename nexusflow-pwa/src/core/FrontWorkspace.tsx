@@ -53,7 +53,6 @@ import {
   FrontHeader,
   HomeScreenView,
   TasksView,
-  CartView,
   KnowledgeView,
   ExtrasView,
   ForemanInboxCard,
@@ -64,6 +63,7 @@ import {
 import { ProjectTiles } from './front/ProjectTiles';
 import type { RoundActions } from './front/rounds/roundTypes';
 
+const CartView = React.lazy(() => import('./front/CartView').then((m) => ({ default: m.CartView })));
 const ReceiptScanView = React.lazy(() =>
   import('./front/ReceiptScanView').then((m) => ({ default: m.ReceiptScanView }))
 );
@@ -168,10 +168,11 @@ interface FrontWorkspaceProps {
   ) => void;
   onToggleCartItem: (projectId: string, cartId: string) => void;
   onDeleteCartItem: (projectId: string, cartId: string) => void;
-  onClearBoughtCartItems?: (items: Array<{ projectId: string; cartId: string }>) => void;
-  onRestoreCartItems?: (projectId: string, items: CartItem[]) => void;
-  onUpdateCartItem?: (projectId: string, cartId: string, patch: Partial<CartItem>) => void;
-  onMoveCartItem?: (fromProjectId: string, toProjectId: string, cartId: string) => void;
+  onClearBoughtCartItems: (items: Array<{ projectId: string; cartId: string }>) => void;
+  onRestoreCartItems: (projectId: string, items: CartItem[]) => void;
+  onUpdateCartItem: (projectId: string, cartId: string, patch: Partial<CartItem>) => void;
+  onMoveCartItem: (fromProjectId: string, cartId: string, listId: string) => void;
+  cartListId?: string | null;
   onMoveKnowledge?: (fromProjectId: string, toProjectId: string, itemId: string) => void;
   onUpdateProjectMeta: (projectId: string, patch: CustomMeta) => void;
   onRecordEventSale: (entry: EventSalesLog) => void;
@@ -276,6 +277,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onRestoreCartItems,
   onUpdateCartItem,
   onMoveCartItem,
+  cartListId,
   onMoveKnowledge,
   onUpdateProjectMeta,
   onRecordEventSale,
@@ -864,6 +866,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onAddCartItems={onAddCartItems}
           onUpdateCartItem={onUpdateCartItem}
           onMoveCartItem={onMoveCartItem}
+          cartListId={cartListId}
           onConfirmRedDot={onConfirmRedDot}
           onReconcileReceiptWithCart={
             onReconcileReceiptWithCart ||
@@ -1050,13 +1053,13 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                 />
               )}
 
-              {/* SEKTION 2: EINKAUFSWAGEN */}
+              {/* SEKTION 2: EINKAUF */}
               {showCartSection && (
+                <Suspense fallback={LazyPanelFallback}>
                 <CartView
                   key={activeProject.id}
-                  activeProject={activeProject}
                   allProjects={allProjects}
-                  initialProjectFilter={activeProject.id}
+                  fixedProjectId={activeProject.id}
                   searchQuery={searchQuery}
                   highlightedItemId={highlightedItemId}
                   onToggleCartItem={onToggleCartItem}
@@ -1067,11 +1070,9 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   onUpdateCartItem={onUpdateCartItem}
                   onMoveCartItem={onMoveCartItem}
                   onConfirmRedDot={onConfirmRedDot}
-                  onOpenSettings={() => onOpenAddonsBackoffice('projects')}
-                  onNotify={onNotify}
                   onRegisterUndo={handleRegisterUndo}
-                  onConfigMissing={(msg) => showConfigNotice(msg, 'Einstellungen', 'ai')}
                 />
+                </Suspense>
               )}
 
               {/* SEKTION 3: WISSEN */}

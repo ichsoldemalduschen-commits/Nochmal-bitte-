@@ -116,7 +116,7 @@ export function createNeutralStarterProjects(): Project[] {
           title: 'Schnellstart: Sprache, Einkauf & Einstellungen',
           content: [
             '1. Unten über das Sechseck oder Mikrofon direkt Aufgaben, Einkäufe und Notizen einsprechen.',
-            '2. Im Seitenmenü zwischen Arbeit, Privat, Einkaufswagen und Beleg-Scan wechseln.',
+            '2. Im Seitenmenü zwischen Arbeit, Privat, Einkauf und Beleg-Scan wechseln.',
             '3. In den Einstellungen (Menü → Einstellungen) eigene API-Keys, Fokus-Helfer und Backups verwalten – alles bleibt 100 % lokal auf deinem Gerät.'
           ].join('\n'),
           attachments: [],

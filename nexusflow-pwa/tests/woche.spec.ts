@@ -272,10 +272,10 @@ test.describe('Heute und Woche', () => {
       'Erledigt · 1'
     ]);
     await expect(page.locator('#item-card-t1')).not.toContainText('25 Min.');
-    await expect(page.locator('h3:has-text("Einkaufswagen")')).toHaveCount(0);
+    await expect(page.locator('[data-testid="cart-view"]')).toHaveCount(0);
     await noOverflow(page);
     await page.locator('[data-testid="project-tile-cart"]').click();
-    await expect(page.locator('h3:has-text("Einkaufswagen")')).toBeVisible();
+    await expect(page.locator('[data-testid="cart-view"]')).toBeVisible();
     await expect(page.locator('#item-card-t1')).toHaveCount(0);
     await page.goBack();
     await expect(page.locator('#item-card-t1')).toBeVisible();

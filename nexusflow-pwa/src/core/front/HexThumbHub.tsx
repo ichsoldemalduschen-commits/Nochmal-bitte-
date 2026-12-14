@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AudioLines, Eye, Loader2, Mic, Scale, Send, Settings, ShoppingCart, Volume2, X } from 'lucide-react';
-import { CartOpenMode, Project, ProjectTabId } from '../../types';
+import { Project, ProjectTabId } from '../../types';
 import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { unlockAudioPlayback } from '../../services/azureSpeech';
@@ -10,7 +10,6 @@ import { ModalPresence } from '../../components/ModalPresence';
 export interface HexThumbHubProps {
   position?: 'left' | 'center' | 'right';
   organicMotion?: boolean;
-  cartOpenMode?: CartOpenMode;
   activeProject?: Project;
   domainProjects: Project[];
   allProjects?: Project[];
@@ -21,10 +20,8 @@ export interface HexThumbHubProps {
   onOpenDeepResearch: () => void;
   onOpenSingleFocus: (taskId?: string) => void;
   onOpenZentrale: () => void;
-  onOpenFloatingCart?: () => void;
   onOpenCartApp?: () => void;
   isCompanionActive?: boolean;
-  isFloatingCartOpen?: boolean;
   isFanOpen?: boolean;
   onToggleFan?: (open: boolean) => void;
   onCloseCompanion?: () => void;
@@ -44,7 +41,6 @@ export interface HexThumbHubProps {
 export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   position = 'center',
   organicMotion = true,
-  cartOpenMode = 'floating',
   activeProject,
   domainProjects,
   allProjects = [],
@@ -55,10 +51,8 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   onOpenDeepResearch,
   onOpenSingleFocus,
   onOpenZentrale,
-  onOpenFloatingCart,
   onOpenCartApp,
   isCompanionActive = false,
-  isFloatingCartOpen = false,
   isFanOpen: controlledFanOpen,
   onToggleFan,
   onCloseCompanion,
@@ -364,29 +358,23 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                   <span>1-Fokus</span>
                 </button>
 
-                {/* Neuer Schnell-Einstieg: Einkauf (Schwebend oder Vollbild-Tab je nach Einstellung) */}
+                {/* Alle Einkaufslisten */}
                 <button
                   type="button"
                   onClick={() => {
                     setIsFanOpen(false);
-                    if (cartOpenMode !== 'tab' && onOpenFloatingCart) {
-                      onOpenFloatingCart();
-                    } else if (onOpenCartApp) {
+                    if (onOpenCartApp) {
                       onOpenCartApp();
                     } else {
                       onChangeTab('cart');
                     }
                   }}
                   className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                  title={
-                    cartOpenMode === 'tab'
-                      ? 'Einkaufswagen als Tab öffnen'
-                      : 'Einkaufswagen schwebend öffnen'
-                  }
+                  title="Einkauf öffnen"
                 >
                   <ShoppingCart className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                   <span className="truncate">
-                    {cartOpenMode === 'tab' ? 'Einkauf (Tab)' : 'Einkauf (Schwebend)'}
+                    Einkauf
                   </span>
                 </button>
 
@@ -455,9 +443,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
       {/* ── Stufe 0 – Präsenter Sechseck-Anker (~72×72 px) mit doppelter Kontur (ausgeblendet sobald VoiceModal offen ist, damit immer genau 1 Sechseck sichtbar bleibt) ── */}
       {(!isCompanionActive || isFanOpen) && (
         <div
-          className={`fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] ${positionClasses} pointer-events-auto transition-all duration-300 ${isFloatingCartOpen
-            ? 'scale-90 opacity-40 pointer-events-none'
-            : isScrolledDown && !isFanOpen
+          className={`fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] ${positionClasses} pointer-events-auto transition-all duration-300 ${isScrolledDown && !isFanOpen
               ? 'scale-90 opacity-80'
               : 'scale-100 opacity-100'
             }`}

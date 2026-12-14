@@ -1244,12 +1244,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             ]);
                           }
                           toggleActionCard(task.id);
-                          onNotify('In Einkaufswagen übernommen.');
+                          onNotify('Auf die Einkaufsliste übernommen.');
                         }}
                         className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
                       >
                         <ShoppingCart className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                        <span className="truncate">In Einkaufswagen</span>
+                        <span className="truncate">Auf die Einkaufsliste</span>
                       </button>
                     ) : (
                       <div />

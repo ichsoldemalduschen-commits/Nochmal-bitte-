@@ -20,7 +20,7 @@ export const PLUGIN_REGISTRY: PluginDefinition[] = [
     name: 'Besucher- & Teigballen-Kalkulator',
     shortLabel: 'Teig- & Event-Rechner',
     description:
-      'Berechnet Teigballen, Mehl, Wasser, Sugo, Fior di Latte & Euroboxen aus Besucherzahlen inkl. Einkaufswagen-Übertrag.',
+      'Berechnet Teigballen, Mehl, Wasser, Sugo, Fior di Latte & Euroboxen aus Besucherzahlen inkl. Einkaufs-Übertrag.',
     recommendedDomains: ['arbeit'],
     metaKeysUsed: ['geplanteTeigballen', 'benoetigteEuroboxen'],
     render: (ctx) => React.createElement(EventQuantityCalcPlugin, ctx)

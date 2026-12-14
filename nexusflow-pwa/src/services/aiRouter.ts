@@ -12,6 +12,7 @@ import {
   PriorityType,
   Project,
   ReminderRecurrence,
+  CartItem,
   TaskItem,
   ThinkingDepth,
   VoiceInteractionMode,
@@ -234,6 +235,9 @@ interface StructuredAiActionPlan {
   reminderRecurrence?: ReminderRecurrence;
   /** Aufgabe für einen Tag oder eine Woche vormerken, ohne Uhrzeit */
   planTask?: TaskPlan;
+  /** Einkauf: Wocheneinkauf oder Liste des Projekts */
+  shoppingList?: 'week' | 'project';
+  shoppingWhen?: 'now' | 'later';
   inventoryName?: string;
   inventoryQuantity?: number;
   inventoryUnit?: string;
@@ -819,6 +823,16 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
             enum: ['today', 'tomorrow', 'this-week', 'next-week', 'none'],
             description: 'Aufgabe bei ADD_TASK oder UPDATE_TASK ohne Uhrzeit für einen Tag oder eine Woche vormerken.'
           },
+          shoppingList: {
+            type: 'STRING',
+            enum: ['week', 'project'],
+            description: 'Liste bei ADD_CART_ITEM: week = Wocheneinkauf, project = Liste von targetProjectId.'
+          },
+          shoppingWhen: {
+            type: 'STRING',
+            enum: ['now', 'later'],
+            description: 'Bei ADD_CART_ITEM: later = irgendwann, eilt nicht. Sonst now.'
+          },
           inventoryName: {
             type: 'STRING',
             description: 'Artikelname für UPSERT_INVENTORY_ITEM oder DELETE_INVENTORY_ITEM.'
@@ -986,6 +1000,12 @@ function describeTaskForAi(task: TaskItem): string {
   return parts.length > 0 ? ` (${parts.join(', ')})` : '';
 }
 
+/** Auf welcher Einkaufsliste ein Artikel steht, wenn es nicht die normale Projektliste ist. */
+function describeCartItemForAi(item: CartItem): string {
+  const parts = [item.list === 'week' ? 'Wocheneinkauf' : '', item.later ? 'irgendwann' : ''].filter(Boolean);
+  return parts.length > 0 ? ` (${parts.join(', ')})` : '';
+}
+
 function buildWorkspaceContextSummary(
   projects: Project[],
   activeProjectId?: string,
@@ -1039,7 +1059,7 @@ function buildWorkspaceContextSummary(
           const openCartCompact = p.cart
             .filter((c) => !c.completed)
             .slice(0, 8)
-            .map((c) => `${c.id}: ${clipBlitzTitle(c.title)}`)
+            .map((c) => `${c.id}: ${clipBlitzTitle(c.title)}${describeCartItemForAi(c)}`)
             .join(' | ');
           const boughtCount = p.cart.filter((c) => c.completed).length;
           return (
@@ -1093,7 +1113,7 @@ function buildWorkspaceContextSummary(
         const openCart = p.cart
           .filter((c) => !c.completed)
           .slice(0, maxActiveCartOpen)
-          .map((c) => `- [Einkauf id="${c.id}"] ${c.title} (${c.quantity})`)
+          .map((c) => `- [Einkauf id="${c.id}"] ${c.title} (${c.quantity})${describeCartItemForAi(c)}`)
           .join('\n');
         const boughtCart = p.cart
           .filter((c) => c.completed)
@@ -1118,7 +1138,7 @@ function buildWorkspaceContextSummary(
           ),
         ...p.cart
           .filter((c) => !c.completed)
-          .map((c) => `- [Einkauf id="${c.id}"] ${String(c.title || '').trim().slice(0, 80)}`)
+          .map((c) => `- [Einkauf id="${c.id}"] ${String(c.title || '').trim().slice(0, 80)}${describeCartItemForAi(c)}`)
       ]
         .slice(0, maxOtherItems)
         .join('\n');
@@ -1349,7 +1369,9 @@ export function buildLocalFallbackPlan(
   const reminderPlan = buildLocalReminderPlan(trimmed, defaultProjectId, activeProjects);
   if (reminderPlan) return reminderPlan;
 
-  const hasExplicitCommand = EXPLICIT_OFFLINE_COMMAND_REGEX.test(trimmed);
+  const hasExplicitCommand =
+    EXPLICIT_OFFLINE_COMMAND_REGEX.test(trimmed) ||
+    /\bauf\s+(?:den|die)\s+(?:wochen)?einkauf(?:sliste|szettel)?[.!]?$/i.test(trimmed);
   const isLongBrainstorming = words.length > 15 && !hasExplicitCommand;
   const isNonCommandDialog = classifiedHint === 'dialog' && !hasExplicitCommand;
 
@@ -2066,6 +2088,8 @@ export function buildLocalFallbackPlan(
       shortCheckableTitle: enforceMaxSixWords(cartItem?.title ?? cleanTitle, 'Neuer Eintrag'),
       detailedExplanation: formatOfflineStructuredNote(seg),
       quantityOrMeasure: cartItem?.quantity ?? '1x',
+      ...(cartItem && /wocheneinkauf/i.test(seg) ? { shoppingList: 'week' as const } : {}),
+      ...(cartItem && /\birgendwann\b/i.test(seg) ? { shoppingWhen: 'later' as const } : {}),
       estimatedPrice: '',
       changeFooterNote: 'Lokal zugeordnet',
       estimatedMinutes: 0,
@@ -2278,6 +2302,7 @@ REGELN:
   • Gibt es die Aufgabe schon, nutze UPDATE_TASK. "Erinnere mich nicht mehr" = "reminderAt": "none".
   • Nenne in der Antwort Tag und Uhrzeit.
 - VORMERKEN ("planTask"): "Das mach ich morgen", "Nimm das mit in die Woche" ohne Uhrzeit = UPDATE_TASK (oder ADD_TASK) mit "planTask". Am Wochenende meint „die Woche“ die nächste: "next-week". Liegen gebliebene Aufgaben kommentierst du nicht.
+- EINKAUF ("ADD_CART_ITEM"): Es gibt den Wocheneinkauf und je Projekt eine Liste. Lebensmittel, Drogerie und Haushalt ohne genanntes Projekt = "shoppingList": "week". Material für ein Projekt = "project" mit "targetProjectId". "Irgendwann", "wenn mal Geld da ist", "eilt nicht" = "shoppingWhen": "later". Soll ein vorhandener Artikel auf eine andere Liste oder von irgendwann auf jetzt, nutze ADD_CART_ITEM mit seiner "targetItemId". Mehrere Artikel sind mehrere Aktionen.
 - NICHTS GEHT VERLOREN ("openThought"): Enthält die Eingabe ein Vorhaben, eine Idee oder einen Merkposten, lege ihn mit einer Aktion ab. Bleibt etwas davon liegen, setze "openThought": true, sonst false.
 - BESTANDSVERWALTUNG ("UPSERT_INVENTORY_ITEM" / "DELETE_INVENTORY_ITEM"):
   • "UPSERT_INVENTORY_ITEM": Erfasst oder ändert Lagerbestände (setze "inventoryName", "inventoryQuantity", "inventoryUnit", "inventoryMode": "set" oder "delta", optional "inventoryMinQuantity", "inventoryCategory", "inventoryNotes", "targetProjectId"). Bei Verbrauch ("Zwei Sack Mehl verbraucht") nutze "inventoryMode": "delta" mit negativer Zahl (z. B. -2) und vorhandener "targetItemId" aus BESTAND!

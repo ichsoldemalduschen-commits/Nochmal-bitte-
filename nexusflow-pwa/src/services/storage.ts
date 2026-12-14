@@ -434,6 +434,8 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
     price: String(c?.price || ''),
     completed: Boolean(c?.completed),
     boughtAt: c?.boughtAt || undefined,
+    list: c?.list === 'week' ? 'week' : undefined,
+    later: c?.later === true ? true : undefined,
     aiTouched: Boolean(c?.aiTouched),
     lastModified: c?.lastModified || formatNow(),
     changeReason: c?.changeReason || '',
@@ -1121,7 +1123,6 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   aiTone: 'partner',
   organicMotion: true,
   hapticsEnabled: true,
-  cartOpenMode: 'floating',
   flipCoverAutoDetect: true,
   reminderSystemPushEnabled: true,
   smartHomeEnabled: false,
@@ -1156,7 +1157,7 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   hiddenTools: ['inventory'],
   quickCommands: [
     'Gib mir ein kurzes 3-Punkte-Briefing für dieses Projekt',
-    'Welche Materialien fehlen noch im Einkaufswagen?',
+    'Welche Materialien fehlen noch auf der Einkaufsliste?',
     'Brich mir die nächste große Aufgabe in 2-Minuten-Schritte herunter'
   ],
   activeFocusTaskId: null,
@@ -1249,7 +1250,6 @@ export function normalizeUserPrefs(
       typeof src.hapticsEnabled === 'boolean'
         ? src.hapticsEnabled
         : DEFAULT_USER_PREFS.hapticsEnabled,
-    cartOpenMode: src.cartOpenMode === 'tab' ? 'tab' : 'floating',
     flipCoverAutoDetect:
       typeof src.flipCoverAutoDetect === 'boolean'
         ? src.flipCoverAutoDetect

@@ -72,7 +72,7 @@ const CHAT_AUTO_VISION_SCHEMA = {
     suggestedCartItems: {
       type: 'ARRAY',
       items: { type: 'STRING' },
-      description: 'Optionale benötigte Materialien/Teile für den Einkaufswagen'
+      description: 'Optionale benötigte Materialien/Teile für den Einkauf'
     },
     receiptData: {
       type: 'OBJECT',

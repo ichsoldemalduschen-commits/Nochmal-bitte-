@@ -138,7 +138,7 @@ Die ehemalige Mono-Datei `FrontWorkspace.tsx` (> 2 500 Zeilen) ist in eigenstän
 | `front/NavigationDrawer.tsx` | Linker Swipe-Drawer mit Projekt-/Domain-Navigation & 3er-Schnellleiste |
 | `front/FrontHeader.tsx` | Projekt-Kopfzeile, Suche, Logo-Upload |
 | `front/TasksView.tsx` | Task-Liste, Kopfzeile (+ & ⋮-Menü), Sortierung, ADHS-Features |
-| `front/CartView.tsx` | Einkaufswagen-Sektion |
+| `front/CartView.tsx` | Einkauf: Wocheneinkauf und je Projekt eine Liste |
 | `front/KnowledgeView.tsx` | Wissens-Sektion (Erklärungen, Infos, Attachments) |
 | `front/ExtrasView.tsx` | Plugin-Rendering |
 | `front/ReceiptScanView.tsx` | Beleg-Scan-Kartenansicht (Kamera/Upload, Erkennung, Abgleich mit Einkaufswagen) |
@@ -203,11 +203,7 @@ Für jede künftige Änderung gilt ein verbindliches E2E-Qualitätsgate auf mobi
     - Smart Auto-Expand: Bei `needsClarification: true` oder Antworten > 120 Zeichen automatisches Expandieren zu Stufe 2.
   - **Stufe 2 – Volles Gespräch & Protokoll:** Vollbild-Backdrop (`bg-[#0B0D11]/78 backdrop-blur-md`), 100 % Erhalt der realen KI- & Sprach-Engine (Web-Speech-API, 5s-Timer, Send-Lock, persistenter Chat, Bestätigungskarten mit Rückgängig, Modus-Schalter ⚡/🧠, Foto-Anhang, Azure Gisela).
     - Kopfzeile mit ⤡ (Verkleinern zu Stufe 1) und ✕ (Schließen zu Stufe 0).
-- **`front/FloatingCartOverlay.tsx` – Schwebender Einkaufswagen:**
-  - Schwebende Karte (`rounded-[26px] bg-[#191C22]/94 backdrop-blur-md border border-white/10 shadow-2xl`, ca. 75 % Höhe, max-w-[480px], z-[45]) über der aktuellen Ansicht.
-  - Z-Index-Hierarchie: NavigationDrawer (`z-[55]`) > FloatingCartOverlay (`z-[45]`) > Sechseck-Begleiter (`z-[40]`).
-  - Kopfzeile mit 3 Kontrollen: `—` (Minimieren als Pill `🛒 X offen` oben rechts; Klick stellt Overlay wieder her), `⤢` (Umschalten auf Vollbild-Bühne), `✕` (Schließen).
-  - 100 % Konsistenz durch direkte Einbettung von `CartView.tsx` ohne Code-Duplikation.
+- **Einkauf:** eigene Ansicht, siehe Abschnitt „Einkauf“. Das schwebende Fenster gibt es nicht mehr.
 - **`front/SingleFocusOverlay.tsx`:** Reines Aufsatz-Overlay (`bg-[#0B0D11]/88 backdrop-blur-md`, z-50).
   - Zeigt genau **eine** große Aufgaben-Karte (`#191C22`, 3px Projektfarbstreifen links, Titel groß in `Inter`, Zeit in `JetBrains Mono`).
   - Kleiner Schalter **„5-Min-Start“** mit hauchdünner, gleichmäßig schrumpfender Fortschritts-Linie in Projektfarbe.
@@ -405,6 +401,20 @@ Regel: **Beides ist ein Angebot.** Was liegen bleibt, bleibt liegen, ohne Kommen
 - Der Abschluss richtet sich nach dem Ende der Arbeit aus der Woche, sonst nach `prefs.feierabendAutoTime`.
 - Tests: `tests/runde.spec.ts`.
 
+### Einkauf
+
+Regel: **Ein Tipp macht blass, „Einkauf fertig“ räumt weg.** Beides lässt sich zurücknehmen.
+
+| Baustein | Aufgabe |
+|---|---|
+| `services/shopping.ts` | Reine Logik: Listen bilden, Startliste wählen, Artikel verschieben, „2x Milch, Brot“ zerlegen |
+| `front/CartView.tsx` | Eine Liste zur Zeit. Unter „Einkauf“ mit Auswahl, im Projekt (`fixedProjectId`) nur dessen Liste |
+
+- Der Artikel bleibt in `Project.cart`. `CartItem.list = 'week'` setzt ihn auf den Wocheneinkauf, er liegt dann beim privaten Projekt (`getWeekHost`). `CartItem.later` heißt „Irgendwann“ und zählt nirgends mit. Alte Artikel ohne beide Felder stehen beim Projekt unter „Jetzt kaufen“.
+- KI: `ADD_CART_ITEM` mit `shoppingList` und `shoppingWhen`. Mit `targetItemId` wird ein vorhandener Artikel umsortiert statt doppelt angelegt.
+- Bestand, Teigrechner und Kasse legen weiter auf die Liste des Projekts, Stand „jetzt“.
+- Tests: `tests/einkauf.spec.ts`.
+
 ---
 
 ## 22  Stetiger Begleiter v2 (Ticket C1) – Modul-Schnitt `src/core/companion/`
@@ -531,7 +541,7 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
 
 ## 25d  Paket 3 – Einkaufsliste-Löschen, Bestandsverwaltung (Sprache ↔ Excel-CSV), Betriebs-Modi, Ruhezeit & Begleiter-Regeln
 
-- **Einkaufsliste-Löschen & Sammel-Aufräumen (`CartView.tsx`, `FloatingCartOverlay.tsx`, `FrontWorkspace.tsx`, `App.tsx`):**
+- **Einkaufsliste-Löschen & Sammel-Aufräumen (`CartView.tsx`, `FrontWorkspace.tsx`, `App.tsx`), inzwischen neu gebaut, siehe Abschnitt „Einkauf“:**
   - Ruhiger Einzel-Löschen-Button (`cart-delete-item-btn`, `min-h-[44px] min-w-[44px]`) direkt an jeder Einkaufsposition in `CartView` & `FloatingCartOverlay` inkl. 4-Sekunden-Rückgängig-Leiste (`z-[47]`).
   - Bedingte Sammel-Aktion **`Erledigte entfernen (N)`** (`cart-clear-bought-btn`) mit inline 2-Schritt-Bestätigung (*„N erledigte Artikel endgültig entfernen?“*) und atomarer 4s-Wiederherstellung.
 - **Bestandsverwaltung mit Sprache ↔ Excel-CSV-Roundtrip (`types.ts`, `storage.ts`, `src/services/inventoryManager.ts`, `src/core/front/InventoryView.tsx`, `AppDeckView.tsx`, `aiRouter.ts`):**
@@ -609,4 +619,4 @@ Vor jedem Commit und Push laufen in `nexusflow-pwa` automatisch über `npm run v
 
 **Manuelle Diff-Pflichtprüfung vor Commit (`git diff`):**
 1. **Prinzip der geschlossenen Schublade:** Jede deaktivierte Option blendet zugehörige Detail-UI vollständig aus und stoppt Hintergrund-Timer/-Effekte.
-2. **Bühnen-Kollisions-Check (390 × 844 px):** Keine Z-Index-Überdeckungen oder vertikalen Quetschungen zwischen Vorbühne, Begleiter, Fächer, Erinnerungs-Banner und schwebendem Einkaufswagen.
+2. **Bühnen-Kollisions-Check (390 × 844 px):** Keine Z-Index-Überdeckungen oder vertikalen Quetschungen zwischen Vorbühne, Begleiter, Fächer, und Erinnerungs-Banner.

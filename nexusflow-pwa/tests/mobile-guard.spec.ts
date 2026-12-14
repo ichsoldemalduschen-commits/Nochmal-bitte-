@@ -164,7 +164,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // 3. Zurück ins App-Deck und globalen Einkaufswagen öffnen
     await page.locator('[data-testid="app-deck-back-btn"]').click();
     await page.locator('[data-testid="app-deck-card-cart"]').click();
-    await expect(page.locator('h3:has-text("Einkaufswagen")')).toBeVisible();
+    await expect(page.locator('[data-testid="cart-view"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 2 – Einkaufswagen über Werkzeuge');
   });
 
@@ -247,7 +247,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 3 – Aufgaben-Ansicht');
   });
 
-  test('Station 4 – Einkauf (CartView): Globale Einkaufsliste öffnet, genau 1 Filterleiste, Preise sauber mit €, kein Überlauf', async ({ page }) => {
+  test('Station 4 – Einkauf (CartView): alle Listen auswählbar, Preise sauber mit €, kein Überlauf', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -258,21 +258,17 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="app-deck-card-cart"]').click();
 
     // Einkaufswagen Ansicht sichtbar
-    const cartHeading = page.locator('h3:has-text("Einkaufswagen")');
-    await expect(cartHeading).toBeVisible();
-
-    // Genau eine gepinnte Filterleiste (sticky, unter der Statusleiste) sichtbar mit Register-/Dropdown-Auswahl
-    const stickyFilterBars = page.locator('section:has(h3:has-text("Einkaufswagen")) div.sticky');
-    await expect(stickyFilterBars).toHaveCount(1);
-    await expect(stickyFilterBars).toBeVisible();
-
-    const projectSelect = stickyFilterBars.locator('[data-testid="cart-project-select"]');
-    await expect(projectSelect).toBeVisible();
-    await expect(projectSelect).toContainText('Alle Einkaufswagen');
-    await expect(page.locator('[data-testid="cart-filter-toggle-btn"]')).toBeVisible();
+    const cartView = page.locator('[data-testid="cart-view"]');
+    await expect(cartView).toBeVisible();
+    for (const id of ['week', 'all']) {
+      const chip = cartView.locator(`[data-testid="cart-list-${id}"]`);
+      await expect(chip).toBeVisible();
+      expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    await cartView.locator('[data-testid="cart-list-all"]').click();
 
     // Preise sauber mit € formatiert
-    const euroPrices = page.locator('section:has(h3:has-text("Einkaufswagen")) span.font-mono:has-text("€")');
+    const euroPrices = cartView.locator('[data-testid="cart-item-toggle"]:has-text("€")');
     const priceCount = await euroPrices.count();
     expect(priceCount).toBeGreaterThan(0);
     const firstPriceText = await euroPrices.first().textContent();
@@ -329,7 +325,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 5 – Wissen (KnowledgeView)');
   });
 
-  test('Station 6 – Block D Daumen-Steuerung & Sprach-KI: 3-Stufen-Morph, Schnellauswahl-Menü, Schwebender Einkaufswagen & Umschalten auf klassische Leiste', async ({ page }) => {
+  test('Station 6 – Block D Daumen-Steuerung & Sprach-KI: 3-Stufen-Morph, Schnellauswahl-Menü, Einkauf & Umschalten auf klassische Leiste', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -384,48 +380,21 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const fanRegion = page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
     await expect(fanRegion).toBeVisible();
 
-    // Schnellauswahl-Inhalte prüfen: Projekte, Bereiche, Werkzeuge (1-Fokus, Einkauf Schwebend, Wächter)
+    // Schnellauswahl-Inhalte prüfen: Projekte, Bereiche, Werkzeuge (1-Fokus, Einkauf, Wächter)
     await expect(fanRegion.locator('text=Projekte')).toBeVisible();
     await expect(fanRegion.locator('button:has-text("Aufgaben")')).toBeVisible();
     await expect(fanRegion.locator('button:has-text("Einkauf")').first()).toBeVisible();
     await expect(fanRegion.locator('button:has-text("Wissen")')).toBeVisible();
     await expect(fanRegion.locator('button:has-text("1-Fokus")')).toBeVisible();
-    await expect(fanRegion.locator('button:has-text("Einkauf (Schwebend)")')).toBeVisible();
     await expect(fanRegion.locator('button:has-text("Wächter ⚖️")')).toBeVisible();
     await expect(fanRegion.locator('input[placeholder*="Kurz tippen"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 6 – Schnellauswahl geöffnet');
 
-    // 6. Test des Schwebenden Einkaufswagens (FloatingCartOverlay)
-    const floatingCartBtn = fanRegion.locator('button:has-text("Einkauf (Schwebend)")');
-    await floatingCartBtn.click();
+    // 6. Einkauf aus der Schnellauswahl
+    await fanRegion.getByRole('button', { name: 'Einkauf', exact: true }).last().click();
     await expect(fanRegion).toBeHidden();
-
-    const floatingCart = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
-    await expect(floatingCart).toBeVisible();
-
-    // 3 Kopfzeilen-Knöpfe im FloatingCart: —, ⤢, ✕
-    const parkPillBtn = floatingCart.locator('button[aria-label="Einkaufswagen minimieren"]');
-    const fullScreenCartBtn = floatingCart.locator('button[aria-label="Einkaufswagen Vollbild"]');
-    const closeCartBtn = floatingCart.locator('button[aria-label="Einkaufswagen schließen"]');
-    await expect(parkPillBtn).toBeVisible();
-    await expect(fullScreenCartBtn).toBeVisible();
-    await expect(closeCartBtn).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 6 – Schwebender Einkaufswagen geöffnet');
-
-    // Pill-Minimierung testen: Klick auf —
-    await parkPillBtn.click();
-    await expect(floatingCart).toBeHidden();
-    const restoredPill = page.locator('button[aria-label="Einkaufswagen Pill wiederherstellen"]');
-    await expect(restoredPill).toBeVisible();
-    await expect(restoredPill).toContainText('offen');
-
-    // Pill antippen -> stellt schwebenden Einkaufswagen wieder her
-    await restoredPill.click();
-    await expect(floatingCart).toBeVisible();
-
-    // Schließen testen: Klick auf ✕
-    await closeCartBtn.click();
-    await expect(floatingCart).toBeHidden();
+    await expect(page.locator('[data-testid="cart-view"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 6 – Einkauf geöffnet');
 
     // 7. 1-Fokus-Overlay testen
     await hexBtn.click();
@@ -1613,10 +1582,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('[data-testid="drawer-apps-btn"]').click();
     await page.locator('[data-testid="app-deck-card-cart"]').click();
-    const cartSection = page.locator('section:has(h3:has-text("Einkaufswagen"))');
+    const cartSection = page.locator('[data-testid="cart-view"]');
     await expect(cartSection).toBeVisible();
     const gasReglerCard = cartSection.locator('div[id^="item-card-"]:has-text("Gewerbe-Gasdruckregler 50 mbar")');
-    await expect(gasReglerCard.locator('button[aria-label="Als offen markieren"]')).toBeVisible();
+    await expect(gasReglerCard.locator('[data-testid="cart-item-toggle"]')).toBeChecked();
     await assertNoHorizontalOverflow(page, 'Station 18 – Artikel im Einkaufswagen abgehakt');
   });
 
@@ -2306,20 +2275,15 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const doughSyncBtn = page.locator('[data-testid="dough-restock-sync-btn"]');
     expect((await doughSyncBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await doughSyncBtn.click();
-    await expect(page.locator('[data-testid="dough-restock-status"]')).toContainText('bereits im Einkaufswagen');
+    await expect(page.locator('[data-testid="dough-restock-status"]')).toContainText('bereits auf der Einkaufsliste');
 
     // Im Einkaufswagen verifizieren, dass neue Artikel angekommen sind
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await page.locator('[data-testid="drawer-apps-btn"]').click();
     await page.locator('[data-testid="app-deck-card-cart"]').click();
-    const floatingCart = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
-    const cartSection = page.locator('section:has(h3:has-text("Einkaufswagen"))');
+    const cartSection = page.locator('[data-testid="cart-view"]');
     await expect(cartSection).toContainText('Pizzakartons');
     await assertNoHorizontalOverflow(page, 'Station 23 – Einkaufswagen nach Gastro-Brücke');
-    if (await floatingCart.isVisible()) {
-      await floatingCart.locator('button[aria-label="Einkaufswagen schließen"]').click();
-      await expect(floatingCart).toBeHidden();
-    }
 
     // 3. 1-Klick-HACCP-Protokoll End-to-End
     await openExtras();
@@ -2994,20 +2958,19 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="drawer-apps-btn"]').click();
     await page.locator('[data-testid="app-deck-card-cart"]').click();
 
-    const cartSection = page.locator('section:has(h3:has-text("Einkaufswagen"))');
+    const cartSection = page.locator('[data-testid="cart-view"]');
     await expect(cartSection).toBeVisible();
 
     const addCartItem = async (title: string, qty = '2x') => {
-      await cartSection.locator('button[aria-label="Artikel hinzufügen"]').click();
-      await cartSection.locator('input[placeholder="Material / Artikel beschreiben..."]').fill(title);
-      await cartSection.locator('input[placeholder*="Menge"]').fill(qty);
-      await cartSection.locator('button[type="submit"]:has-text("Speichern")').click();
+      await cartSection.locator('[data-testid="cart-add-input"]').fill(`${qty} ${title}`);
+      await cartSection.locator('[data-testid="cart-add-now"]').click();
       await expect(cartSection.locator(`div[id^="item-card-"]:has-text("${title}")`)).toBeVisible();
     };
 
     // Einzel-Löschen prüfen
     await addCartItem('Test-Fehleintrag Sprache', '1x');
     const singleDeleteCard = cartSection.locator('div[id^="item-card-"]:has-text("Test-Fehleintrag Sprache")');
+    await singleDeleteCard.locator('[data-testid="cart-item-more"]').click();
     const singleDeleteBtn = singleDeleteCard.locator('[data-testid="cart-delete-item-btn"]');
     await expect(singleDeleteBtn).toBeVisible();
     const delBox = await singleDeleteBtn.boundingBox();
@@ -3018,28 +2981,16 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="undo-toast-bar"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 29 – Einkauf Einzel-Löschen');
 
-    // 2 Artikel anlegen, 1 abhaken -> Erledigte entfernen + 2-Schritt-Bestätigung prüfen
-    await addCartItem('P3 Abgehakt Testartikel', '3 Stk.');
+    // 2 Artikel anlegen, 1 abhaken -> „Einkauf fertig“ räumt nur das Gekaufte weg
+    await addCartItem('P3 Abgehakt Testartikel', '3 Stück');
     await addCartItem('P3 Offener Testartikel', '1x');
 
     const boughtCard = cartSection.locator('div[id^="item-card-"]:has-text("P3 Abgehakt Testartikel")');
-    await boughtCard.locator('button[aria-label="Als besorgt markieren"]').click();
+    await boughtCard.locator('[data-testid="cart-item-toggle"]').click();
 
-    const cartMoreBtn = cartSection.locator('[data-testid="cart-more-menu-btn"]');
-    await expect(cartMoreBtn).toBeVisible({ timeout: 5000 });
-    expect((await cartMoreBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await cartMoreBtn.click();
-
-    const clearBoughtBtn = cartSection.locator('[data-testid="cart-clear-bought-btn"]');
-    await expect(clearBoughtBtn).toBeVisible({ timeout: 5000 });
-    expect((await clearBoughtBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await clearBoughtBtn.click();
-
-    const confirmBox = cartSection.locator('[data-testid="cart-clear-bought-confirm"]');
-    await expect(confirmBox).toBeVisible();
-    const confirmBtn = cartSection.locator('[data-testid="cart-clear-bought-confirm-btn"]');
-    expect((await confirmBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await confirmBtn.click();
+    const finishBtn = cartSection.locator('[data-testid="cart-finish"]');
+    expect((await finishBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await finishBtn.click();
 
     await expect(cartSection.locator('div[id^="item-card-"]:has-text("P3 Abgehakt Testartikel")')).toHaveCount(0);
     await expect(cartSection.locator('div[id^="item-card-"]:has-text("P3 Offener Testartikel")')).toBeVisible();
@@ -3047,7 +2998,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Test-Artikel wieder sauber entfernen
     await cartSection
-      .locator('div[id^="item-card-"]:has-text("P3 Offener Testartikel") [data-testid="cart-delete-item-btn"]')
+      .locator('div[id^="item-card-"]:has-text("P3 Offener Testartikel") [data-testid="cart-item-more"]')
+      .click();
+    await cartSection
+      .locator('[data-testid="cart-delete-item-btn"]')
       .click();
     await expect(cartSection.locator('div[id^="item-card-"]:has-text("P3 Offener Testartikel")')).toHaveCount(0);
 
@@ -3931,7 +3885,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(capturedErrors).toEqual([]);
   });
 
-  test('Station 35 – Paket 3: Homescreen inkl. Kaltstart-Impuls, entschlackter Header & Vorarbeiter-Button, aufgeräumte Seitenleiste, Vorbühne & entdoppelter Einkaufswagen (390px-Schutz)', async ({ page }) => {
+  test('Station 35 – Paket 3: Homescreen inkl. Kaltstart-Impuls, entschlackter Header & Vorarbeiter-Button, aufgeräumte Seitenleiste, Vorbühne & Einkauf ohne doppelte Filter (390px-Schutz)', async ({ page }) => {
     // ── 1. Zentraler Homescreen beim Start inkl. 1× Kaltstart-Impuls & Android-Zurück ──
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
@@ -4094,33 +4048,15 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="toggle-now-stage"]').click();
     await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
-    // ── 6. Entdoppelter Einkaufswagen (1 Dropdown, kompaktes Filter-Icon & „Erledigte entfernen“ im ⋮-Menü) ──
+    // ── 6. Einkauf: Listen zum Antippen und ein Feld zum Eintragen ──
     await page.locator('[data-testid="header-drawer-logo-btn"]').click();
     await page.locator('[data-testid="drawer-apps-btn"]').click();
     await page.locator('[data-testid="app-deck-card-cart"]').click();
 
-    const cartSection = page.locator('section:has(h3:has-text("Einkaufswagen"))');
+    const cartSection = page.locator('[data-testid="cart-view"]');
     await expect(cartSection).toBeVisible();
-    await expect(cartSection.locator('button:has-text("Alle (")')).toHaveCount(0);
-
-    const projectSelect = cartSection.locator('[data-testid="cart-project-select"]');
-    await expect(projectSelect).toBeVisible();
-    expect((await projectSelect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-
-    const filterToggle = cartSection.locator('[data-testid="cart-filter-toggle-btn"]');
-    await expect(filterToggle).toBeVisible();
-    expect((await filterToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await filterToggle.click();
-    await expect(cartSection.locator('[data-testid="cart-filter-drawer"]')).toBeVisible();
-    await expect(cartSection.locator('[data-testid="cart-search-input"]')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 35 – Einkaufswagen Filter-Schublade');
-    await filterToggle.click();
-
-    await cartSection.locator('[data-testid="cart-more-menu-btn"]').click();
-    const cartMoreMenu = cartSection.locator('[data-testid="cart-more-menu"]');
-    await expect(cartMoreMenu).toBeVisible();
-    await expect(cartMoreMenu.locator('[data-testid="cart-clear-bought-btn"]')).toBeVisible();
-    await cartSection.locator('[data-testid="cart-more-menu-btn"]').click();
+    await expect(cartSection.locator('[data-testid="cart-list-week"]')).toBeVisible();
+    await expect(cartSection.locator('[data-testid="cart-add-input"]')).toBeVisible();
 
     await assertNoHorizontalOverflow(page, 'Station 35 – Abschluss');
     expect(capturedErrors).toEqual([]);
@@ -4331,7 +4267,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await stage1.locator('button[aria-label="Chat schließen"]').click();
     await expect(stage1).toBeHidden();
 
-    // ── 2. B-03: FloatingCartOverlay -> Einstellungen schließt Overlay & zeigt Zentrale frei ──
+    // ── 2. B-03: Hochwischen öffnet die Schnellauswahl, von dort geht es zum Einkauf und zurück ──
     const hexBox = await hexBtn.boundingBox();
     expect(hexBox).not.toBeNull();
     if (hexBox) {
@@ -4345,20 +4281,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const fanRegion = page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
     await expect(fanRegion).toBeVisible({ timeout: 4000 });
-    await fanRegion.locator('button:has-text("Einkauf (Schwebend)")').click();
-
-    const floatingCart = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
-    await expect(floatingCart).toBeVisible();
-    await floatingCart.locator('[data-testid="cart-more-menu-btn"]').click();
-    await floatingCart.locator('[data-testid="cart-menu-settings-btn"]').click();
-
-    await expect(floatingCart).toHaveCount(0);
-    const backFromZentraleBtn = page.getByRole('button', { name: 'Zurück', exact: true }).first();
-    await expect(backFromZentraleBtn).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('[data-testid="settings-projects"]')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 37 – B-03 Einstellungen ohne Cart-Overlay');
-    await backFromZentraleBtn.click();
-    await expect(page.locator('header h1')).toBeVisible();
+    await fanRegion.getByRole('button', { name: 'Einkauf', exact: true }).last().click();
+    await expect(page.locator('[data-testid="cart-view"]')).toBeVisible();
+    await enterFirstProjectFromHome(page);
 
     // ── 3. B-02 + B-01: ProjectColorPicker sofort wirksam & Domain-Wechsel hält Projekt im Fokus ──
     await openProjectSettingsFromHeader(page);
@@ -4413,7 +4338,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[aria-label="POS Pizza-Slots"]')).toBeVisible({ timeout: 8000 });
     const posEventInput = page.locator('input[placeholder*="Event-Bezeichnung"]');
     const posCheckoutBtn = page.locator('button:has-text("1-Klick Event-Abschluss")');
-    const doughTransferBtn = page.locator('button:has-text("Mengen direkt in den Einkaufswagen")');
+    const doughTransferBtn = page.locator('button:has-text("Mengen direkt auf die Einkaufsliste")');
     const haccpCard = page.locator('[data-testid="haccp-protocol-plugin"]');
     const haccpSurfaceCheck = page.locator('[data-testid="haccp-check-surfaces"]');
 

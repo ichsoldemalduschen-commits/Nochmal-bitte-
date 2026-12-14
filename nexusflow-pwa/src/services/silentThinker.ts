@@ -244,9 +244,11 @@ function findDuplicateCartProposals(
   for (const item of openCart) {
     const key = normalizeCartTitleForDedupe(item.title);
     if (!key || key.length < 2) continue;
-    const list = groups.get(key) || [];
+    // Gleiches auf zwei verschiedenen Listen ist Absicht
+    const groupKey = item.list ? `${item.list}-${key}` : key;
+    const list = groups.get(groupKey) || [];
     list.push(item);
-    groups.set(key, list);
+    groups.set(groupKey, list);
   }
 
   const proposals: ForemanProposal[] = [];
@@ -268,7 +270,7 @@ function findDuplicateCartProposals(
       kind: 'thinker-contradiction',
       projectId: project.id,
       title: `Doppelter Einkaufsposten: ${primary.title}`,
-      summary: `${items.length}× ähnlich im offenen Einkaufswagen gefunden.`,
+      summary: `${items.length}× ähnlich auf der Einkaufsliste gefunden.`,
       detail: detailLines.join('\n'),
       status: 'pending',
       createdAt: nowStr,

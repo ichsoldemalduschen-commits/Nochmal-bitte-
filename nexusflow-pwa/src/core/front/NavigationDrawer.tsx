@@ -21,6 +21,7 @@ import {
 import { getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { loadUserPrefs } from '../../services/storage';
+import { isOpenNow } from '../../services/shopping';
 import { getActiveWeeklyBlock } from '../../services/weekSchedule';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 import type { ZentraleSectionId } from '../BackofficeWorkspace';
@@ -185,7 +186,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
   const totalOpenCartCount = [...workProjects, ...privateProjects]
     .flatMap((p) => p.cart || [])
-    .filter((c) => !c.completed).length;
+    .filter(isOpenNow).length;
 
   const parsedQuietMs = quietUntilIso ? Date.parse(quietUntilIso) : NaN;
   const isQuietActive = Number.isFinite(parsedQuietMs) && Date.now() < parsedQuietMs;

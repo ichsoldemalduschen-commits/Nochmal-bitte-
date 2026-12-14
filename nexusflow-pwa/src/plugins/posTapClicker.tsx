@@ -689,7 +689,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
         1-Klick Event-Abschluss in Backoffice buchen
       </button>
 
-      {/* ── Gastro-Einkaufswagen-Brücke (Verbrauch nachordern) ── */}
+      {/* ── Gastro-Einkaufs-Brücke (Verbrauch nachordern) ── */}
       {gastroCartBridgeEnabled !== false && (
         <div
           data-testid="pos-restock-bridge"
@@ -704,7 +704,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
           >
             <span className="flex items-center gap-2 min-w-0">
               <ShoppingCart className="w-4 h-4 text-[#E5A93C] shrink-0" />
-              <span className="break-words text-left">Verbrauch nachordern (Einkaufswagen)</span>
+              <span className="break-words text-left">Verbrauch nachordern (Einkauf)</span>
             </span>
             <span className="flex items-center gap-1.5 shrink-0 font-mono text-[#94A3B8]">
               <span>

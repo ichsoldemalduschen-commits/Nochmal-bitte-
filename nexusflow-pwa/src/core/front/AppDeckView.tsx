@@ -27,7 +27,6 @@ import type { SavedScannedReceipt } from '../../services/storage';
 import type { ZentraleSectionId } from '../BackofficeWorkspace';
 import { LateLoadingHint } from '../../components/LateLoadingHint';
 import { ThemeColors } from './FrontHeader';
-import { CartView } from './CartView';
 import { ProjectsView } from './ProjectsView';
 import { ForemanInboxCard } from './ForemanInboxCard';
 import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
@@ -40,6 +39,7 @@ import {
 } from './MiniAppGrid';
 import type { RoundActions } from './rounds/roundTypes';
 
+const CartView = React.lazy(() => import('./CartView').then((m) => ({ default: m.CartView })));
 const ReceiptScanView = React.lazy(() =>
   import('./ReceiptScanView').then((m) => ({ default: m.ReceiptScanView }))
 );
@@ -79,14 +79,16 @@ interface AppDeckViewProps {
   userApiKey?: string;
   onToggleCartItem: (projectId: string, cartId: string) => void;
   onDeleteCartItem: (projectId: string, cartId: string) => void;
-  onClearBoughtCartItems?: (items: Array<{ projectId: string; cartId: string }>) => void;
-  onRestoreCartItems?: (projectId: string, items: CartItem[]) => void;
+  onClearBoughtCartItems: (items: Array<{ projectId: string; cartId: string }>) => void;
+  onRestoreCartItems: (projectId: string, items: CartItem[]) => void;
   onAddCartItems: (
     projectId: string,
     items: Array<{ title: string; quantity: string; price?: string; reason?: string }>
   ) => void;
-  onUpdateCartItem?: (projectId: string, cartId: string, patch: Partial<CartItem>) => void;
-  onMoveCartItem?: (fromProjectId: string, toProjectId: string, cartId: string) => void;
+  onUpdateCartItem: (projectId: string, cartId: string, patch: Partial<CartItem>) => void;
+  onMoveCartItem: (fromProjectId: string, cartId: string, listId: string) => void;
+  /** Liste, mit der der Einkauf aufgeht; ohne Angabe sucht er sie selbst. */
+  cartListId?: string | null;
   onConfirmRedDot: (
     projectId: string,
     section: 'tasks' | 'cart' | 'knowledge',
@@ -156,7 +158,7 @@ interface AppDeckViewProps {
 }
 
 const APP_TITLES: Record<AppDeckMiniAppId, string> = {
-  cart: 'Einkaufswagen',
+  cart: 'Einkauf',
   inventory: 'Bestandsverwaltung',
   'weekly-plan': 'Woche',
   projects: 'Projekte',
@@ -192,6 +194,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onAddCartItems,
   onUpdateCartItem,
   onMoveCartItem,
+  cartListId,
   onConfirmRedDot,
   onReconcileReceiptWithCart,
   onReconcileCartItems,
@@ -275,9 +278,10 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
         )}
 
         {activeAppId === 'cart' && (
+          <Suspense fallback={LazyDeckPanelFallback}>
           <CartView
-            activeProject={activeProject}
             allProjects={allProjects}
+            initialListId={cartListId}
             searchQuery={searchQuery}
             highlightedItemId={highlightedItemId}
             onToggleCartItem={onToggleCartItem}
@@ -288,11 +292,9 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             onUpdateCartItem={onUpdateCartItem}
             onMoveCartItem={onMoveCartItem}
             onConfirmRedDot={onConfirmRedDot}
-            onOpenSettings={() => onOpenSettings('projects')}
-            onNotify={onNotify}
             onRegisterUndo={onRegisterUndo}
-            onConfigMissing={onConfigMissing}
           />
+          </Suspense>
         )}
 
         {activeAppId === 'inventory' && (

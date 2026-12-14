@@ -346,7 +346,7 @@ test.describe('Datensicherheit', () => {
     await openProject(page, 'proj-a');
 
     await page.locator('[data-testid="project-tile-cart"]').click();
-    await page.getByText('Schrauben-Set', { exact: true }).first().click();
+    await page.locator('#item-card-c1 [data-testid="cart-item-more"]').click();
     await expectAiDots(page.locator('#item-card-c1'), 2);
 
     await page.locator('[data-testid="project-back-btn"]').click();
@@ -355,7 +355,7 @@ test.describe('Datensicherheit', () => {
     await expectAiDots(page.locator('#item-card-k1'), 2);
   });
 
-  test('Einkauf im Projekt zeigt nur dieses Projekt, „Alle“ bleibt wählbar', async ({ page }) => {
+  test('Einkauf im Projekt zeigt nur dieses Projekt, alle Listen gibt es unter „Einkauf“', async ({ page }) => {
     await startWithTwoProjects(page);
     const state = await readStore(page, STATE_KEY);
     state.projects[1].cart = [cartEntry('c-b', 'Backpapier')];
@@ -363,43 +363,27 @@ test.describe('Datensicherheit', () => {
     await page.goto('./');
     await openProject(page, 'proj-a');
 
-    // Leeres Projekt: kein fremder Artikel
+    // Leeres Projekt: kein fremder Artikel, keine Auswahl anderer Listen
     await page.locator('[data-testid="project-tile-cart"]').click();
-    const select = page.locator('[data-testid="cart-project-select"]');
     const foreignItem = page.locator('#item-card-c-b');
-    await expect(select).toHaveValue('proj-a');
+    await expect(page.locator('[data-testid="cart-empty"]')).toBeVisible();
     await expect(foreignItem).toHaveCount(0);
-    await select.selectOption('ALL');
-    await expect(foreignItem).toBeVisible();
+    await expect(page.locator('[data-testid^="cart-list-"]')).toHaveCount(0);
 
-    // Projektwechsel zieht die Auswahl mit, auch nach „Alle“
+    // Projektwechsel zieht die Liste mit
     await (await openFan(page)).getByRole('button', { name: 'Backstube' }).click();
-    await expect(select).toHaveValue('proj-b');
     await expect(foreignItem).toBeVisible();
     await (await openFan(page)).getByRole('button', { name: 'Anhänger' }).click();
-    await expect(select).toHaveValue('proj-a');
     await expect(foreignItem).toHaveCount(0);
 
-    // Schwebender Einkauf aus dem Projekt heraus: gleiche Auswahl, auch im geparkten Zähler
-    await (await openFan(page)).locator('button:has-text("Einkauf (Schwebend)")').click();
-    const floating = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
-    await expect(floating.locator('[data-testid="cart-project-select"]')).toHaveValue('proj-a');
-    await expect(foreignItem).toHaveCount(0);
-    await floating.locator('button[aria-label="Einkaufswagen minimieren"]').click();
-    const pill = page.locator('button[aria-label="Einkaufswagen Pill wiederherstellen"]');
-    await expect(pill).toContainText('0 offen');
-    await pill.click();
-
-    // Vollbild im App-Deck: weiterhin alle Projekte
-    await floating.locator('button[aria-label="Einkaufswagen Vollbild"]').click();
-    await expect(floating).toHaveCount(0);
-    await expect(select).toHaveValue('ALL');
+    // Alle Listen: von der Schnellauswahl und von der Startseite, auf geht die erste mit Offenem
+    await (await openFan(page)).getByRole('button', { name: 'Einkauf', exact: true }).last().click();
+    await expect(page.locator('[data-testid="cart-list-proj-b"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(foreignItem).toBeVisible();
-
-    // Von der Startseite geöffnet: ebenfalls alle
     await page.goto('./?action=cart');
-    await expect(floating.locator('[data-testid="cart-project-select"]')).toHaveValue('ALL');
     await expect(foreignItem).toBeVisible();
+    await page.locator('[data-testid="cart-list-week"]').click();
+    await expect(foreignItem).toHaveCount(0);
   });
 
   const task = (id: string, title: string, patch: Record<string, unknown> = {}) => ({
@@ -454,19 +438,15 @@ test.describe('Datensicherheit', () => {
     await expect.poll(done).toEqual([true, true]);
   });
 
-  test('Einkauf unter „Alle“ landet ohne Auswahl bei Privat', async ({ page }) => {
+  test('Wocheneinkauf liegt beim privaten Projekt, nie bei einem Arbeitsprojekt', async ({ page }) => {
     await startWithTwoProjects(page);
     const state = await readStore(page, STATE_KEY);
     state.projects[1].domain = 'private';
     state.projects[1].businessDomain = 'private';
     await writeStore(page, STATE_KEY, state);
     await page.goto('./?action=cart');
-    const cart = page.locator('div[role="dialog"][aria-label="Schwebender Einkaufswagen"]');
-    await cart.locator('button[aria-label="Artikel hinzufügen"]').click();
-    const target = cart.locator('[data-testid="cart-add-target"]');
-    await expect(target).toHaveValue('proj-b');
-    await cart.locator('input[placeholder*="Material / Artikel"]').fill('Hafermilch');
-    await cart.locator('form button[type="submit"]').click();
+    await page.locator('[data-testid="cart-add-input"]').fill('Hafermilch');
+    await page.locator('[data-testid="cart-add-now"]').click();
     await expect.poll(() => entriesOf(page, 'proj-b')).toEqual(['Hafermilch']);
     expect(await entriesOf(page, 'proj-a')).toEqual([]);
   });

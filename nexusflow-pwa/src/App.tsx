@@ -155,7 +155,6 @@ import { RealityCheckModal, SelfCheckModal } from './plugins/mindfulChecks';
 import { VoiceModal, VoiceModalProps } from './core/VoiceModal';
 import { FrontWorkspace } from './core/FrontWorkspace';
 import { HexThumbHub } from './core/front/HexThumbHub';
-import { FloatingCartOverlay } from './core/front/FloatingCartOverlay';
 import {
   AppDeckMiniAppId,
   ByokOnboardingModal,
@@ -179,6 +178,7 @@ import {
 } from './services/inbox';
 import { describeReminder } from './services/reminderText';
 import { splitOfflineCartItem } from './services/offlineQuantity';
+import { getWeekHost, isWeekItem, moveToList, WEEK_LIST_ID } from './services/shopping';
 import { ThoughtResult, useInbox } from './hooks/useInbox';
 import type { CommandResult } from './core/companion/useVoiceSession';
 import { LateLoadingHint } from './components/LateLoadingHint';
@@ -446,7 +446,8 @@ export default function App() {
   const voiceModalOpenRef = useRef(false);
   voiceModalOpenRef.current = voiceModalOpen;
   const [companionStage, setCompanionStage] = useState<1 | 2>(1);
-  const [floatingCartOpen, setFloatingCartOpen] = useState(false);
+  /** Liste, mit der der Einkauf aufgeht (Sprung aus dem Verlauf). Ohne Angabe wählt er selbst. */
+  const [cartListId, setCartListId] = useState<string | null>(null);
   const [isHomeScreen, setIsHomeScreen] = useState(true);
   const [appDeckState, setAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
   const [appDeckOrigin, setAppDeckOrigin] = useState<'home' | 'deck'>('deck');
@@ -543,6 +544,7 @@ export default function App() {
   const pendingBulkClearRef = useRef<{
     projectId?: string;
     count: number;
+    weekOnly?: boolean;
     createdAt: number;
   } | null>(null);
   const skipNextAutoSyncRef = useRef<boolean>(true);
@@ -960,7 +962,6 @@ export default function App() {
 
   const openRound = (round: 'week-round' | 'day-close') => {
     setIsBackoffice(false);
-    setFloatingCartOpen(false);
     setVoiceModalOpen(false);
     setDrawerOpen(false);
     setAppDeckOrigin('home');
@@ -1443,18 +1444,13 @@ export default function App() {
             handleOpenVoice(prefs.companionStartExpanded ? 2 : 1, true);
           } else if (actionParam === 'receipt') {
             setIsBackoffice(false);
-            setFloatingCartOpen(false);
             setAppDeckOrigin('home');
             setAppDeckState('receipt');
           } else if (actionParam === 'cart') {
             setIsBackoffice(false);
-            if (prefs.cartOpenMode === 'tab') {
-              setFloatingCartOpen(false);
-              setAppDeckOrigin('home');
-              setAppDeckState('cart');
-            } else {
-              setFloatingCartOpen(true);
-            }
+            setCartListId(null);
+            setAppDeckOrigin('home');
+            setAppDeckState('cart');
           }
         }
       }
@@ -1594,9 +1590,6 @@ export default function App() {
     if (quickFanOpen) {
       layers.push({ id: 'quick-fan', onClose: () => setQuickFanOpen(false) });
     }
-    if (floatingCartOpen) {
-      layers.push({ id: 'floating-cart', onClose: () => setFloatingCartOpen(false) });
-    }
     if (voiceModalOpen) {
       layers.push({
         id: 'voice',
@@ -1652,7 +1645,6 @@ export default function App() {
     projectSettingsOpen,
     drawerOpen,
     quickFanOpen,
-    floatingCartOpen,
     voiceModalOpen,
     singleFocusOpen,
     audioGuideOpen,
@@ -1907,7 +1899,6 @@ export default function App() {
       ...p,
       cart: p.cart.map((c) => (c.id === cartId ? { ...c, ...patch, lastModified: ts } : c))
     }));
-    notify('Einkaufs-Artikel aktualisiert.');
   };
 
   const handleToggleCartItem = (projId: string, cartId: string) => {
@@ -1969,7 +1960,14 @@ export default function App() {
 
   const handleAddCartItems = (
     projId: string,
-    items: Array<{ title: string; quantity: string; price?: string; reason?: string }>
+    items: Array<{
+      title: string;
+      quantity: string;
+      price?: string;
+      reason?: string;
+      list?: 'week';
+      later?: boolean;
+    }>
   ) => {
     const ts = formatNow();
     updateProject(projId, (p) => ({
@@ -1981,6 +1979,8 @@ export default function App() {
           quantity: it.quantity || '1x',
           price: it.price || '',
           completed: false,
+          ...(it.list ? { list: it.list } : {}),
+          ...(it.later ? { later: true } : {}),
           aiTouched: false,
           lastModified: ts,
           changeReason: it.reason || 'Hinzugefügt',
@@ -2009,30 +2009,11 @@ export default function App() {
     }));
   };
 
-  const handleMoveCartItem = (fromProjId: string, toProjId: string, cartId: string) => {
-    if (fromProjId === toProjId) return;
-    const ts = formatNow();
-    const fromProj = state.projects.find((p) => p.id === fromProjId);
-    const itemToMove = fromProj?.cart.find((c) => c.id === cartId);
-    if (!itemToMove) return;
-
+  const handleMoveCartItem = (fromProjId: string, cartId: string, listId: string) =>
     setState((prev) => ({
       ...prev,
-      projects: prev.projects.map((p) => {
-        if (p.id === fromProjId) {
-          return { ...p, cart: p.cart.filter((c) => c.id !== cartId) };
-        }
-        if (p.id === toProjId) {
-          return {
-            ...p,
-            cart: [{ ...itemToMove, lastModified: ts, changeReason: 'Verschoben' }, ...p.cart]
-          };
-        }
-        return p;
-      })
+      projects: moveToList(prev.projects, fromProjId, cartId, listId)
     }));
-    notify('Artikel in anderes Projekt verschoben.');
-  };
 
   const handleMoveKnowledge = (fromProjId: string, toProjId: string, itemId: string) => {
     if (fromProjId === toProjId) return;
@@ -2257,7 +2238,7 @@ export default function App() {
         cart: [...newCartItems, ...updatedCart]
       };
     });
-    notify(`Kassenbon (${totalAmount} €) verbucht & Einkaufswagen abgeglichen!`);
+    notify(`Kassenbon (${totalAmount} €) verbucht & Einkauf abgeglichen!`);
   };
 
   const handleReconcileCartItems = (
@@ -2343,10 +2324,10 @@ export default function App() {
             };
           })
         }));
-        notify('Einkaufswagen-Abgleich rückgängig gemacht.');
+        notify('Einkaufs-Abgleich rückgängig gemacht.');
       }
     });
-    notify(`${matches.length} Artikel im Einkaufswagen abgehakt ✓`);
+    notify(`${matches.length} Artikel auf der Einkaufsliste abgehakt ✓`);
   };
 
   const handleParkForemanProposal = (proposal: ForemanProposal) => {
@@ -2905,8 +2886,8 @@ export default function App() {
       ? 'Cover-Display'
       : isBackoffice
         ? 'Einstellungen'
-        : floatingCartOpen
-          ? 'Einkauf (Schwebend)'
+        : appDeckState === 'cart'
+          ? 'Einkauf'
           : singleFocusOpen
             ? '1-Fokus'
             : deepResearchModalOpen
@@ -2916,7 +2897,7 @@ export default function App() {
       typeof __BUILD_COMMIT__ !== 'undefined' ? __BUILD_COMMIT__ : 'local';
 
     if (plan.actions && plan.actions.length > 0) {
-      const nextProjects = currentSnapshot.projects.map((p) => ({
+      let nextProjects = currentSnapshot.projects.map((p) => ({
         ...p,
         tasks: [...p.tasks],
         knowledge: [...(p.knowledge || [])],
@@ -3456,7 +3437,7 @@ export default function App() {
             return;
           }
           if (match.status === 'none') {
-            overrideReplyText = 'Diesen Artikel habe ich im Einkaufswagen nicht gefunden.';
+            overrideReplyText = 'Diesen Artikel habe ich auf der Einkaufsliste nicht gefunden.';
             overrideSpokenText = overrideReplyText;
             return;
           }
@@ -3512,13 +3493,19 @@ export default function App() {
         }
 
         if (actionType === 'CLEAR_BOUGHT_CART_ITEMS') {
-          const targetBought = target.cart.filter((c) => c.completed);
+          // „Wocheneinkauf“ gesagt: nur den räumen, nicht die Liste des privaten Projekts
+          const weekOnly =
+            /wocheneinkauf/i.test(rawText) ||
+            (pendingBulkClearRef.current?.weekOnly === true &&
+              Date.now() - pendingBulkClearRef.current.createdAt < 60000);
+          const isCleared = (c: CartItem) => c.completed && (!weekOnly || isWeekItem(c));
+          const targetBought = target.cart.filter(isCleared);
           const scopeProjects =
             targetBought.length > 0
               ? [target]
-              : nextProjects.filter((p) => !p.archived && p.cart.some((c) => c.completed));
+              : nextProjects.filter((p) => !p.archived && p.cart.some(isCleared));
           const boughtTotal = scopeProjects.reduce(
-            (sum, p) => sum + p.cart.filter((c) => c.completed).length,
+            (sum, p) => sum + p.cart.filter(isCleared).length,
             0
           );
           if (boughtTotal === 0) {
@@ -3541,6 +3528,7 @@ export default function App() {
             pendingBulkClearRef.current = {
               projectId: targetBought.length > 0 ? target.id : undefined,
               count: boughtTotal,
+              weekOnly,
               createdAt: Date.now()
             };
             overrideNeedsClarification = true;
@@ -3552,7 +3540,11 @@ export default function App() {
               actionType: 'CLEAR_BOUGHT_CART_ITEMS',
               targetProjectId: target.id,
               targetProjectName:
-                scopeProjects.length === 1 ? scopeProjects[0].name : 'Alle Projekte',
+                weekOnly
+                  ? 'Wocheneinkauf'
+                  : scopeProjects.length === 1
+                    ? scopeProjects[0].name
+                    : 'Alle Projekte',
               targetSubTab: 'cart',
               targetItemId: `pending-clear-${Date.now()}`,
               shortCheckableTitle: `${boughtTotal} erledigte Artikel leeren?`,
@@ -3568,10 +3560,10 @@ export default function App() {
           pendingBulkClearRef.current = null;
           const removedByProject = new Map<string, CartItem[]>();
           scopeProjects.forEach((p) => {
-            const removed = p.cart.filter((c) => c.completed);
+            const removed = p.cart.filter(isCleared);
             if (removed.length > 0) {
               removedByProject.set(p.id, removed);
-              p.cart = p.cart.filter((c) => !c.completed);
+              p.cart = p.cart.filter((c) => !isCleared(c));
             }
           });
           didMutateProjects = true;
@@ -3962,12 +3954,67 @@ export default function App() {
             undone: false
           });
         } else if (actionType === 'ADD_CART_ITEM') {
-          target.cart.unshift({
+          const later = act.shoppingWhen === 'later';
+          const existingHost = act.targetItemId
+            ? nextProjects.find((p) => p.cart.some((c) => c.id === act.targetItemId && !c.completed))
+            : undefined;
+          if (existingHost) {
+            // Steht schon auf einer Liste: umsortieren statt doppelt anlegen
+            const before = existingHost.cart.find((c) => c.id === act.targetItemId)!;
+            const previousList = before.list === 'week' ? WEEK_LIST_ID : existingHost.id;
+            const listId =
+              act.shoppingList === 'week'
+                ? WEEK_LIST_ID
+                : act.shoppingList === 'project'
+                  ? target.id
+                  : previousList;
+            const relocate = (projects: Project[], from: string, list: string, whenLater?: boolean) =>
+              moveToList(projects, from, before.id, list).map((p) => ({
+                ...p,
+                cart: p.cart.map((c) =>
+                  c.id === before.id ? { ...c, later: whenLater ? true : undefined } : c
+                )
+              }));
+            nextProjects = relocate(
+              nextProjects,
+              existingHost.id,
+              listId,
+              act.shoppingWhen ? later : before.later
+            );
+            didMutateProjects = true;
+            const host = nextProjects.find((p) => p.cart.some((c) => c.id === before.id))!;
+            const undoFn = () =>
+              setState((prev) => ({
+                ...prev,
+                projects: relocate(prev.projects, host.id, previousList, before.later)
+              }));
+            actionUndoRegistryRef.current.set(registryKey, undoFn);
+            latestUndoToast = { message: `„${before.title}“ umsortiert`, undo: undoFn };
+            executedActions.push({
+              actionId,
+              actionType: 'ADD_CART_ITEM',
+              targetProjectId: host.id,
+              targetProjectName: listId === WEEK_LIST_ID ? 'Wocheneinkauf' : host.name,
+              targetSubTab: 'cart',
+              targetItemId: before.id,
+              shortCheckableTitle: before.title,
+              detailedExplanation: act.detailedExplanation,
+              quantityOrMeasure: before.quantity,
+              changeFooterNote: safeNote,
+              undone: false
+            });
+            return;
+          }
+          const onWeekList = act.shoppingList === 'week';
+          const cartHost = (onWeekList && getWeekHost(nextProjects)) || target;
+          cartHost.cart.unshift({
             id: itemId,
             title: safeTitle,
             quantity: act.quantityOrMeasure || '1x',
             price: act.estimatedPrice || '',
             completed: false,
+            ...(onWeekList ? { list: 'week' as const } : {}),
+            ...(later ? { later: true } : {}),
             aiTouched: true,
             lastModified: timestamp,
             changeReason: safeNote,
@@ -3978,8 +4025,8 @@ export default function App() {
           executedActions.push({
             actionId,
             actionType: 'ADD_CART_ITEM',
-            targetProjectId: target.id,
-            targetProjectName: target.name,
+            targetProjectId: cartHost.id,
+            targetProjectName: onWeekList ? 'Wocheneinkauf' : cartHost.name,
             targetSubTab: 'cart',
             targetItemId: itemId,
             shortCheckableTitle: safeTitle,
@@ -4256,7 +4303,6 @@ export default function App() {
 
     if (/\b(?:wochenplan|(?:diese\s+|grund)?woche)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
-      setFloatingCartOpen(false);
       setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
       setAppDeckState('weekly-plan');
       setVoiceModalOpen(false);
@@ -4273,7 +4319,6 @@ export default function App() {
 
     if (/\b(?:bestandsverwaltung|bestand|lager)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
-      setFloatingCartOpen(false);
       setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
       setAppDeckState('inventory');
       setVoiceModalOpen(false);
@@ -4289,7 +4334,6 @@ export default function App() {
     }
 
     if (/\b(?:einstellungen|zentrale)\b/.test(normalizedNav)) {
-      setFloatingCartOpen(false);
       setVoiceModalOpen(false);
       openBackoffice(null);
       return {
@@ -4304,7 +4348,6 @@ export default function App() {
 
     if (/\bfehler\s+(?:und|&)\s+ideen\b/.test(normalizedNav)) {
       setIsBackoffice(false);
-      setFloatingCartOpen(false);
       setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
       setAppDeckState('workshop');
       setVoiceModalOpen(false);
@@ -4320,7 +4363,6 @@ export default function App() {
 
     if (/\b(?:app[\s-]?deck|apps|werkzeuge)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
-      setFloatingCartOpen(false);
       setAppDeckOrigin('deck');
       setAppDeckState('home');
       setVoiceModalOpen(false);
@@ -4337,7 +4379,6 @@ export default function App() {
 
     if (/\b(?:beleg[\s-]?(?:scanner|scan)|rechnungsscanner)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
-      setFloatingCartOpen(false);
       setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
       setAppDeckState('receipt');
       setVoiceModalOpen(false);
@@ -4354,18 +4395,13 @@ export default function App() {
 
     if (/\beinkauf(?:swagen|sliste)?\b/.test(normalizedNav)) {
       setIsBackoffice(false);
-      if (prefs.cartOpenMode === 'tab') {
-        setFloatingCartOpen(false);
-        setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
-        setAppDeckState('cart');
-      } else {
-        setFloatingCartOpen(true);
-      }
+      setCartListId(null);
+      setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
+      setAppDeckState('cart');
       setVoiceModalOpen(false);
-      notify('Einkaufswagen geöffnet.');
       return {
-        replyText: 'Ich habe den Einkaufswagen geöffnet.',
-        spokenText: 'Einkaufswagen ist geöffnet.',
+        replyText: 'Hier ist dein Einkauf.',
+        spokenText: 'Einkauf ist offen.',
         needsClarification: false,
         expectFollowUp: false,
         engine: 'Lokal (Navigation)',
@@ -4975,20 +5011,22 @@ export default function App() {
     if (!act || act.undone || !act.confirmationPending) return;
 
     if (act.actionType === 'CLEAR_BOUGHT_CART_ITEMS') {
+      const weekOnly = act.targetProjectName === 'Wocheneinkauf';
+      const isCleared = (c: CartItem) => c.completed && (!weekOnly || isWeekItem(c));
       const scopeProj =
-        act.targetProjectName === 'Alle Projekte'
+        weekOnly || act.targetProjectName === 'Alle Projekte'
           ? currentSnapshot.projects.filter((p) => !p.archived)
           : currentSnapshot.projects.filter((p) => !p.archived && p.id === act.targetProjectId);
       const removedByProject = new Map<string, CartItem[]>();
       let removedCount = 0;
       const nextProjects = currentSnapshot.projects.map((p) => {
         if (!scopeProj.some((sp) => sp.id === p.id)) return p;
-        const removed = p.cart.filter((c) => c.completed);
+        const removed = p.cart.filter(isCleared);
         if (removed.length > 0) {
           removedByProject.set(p.id, removed);
           removedCount += removed.length;
         }
-        return { ...p, cart: p.cart.filter((c) => !c.completed) };
+        return { ...p, cart: p.cart.filter((c) => !isCleared(c)) };
       });
       pendingBulkClearRef.current = null;
 
@@ -5052,6 +5090,8 @@ export default function App() {
         if (p.id !== act.targetProjectId) return p;
         const list = (p[subTab] as any[]) || [];
         movedItem = list.find((it) => it.id === act.targetItemId);
+        // Auf ein Projekt verschoben steht der Artikel nicht mehr auf dem Wocheneinkauf
+        if (subTab === 'cart' && movedItem?.list) movedItem = { ...movedItem, list: undefined };
         return {
           ...p,
           [subTab]: list.filter((it) => it.id !== act.targetItemId)
@@ -5122,7 +5162,6 @@ export default function App() {
     }
     if (act.targetSubTab === 'inventory') {
       setIsBackoffice(false);
-      setFloatingCartOpen(false);
       setVoiceModalOpen(false);
       setAppDeckOrigin('deck');
       setAppDeckState('inventory');
@@ -5130,7 +5169,6 @@ export default function App() {
     }
     if (act.targetSubTab === 'weekly-plan') {
       setIsBackoffice(false);
-      setFloatingCartOpen(false);
       setVoiceModalOpen(false);
       setAppDeckOrigin('deck');
       setAppDeckState('weekly-plan');
@@ -5149,14 +5187,12 @@ export default function App() {
         setActiveDomain(targetProj.domain);
         setSelectedProjectId(targetProj.id);
       }
-      if ((prefsRef.current.cartOpenMode || 'floating') === 'tab') {
-        setFloatingCartOpen(false);
-        setIsHomeScreen(false);
-        setAppDeckOrigin('deck');
-        setAppDeckState('cart');
-      } else {
-        setFloatingCartOpen(true);
-      }
+      const jumpItem = targetProj?.cart.find((c) => c.id === act.targetItemId);
+      setCartListId(jumpItem?.list === 'week' ? WEEK_LIST_ID : targetProj?.id || null);
+      setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
+      setAppDeckState('cart');
+      setHighlightedItemId(act.targetItemId);
+      setTimeout(() => setHighlightedItemId(null), 2400);
       return;
     }
     if (!targetProj) return;
@@ -5590,6 +5626,7 @@ export default function App() {
               onRestoreCartItems={handleRestoreCartItems}
               onUpdateCartItem={handleUpdateCartItem}
               onMoveCartItem={handleMoveCartItem}
+              cartListId={cartListId}
               onMoveKnowledge={handleMoveKnowledge}
               onUpdateProjectMeta={(projId, patch) =>
                 updateProject(projId, (p) => ({
@@ -5856,7 +5893,6 @@ export default function App() {
             <HexThumbHub
               position={state.thumbHubPosition || 'center'}
               organicMotion={prefs.organicMotion !== false}
-              cartOpenMode={prefs.cartOpenMode || 'floating'}
               activeProject={activeProject}
               domainProjects={domainProjects}
               allProjects={state.projects}
@@ -5880,15 +5916,13 @@ export default function App() {
                 setSingleFocusOpen(true);
               }}
               onOpenZentrale={() => openBackoffice(null)}
-              onOpenFloatingCart={() => setFloatingCartOpen(true)}
               onOpenCartApp={() => {
-                setFloatingCartOpen(false);
+                setCartListId(null);
                 setIsHomeScreen(false);
                 setAppDeckOrigin('deck');
                 setAppDeckState('cart');
               }}
               isCompanionActive={voiceModalOpen}
-              isFloatingCartOpen={floatingCartOpen}
               isFanOpen={quickFanOpen}
               onToggleFan={setQuickFanOpen}
               onCloseCompanion={closeVoiceModal}
@@ -6002,44 +6036,6 @@ export default function App() {
             />
           </Suspense>
         </ModalPresence>
-
-        {/* SCHWEBENDER EINKAUFSWAGEN */}
-        <FloatingCartOverlay
-          open={floatingCartOpen}
-          onClose={() => setFloatingCartOpen(false)}
-          onSwitchToFullScreen={() => {
-            setFloatingCartOpen(false);
-            setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
-            setAppDeckState('cart');
-          }}
-          activeProject={
-            activeProject ||
-            state.projects[0] ||
-            (prefs.starterProfile === 'neutral'
-              ? createNeutralStarterProjects()[0]
-              : (BRAND_CONFIG.projects[BRAND_CONFIG.defaultProjectId] as unknown as Project))
-          }
-          allProjects={state.projects}
-          scopedProjectId={
-            !isHomeScreen && appDeckState === 'closed' ? activeProject?.id : undefined
-          }
-          highlightedItemId={highlightedItemId}
-          onToggleCartItem={handleToggleCartItem}
-          onDeleteCartItem={handleDeleteCartItem}
-          onClearBoughtCartItems={handleClearBoughtCartItems}
-          onRestoreCartItems={handleRestoreCartItems}
-          onAddCartItems={handleAddCartItems}
-          onUpdateCartItem={handleUpdateCartItem}
-          onMoveCartItem={handleMoveCartItem}
-          onConfirmRedDot={handleConfirmRedDot}
-          onOpenSettings={() => {
-            setFloatingCartOpen(false);
-            openBackoffice('projects');
-          }}
-          onNotify={notify}
-          onRegisterUndo={registerExternalUndo}
-          onConfigMissing={(msg) => notify(msg)}
-        />
 
         {/* LEBENDIGER SECHSECK-BEGLEITER (3-STUFEN-MORPHING) */}
         <VoiceModal
