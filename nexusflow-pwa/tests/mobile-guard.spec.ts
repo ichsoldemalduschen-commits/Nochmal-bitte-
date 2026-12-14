@@ -1584,6 +1584,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="app-deck-card-cart"]').click();
     const cartSection = page.locator('[data-testid="cart-view"]');
     await expect(cartSection).toBeVisible();
+    await cartSection.locator('[data-testid="cart-list-all"]').click();
     const gasReglerCard = cartSection.locator('div[id^="item-card-"]:has-text("Gewerbe-Gasdruckregler 50 mbar")');
     await expect(gasReglerCard.locator('[data-testid="cart-item-toggle"]')).toBeChecked();
     await assertNoHorizontalOverflow(page, 'Station 18 – Artikel im Einkaufswagen abgehakt');
@@ -2282,6 +2283,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="drawer-apps-btn"]').click();
     await page.locator('[data-testid="app-deck-card-cart"]').click();
     const cartSection = page.locator('[data-testid="cart-view"]');
+    await cartSection.locator('[data-testid="cart-list-all"]').click();
     await expect(cartSection).toContainText('Pizzakartons');
     await assertNoHorizontalOverflow(page, 'Station 23 – Einkaufswagen nach Gastro-Brücke');
 
@@ -4283,6 +4285,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(fanRegion).toBeVisible({ timeout: 4000 });
     await fanRegion.getByRole('button', { name: 'Einkauf', exact: true }).last().click();
     await expect(page.locator('[data-testid="cart-view"]')).toBeVisible();
+    await page.goto('./');
     await enterFirstProjectFromHome(page);
 
     // ── 3. B-02 + B-01: ProjectColorPicker sofort wirksam & Domain-Wechsel hält Projekt im Fokus ──
