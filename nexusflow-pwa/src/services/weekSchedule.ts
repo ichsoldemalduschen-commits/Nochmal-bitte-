@@ -1,4 +1,4 @@
-import { GoogleCalendarEventItem, Project, TaskItem, WeekChange, WeekdayId, WeeklyPlanBlock } from '../types';
+import { GoogleCalendarEventItem, Project, SchubsIdea, TaskItem, WeekChange, WeekdayId, WeeklyPlanBlock } from '../types';
 
 /**
  * Was an einem bestimmten Tag wirklich ansteht: die Grundwoche plus alles, was nur
@@ -348,7 +348,9 @@ export interface Nudge {
   title: string;
   text: string;
   /** Ansicht, die der Knopf im Hinweis öffnet */
-  target?: 'week-round' | 'day-close';
+  target?: 'week-round' | 'day-close' | 'schubs';
+  /** Der Vorschlag hinter einem Schubs */
+  idea?: SchubsIdea;
   /** Kommt auch, wenn das Tageslimit erreicht ist (z. B. vor dem Bus) */
   urgent?: boolean;
 }

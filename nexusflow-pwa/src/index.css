@@ -552,6 +552,15 @@ html[data-organic-motion="off"] .nf-cold-start-emblem {
   bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 5rem);
   transition: bottom 180ms ease-out;
 }
+/* Das Daumenrad braucht den Platz. Hinweise warten so lange. */
+body:has([data-testid='thumb-wheel']) :is(.reminder-banner, [data-testid='undo-toast-bar']) {
+  visibility: hidden;
+}
 body:has([data-testid='undo-toast-bar']) .reminder-banner {
   bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 8.5rem);
+}
+/* Ist der Begleiter klein offen, liegt der Hinweis oben statt über dessen Knöpfen */
+body:has([aria-label='KI-Begleiter Kompakt']) .reminder-banner {
+  top: max(1rem, env(safe-area-inset-top));
+  bottom: auto;
 }

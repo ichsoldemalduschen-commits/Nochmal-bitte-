@@ -221,7 +221,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
 
         <ZentraleToggleRow
           title="ADHS-Unterstützung insgesamt"
-          description="Roter Faden, 1-Fokus und 2-Minuten-Einstieg"
+          description="Roter Faden und 2-Minuten-Einstieg"
           checked={prefs.adhdMasterEnabled}
           onToggle={() => onUpdatePrefs({ adhdMasterEnabled: !prefs.adhdMasterEnabled })}
           onLabel="Eingeschaltet"
@@ -250,13 +250,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                 desc: 'Pinnt die aktuell bearbeitete Aufgabe dauerhaft oben an'
               },
               {
-                key: 'adhdSingleTaskMode' as const,
-                title: '2. „1-Fokus-Blende" gegen Aufgaben-Paralyse',
-                desc: 'Schalter bei den Aufgaben, der nur den nächsten einzelnen Punkt zeigt'
-              },
-              {
                 key: 'adhdTwoMinuteStarter' as const,
-                title: '3. Automatischer „2-Minuten-Einstieg" durch KI',
+                title: '2. Automatischer „2-Minuten-Einstieg" durch KI',
                 desc: 'KI ergänzt bei neuen Aufgaben sofort den ersten kleinen Handgriff'
               }
             ].map((item) => (
@@ -273,18 +268,6 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
             ))}
           </div>
         )}
-
-        <ZentraleToggleRow
-          title="Antriebs-Würfel („Schweinehund-Pool“)"
-          description="Markiert Hürden-Aufgaben und bietet im 1-Fokus-Modus den schuldfreien Würfel zum Weiterdrehen."
-          checked={prefs.driveDiceEnabled !== false}
-          onToggle={() =>
-            onUpdatePrefs({ driveDiceEnabled: !(prefs.driveDiceEnabled !== false) })
-          }
-          onLabel="An"
-          offLabel="Aus"
-          testId="toggle-drive-dice"
-        />
 
         <ZentraleToggleRow
           title="Mehr Felder bei Aufgaben (Priorität, Dauer & Tagesblock)"

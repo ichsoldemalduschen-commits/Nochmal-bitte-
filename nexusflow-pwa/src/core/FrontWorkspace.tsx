@@ -12,6 +12,7 @@ import {
   BanditUserPreferences,
   CartItem,
   CompanionOperatingMode,
+  SchubsRun,
   CustomMeta,
   DomainType,
   EventSalesLog,
@@ -47,7 +48,6 @@ import type { ZentraleSectionId } from './BackofficeWorkspace';
 import type { CartReconcileMatch } from '../services/receiptForeman';
 import type { SavedScannedReceipt } from '../services/storage';
 import { analyzeProjectConsistency } from '../services/silentThinker';
-import { rollHurdleTask } from '../services/adhsDriveEngine';
 import {
   NavigationDrawer,
   FrontHeader,
@@ -176,7 +176,9 @@ interface FrontWorkspaceProps {
   onMoveKnowledge?: (fromProjectId: string, toProjectId: string, itemId: string) => void;
   onUpdateProjectMeta: (projectId: string, patch: CustomMeta) => void;
   onRecordEventSale: (entry: EventSalesLog) => void;
-  onOpenSingleFocus?: (taskId?: string) => void;
+  /** Ohne Angabe sucht die App etwas aus */
+  onOpenSchubs?: (project?: Project, taskId?: string) => void;
+  schubsRun?: SchubsRun | null;
   onOpenAddonsBackoffice: (section?: ZentraleSectionId) => void;
   prefs?: BanditUserPreferences;
   nowStageEnabled?: boolean;
@@ -281,7 +283,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onMoveKnowledge,
   onUpdateProjectMeta,
   onRecordEventSale,
-  onOpenSingleFocus,
+  onOpenSchubs,
+  schubsRun,
   onOpenAddonsBackoffice,
   prefs: prefsProp,
   nowStageEnabled,
@@ -506,16 +509,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     onSelectProject(proj.id);
     onChangeTab(tab);
     setDrawerOpen(false);
-  };
-
-  const handleRollDriveDice = () => {
-    if (!activeProject || !onOpenSingleFocus) return;
-    const rolled = rollHurdleTask(activeProject.tasks, null);
-    if (rolled) {
-      onOpenSingleFocus(rolled.id);
-    } else {
-      onNotify('Keine offenen Aufgaben für den Antriebs-Würfel.');
-    }
   };
 
   const isProjectStart = activeTab === 'tasks';
@@ -814,7 +807,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         quietUntilIso={prefs.quietUntilIso || ''}
         weeklyPlanBlocks={weeklyPlanBlocks}
         weekChanges={weekChanges}
-        driveDiceEnabled={prefs.driveDiceEnabled !== false}
         onChangeCompanionMode={(mode) => {
           if (onChangeCompanionMode) onChangeCompanionMode(mode);
           else updatePrefs({ companionMode: mode });
@@ -823,7 +815,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           if (onSetQuietUntilIso) onSetQuietUntilIso(iso);
           else updatePrefs({ quietUntilIso: iso });
         }}
-        onRollDriveDice={handleRollDriveDice}
+        onOpenSchubs={() => onOpenSchubs?.()}
         onOpenDayClose={() => (onOpenMiniAppFromHome || setAppDeckState)('day-close')}
         onOpenHomeScreen={() => {
           setAppDeckState('closed');
@@ -930,6 +922,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           inboxCount={inboxCount}
           onOpenInbox={onOpenInbox}
           rounds={roundActions?.state}
+          schubsRun={schubsRun}
+          onOpenSchubs={() => onOpenSchubs?.()}
           onToggleTask={onToggleTask}
           onOpenTask={(proj, task) => {
             selectProjectAndSection(proj, 'tasks');
@@ -957,7 +951,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               searchQuery={searchQuery}
               foremanCount={visibleForemanProposals.length}
               showForemanButton={canOpenForemanOverlay}
-              driveDiceEnabled={prefs.driveDiceEnabled !== false}
               hasCompletedTasks={activeProject.tasks.some((t) => t.completed)}
               onToggleSearch={() => {
                 setShowSearch((s) => !s);
@@ -969,7 +962,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               onOpenProjectSettings={
                 onUpdateProject ? () => setProjectSettingsOpen(true) : undefined
               }
-              onRollDriveDice={handleRollDriveDice}
               onResetChecklist={() => {
                 if (!activeProject) return;
                 if (onResetChecklist) onResetChecklist(activeProject.id);
@@ -1044,7 +1036,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   onResetChecklist={onResetChecklist}
                   onResetChecklistForDeployment={onResetChecklistForDeployment}
                   onUpdatePrefs={updatePrefs}
-                  onOpenSingleFocus={onOpenSingleFocus}
+                  onStartSchubs={(taskId) => onOpenSchubs?.(activeProject, taskId)}
                   onOpenSettings={() => onOpenAddonsBackoffice('focus')}
                   externalAddTaskSeq={externalAddTaskSeq}
                   onNotify={onNotify}

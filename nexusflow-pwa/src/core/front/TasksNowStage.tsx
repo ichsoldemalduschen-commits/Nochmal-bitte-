@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Timer } from 'lucide-react';
 import { TaskItem } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 
@@ -11,7 +11,7 @@ export interface TasksNowStageProps {
   onToggleListExpanded: () => void;
   totalRestCount: number;
   onCompleteTask: (task: TaskItem) => void;
-  onStartSingleFocus?: (taskId: string) => void;
+  onStartSchubs?: (taskId: string) => void;
 }
 
 /**
@@ -26,7 +26,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
   onToggleListExpanded,
   totalRestCount,
   onCompleteTask,
-  onStartSingleFocus
+  onStartSchubs
 }) => {
   const [focusIndex, setFocusIndex] = useState(0);
 
@@ -171,16 +171,16 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
                 <ChevronRight className="w-4 h-4 shrink-0" />
               </button>
 
-              {onStartSingleFocus && (
+              {onStartSchubs && (
                 <button
                   type="button"
                   data-testid="now-stage-focus"
-                  onClick={() => onStartSingleFocus(currentTask.id)}
-                  aria-label="Im 1-Fokus-Modus öffnen"
+                  onClick={() => onStartSchubs(currentTask.id)}
+                  aria-label="Zehn Minuten anfangen"
                   className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#3B8B9E] border border-[#3B8B9E]/35 flex items-center gap-1.5 cursor-pointer bandit-pressable"
                 >
-                  <Eye className="w-4 h-4 shrink-0" />
-                  <span>1-Fokus</span>
+                  <Timer className="w-4 h-4 shrink-0" />
+                  <span>10 Min.</span>
                 </button>
               )}
             </div>

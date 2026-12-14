@@ -187,7 +187,6 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await moreMenuBtn.click();
     const overflowMenu = page.locator('div[role="menu"][aria-label="Aufgaben-Aktionen"]');
     await expect(overflowMenu).toBeVisible();
-    await expect(overflowMenu.locator('button:has-text("1-Fokus")')).toBeVisible();
     await expect(overflowMenu.locator('button:has-text("Checkliste zurücksetzen")')).toBeVisible();
     await expect(overflowMenu.locator('button:has-text("Aufgaben-Einstellungen & ADHS")')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 3 – Tasks ⋮-Menü geöffnet');
@@ -216,13 +215,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const editBtn = firstTaskCard.locator('button:has-text("Bearbeiten")');
     await expect(editBtn).toBeVisible();
 
-    // Neuer 1-Fokus Button in der Task-Aktionsleiste
-    const singleFocusBtn = firstTaskCard.locator('button:has-text("1-Fokus")');
-    await expect(singleFocusBtn).toBeVisible();
-    await singleFocusBtn.click();
-    const taskFocusOverlay = page.locator('div[role="dialog"][aria-label="1-Fokus-Modus"]');
+    // „10 Minuten“ öffnet den Schubs mit genau dieser Aufgabe
+    await firstTaskCard.locator('[data-testid^="task-schubs-"]').click();
+    const taskFocusOverlay = page.locator('[data-testid="schubs-view"]');
     await expect(taskFocusOverlay).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 3 – 1-Fokus-Overlay aus Task geöffnet');
+    await assertNoHorizontalOverflow(page, 'Station 3 – Schubs aus Aufgabe geöffnet');
     await taskFocusOverlay.locator('button[aria-label="Schließen"]').click();
     await expect(taskFocusOverlay).toBeHidden();
 
@@ -377,44 +374,27 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 5. Schnellauswahl-Menü über ⊞ öffnen
     await fanFromStage1Btn.click();
-    const fanRegion = page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
-    await expect(fanRegion).toBeVisible();
-
-    // Schnellauswahl-Inhalte prüfen: Projekte, Bereiche, Werkzeuge (1-Fokus, Einkauf, Wächter)
-    await expect(fanRegion.locator('text=Projekte')).toBeVisible();
-    await expect(fanRegion.locator('button:has-text("Aufgaben")')).toBeVisible();
-    await expect(fanRegion.locator('button:has-text("Einkauf")').first()).toBeVisible();
-    await expect(fanRegion.locator('button:has-text("Wissen")')).toBeVisible();
-    await expect(fanRegion.locator('button:has-text("1-Fokus")')).toBeVisible();
-    await expect(fanRegion.locator('button:has-text("Wächter ⚖️")')).toBeVisible();
-    await expect(fanRegion.locator('input[placeholder*="Kurz tippen"]')).toBeVisible();
+    const fanRegion = page.locator('[data-testid="thumb-wheel"]');
+    await expect(fanRegion.getByRole('button')).toHaveText(['Heute', 'Einkauf', 'Projekte', 'Foto', 'Schubs mich']);
+    // Weiterhin genau ein Sechseck
+    await expect(page.locator('[data-testid="hex-outer-polygon"]')).toHaveCount(1);
     await assertNoHorizontalOverflow(page, 'Station 6 – Schnellauswahl geöffnet');
 
     // 6. Einkauf aus der Schnellauswahl
-    await fanRegion.getByRole('button', { name: 'Einkauf', exact: true }).last().click();
+    await fanRegion.locator('[data-testid="wheel-cart"]').click();
     await expect(fanRegion).toBeHidden();
     await expect(page.locator('[data-testid="cart-view"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 6 – Einkauf geöffnet');
 
-    // 7. 1-Fokus-Overlay testen
+    // 7. Schubs mich aus der Schnellauswahl
     await hexBtn.click();
     await stage1Region.locator('button[aria-label="Schnellauswahl öffnen"]').click();
-    await expect(fanRegion).toBeVisible();
-    const focusBtn = fanRegion.locator('button:has-text("1-Fokus")');
-    await focusBtn.click();
-
-    const focusOverlay = page.locator('div[role="dialog"][aria-label="1-Fokus-Modus"]');
-    await expect(focusOverlay).toBeVisible();
-    const parkBtn = focusOverlay.locator('button:has-text("Erstmal parken")');
-    const doneBtn = focusOverlay.locator('button:has-text("Erledigt ✓")');
-    await expect(parkBtn).toBeVisible();
-    await expect(doneBtn).toBeVisible();
-    await expect(focusOverlay.locator('button:has-text("5-Min-Start")')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 6 – 1-Fokus-Overlay geöffnet');
-
-    // 1-Fokus schließen
-    await focusOverlay.locator('button[aria-label="Schließen"]').click();
-    await expect(focusOverlay).toBeHidden();
+    await fanRegion.locator('[data-testid="wheel-schubs"]').click();
+    const schubsView = page.locator('[data-testid="schubs-view"]');
+    await expect(schubsView.locator('[data-testid="schubs-start"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Station 6 – Schubs mich geöffnet');
+    await schubsView.locator('button[aria-label="Schließen"]').click();
+    await expect(schubsView).toBeHidden();
 
     // 6b. Organischer Fluss: Stufe 1 erneut öffnen & über ✕ sauber schließen
     await hexBtn.click();
@@ -537,7 +517,6 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('text=Akzentfarbe:')).toBeVisible();
     await expect(page.locator('button:has-text("Bild ändern")')).toBeVisible();
     await expect(page.locator('text=Aktive Modul-Bereiche')).toBeVisible();
-    await expect(page.locator('text=Vorschriften-Wächter (⚖️) im Fächer anzeigen')).toBeVisible();
     await expect(page.locator('button:has-text("JSON")').first()).toBeVisible();
     await expect(page.locator('button:has-text("Archivieren")').first()).toBeVisible();
 
@@ -838,15 +817,13 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(knowledgeSection.locator(`h4:has-text("${firstTitle}")`)).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 10 – Wissen Löschen & Rückgängig');
 
-    // 2. Konsolidiertes Modal (Recherche & Beleg-Scanner) über Hex-Button -> Schnellauswahl -> Wächter ⚖️ öffnen
-    await page.locator('button[aria-label="Daumen-Steuerung"]').click();
-    const stage1Region = page.locator('div[role="region"][aria-label="KI-Begleiter Kompakt"]');
-    await expect(stage1Region).toBeVisible();
-    await stage1Region.locator('button[aria-label="Schnellauswahl öffnen"]').click();
-
-    const fanRegion = page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
-    await expect(fanRegion).toBeVisible();
-    await fanRegion.locator('button:has-text("Wächter ⚖️")').click();
+    // 2. Konsolidiertes Modal (Recherche & Beleg-Scanner) über die klassische Leiste öffnen
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await page.locator('[data-testid="settings-focus"]').click();
+    await page.locator('button[aria-label="Sechskant-Daumenmodul umschalten"]').click();
+    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
+    await page.locator('button[aria-label="Recherche"]').click();
 
     const researchDialog = page.locator('div[role="dialog"][aria-label="Recherche, Beleg-Scanner & Cloud"]');
     await expect(researchDialog).toBeVisible();
@@ -2087,7 +2064,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('Station 22 – Wacher Begleiter, Antriebs-Würfel & Energie-Tagesplaner: 3 Einstellungen-Schalter, geschlossene Schublade, Akku-Filter & Schweinehund-Pool im 1-Fokus (390px-Schutz)', async ({ page }) => {
+  test('Station 22 – Wacher Begleiter, Antriebs-Würfel & Energie-Tagesplaner: 3 Einstellungen-Schalter, geschlossene Schublade, Akku-Filter & Schweinehund im 1-Fokus (390px-Schutz)', async ({ page }) => {
     await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
@@ -2098,10 +2075,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
 
     await openSettingsSection(page, 'focus');
-    const driveDiceToggle = page.locator('[data-testid="toggle-drive-dice"]');
-    await expect(driveDiceToggle).toBeVisible();
-    await expect(driveDiceToggle).toContainText('An');
-    expect((await driveDiceToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('[data-testid="toggle-drive-dice"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="toggle-energy-planner"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 22 – Bereich 2 Toggles');
 
@@ -2152,9 +2126,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('[data-testid="energy-filter-bar"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 22 – Ohne Akku-Filter');
 
-    // 3. Schweinehund-Pool End-to-End in TasksView (keine Akku-Buttons im Formular)
+    // 3. Schweinehund End-to-End in TasksView (keine Akku-Buttons im Formular)
     const addBtn = page.locator('button[aria-label="Aufgabe hinzufügen"]');
-    // Aufgabe 1: Schweinehund-Pool
+    // Aufgabe 1: Schweinehund
     await addBtn.click();
     await expect(page.locator('[data-testid^="task-form-energy-"]')).toHaveCount(0);
     await page.locator('input[placeholder="Neue Aufgabe beschreiben..."]').fill('Belegordner vorsortieren');
@@ -2171,32 +2145,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(tasksSection).toContainText('Schwerlastrahmen ausrichten');
     await assertNoHorizontalOverflow(page, 'Station 22 – Neue Aufgaben angelegt');
 
-    // 4. Antriebs-Würfel im 1-Fokus über das ⋮-Menü starten
+    // Alte Wege zum Würfel sind weg, „Schubs mich“ hat eigene Prüfungen (schubs.spec.ts)
     await page.locator('button[aria-label="Weitere Aufgaben-Aktionen"]').click();
-    const diceMenuItem = page.locator('[data-testid="menu-drive-dice"]');
-    await expect(diceMenuItem).toBeVisible();
-    expect((await diceMenuItem.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await diceMenuItem.click();
-
-    const focusOverlay = page.locator('div[role="dialog"][aria-label="1-Fokus-Modus"]');
-    await expect(focusOverlay).toBeVisible();
-    await expect(focusOverlay.locator('[data-testid="single-focus-hurdle-badge"]')).toBeVisible();
-    await expect(focusOverlay.locator('h2')).toContainText('Belegordner vorsortieren');
-
-    const rollBtn = focusOverlay.locator('[data-testid="btn-roll-another-task"]');
-    await expect(rollBtn).toBeVisible();
-    expect((await rollBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await assertNoHorizontalOverflow(page, 'Station 22 – Antriebs-Würfel 1-Fokus offen');
-
-    // Andere Aufgabe würfeln -> Overlay bleibt offen, andere Aufgabe wird geladen
-    await rollBtn.click();
-    await expect(focusOverlay).toBeVisible();
-    await expect(focusOverlay.locator('h2')).not.toContainText('Belegordner vorsortieren');
-    await assertNoHorizontalOverflow(page, 'Station 22 – Nach Andere Aufgabe würfeln');
-
-    await focusOverlay.locator('button[aria-label="Schließen"]').click();
-    await expect(focusOverlay).toBeHidden();
-    await assertNoHorizontalOverflow(page, 'Station 22 – Abschluss');
+    await expect(page.locator('[data-testid="menu-drive-dice"]')).toHaveCount(0);
   });
 
   test('Station 23 – Gastro- & TSA-Automatik: Einkaufswagen-Brücke, 1-Klick-HACCP-Protokoll & geschlossene Smart-Home-Schnellschalter (390px-Schutz)', async ({ page }) => {
@@ -3942,7 +3893,6 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(moreMenu).toBeVisible();
     for (const testId of [
       'project-settings-btn',
-      'header-menu-drive-dice',
       'header-menu-reset-checklist',
       'header-menu-search',
       'header-menu-add-task'
@@ -4006,7 +3956,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const drawerModeSwitcher = page.locator('[data-testid="drawer-mode-switcher"]');
     const drawerZentraleBtn = page.getByRole('button', { name: 'Einstellungen', exact: true });
     await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="drawer-mode-drive"]')).toBeVisible();
+    await expect(page.locator('[data-testid="drawer-schubs-btn"]')).toBeVisible();
     await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toBeVisible();
 
     const pizzaProjBox = await page.locator('button:has-text("Pizza Bandit")').first().boundingBox();
@@ -4018,11 +3968,6 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect((modeBox?.y ?? 999) < (zentraleBox?.y ?? 0)).toBe(true);
     await assertNoHorizontalOverflow(page, 'Station 35 – Aufgeräumte Seitenleiste');
 
-    // Antrieb ein- und wieder ausschalten -> Schnellstart-Würfel sichtbar
-    await page.locator('[data-testid="drawer-mode-drive"]').click();
-    await expect(page.locator('[data-testid="drawer-drive-dice-btn"]')).toBeVisible();
-    await page.locator('[data-testid="drawer-mode-drive"]').click();
-    await expect(page.locator('[data-testid="drawer-drive-dice-btn"]')).toHaveCount(0);
 
     // ── 5. Vorbühne (TasksNowStage): kein „Jetzt im Fokus“-Text, einzelner Salbei-Haken ──
     await drawerZentraleBtn.click();
@@ -4281,9 +4226,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       await page.mouse.up();
     }
 
-    const fanRegion = page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
+    const fanRegion = page.locator('[data-testid="thumb-wheel"]');
     await expect(fanRegion).toBeVisible({ timeout: 4000 });
-    await fanRegion.getByRole('button', { name: 'Einkauf', exact: true }).last().click();
+    await fanRegion.locator('[data-testid="wheel-cart"]').click();
     await expect(page.locator('[data-testid="cart-view"]')).toBeVisible();
     await page.goto('./');
     await enterFirstProjectFromHome(page);

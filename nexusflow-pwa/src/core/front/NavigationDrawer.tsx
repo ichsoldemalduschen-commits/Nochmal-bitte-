@@ -1,14 +1,14 @@
 import React from 'react';
 import {
   ChevronRight,
-  Dices,
   FolderPlus,
   Home,
   LayoutGrid,
   Moon,
   Puzzle,
   Settings,
-  X
+  X,
+  Zap
 } from 'lucide-react';
 import {
   CompanionOperatingMode,
@@ -42,11 +42,10 @@ interface NavigationDrawerProps {
   quietUntilIso?: string;
   weeklyPlanBlocks?: WeeklyPlanBlock[];
   weekChanges?: WeekChange[];
-  driveDiceEnabled?: boolean;
   onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
   onOpenDayClose?: () => void;
   onSetQuietUntilIso?: (iso: string) => void;
-  onRollDriveDice?: () => void;
+  onOpenSchubs?: () => void;
   onOpenHomeScreen?: () => void;
   onSelectProjectAndSection: (proj: Project, tab: ProjectTabId) => void;
   onOpenAppDeck?: () => void;
@@ -70,11 +69,10 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   quietUntilIso = '',
   weeklyPlanBlocks = [],
   weekChanges = [],
-  driveDiceEnabled = true,
   onChangeCompanionMode,
   onOpenDayClose,
   onSetQuietUntilIso,
-  onRollDriveDice,
+  onOpenSchubs,
   onOpenHomeScreen,
   onSelectProjectAndSection,
   onOpenAppDeck,
@@ -342,45 +340,42 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               <div
                 data-testid="drawer-mode-switcher"
                 role="group"
-                aria-label="Betriebs-Modus"
+                aria-label="Schubs und Feierabend"
                 className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#14171D] border border-white/[0.07]"
               >
-                {(
-                  [
-                    { id: 'drive', label: 'Antrieb' },
-                    { id: 'feierabend', label: 'Feierabend' }
-                  ] as Array<{ id: 'drive' | 'feierabend'; label: string }>
-                ).map((modeOpt) => {
-                  const isSelected = companionMode === modeOpt.id;
-                  return (
-                    <button
-                      key={modeOpt.id}
-                      type="button"
-                      data-testid={`drawer-mode-${modeOpt.id}`}
-                      aria-pressed={isSelected}
-                      onClick={() => {
-                        if (modeOpt.id === 'feierabend' && !isSelected && onOpenDayClose) {
-                          onClose();
-                          onOpenDayClose();
-                          return;
-                        }
-                        onChangeCompanionMode(isSelected ? 'workshop' : modeOpt.id);
-                      }}
-                      className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
-                        isSelected
-                          ? 'text-white border-[#34D399]/50 shadow-sm'
-                          : 'bg-transparent text-[#94A3B8] border-transparent hover:text-white'
-                      }`}
-                      style={
-                        isSelected
-                          ? { backgroundColor: DESIGN_TOKENS.toggleSage }
-                          : undefined
-                      }
-                    >
-                      {modeOpt.label}
-                    </button>
-                  );
-                })}
+                <button
+                  type="button"
+                  data-testid="drawer-schubs-btn"
+                  onClick={() => {
+                    onClose();
+                    onOpenSchubs?.();
+                  }}
+                  className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-sm font-bold text-[#F1F5F9] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                >
+                  <Zap className="w-4 h-4 text-[#E5A93C] shrink-0" />
+                  Schubs mich
+                </button>
+                <button
+                  type="button"
+                  data-testid="drawer-mode-feierabend"
+                  aria-pressed={companionMode === 'feierabend'}
+                  onClick={() => {
+                    if (companionMode !== 'feierabend' && onOpenDayClose) {
+                      onClose();
+                      onOpenDayClose();
+                      return;
+                    }
+                    onChangeCompanionMode(companionMode === 'feierabend' ? 'workshop' : 'feierabend');
+                  }}
+                  className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-sm font-bold border transition active:scale-95 cursor-pointer ${
+                    companionMode === 'feierabend'
+                      ? 'text-white border-[#34D399]/50 shadow-sm'
+                      : 'text-[#F1F5F9] border-transparent'
+                  }`}
+                  style={companionMode === 'feierabend' ? { backgroundColor: DESIGN_TOKENS.toggleSage } : undefined}
+                >
+                  Feierabend
+                </button>
               </div>
 
               {(() => {
@@ -399,21 +394,6 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   </div>
                 );
               })()}
-
-              {companionMode === 'drive' && driveDiceEnabled && onRollDriveDice && (
-                <button
-                  type="button"
-                  data-testid="drawer-drive-dice-btn"
-                  onClick={() => {
-                    onClose();
-                    onRollDriveDice();
-                  }}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-2xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-[#3B8B9E]/35 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-                >
-                  <Dices className="w-4 h-4 text-[#E5A93C] shrink-0" />
-                  <span>Antriebs-Würfel starten</span>
-                </button>
-              )}
 
               {companionMode === 'feierabend' && onSetQuietUntilIso && (
                 <div

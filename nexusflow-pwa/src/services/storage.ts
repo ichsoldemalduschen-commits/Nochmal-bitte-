@@ -4,6 +4,7 @@ import { DESIGN_TOKENS } from '../config/designTokens';
 import { scopedKey, scopeKeys } from '../config/previewScope';
 import { normalizeInbox } from './inbox';
 import { normalizeRounds } from './rounds';
+import { normalizeSchubs } from './schubs';
 import { parseDateKey, toDateKey } from './weekSchedule';
 import { createNeutralStarterSnapshot } from './neutralStarterSeed';
 import {
@@ -450,10 +451,6 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
 
   const lifecycle = src.lifecycle ?? (src.id === 'proj-baeckerei' ? 'project' : 'permanent');
   const archived = typeof src.archived === 'boolean' ? src.archived : false;
-  const legalWatchEnabled =
-    typeof src.legalWatchEnabled === 'boolean'
-      ? src.legalWatchEnabled
-      : domainRes.domain === 'business';
 
   const { explanations: _dropExp, infos: _dropInfo, ...cleanRest } = src;
 
@@ -483,7 +480,6 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
     customLogoUrl: src.customLogoUrl ?? null,
     accentColor: String(src.accentColor || DESIGN_TOKENS.projectPresets.pizzaBandit),
     archived,
-    legalWatchEnabled,
     customMeta,
     enabledPlugins,
     enabledTabs,
@@ -567,6 +563,7 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
     inbox: normalizeInbox(src.inbox),
     weekChanges: normalizeWeekChanges(src.weekChanges),
     rounds: normalizeRounds(src.rounds),
+    schubs: normalizeSchubs(src.schubs),
     aiLogs,
     selfChecks: Array.isArray(src.selfChecks) ? src.selfChecks : [],
     eventSalesLogs: Array.isArray(src.eventSalesLogs) ? src.eventSalesLogs : [],
@@ -1112,9 +1109,10 @@ export function saveAmbientLightMode(mode: AmbientLightMode): void {
 export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   adhdMasterEnabled: true,
   adhdFocusAnchor: true,
-  adhdSingleTaskMode: true,
   adhdTwoMinuteStarter: true,
-  driveDiceEnabled: true,
+  schubsEnabled: true,
+  schubsFrom: '10:00',
+  schubsUntil: '20:00',
   shoulderTapEnabled: false,
   shoulderTapQuietStart: '22:00',
   shoulderTapQuietEnd: '08:00',
@@ -1178,9 +1176,7 @@ export function normalizeUserPrefs(
       ? src.defaultThinkingDepth
       : 'standard';
   const companionMode: CompanionOperatingMode =
-    src.companionMode === 'drive' || src.companionMode === 'feierabend'
-      ? src.companionMode
-      : 'workshop';
+    src.companionMode === 'feierabend' ? 'feierabend' : 'workshop';
   const rawQuietUntil = typeof src.quietUntilIso === 'string' ? src.quietUntilIso.trim() : '';
   const quietUntilIso =
     rawQuietUntil && Number.isFinite(Date.parse(rawQuietUntil)) ? rawQuietUntil : '';
@@ -1215,18 +1211,15 @@ export function normalizeUserPrefs(
       typeof src.adhdFocusAnchor === 'boolean'
         ? src.adhdFocusAnchor
         : DEFAULT_USER_PREFS.adhdFocusAnchor,
-    adhdSingleTaskMode:
-      typeof src.adhdSingleTaskMode === 'boolean'
-        ? src.adhdSingleTaskMode
-        : DEFAULT_USER_PREFS.adhdSingleTaskMode,
     adhdTwoMinuteStarter:
       typeof src.adhdTwoMinuteStarter === 'boolean'
         ? src.adhdTwoMinuteStarter
         : DEFAULT_USER_PREFS.adhdTwoMinuteStarter,
-    driveDiceEnabled:
-      typeof src.driveDiceEnabled === 'boolean'
-        ? src.driveDiceEnabled
-        : DEFAULT_USER_PREFS.driveDiceEnabled,
+    // Wer früher den Antriebs-Würfel abgeschaltet hat, will auch nicht geschubst werden
+    schubsEnabled:
+      typeof src.schubsEnabled === 'boolean' ? src.schubsEnabled : (src as { driveDiceEnabled?: unknown }).driveDiceEnabled !== false,
+    schubsFrom: normalizeHhMmTime(src.schubsFrom, '10:00'),
+    schubsUntil: normalizeHhMmTime(src.schubsUntil, '20:00'),
     shoulderTapEnabled:
       typeof src.shoulderTapEnabled === 'boolean'
         ? src.shoulderTapEnabled
@@ -1906,7 +1899,7 @@ export function saveInventoryItems(items: InventoryItem[]): Promise<void> {
 
 export function normalizeCompanionRules(raw: unknown): CompanionRule[] {
   if (!Array.isArray(raw)) return [];
-  const validScopes = new Set(['always', 'workshop', 'drive', 'feierabend']);
+  const validScopes = new Set(['always', 'workshop', 'feierabend']);
   const nowIso = new Date().toISOString();
   return raw
     .filter((entry) => entry && typeof entry === 'object')
@@ -1952,7 +1945,7 @@ export function saveCompanionRules(rules: CompanionRule[]): Promise<void> {
 // ── Offline-Wochenplan (Paket 4.1) ────────────────────────────────────────────
 
 const VALID_WEEKDAYS = new Set<WeekdayId>(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
-const VALID_MODES = new Set<CompanionOperatingMode>(['workshop', 'drive', 'feierabend']);
+const VALID_MODES = new Set<CompanionOperatingMode>(['workshop', 'feierabend']);
 
 function normalizeHhMmTime(raw: unknown, fallback: string): string {
   const txt = String(raw || '').trim();

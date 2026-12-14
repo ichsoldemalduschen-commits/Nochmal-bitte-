@@ -1,78 +1,98 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AudioLines, Eye, Loader2, Mic, Scale, Send, Settings, ShoppingCart, Volume2, X } from 'lucide-react';
-import { Project, ProjectTabId } from '../../types';
-import { resolveProjectThemeColors } from '../../config/brandConfig';
+import { AudioLines, Loader2, Mic, Volume2, X } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
+import { scopedKey } from '../../config/previewScope';
 import { unlockAudioPlayback } from '../../services/azureSpeech';
 import { triggerHapticFeedback } from '../../services/storage';
-import { ModalPresence } from '../../components/ModalPresence';
+import { findWheelTarget, ThumbWheel, WheelTargetId } from './ThumbWheel';
+
+/** Ab hier gilt die Bewegung als Hochwischen */
+const SWIPE_UP_PX = 30;
+/** Der Hinweis aufs Hochwischen kommt höchstens so oft und nie wieder, sobald es einmal geklappt hat */
+const MAX_HINTS = 3;
+const HINT_MS = 8000;
+const HINT_KEY = scopedKey('banditos_wheel_hint_v1');
+
+function readHintCount(): number {
+  try {
+    return Number(window.localStorage.getItem(HINT_KEY)) || 0;
+  } catch {
+    return MAX_HINTS;
+  }
+}
+
+function writeHintCount(count: number) {
+  try {
+    window.localStorage.setItem(HINT_KEY, String(count));
+  } catch {
+    // Ohne Merker kommt der Hinweis eben noch einmal
+  }
+}
 
 export interface HexThumbHubProps {
   position?: 'left' | 'center' | 'right';
   organicMotion?: boolean;
-  activeProject?: Project;
-  domainProjects: Project[];
-  allProjects?: Project[];
-  activeTab: ProjectTabId;
-  onSelectProject: (id: string) => void;
-  onChangeTab: (tab: ProjectTabId) => void;
   onOpenVoice: (stage?: 1 | 2, latchMode?: boolean) => void;
-  onOpenDeepResearch: () => void;
-  onOpenSingleFocus: (taskId?: string) => void;
-  onOpenZentrale: () => void;
-  onOpenCartApp?: () => void;
+  onSelectTarget: (target: WheelTargetId) => void;
+  /** Erst wenn die Startseite ruhig dasteht */
+  mayShowHint?: boolean;
   isCompanionActive?: boolean;
-  isFanOpen?: boolean;
-  onToggleFan?: (open: boolean) => void;
+  isFanOpen: boolean;
+  onToggleFan: (open: boolean) => void;
   onCloseCompanion?: () => void;
   companionIsListening?: boolean;
   companionIsProcessing?: boolean;
   companionIsSpeaking?: boolean;
-  bottomAiText: string;
-  onSetBottomAiText: (text: string) => void;
-  onSubmitBottomAi: (e?: React.FormEvent) => void;
-  themeColors: {
-    primary: string;
-    highlight: string;
-    glow: string;
-  };
+  ringColor: string;
 }
 
 export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   position = 'center',
   organicMotion = true,
-  activeProject,
-  domainProjects,
-  allProjects = [],
-  activeTab,
-  onSelectProject,
-  onChangeTab,
   onOpenVoice,
-  onOpenDeepResearch,
-  onOpenSingleFocus,
-  onOpenZentrale,
-  onOpenCartApp,
+  onSelectTarget,
+  mayShowHint = false,
   isCompanionActive = false,
-  isFanOpen: controlledFanOpen,
+  isFanOpen,
   onToggleFan,
   onCloseCompanion,
   companionIsListening = false,
   companionIsProcessing = false,
   companionIsSpeaking = false,
-  bottomAiText,
-  onSetBottomAiText,
-  onSubmitBottomAi,
-  themeColors
+  ringColor
 }) => {
-  const [internalFanOpen, setInternalFanOpen] = useState(false);
-  const isFanOpen = controlledFanOpen !== undefined ? controlledFanOpen : internalFanOpen;
-  const setIsFanOpen = (open: boolean) => {
-    if (onToggleFan) {
-      onToggleFan(open);
-    } else {
-      setInternalFanOpen(open);
-    }
+  const [hovered, setHovered] = useState<WheelTargetId | null>(null);
+  const hoveredRef = useRef<WheelTargetId | null>(null);
+  const [hintVisible, setHintVisible] = useState(false);
+
+  const hover = (id: WheelTargetId | null) => {
+    if (id === hoveredRef.current) return;
+    if (id) triggerHapticFeedback(8);
+    hoveredRef.current = id;
+    setHovered(id);
   };
+  const openWheel = () => {
+    writeHintCount(MAX_HINTS);
+    setHintVisible(false);
+    onToggleFan(true);
+  };
+  const select = (id: WheelTargetId) => {
+    hover(null);
+    onToggleFan(false);
+    onSelectTarget(id);
+  };
+
+  useEffect(() => {
+    if (!mayShowHint || readHintCount() >= MAX_HINTS) return undefined;
+    writeHintCount(readHintCount() + 1);
+    setHintVisible(true);
+    const timer = window.setTimeout(() => setHintVisible(false), HINT_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setHintVisible(false);
+    };
+  }, [mayShowHint]);
+
   const [isScrolledDown, setIsScrolledDown] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const [pulseRings, setPulseRings] = useState<number[]>([]);
@@ -154,20 +174,26 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
         setPulseRings([Date.now(), Date.now() + 90]);
         setTimeout(() => setPulseRings([]), 500);
       }
-      setIsFanOpen(false);
+      onToggleFan(false);
       onOpenVoice(1, true);
     }, LONG_PRESS_MS);
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!pointerStartRef.current || didTriggerGestureRef.current) return;
-    const deltaY = pointerStartRef.current.y - e.clientY; // Wisch nach oben
-    if (deltaY > 30) {
+    if (!pointerStartRef.current) return;
+    if (!didTriggerGestureRef.current) {
+      if (pointerStartRef.current.y - e.clientY <= SWIPE_UP_PX) return;
       didTriggerGestureRef.current = true;
       clearHoldState();
       triggerHapticFeedback(20);
-      setIsFanOpen(true);
+      openWheel();
+      return;
     }
+    if (!isFanOpen) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    hover(
+      findWheelTarget(position, e.clientX - (box.left + box.width / 2), box.top + box.height / 2 - e.clientY)
+    );
   };
 
   const handlePointerUp = () => {
@@ -175,9 +201,12 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
     const wasGesture = didTriggerGestureRef.current;
     clearHoldState();
 
-    if (!wasGesture && pointerStartRef.current) {
+    if (wasGesture && hoveredRef.current) {
+      select(hoveredRef.current);
+    } else if (!wasGesture && pointerStartRef.current) {
+      setHintVisible(false);
       if (isFanOpen) {
-        setIsFanOpen(false);
+        onToggleFan(false);
       } else if (isCompanionActive) {
         // Stufe 1 schließen per erneutem Tipp
         triggerHapticFeedback(15);
@@ -200,6 +229,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   const handlePointerCancel = () => {
     setIsPressed(false);
     clearHoldState();
+    hover(null);
     pointerStartRef.current = null;
     didTriggerGestureRef.current = false;
   };
@@ -211,234 +241,24 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
     right: 'right-5'
   }[position];
 
-  const fanAlignmentClasses = {
-    left: 'left-4 items-start',
-    center: 'left-1/2 -translate-x-1/2 items-center',
-    right: 'right-4 items-end'
-  }[position];
-
-  const projectsToDisplay = domainProjects.length > 0 ? domainProjects : allProjects.filter((p) => !p.archived);
-  const enabledTabs = activeProject?.enabledTabs || ['tasks', 'cart', 'knowledge', 'extras'];
-
-  const tabDefs: Array<{ id: ProjectTabId; label: string }> = [
-    ...(enabledTabs.includes('tasks') ? [{ id: 'tasks' as ProjectTabId, label: 'Aufgaben' }] : []),
-    ...(enabledTabs.includes('knowledge') ? [{ id: 'knowledge' as ProjectTabId, label: 'Wissen' }] : []),
-    ...(enabledTabs.includes('extras') ? [{ id: 'extras' as ProjectTabId, label: 'Extras' }] : [])
-  ];
-
   return (
     <>
-      {/* ── Backdrop-Blur bei geöffneter Schnellauswahl ── */}
-      <ModalPresence open={isFanOpen}>
-        <div
-          className="fixed inset-0 bg-[#14171D]/80 backdrop-blur-md z-40 cursor-pointer bandit-overlay"
-          onClick={() => setIsFanOpen(false)}
-          aria-hidden="true"
-        />
-      </ModalPresence>
+      <ThumbWheel
+        open={isFanOpen}
+        position={position}
+        hovered={hovered}
+        onSelect={select}
+        onClose={() => onToggleFan(false)}
+      />
 
-      {/* ── Ergonomisches Schnellauswahl-Menü (Daumen-Fächer) ── */}
-      <ModalPresence open={isFanOpen}>
+      {hintVisible && !isFanOpen && !isCompanionActive && (
         <div
-          role="region"
-          aria-label="Daumen-Fächer"
-          className={`fixed z-40 bottom-[max(5.8rem,calc(env(safe-area-inset-bottom)+4.8rem))] ${fanAlignmentClasses} w-[calc(100vw-2rem)] max-w-[360px]`}
+          data-testid="wheel-hint"
+          className={`fixed z-30 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+84px)] ${positionClasses} px-3.5 py-2 rounded-2xl border border-white/10 bg-[#252A34] text-sm font-medium text-[#F1F5F9] whitespace-nowrap shadow-xl pointer-events-none animate-fadeIn`}
         >
-          <div
-            className="w-full rounded-2xl border border-white/[0.08] p-3.5 shadow-2xl space-y-3 bandit-panel"
-            style={{
-              backgroundColor: DESIGN_TOKENS.surface,
-              boxShadow: '0 12px 40px rgba(0,0,0,0.7), 0 0 20px rgba(255,255,255,0.03)'
-            }}
-          >
-            {/* 1. Sprechen-Direktknopf (exklusives Begleiter-Petrol) */}
-            <button
-              type="button"
-              onClick={() => {
-                unlockAudioPlayback();
-                setIsFanOpen(false);
-                onOpenVoice(1);
-              }}
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition shadow-lg cursor-pointer"
-              style={{
-                backgroundColor: DESIGN_TOKENS.companionPetrol,
-                boxShadow: '0 4px 16px rgba(20, 184, 166, 0.35)'
-              }}
-              aria-label="Sofort sprechen"
-            >
-              <Mic className="w-4 h-4 text-white" />
-              <span>Sofort sprechen (Zuhör-Modus)</span>
-            </button>
-
-            {/* 2. Projektwechsel */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] px-0.5">
-                Projekte
-              </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-                {projectsToDisplay.map((p) => {
-                  const isActive = p.id === activeProject?.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectProject(p.id);
-                        setIsFanOpen(false);
-                      }}
-                      className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 border transition shrink-0 active:scale-95 cursor-pointer ${isActive
-                        ? 'bg-[#252A34] text-white border-white/25'
-                        : 'bg-[#14171D] text-[#94A3B8] border-white/[0.07] hover:text-white'
-                        }`}
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: resolveProjectThemeColors(p, p.domain).primary }}
-                      />
-                      <span className="truncate max-w-[130px]">{p.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 3. Bereichswechsel */}
-            {tabDefs.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] px-0.5">
-                  Bereiche
-                </div>
-                <div
-                  className={`grid gap-1.5 ${tabDefs.length === 1
-                    ? 'grid-cols-1'
-                    : tabDefs.length === 2
-                      ? 'grid-cols-2'
-                      : 'grid-cols-3'
-                    }`}
-                >
-                  {tabDefs.map((tab) => {
-                    const isActive = activeTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => {
-                          onChangeTab(tab.id);
-                          setIsFanOpen(false);
-                        }}
-                        className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center transition active:scale-95 cursor-pointer ${isActive
-                          ? 'bg-[#163A44] text-white border-[#3B8B9E]'
-                          : 'bg-[#14171D] text-[#94A3B8] border-white/[0.07] hover:text-white'
-                          }`}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* 4. Werkzeuge: 1-Fokus, Einkauf (Schwebend), Vorschriften-Wächter (wenn legalWatchEnabled), Einstellungen */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#94A3B8] px-0.5">
-                Werkzeuge
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsFanOpen(false);
-                    onOpenSingleFocus();
-                  }}
-                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                  title="1-Fokus-Modus öffnen"
-                >
-                  <Eye className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                  <span>1-Fokus</span>
-                </button>
-
-                {/* Alle Einkaufslisten */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsFanOpen(false);
-                    if (onOpenCartApp) {
-                      onOpenCartApp();
-                    } else {
-                      onChangeTab('cart');
-                    }
-                  }}
-                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                  title="Einkauf öffnen"
-                >
-                  <ShoppingCart className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                  <span className="truncate">
-                    Einkauf
-                  </span>
-                </button>
-
-                {/* Vorschriften-Wächter (⚖️) – NUR sichtbar wenn legalWatchEnabled aktiv ist */}
-                {activeProject?.legalWatchEnabled !== false && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsFanOpen(false);
-                      onOpenDeepResearch();
-                    }}
-                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                    title="Vorschriften-Wächter &amp; Recherche"
-                  >
-                    <Scale className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                    <span>Wächter ⚖️</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsFanOpen(false);
-                    onOpenZentrale();
-                  }}
-                  className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                  title="Einstellungen öffnen"
-                >
-                  <Settings className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                  <span>Einstellungen</span>
-                </button>
-              </div>
-            </div>
-
-            {/* 5. „⌨ Kurz tippen…“ (Lautlos-Ausweg an Begleiter) */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!bottomAiText.trim()) return;
-                onSubmitBottomAi(e);
-                setIsFanOpen(false);
-              }}
-              className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1.5"
-            >
-              <input
-                type="text"
-                value={bottomAiText}
-                onChange={(e) => onSetBottomAiText(e.target.value)}
-                placeholder="⌨ Kurz tippen…"
-                className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#14171D] text-xs text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#14B8A6]/60 transition"
-              />
-              <button
-                type="submit"
-                disabled={!bottomAiText.trim()}
-                className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center shrink-0 disabled:opacity-35 active:scale-95 transition cursor-pointer"
-                style={{ backgroundColor: DESIGN_TOKENS.companionPetrol }}
-                aria-label="Befehl senden"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
-          </div>
+          Vom Sechseck hochwischen geht auch
         </div>
-      </ModalPresence>
+      )}
 
       {/* ── Stufe 0 – Präsenter Sechseck-Anker (~72×72 px) mit doppelter Kontur (ausgeblendet sobald VoiceModal offen ist, damit immer genau 1 Sechseck sichtbar bleibt) ── */}
       {(!isCompanionActive || isFanOpen) && (
@@ -534,7 +354,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                     ? '#E5A93C'
                     : isFanOpen
                       ? DESIGN_TOKENS.companionHighlight
-                      : themeColors.primary
+                      : ringColor
                 }
                 strokeWidth="2.5"
                 strokeLinejoin="round"

@@ -76,11 +76,11 @@ async function scrollToAndSettle(page: Page, y: number) {
   await page.waitForTimeout(100);
 }
 
-const openFan = async (page: Page) => {
-  await page.locator('button[aria-label="Daumen-Steuerung"]').click();
-  await page.locator('button[aria-label="Schnellauswahl öffnen"]').click();
+const openFromDrawer = async (page: Page, name: string) => {
+  // Ein echter Tipp würde den Test erst nach oben zum Kopf rollen
+  await page.locator('button[aria-label="Navigation öffnen"]').dispatchEvent('click');
+  await page.getByRole('button', { name, exact: true }).click();
 };
-const fan = (page: Page) => page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
 
 /**
  * Klickt im Browser und hält die dabei gestarteten Bewegungen an festen Zeitpunkten an.
@@ -138,8 +138,7 @@ test.describe('App-Gefühl', () => {
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
     expect(await scrollY(page)).toBe(0);
     await scrollToAndSettle(page, 420);
-    await openFan(page);
-    await fan(page).getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openFromDrawer(page, 'Einstellungen');
     const back = page.getByRole('button', { name: 'Zurück', exact: true });
     await expect(back).toBeInViewport();
     expect(await scrollY(page)).toBe(0);
@@ -148,8 +147,7 @@ test.describe('App-Gefühl', () => {
     await expect.poll(() => scrollY(page)).toBe(420);
 
     // Anderer Bereich im selben Projekt beginnt oben
-    await openFan(page);
-    await fan(page).getByRole('button', { name: 'Wissen', exact: true }).click();
+    await page.getByRole('button', { name: 'Wissen', exact: true }).dispatchEvent('click');
     await expect(page.locator('[data-testid="knowledge-empty"]')).toBeInViewport();
     expect(await scrollY(page)).toBe(0);
   });
@@ -182,12 +180,21 @@ test.describe('App-Gefühl', () => {
     // Während des Ausblendens nimmt das Fenster keine Tipps mehr an
     await openSettings();
     await expect(sheet).toBeVisible();
-    const inertAfterClose = await page.evaluate(async () => {
-      (document.querySelector('[data-testid="project-settings-close-btn"]') as HTMLElement).click();
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      const closingLayer = document.querySelector('[data-modal="closing"]');
-      return closingLayer ? closingLayer.hasAttribute('inert') : null;
-    });
+    // Beobachter statt fester Wartezeit: auf langsamen Rechnern ist ein Bild länger als das Ausblenden
+    const inertAfterClose = await page.evaluate(
+      () =>
+        new Promise<boolean | null>((resolve) => {
+          const observer = new MutationObserver(() => {
+            const closingLayer = document.querySelector('[data-modal="closing"]');
+            if (!closingLayer) return;
+            observer.disconnect();
+            resolve(closingLayer.hasAttribute('inert'));
+          });
+          observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+          setTimeout(() => resolve(null), 3000);
+          (document.querySelector('[data-testid="project-settings-close-btn"]') as HTMLElement).click();
+        })
+    );
     expect(inertAfterClose).toBe(true);
     await expect(sheet).toHaveCount(0);
 

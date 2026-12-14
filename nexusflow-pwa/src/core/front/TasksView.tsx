@@ -6,14 +6,13 @@ import {
   Clock,
   Copy,
   Crosshair,
-  Dices,
   Edit3,
-  Eye,
   MoreVertical,
   Plus,
   RotateCcw,
   Settings,
   ShoppingCart,
+  Timer,
   Trash2
 } from 'lucide-react';
 import {
@@ -30,7 +29,6 @@ import {
   parseReminderDate,
   toLocalDateTimeInputValue
 } from '../../services/cloudSyncAndPush';
-import { rollHurdleTask } from '../../services/adhsDriveEngine';
 import { formatCaptureTimestamp, getCompanionName, triggerHapticFeedback } from '../../services/storage';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { CHECK_GLOW_MS } from '../../config/runtimeConfig';
@@ -78,7 +76,8 @@ interface TasksViewProps {
   onResetChecklist?: (projectId: string) => void;
   onResetChecklistForDeployment?: (projectId: string) => void;
   onUpdatePrefs: (patch: Partial<BanditUserPreferences>) => void;
-  onOpenSingleFocus?: (taskId?: string) => void;
+  /** Zehn Minuten mit genau dieser Aufgabe */
+  onStartSchubs?: (taskId: string) => void;
   onOpenSettings?: () => void;
   externalAddTaskSeq?: number;
   onNotify: (msg: string) => void;
@@ -115,7 +114,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onResetChecklist,
   onResetChecklistForDeployment,
   onUpdatePrefs,
-  onOpenSingleFocus,
+  onStartSchubs,
   onOpenSettings,
   externalAddTaskSeq = 0,
   onNotify,
@@ -141,7 +140,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [editTaskHurdle, setEditTaskHurdle] = useState(false);
   const [editTaskPriority, setEditTaskPriority] = useState<PriorityType>('Mittel');
   const [editTaskMinutes, setEditTaskMinutes] = useState<number>(15);
-  const [singleFocusActive, setSingleFocusActive] = useState(false);
   const [nowListExpanded, setNowListExpanded] = useState(false);
   const [expandedActionCards, setExpandedActionCards] = useState<Record<string, boolean>>({});
   const [glowTaskId, setGlowTaskId] = useState<string | null>(null);
@@ -178,7 +176,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
     };
   }, [isMenuOpen]);
 
-  const driveDiceEnabled = prefs.driveDiceEnabled !== false;
   const showExtendedMeta =
     typeof taskExtendedMetaEnabled === 'boolean'
       ? taskExtendedMetaEnabled
@@ -208,17 +205,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
       // Beim Abhaken gilt die Aufgabe erst nach dem Leuchten als erledigt und bleibt so lange stehen
       .sort((a, b) => Number(a.completed) - Number(b.completed));
 
-    if (prefs.adhdMasterEnabled && prefs.adhdSingleTaskMode && singleFocusActive) {
-      const nextOpen = filtered.find((t) => !t.completed);
-      return nextOpen ? [nextOpen] : filtered.slice(0, 1);
-    }
     return filtered;
-  }, [activeProject, searchQuery, prefs, singleFocusActive]);
+  }, [activeProject, searchQuery]);
 
   // Ohne Themen bleibt es eine schlichte Liste, mit Themen stehen Überschriften dazwischen
   const taskRows = useMemo<Array<{ task: TaskItem } | { heading: string; count: number }>>(() => {
     const open = sortedTasks.filter((t) => !t.completed);
-    if (singleFocusActive || !open.some(getTaskTheme)) return sortedTasks.map((task) => ({ task }));
+    if (!open.some(getTaskTheme)) return sortedTasks.map((task) => ({ task }));
     const themes = Array.from(new Set(open.map(getTaskTheme))).sort((a, b) =>
       a && b ? a.localeCompare(b, 'de', { numeric: true }) : Number(!a) - Number(!b)
     );
@@ -232,7 +225,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       { heading, count: tasks.length },
       ...tasks.map((task) => ({ task }))
     ]);
-  }, [sortedTasks, singleFocusActive]);
+  }, [sortedTasks]);
   const isGrouped = taskRows.some((row) => 'heading' in row);
 
   useEffect(() => {
@@ -544,40 +537,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  setSingleFocusActive((s) => !s);
-                  setIsMenuOpen(false);
-                }}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-white/5 text-[#F1F5F9] active:scale-95 transition cursor-pointer"
-              >
-                <Eye className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                <span>{singleFocusActive ? '1-Fokus beenden' : '1-Fokus aktivieren'}</span>
-              </button>
-
-              {driveDiceEnabled && onOpenSingleFocus && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-testid="menu-drive-dice"
-                  onClick={() => {
-                    const rolled = rollHurdleTask(activeProject.tasks, null);
-                    setIsMenuOpen(false);
-                    if (rolled) {
-                      onOpenSingleFocus(rolled.id);
-                    } else {
-                      onNotify('Keine offenen Aufgaben für den Antriebs-Würfel.');
-                    }
-                  }}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-white/5 text-[#E5A93C] active:scale-95 transition cursor-pointer"
-                >
-                  <Dices className="w-4 h-4 text-[#E5A93C] shrink-0" />
-                  <span>Antriebs-Würfel (Schweinehund-Pool)</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                role="menuitem"
                 disabled={!activeProject.tasks.some((t) => t.completed)}
                 onClick={() => {
                   if (onResetChecklist) onResetChecklist(activeProject.id);
@@ -623,7 +582,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               newTaskGroup.trim() || undefined,
               newTaskReminderAt || undefined,
               newTaskReminderAt ? newTaskRecurrence : undefined,
-              driveDiceEnabled && newTaskHurdle ? { isHurdleTask: true } : undefined
+              newTaskHurdle ? { isHurdleTask: true } : undefined
             );
             setNewTaskTitle('');
             setNewTaskGroup('');
@@ -658,25 +617,23 @@ export const TasksView: React.FC<TasksViewProps> = ({
               className="sm:w-44 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
-          {driveDiceEnabled && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                data-testid="task-form-hurdle-toggle"
-                onClick={() => setNewTaskHurdle((v) => !v)}
-                className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
-                  newTaskHurdle
-                    ? 'text-[#14171D] border-transparent font-bold'
-                    : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
-                }`}
-                style={
-                  newTaskHurdle ? { backgroundColor: DESIGN_TOKENS.accentHoney } : {}
-                }
-              >
-                Schweinehund-Pool
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="task-form-hurdle-toggle"
+              onClick={() => setNewTaskHurdle((v) => !v)}
+              className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
+                newTaskHurdle
+                  ? 'text-[#14171D] border-transparent font-bold'
+                  : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+              }`}
+              style={
+                newTaskHurdle ? { backgroundColor: DESIGN_TOKENS.accentHoney } : {}
+              }
+            >
+              Schweinehund
+            </button>
+          </div>
           {showExtendedMeta && (
             <div className="space-y-2">
               <button
@@ -742,7 +699,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           onToggleListExpanded={() => setNowListExpanded((v) => !v)}
           totalRestCount={sortedTasks.length}
           onCompleteTask={triggerSoftCompleteTask}
-          onStartSingleFocus={onOpenSingleFocus}
+          onStartSchubs={onStartSchubs}
         />
       )}
 
@@ -1050,27 +1007,25 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         placeholder="Thema (optional)"
                         className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                       />
-                      {driveDiceEnabled && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            data-testid="edit-task-hurdle-toggle"
-                            onClick={() => setEditTaskHurdle((v) => !v)}
-                            className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
-                              editTaskHurdle
-                                ? 'text-[#14171D] border-transparent font-bold'
-                                : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
-                            }`}
-                            style={
-                              editTaskHurdle
-                                ? { backgroundColor: DESIGN_TOKENS.accentHoney }
-                                : {}
-                            }
-                          >
-                            Schweinehund-Pool
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="edit-task-hurdle-toggle"
+                          onClick={() => setEditTaskHurdle((v) => !v)}
+                          className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
+                            editTaskHurdle
+                              ? 'text-[#14171D] border-transparent font-bold'
+                              : 'bg-[#14171D] text-[#94A3B8] hover:text-[#F1F5F9] border-white/10'
+                          }`}
+                          style={
+                            editTaskHurdle
+                              ? { backgroundColor: DESIGN_TOKENS.accentHoney }
+                              : {}
+                          }
+                        >
+                          Schweinehund
+                        </button>
+                      </div>
                       {showExtendedMeta &&
                         renderExtendedMetaPicker(
                           editTaskPriority,
@@ -1111,7 +1066,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 : {}),
                               reminderAt: nextReminder,
                               reminderRecurrence: nextReminder ? editTaskRecurrence : 'none',
-                              ...(driveDiceEnabled ? { isHurdleTask: editTaskHurdle } : {}),
+                              isHurdleTask: editTaskHurdle,
                               ...(nextReminder !== (task.reminderAt || '')
                                 ? { lastReminderFiredAt: undefined, lastShoulderTapStage: 0 }
                                 : {})
@@ -1134,7 +1089,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07]">
                         Priorität: <span className="text-[#F1F5F9] font-semibold">{task.priority}</span>
                       </span>
-                      {driveDiceEnabled && task.isHurdleTask && (
+                      {task.isHurdleTask && (
                         <span className="px-2 py-0.5 rounded-md bg-[#1C2028] border border-white/[0.07] text-[#E5A93C]">
                           Schweinehund
                         </span>
@@ -1198,18 +1153,18 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <span className="truncate">Bearbeiten</span>
                     </button>
 
-                    {onOpenSingleFocus && !task.completed && (
+                    {onStartSchubs && !task.completed && (
                       <button
                         type="button"
                         onClick={() => {
                           toggleActionCard(task.id);
-                          onOpenSingleFocus(task.id);
+                          onStartSchubs(task.id);
                         }}
                         className="min-w-0 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1C2028] hover:bg-[#252A34] text-[#F1F5F9] hover:text-[#3B8B9E] border border-white/[0.07] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                        title="Diesen Task im 1-Fokus-Overlay öffnen"
+                        data-testid={`task-schubs-${task.id}`}
                       >
-                        <Eye className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                        <span className="truncate">1-Fokus</span>
+                        <Timer className="w-4 h-4 text-[#3B8B9E] shrink-0" />
+                        <span className="truncate">10 Minuten</span>
                       </button>
                     )}
 

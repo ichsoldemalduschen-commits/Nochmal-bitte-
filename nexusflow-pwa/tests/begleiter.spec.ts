@@ -282,11 +282,9 @@ test.describe('Begleiter und Meldungen', () => {
     await expect(stage1(page)).toBeVisible();
     await expect(page.locator('[data-testid="feierabend-quick-chip"]')).toHaveCount(0);
 
-    await stage1(page).locator('button[aria-label="Schnellauswahl öffnen"]').click();
-    await page
-      .locator('div[role="region"][aria-label="Daumen-Fächer"]')
-      .getByRole('button', { name: 'Extras', exact: true })
-      .click();
+    await stage1(page).locator('button[aria-label="Chat schließen"]').click();
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
+    await page.getByRole('button', { name: 'Extras', exact: true }).click();
     await expect(page.locator('[data-testid="extras-empty"]')).toContainText('keine Extras');
   });
 
@@ -314,7 +312,7 @@ test.describe('Begleiter und Meldungen', () => {
       'Backup-Fehler: kaputt',
       'CSV konnte nicht gelesen werden.',
       'Wie soll der Eintrag heißen?',
-      'Keine offenen Aufgaben für den Antriebs-Würfel.'
+      'Keine offenen Aufgaben.'
     ]) {
       expect(resolveNoticeTone(text), text).toBe('hint');
     }

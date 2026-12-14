@@ -288,6 +288,38 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
             />
           </label>
         )}
+
+        <ZentraleToggleRow
+          title="Schubs von selbst"
+          description="Höchstens einmal am Tag eine kleine Sache. Nie während der Arbeit oder an freien Tagen, und erst wenn deine Grundwoche steht."
+          checked={prefs.schubsEnabled !== false}
+          onToggle={() => onUpdatePrefs({ schubsEnabled: prefs.schubsEnabled === false })}
+          onLabel="An"
+          offLabel="Aus"
+          icon={<Zap className="w-4 h-4 text-[#E5A93C] shrink-0" />}
+          testId="toggle-schubs"
+        />
+        {prefs.schubsEnabled !== false && (
+          <div className="px-1 grid grid-cols-2 gap-2 text-sm text-[#CBD5E1]">
+            {(
+              [
+                { key: 'schubsFrom', label: 'Frühestens', fallback: '10:00' },
+                { key: 'schubsUntil', label: 'Spätestens', fallback: '20:00' }
+              ] as const
+            ).map(({ key, label, fallback }) => (
+              <label key={key} className="min-w-0 space-y-1">
+                <span className="block">{label}</span>
+                <input
+                  type="time"
+                  data-testid={`input-${key}`}
+                  value={prefs[key] || fallback}
+                  onChange={(e) => e.target.value && onUpdatePrefs({ [key]: e.target.value })}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10"
+                />
+              </label>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Browser-Push-Freigabe (390-px-Fix mit flex-wrap) */}

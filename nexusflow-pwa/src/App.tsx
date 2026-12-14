@@ -11,6 +11,9 @@ import {
   BanditUserPreferences,
   CartItem,
   CompanionOperatingMode,
+  SchubsIdea,
+  SchubsOutcome,
+  SchubsState,
   CompanionRule,
   DomainType,
   ForemanProposal,
@@ -137,6 +140,7 @@ import { isWithinQuietHours } from './services/adhsDriveEngine';
 import { NudgeBanner } from './core/front/NudgeBanner';
 import { getDueRoundNudges, resolveTaskPlan } from './services/rounds';
 import { useRounds } from './hooks/useRounds';
+import type { WheelTargetId } from './core/front/ThumbWheel';
 import type { InboxListProps } from './core/front/InboxSheet';
 import type { RoundActions, TaskPatch } from './core/front/rounds/roundTypes';
 import {
@@ -185,7 +189,19 @@ import { LateLoadingHint } from './components/LateLoadingHint';
 import { ModalPresence } from './components/ModalPresence';
 import { useReminderEngine } from './hooks/useReminderEngine';
 import { AndroidBackLayer, useAndroidBackHandler } from './hooks/useAndroidBackHandler';
-import { rollHurdleTask } from './services/adhsDriveEngine';
+import {
+  describeSchubsLog,
+  getDueSchubsNudges,
+  getFinishedRunNudges,
+  getRun,
+  ideaForTask,
+  logOutcome,
+  outcomeText,
+  parseOutcome,
+  pickSchubs,
+  SCHUBS_WISH_REGEX,
+  startRun
+} from './services/schubs';
 import {
   inspectAndQueueCriticalTopic
 } from './services/deepResearchAndScanner';
@@ -202,8 +218,8 @@ const DeepResearchAndAuditModal = React.lazy(() =>
     default: m.DeepResearchAndAuditModal
   }))
 );
-const SingleFocusOverlay = React.lazy(() =>
-  import('./core/front/SingleFocusOverlay').then((m) => ({ default: m.SingleFocusOverlay }))
+const SchubsView = React.lazy(() =>
+  import('./core/front/SchubsView').then((m) => ({ default: m.SchubsView }))
 );
 const InboxSheet = React.lazy(() =>
   import('./core/front/InboxSheet').then((m) => ({ default: m.InboxSheet }))
@@ -220,6 +236,7 @@ const AUTO_FEIERABEND_DATE_KEY = scopedKey('banditos_auto_feierabend_date');
 
 const NO_WEEK_CHANGES: WeekChange[] = [];
 const NO_ROUNDS: RoundsState = {};
+const NO_SCHUBS: SchubsState = {};
 
 function readAutoFeierabendDate(): string {
   if (typeof window === 'undefined') return '';
@@ -488,8 +505,8 @@ export default function App() {
   const [photoPins, setPhotoPins] = useState<Record<string, PhotoMeasurePin[]>>({});
   const [newPinLabel, setNewPinLabel] = useState('');
   const [bottomAiText, setBottomAiText] = useState('');
-  const [singleFocusOpen, setSingleFocusOpen] = useState(false);
-  const [singleFocusTaskId, setSingleFocusTaskId] = useState<string | null>(null);
+  const [schubsOpen, setSchubsOpen] = useState(false);
+  const [schubsIdea, setSchubsIdea] = useState<SchubsIdea | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const [externalUndoAction, setExternalUndoAction] = useState<{
@@ -580,6 +597,8 @@ export default function App() {
 
   const weekChanges = state.weekChanges || NO_WEEK_CHANGES;
   const rounds = state.rounds || NO_ROUNDS;
+  const schubs = state.schubs || NO_SCHUBS;
+  const schubsRun = getRun(schubs, new Date());
   const weekChangesRef = useRef<WeekChange[]>(weekChanges);
   weekChangesRef.current = weekChanges;
 
@@ -692,9 +711,7 @@ export default function App() {
     notify(
       mode === 'feierabend'
         ? 'Feierabend-Modus aktiv.'
-        : mode === 'drive'
-          ? 'Antriebs-Modus aktiv.'
-          : 'Werkstatt-Modus aktiv.'
+        : 'Werkstatt-Modus aktiv.'
     );
   };
 
@@ -919,6 +936,14 @@ export default function App() {
     onMarkReminderFired: handleMarkReminderFired
   });
 
+  const getSchubsContext = (now: Date) => ({
+    schubs,
+    blocks: weeklyPlanBlocks,
+    changes: weekChanges,
+    projects: state.projects,
+    now
+  });
+
   const { activeNudge, dismissNudge } = useNudges({
     enabled: hydrated && state.remindersEnabled !== false,
     systemPushEnabled: prefs.reminderSystemPushEnabled !== false,
@@ -931,6 +956,7 @@ export default function App() {
       ),
     getDue: (now) => [
       ...getDueLeadNudges(weeklyPlanBlocks, weekChanges, now),
+      ...(schubsOpen ? [] : getFinishedRunNudges(schubs, now)),
       ...(prefs.roundsEnabled === false
         ? []
         : getDueRoundNudges(
@@ -943,9 +969,53 @@ export default function App() {
             feierabendTime: prefs.feierabendAutoTime || ''
           },
           now
-        ))
+        )),
+      ...(prefs.schubsEnabled === false || prefs.companionMode === 'feierabend' || schubsOpen
+        ? []
+        : getDueSchubsNudges(getSchubsContext(now), {
+          from: prefs.schubsFrom || '10:00',
+          until: prefs.schubsUntil || '20:00'
+        }))
     ]
   });
+
+  const openSchubs = (idea: SchubsIdea | null = null) => {
+    setVoiceModalOpen(false);
+    setDrawerOpen(false);
+    setSchubsIdea(idea);
+    setSchubsOpen(true);
+  };
+
+  /** Merkt sich das Ergebnis und hakt bei „geschafft“ auch die Aufgabe ab. */
+  const finishSchubs = (idea: SchubsIdea, outcome: SchubsOutcome): string => {
+    const before = stateRef.current.schubs || NO_SCHUBS;
+    const next = logOutcome(before, idea, outcome, new Date());
+    const text = outcomeText(next, outcome, new Date());
+    const { projectId, taskId, subTaskId } = idea;
+    const task = stateRef.current.projects
+      .find((p) => p.id === projectId)
+      ?.tasks.find((t) => t.id === taskId);
+    const isOpen = subTaskId
+      ? task?.subTasks?.some((s) => s.id === subTaskId && !s.completed)
+      : task && !task.completed;
+    const tick = () => {
+      if (!projectId || !taskId) return;
+      if (subTaskId) handleToggleSubTask(projectId, taskId, subTaskId);
+      else handleToggleTask(projectId, taskId);
+    };
+    const ticks = outcome === 'done' && Boolean(isOpen);
+    if (ticks) tick();
+    setState((prev) => ({ ...prev, schubs: next }));
+    setSchubsOpen(false);
+    registerExternalUndo({
+      message: text,
+      undo: () => {
+        if (ticks) tick();
+        setState((prev) => ({ ...prev, schubs: before }));
+      }
+    });
+    return text;
+  };
 
   const patchRounds = (patch: Partial<RoundsState>) =>
     setState((prev) => ({ ...prev, rounds: { ...prev.rounds, ...patch } }));
@@ -1601,8 +1671,8 @@ export default function App() {
         }
       });
     }
-    if (singleFocusOpen) {
-      layers.push({ id: 'single-focus', onClose: () => setSingleFocusOpen(false) });
+    if (schubsOpen) {
+      layers.push({ id: 'schubs', onClose: () => setSchubsOpen(false) });
     }
     if (audioGuideOpen) {
       layers.push({
@@ -1646,7 +1716,7 @@ export default function App() {
     drawerOpen,
     quickFanOpen,
     voiceModalOpen,
-    singleFocusOpen,
+    schubsOpen,
     audioGuideOpen,
     deepResearchModalOpen,
     realityModalOpen,
@@ -2074,7 +2144,6 @@ export default function App() {
           customLogoUrl: null,
           accentColor: defaultColor,
           archived: false,
-          legalWatchEnabled: true,
           customMeta: {},
           enabledPlugins: [],
           enabledTabs: ['tasks', 'cart', 'knowledge', 'extras'],
@@ -2888,8 +2957,8 @@ export default function App() {
         ? 'Einstellungen'
         : appDeckState === 'cart'
           ? 'Einkauf'
-          : singleFocusOpen
-            ? '1-Fokus'
+          : schubsOpen
+            ? 'Schubs mich'
             : deepResearchModalOpen
               ? 'Recherche / Scanner'
               : `Front: ${activeProjectTab}`;
@@ -3077,9 +3146,7 @@ export default function App() {
 
         if (actionType === 'SET_COMPANION_MODE') {
           const nextMode: CompanionOperatingMode =
-            act.companionMode === 'drive' || act.companionMode === 'feierabend'
-              ? act.companionMode
-              : 'workshop';
+            act.companionMode === 'feierabend' ? 'feierabend' : 'workshop';
           let nextQuietIso: string | undefined;
           if (typeof act.quietHours === 'number' && Number.isFinite(act.quietHours) && act.quietHours > 0) {
             nextQuietIso = new Date(Date.now() + act.quietHours * 3600_000).toISOString();
@@ -3113,9 +3180,7 @@ export default function App() {
           const modeLabel =
             nextMode === 'feierabend'
               ? 'Feierabend'
-              : nextMode === 'drive'
-                ? 'Antrieb'
-                : 'Werkstatt';
+              : 'Werkstatt';
           latestUndoToast = {
             message: `Modus „${modeLabel}“ aktiviert`,
             undo: undoFn
@@ -3146,7 +3211,6 @@ export default function App() {
           ).trim();
           const ruleScope: CompanionRule['scope'] =
             act.ruleScope === 'workshop' ||
-              act.ruleScope === 'drive' ||
               act.ruleScope === 'feierabend'
               ? act.ruleScope
               : 'always';
@@ -3239,7 +3303,6 @@ export default function App() {
               : undefined;
           const resolvedMode: CompanionOperatingMode | undefined =
             act.weeklyTargetMode === 'workshop' ||
-              act.weeklyTargetMode === 'drive' ||
               act.weeklyTargetMode === 'feierabend'
               ? act.weeklyTargetMode
               : undefined;
@@ -4274,6 +4337,20 @@ export default function App() {
   ) => {
     if (attachment) return null;
     const normalizedNav = rawText.trim().toLowerCase();
+    const answerLocally = (text: string) => ({
+      replyText: text,
+      spokenText: text,
+      needsClarification: false,
+      expectFollowUp: false,
+      engine: 'Lokal (Navigation)',
+      actions: []
+    });
+    if (SCHUBS_WISH_REGEX.test(normalizedNav)) {
+      openSchubs();
+      return answerLocally('Na dann. Eine Sache, zehn Minuten.');
+    }
+    const outcome = schubsRun && parseOutcome(rawText);
+    if (schubsRun && outcome) return answerLocally(finishSchubs(schubsRun, outcome));
     const isExplicitOpen =
       /^(?:bitte\s+)?(?:öffne|oeffne|zeige?|mach(?:e)?(?:\s+mal)?\s+auf|gehe?\s+zu|starte)\s+/.test(
         normalizedNav
@@ -4493,6 +4570,7 @@ export default function App() {
         inventoryItems: inventoryItemsRef.current,
         companionRules: companionRulesRef.current,
         companionMode: prefs.companionMode || 'workshop',
+        schubsLog: describeSchubsLog(stateRef.current.schubs || NO_SCHUBS),
         weeklyPlanBlocks: weeklyPlanBlocksRef.current,
         weekChanges: weekChangesRef.current,
         googleCalendarSyncEnabled: prefsRef.current.googleCalendarSyncEnabled === true,
@@ -4830,6 +4908,22 @@ export default function App() {
       });
       notify('Schönen Feierabend!');
     }
+  };
+
+  const handleWheelTarget = (target: WheelTargetId) => {
+    if (target === 'schubs') {
+      openSchubs();
+      return;
+    }
+    setIsBackoffice(false);
+    if (target === 'today') {
+      setAppDeckState('closed');
+      setIsHomeScreen(true);
+      return;
+    }
+    if (target === 'cart') setCartListId(null);
+    setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
+    setAppDeckState(target);
   };
 
   /** Nicht abgeschickter Text beim Schließen: behalten, aber nicht ungefragt einsortieren. */
@@ -5569,9 +5663,10 @@ export default function App() {
                   return { ...p, tasks };
                 })
               }
-              onOpenSingleFocus={(taskId) => {
-                setSingleFocusTaskId(taskId || null);
-                setSingleFocusOpen(true);
+              schubsRun={schubsRun}
+              onOpenSchubs={(project, taskId) => {
+                const task = project?.tasks.find((t) => t.id === taskId);
+                openSchubs(project && task ? ideaForTask(project, task, schubs, new Date()) : null);
               }}
               onUpdateTask={handleUpdateTask}
               onMoveTask={handleMoveTask}
@@ -5893,35 +5988,11 @@ export default function App() {
             <HexThumbHub
               position={state.thumbHubPosition || 'center'}
               organicMotion={prefs.organicMotion !== false}
-              activeProject={activeProject}
-              domainProjects={domainProjects}
-              allProjects={state.projects}
-              activeTab={activeProjectTab}
-              onSelectProject={(id) => {
-                setAppDeckState('closed');
-                setIsHomeScreen(false);
-                setSelectedProjectId(id);
-              }}
-              onChangeTab={(tab) => {
-                setAppDeckState('closed');
-                setIsHomeScreen(false);
-                setActiveProjectTab(tab);
-              }}
+              onSelectTarget={handleWheelTarget}
+              mayShowHint={isHomeScreen && hydrated && !onboardingOpen && appDeckState === 'closed'}
               onOpenVoice={(stage, latchMode) =>
                 handleOpenVoice(prefs.companionStartExpanded ? 2 : (stage || 1), true, Boolean(latchMode))
               }
-              onOpenDeepResearch={() => setDeepResearchModalOpen(true)}
-              onOpenSingleFocus={(taskId) => {
-                setSingleFocusTaskId(taskId || null);
-                setSingleFocusOpen(true);
-              }}
-              onOpenZentrale={() => openBackoffice(null)}
-              onOpenCartApp={() => {
-                setCartListId(null);
-                setIsHomeScreen(false);
-                setAppDeckOrigin('deck');
-                setAppDeckState('cart');
-              }}
               isCompanionActive={voiceModalOpen}
               isFanOpen={quickFanOpen}
               onToggleFan={setQuickFanOpen}
@@ -5929,21 +6000,10 @@ export default function App() {
               companionIsListening={companionIsListening}
               companionIsProcessing={companionIsProcessing}
               companionIsSpeaking={companionIsSpeaking}
-              bottomAiText={bottomAiText}
-              onSetBottomAiText={setBottomAiText}
-              onSubmitBottomAi={handleBottomAiSubmit}
-              themeColors={
+              ringColor={
                 isHomeScreen && appDeckState === 'closed'
-                  ? {
-                      primary: DESIGN_TOKENS.neptune.highlight,
-                      highlight: DESIGN_TOKENS.companionHighlight,
-                      glow: 'rgba(59, 139, 158, 0.35)'
-                    }
-                  : {
-                      primary: activeVisualTheme.primary,
-                      highlight: activeVisualTheme.highlight,
-                      glow: activeVisualTheme.glow
-                    }
+                  ? DESIGN_TOKENS.neptune.highlight
+                  : activeVisualTheme.primary
               }
             />
           ) : (
@@ -6005,34 +6065,18 @@ export default function App() {
           )
         )}
 
-        {/* 1-FOKUS-OVERLAY (Lesebrillen-Modus) */}
-        <ModalPresence open={singleFocusOpen}>
+        <ModalPresence open={schubsOpen}>
           <Suspense fallback={LazyOverlayFallback}>
-            <SingleFocusOverlay
-              open={singleFocusOpen}
-              onClose={() => setSingleFocusOpen(false)}
-              activeProject={activeProject}
-              initialTaskId={singleFocusTaskId}
-              driveDiceEnabled={prefs.driveDiceEnabled !== false}
-              onRollAnotherTask={(currentId?: string | null) => {
-                if (!activeProject) return;
-                const rolled = rollHurdleTask(
-                  activeProject.tasks,
-                  currentId ?? singleFocusTaskId
-                );
-                if (rolled) {
-                  setSingleFocusTaskId(rolled.id);
-                }
-              }}
-              onToggleTask={handleToggleTask}
-              onToggleSubTask={handleToggleSubTask}
-              onRegisterUndo={(action) => {
-                notify(action.message);
-              }}
-              themeColors={{
-                primary: activeVisualTheme.primary,
-                highlight: activeVisualTheme.highlight
-              }}
+            <SchubsView
+              projects={state.projects}
+              run={schubsRun}
+              firstIdea={schubsIdea}
+              onPick={(skip) => pickSchubs(getSchubsContext(new Date()), skip)}
+              onStart={(idea) =>
+                setState((prev) => ({ ...prev, schubs: { ...prev.schubs, run: startRun(idea, new Date()) } }))
+              }
+              onFinish={finishSchubs}
+              onClose={() => setSchubsOpen(false)}
             />
           </Suspense>
         </ModalPresence>
@@ -6460,9 +6504,12 @@ export default function App() {
         {activeNudge && !activeReminder && (
           <NudgeBanner
             nudge={activeNudge}
-            actionLabel={activeNudge.target ? 'Los geht’s' : undefined}
+            actionLabel={
+              !activeNudge.target ? undefined : activeNudge.urgent ? 'Antworten' : activeNudge.idea ? 'Zeig her' : 'Los geht’s'
+            }
             onAction={() => {
-              if (activeNudge.target) openRound(activeNudge.target);
+              if (activeNudge.target === 'schubs') openSchubs(activeNudge.idea);
+              else if (activeNudge.target) openRound(activeNudge.target);
               dismissNudge();
             }}
             onDismiss={dismissNudge}

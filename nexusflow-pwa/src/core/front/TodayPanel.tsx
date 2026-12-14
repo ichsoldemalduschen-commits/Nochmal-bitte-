@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, ChevronDown, ChevronRight } from 'lucide-react';
-import { GoogleCalendarEventItem, Project, TaskItem, WeekChange, WeeklyPlanBlock } from '../../types';
+import { CalendarDays, Check, ChevronDown, ChevronRight, Zap } from 'lucide-react';
+import { GoogleCalendarEventItem, Project, SchubsRun, TaskItem, WeekChange, WeeklyPlanBlock } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { CHECK_GLOW_MS } from '../../config/runtimeConfig';
@@ -38,6 +38,8 @@ interface TodayPanelProps {
   /** Fehlt, wenn Sonntagsrunde und Tagesabschluss ausgeschaltet sind */
   roundSettings?: Pick<RoundContext, 'rounds' | 'roundTime' | 'feierabendTime'>;
   onOpenRound: (round: 'week-round' | 'day-close') => void;
+  schubsRun?: SchubsRun | null;
+  onOpenSchubs: () => void;
   onRegisterUndo: (action: { message: string; undo: () => void }) => void;
 }
 
@@ -73,6 +75,8 @@ export const TodayPanel: React.FC<TodayPanelProps> = ({
   onOpenWeek,
   roundSettings,
   onOpenRound,
+  schubsRun,
+  onOpenSchubs,
   onRegisterUndo
 }) => {
   const [now, setNow] = useState(() => new Date());
@@ -152,6 +156,8 @@ export const TodayPanel: React.FC<TodayPanelProps> = ({
       : dayOff
         ? 'Alles andere wartet, bis du wieder magst.'
         : '';
+
+  const runLeft = schubsRun ? Math.ceil((Date.parse(schubsRun.endsAt) - now.getTime()) / 60_000) : 0;
 
   return (
     <section
@@ -268,6 +274,21 @@ export const TodayPanel: React.FC<TodayPanelProps> = ({
       {tomorrowItems.length > 0 && (
         <Timeline items={tomorrowItems} testId="today-tomorrow" title="Morgen" />
       )}
+
+      <button
+        type="button"
+        data-testid="today-schubs"
+        onClick={onOpenSchubs}
+        className="w-full min-h-[48px] px-4 rounded-2xl bg-[#14171D] border border-white/10 flex items-center gap-3 text-left active:scale-[0.99] transition cursor-pointer"
+      >
+        <Zap className="w-5 h-5 text-[#E5A93C] shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[#F1F5F9]">
+          {schubsRun ? schubsRun.title : 'Schubs mich'}
+        </span>
+        {schubsRun && (
+          <span className="shrink-0 text-sm text-[#E5A93C]">{runLeft > 0 ? `noch ${runLeft} Min.` : 'Wie lief’s?'}</span>
+        )}
+      </button>
     </section>
   );
 };

@@ -236,25 +236,6 @@ const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
         </div>
       </div>
 
-      {/* Vorschriften-Wächter */}
-      <ZentraleToggleRow
-        title="Vorschriften-Wächter (⚖️) im Fächer anzeigen"
-        description={
-          project.legalWatchEnabled !== false
-            ? 'Im Daumen-Fächer aktiv'
-            : 'Ausgeblendet (geschlossene Schublade)'
-        }
-        checked={project.legalWatchEnabled !== false}
-        onToggle={() =>
-          onUpdateProject?.(project.id, {
-            legalWatchEnabled: !(project.legalWatchEnabled !== false)
-          })
-        }
-        onLabel="An"
-        offLabel="Aus"
-        containerClassName="p-3 rounded-2xl bg-[#14171D] border border-white/[0.07]"
-      />
-
       {/* Extras (Plugins) */}
       {onTogglePluginForProject && (
         <div className="space-y-1.5">

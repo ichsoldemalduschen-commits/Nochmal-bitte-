@@ -9,7 +9,6 @@ import {
   MessageSquare,
   Moon,
   Plus,
-  Sparkles,
   Trash2,
   Volume2,
   Wrench,
@@ -157,7 +156,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
   const SCOPE_LABELS: Record<CompanionRule['scope'], string> = {
     always: 'Immer',
     workshop: 'Werkstatt',
-    drive: 'Antrieb',
     feierabend: 'Feierabend'
   };
 
@@ -568,11 +566,10 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {(
             [
               { id: 'workshop', label: 'Werkstatt', icon: Wrench },
-              { id: 'drive', label: 'Antrieb', icon: Sparkles },
               { id: 'feierabend', label: 'Feierabend', icon: Moon }
             ] as const
           ).map(({ id, label, icon: Icon }) => {
@@ -606,7 +603,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         <div className="pt-2 border-t border-white/5">
           <ZentraleToggleRow
             title="Wochenplan steuert Betriebs-Modus & Ruhezeit"
-            description="Aktiviert hinterlegte Blöcke (Werkstatt, Antrieb, Feierabend & Ruhezeit) automatisch zum passenden Zeitfenster."
+            description="Aktiviert hinterlegte Blöcke (Werkstatt, Feierabend & Ruhezeit) automatisch zum passenden Zeitfenster."
             checked={prefs.weeklyPlanAutoModeEnabled === true}
             onToggle={() => {
               const next = !(prefs.weeklyPlanAutoModeEnabled === true);
@@ -742,7 +739,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                 >
                   <option value="always">Immer</option>
                   <option value="workshop">Werkstatt</option>
-                  <option value="drive">Antrieb</option>
                   <option value="feierabend">Feierabend</option>
                 </select>
                 <button

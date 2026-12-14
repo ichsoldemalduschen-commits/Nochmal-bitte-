@@ -7,6 +7,7 @@ import {
   GoogleCalendarEventItem,
   InventoryItem,
   Project,
+  SchubsRun,
   RoundsState,
   SmartHomeSwitchItem,
   TaskItem,
@@ -42,6 +43,8 @@ export interface HomeScreenViewProps {
   onOpenTask: (project: Project, task: TaskItem) => void;
   onRegisterUndo: (action: { message: string; undo: () => void }) => void;
   onOpenMiniApp: (appId: AppDeckMiniAppId) => void;
+  schubsRun?: SchubsRun | null;
+  onOpenSchubs: () => void;
   onOpenZentrale: () => void;
   onOpenDrawer: () => void;
 }
@@ -65,6 +68,8 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
   onOpenTask,
   onRegisterUndo,
   onOpenMiniApp,
+  schubsRun,
+  onOpenSchubs,
   onOpenZentrale,
   onOpenDrawer
 }) => {
@@ -182,6 +187,8 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
             : undefined
         }
         onOpenRound={onOpenMiniApp}
+        schubsRun={schubsRun}
+        onOpenSchubs={onOpenSchubs}
         onRegisterUndo={onRegisterUndo}
       />
 

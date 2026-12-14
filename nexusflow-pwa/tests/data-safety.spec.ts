@@ -319,7 +319,7 @@ test.describe('Datensicherheit', () => {
   async function openFan(page: Page) {
     await page.locator('button[aria-label="Daumen-Steuerung"]').click();
     await page.locator('button[aria-label="Schnellauswahl öffnen"]').click();
-    const fan = page.locator('div[role="region"][aria-label="Daumen-Fächer"]');
+    const fan = page.locator('[data-testid="thumb-wheel"]');
     await expect(fan).toBeVisible();
     return fan;
   }
@@ -370,14 +370,20 @@ test.describe('Datensicherheit', () => {
     await expect(foreignItem).toHaveCount(0);
     await expect(page.locator('[data-testid^="cart-list-"]')).toHaveCount(0);
 
-    // Projektwechsel zieht die Liste mit
-    await (await openFan(page)).getByRole('button', { name: 'Backstube' }).click();
+    // Anderes Projekt, andere Liste
+    const openCartOf = async (id: string) => {
+      await (await openFan(page)).locator('[data-testid="wheel-projects"]').click();
+      await page.locator(`[data-testid="home-project-card-${id}"]`).click();
+      await page.locator('[data-testid="project-tile-cart"]').click();
+    };
+    await openCartOf('proj-b');
     await expect(foreignItem).toBeVisible();
-    await (await openFan(page)).getByRole('button', { name: 'Anhänger' }).click();
+    await openCartOf('proj-a');
+    await expect(page.locator('[data-testid="cart-empty"]')).toBeVisible();
     await expect(foreignItem).toHaveCount(0);
 
     // Alle Listen: von der Schnellauswahl und von der Startseite, auf geht die erste mit Offenem
-    await (await openFan(page)).getByRole('button', { name: 'Einkauf', exact: true }).last().click();
+    await (await openFan(page)).locator('[data-testid="wheel-cart"]').click();
     await expect(page.locator('[data-testid="cart-list-proj-b"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(foreignItem).toBeVisible();
     await page.goto('./?action=cart');

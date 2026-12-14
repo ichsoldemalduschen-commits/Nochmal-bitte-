@@ -42,13 +42,13 @@ export function isWeekRoundDue(rounds: RoundsState, now: Date, roundTime: string
   );
 }
 
-const isWork = (block: WeeklyPlanBlock, projects: Project[]) =>
+export const isWorkBlock = (block: WeeklyPlanBlock, projects: Project[]) =>
   !block.isPrivate &&
   (block.targetMode === 'workshop' ||
     projects.some((p) => p.id === block.projectId && p.domain === 'business'));
 
 /** Ende der Arbeit heute in Minuten, sonst die eingestellte Feierabend-Zeit, sonst nichts. */
-function workEndMin(
+export function workEndMin(
   blocks: WeeklyPlanBlock[],
   changes: WeekChange[],
   projects: Project[],
@@ -56,7 +56,7 @@ function workEndMin(
   fallbackTime: string
 ): number | null {
   const ends = getDayEntries(blocks, changes, now)
-    .filter(({ block }) => isWork(block, projects))
+    .filter(({ block }) => isWorkBlock(block, projects))
     .map(({ block }) => {
       const start = parseTimeToMinutes(block.startTime) ?? 0;
       const end = parseTimeToMinutes(block.endTime) ?? 0;

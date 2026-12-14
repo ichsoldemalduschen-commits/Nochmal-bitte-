@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Dices,
   MoreVertical,
   Plus,
   RotateCcw,
@@ -28,14 +27,12 @@ interface FrontHeaderProps {
   searchQuery?: string;
   foremanCount?: number;
   showForemanButton?: boolean;
-  driveDiceEnabled?: boolean;
   hasCompletedTasks?: boolean;
   onToggleSearch?: () => void;
   onSetSearchQuery?: (q: string) => void;
   onOpenDrawer: () => void;
   onOpenForeman?: () => void;
   onOpenProjectSettings?: () => void;
-  onRollDriveDice?: () => void;
   onResetChecklist?: () => void;
   onRequestAddTask?: () => void;
   onUploadProjectLogo?: (projectId: string, file: File) => void;
@@ -48,14 +45,12 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
   searchQuery = '',
   foremanCount = 0,
   showForemanButton = false,
-  driveDiceEnabled = true,
   hasCompletedTasks = false,
   onToggleSearch,
   onSetSearchQuery,
   onOpenDrawer,
   onOpenForeman,
   onOpenProjectSettings,
-  onRollDriveDice,
   onResetChecklist,
   onRequestAddTask,
   onUploadProjectLogo: _onUploadProjectLogo
@@ -186,22 +181,6 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
                 >
                   <Settings className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                   <span>Projekt-Einstellungen</span>
-                </button>
-              )}
-
-              {driveDiceEnabled && onRollDriveDice && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-testid="header-menu-drive-dice"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onRollDriveDice();
-                  }}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-[#252A34] text-[#E5A93C] active:scale-95 transition cursor-pointer"
-                >
-                  <Dices className="w-4 h-4 text-[#E5A93C] shrink-0" />
-                  <span>Antriebs-Würfel</span>
                 </button>
               )}
 

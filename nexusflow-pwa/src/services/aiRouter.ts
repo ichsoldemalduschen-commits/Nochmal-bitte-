@@ -862,7 +862,7 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           },
           companionMode: {
             type: 'STRING',
-            enum: ['workshop', 'drive', 'feierabend'],
+            enum: ['workshop', 'feierabend'],
             description: 'Ziel-Betriebsmodus bei SET_COMPANION_MODE.'
           },
           quietHours: {
@@ -879,7 +879,7 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           },
           ruleScope: {
             type: 'STRING',
-            enum: ['always', 'workshop', 'drive', 'feierabend'],
+            enum: ['always', 'workshop', 'feierabend'],
             description: 'Geltungsbereich der Regel bei SAVE_COMPANION_RULE.'
           },
           ruleQuery: {
@@ -909,7 +909,7 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           },
           weeklyTargetMode: {
             type: 'STRING',
-            enum: ['workshop', 'drive', 'feierabend'],
+            enum: ['workshop', 'feierabend'],
             description: 'Optionaler Betriebs-Modus während des Blocks.'
           },
           weeklyAutoQuiet: {
@@ -1175,9 +1175,6 @@ const APP_FEEDBACK_OFFLINE_REGEX =
 const FEIERABEND_TRIGGER_REGEX =
   /\b(?:feierabend|tagesabschluss)\b/i;
 
-const DRIVE_TRIGGER_REGEX =
-  /\b(?:antriebs?[-\s]?modus|schweinehund|gib\s+mir\s+antrieb|motivier(?:e)?\s+mich)\b/i;
-
 const WORKSHOP_TRIGGER_REGEX =
   /\b(?:werkstatt[-\s]?modus|zurück\s+in\s+(?:die\s+)?werkstatt|ruhe\s+beenden)\b/i;
 
@@ -1194,7 +1191,7 @@ const WEEKLY_PLAN_TRIGGER_REGEX =
   /(?:wochenplan|wochenblock|\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b.*\b(?:\d{1,2}(?::[0-5]\d)?\s*(?:uhr)?)\b)/i;
 
 const EXPLICIT_OFFLINE_COMMAND_REGEX =
-  /^(?:notiere|erstelle|füge|lege|leg|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|bestand|feierabend|tagesabschluss|mach\s+\d+\s+stunden\s+feierabend|app[- ]?bug|app[- ]?feedback|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|trag(?:e)?)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|verbraucht|aufgebraucht|feierabend|tagesabschluss|antriebs?[-\s]?modus|werkstatt[-\s]?modus|merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|löschen|entfernen)|wochenplan|wochenblock|google[\s-]?kalender|in\s+(?:den|meinen)\s+(?:google[\s-]?)?kalender|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
+  /^(?:notiere|erstelle|füge|lege|leg|packe|ergänze|erinnere|kaufe|bestelle|besorge|hake|lösche|entferne|streiche|leere|verschiebe|bestand|feierabend|tagesabschluss|mach\s+\d+\s+stunden\s+feierabend|app[- ]?bug|app[- ]?feedback|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|trag(?:e)?)\b|\b(?:aufgabe\s+(?:anlegen|erstellen|notieren|hinzufügen|löschen|entfernen|verschieben)|auf\s+(?:den\s+)?einkauf(?:swagen)?|in\s+(?:den\s+)?einkauf(?:swagen)?|aus\s+(?:dem\s+)?einkauf(?:swagen)?|von\s+der\s+einkaufsliste|auf\s+die\s+einkaufsliste|notiere\s+(?:mir\s+)?(?:mal\s+)?(?:aufgabe|task|info|wissen)|erstelle\s+(?:eine\s+)?aufgabe|erinnere\s+mich\s+an|als\s+(?:aufgabe|task|einkauf|wissen|info)\s+(?:speichern|eintragen|anlegen)|(?:ist\s+)?(?:erledigt|abgehakt)|verbraucht|aufgebraucht|feierabend|tagesabschluss|werkstatt[-\s]?modus|merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|löschen|entfernen)|wochenplan|wochenblock|google[\s-]?kalender|in\s+(?:den|meinen)\s+(?:google[\s-]?)?kalender|app[- ]?bug|app[- ]?feedback|fehler\s+in\s+der\s+app|app[- ]?werkstatt)\b/i;
 
 const PROJECT_STOP_WORDS = new Set([
   'und',
@@ -1439,11 +1436,9 @@ export function buildLocalFallbackPlan(
       .trim();
     const scope: 'always' | CompanionOperatingMode = /\bfeierabend\b/i.test(trimmed)
       ? 'feierabend'
-      : /\bantrieb\b/i.test(trimmed)
-        ? 'drive'
-        : /\bwerkstatt\b/i.test(trimmed)
-          ? 'workshop'
-          : 'always';
+      : /\bwerkstatt\b/i.test(trimmed)
+        ? 'workshop'
+        : 'always';
     const finalRuleText = cleanedRule || trimmed;
     return {
       isQuestion: false,
@@ -1494,7 +1489,7 @@ export function buildLocalFallbackPlan(
     };
   }
 
-  // Betriebs-Modi: Feierabend / Antrieb / Werkstatt
+  // Betriebs-Modi: Feierabend / Werkstatt
   if (FEIERABEND_TRIGGER_REGEX.test(trimmed)) {
     const hoursMatch = trimmed.match(/(\d+(?:[.,]\d+)?)\s*(?:std\.?|stunden?)/i);
     const quietHours = hoursMatch ? Math.max(1, Number(hoursMatch[1].replace(',', '.'))) : undefined;
@@ -1543,35 +1538,6 @@ export function buildLocalFallbackPlan(
           ...(quietHours ? { quietHours } : {}),
           ...(quietUntilHour !== undefined ? { quietUntilHour } : {}),
           shortCheckableTitle: 'Feierabend-Modus aktiv',
-          detailedExplanation: trimmed,
-          changeFooterNote: 'Betriebs-Modus',
-          priority: 'Mittel'
-        }
-      ]
-    };
-  }
-
-  if (DRIVE_TRIGGER_REGEX.test(trimmed)) {
-    const nextOpen = activeProjects.flatMap((p) =>
-      p.tasks.filter((t) => !t.completed).map((t) => ({ proj: p.name, title: t.title }))
-    )[0];
-    const nudge = nextOpen
-      ? `Wie wär's mit genau einem kleinen Schritt: „${nextOpen.title}“ (${nextOpen.proj}) – nur 5 Minuten reinstarten?`
-      : 'Such dir eine kleine Aufgabe aus und starte einfach 5 Minuten lang.';
-    return {
-      isQuestion: false,
-      needsClarification: false,
-      detectedMode: 'dialog',
-      expectFollowUp: true,
-      spokenFeedback: `Antrieb aktiv. ${nudge}`,
-      directAnswer: `Antriebs-Modus aktiv: ${nudge}`,
-      summary: 'Antriebs-Modus aktiviert.',
-      actions: [
-        {
-          actionType: 'SET_COMPANION_MODE',
-          targetProjectId: resolvedBaseProjId,
-          companionMode: 'drive',
-          shortCheckableTitle: 'Antriebs-Modus aktiv',
           detailedExplanation: trimmed,
           changeFooterNote: 'Betriebs-Modus',
           priority: 'Mittel'
@@ -1905,11 +1871,9 @@ export function buildLocalFallbackPlan(
 
     const weeklyTargetMode: CompanionOperatingMode | undefined = /\bfeierabend\b/i.test(trimmed)
       ? 'feierabend'
-      : /\bantrieb\b/i.test(trimmed)
-        ? 'drive'
-        : /\bwerkstatt\b/i.test(trimmed)
-          ? 'workshop'
-          : undefined;
+      : /\bwerkstatt\b/i.test(trimmed)
+        ? 'workshop'
+        : undefined;
     const weeklyAutoQuiet = /\b(?:ruhezeit|ruhe|stumm(?:schalten)?|leise)\b/i.test(trimmed);
     const matchedProj = activeProjects.find((p) => doesTextMatchProject(lowerTrimmed, p));
 
@@ -2177,6 +2141,8 @@ export async function routeVoiceCommand(
     inventoryItems?: InventoryItem[];
     companionRules?: CompanionRule[];
     companionMode?: CompanionOperatingMode;
+    /** Wie die letzten Schubse ausgegangen sind, neueste zuerst */
+    schubsLog?: string;
     weeklyPlanBlocks?: WeeklyPlanBlock[];
     weekChanges?: WeekChange[];
     googleCalendarSyncEnabled?: boolean;
@@ -2240,11 +2206,9 @@ export async function routeVoiceCommand(
 
   const activeOperatingMode: CompanionOperatingMode = FEIERABEND_TRIGGER_REGEX.test(rawText)
     ? 'feierabend'
-    : DRIVE_TRIGGER_REGEX.test(rawText)
-      ? 'drive'
-      : WORKSHOP_TRIGGER_REGEX.test(rawText)
-        ? 'workshop'
-        : options?.companionMode || prefs.companionMode || 'workshop';
+    : WORKSHOP_TRIGGER_REGEX.test(rawText)
+      ? 'workshop'
+      : options?.companionMode || prefs.companionMode || 'workshop';
 
   const modePromptBlock = COMPANION_MODE_PROMPTS[activeOperatingMode];
 
@@ -2308,14 +2272,15 @@ REGELN:
   • "UPSERT_INVENTORY_ITEM": Erfasst oder ändert Lagerbestände (setze "inventoryName", "inventoryQuantity", "inventoryUnit", "inventoryMode": "set" oder "delta", optional "inventoryMinQuantity", "inventoryCategory", "inventoryNotes", "targetProjectId"). Bei Verbrauch ("Zwei Sack Mehl verbraucht") nutze "inventoryMode": "delta" mit negativer Zahl (z. B. -2) und vorhandener "targetItemId" aus BESTAND!
   • "DELETE_INVENTORY_ITEM": Entfernt einen Bestandsartikel per "targetItemId" oder "inventoryName".
 - BETRIEBS-MODUS & GEMERKTE REGELN:
-  • "SET_COMPANION_MODE": Schaltet zwischen "workshop" (Werkstatt), "drive" (Antrieb) und "feierabend" (Feierabend) über "companionMode". Bei Sätzen wie "Mach 10 Stunden Feierabend" setze zusätzlich "quietHours": 10; bei "Feierabend bis morgen früh" setze "quietUntilHour": 7. Bei Feierabend/Tagesabschluss gib direkt im selben Zug die warme A/B/C-Tagesabschluss-Antwort!
-  • "SAVE_COMPANION_RULE": Speichert eine selbst-anpassbare Regel für dich ("ruleText" und "ruleScope": "always" | "workshop" | "drive" | "feierabend"), wenn der Nutzer z. B. sagt "Merk dir als Regel: ...".
+  • "SET_COMPANION_MODE": Schaltet zwischen "workshop" (Werkstatt) und "feierabend" (Feierabend) über "companionMode". Bei Sätzen wie "Mach 10 Stunden Feierabend" setze zusätzlich "quietHours": 10; bei "Feierabend bis morgen früh" setze "quietUntilHour": 7. Bei Feierabend/Tagesabschluss gib direkt im selben Zug die warme A/B/C-Tagesabschluss-Antwort!
+  • "SAVE_COMPANION_RULE": Speichert eine selbst-anpassbare Regel für dich ("ruleText" und "ruleScope": "always" | "workshop" | "feierabend"), wenn der Nutzer z. B. sagt "Merk dir als Regel: ...".
   • "DELETE_COMPANION_RULE": Löscht eine gemerkte Regel über "targetItemId" oder "ruleQuery".
+- ANTRIEB: Fehlt dem Nutzer der Antrieb oder erschlägt ihn die Liste, nenne genau EINE kleine Sache mit einem ehrlichen Grund, locker und frech, nie streng. Sag dazu, dass „Schubs mich“ zehn Minuten dafür stoppt. Während eines Arbeitsblocks schlägst du keinen Haushalt vor.
 - WOCHE: Es gibt die GRUNDWOCHE (wiederholt sich) und einzelne Tage, die abweichen. Der Plan ist ein Geländer, kein Zaun: nie „geht nicht“, kein Vorwurf, keine Frage nach dem Grund.
   • "CHANGE_DAY" gilt NUR für das Datum "dateIso" und lässt die Grundwoche in Ruhe. "Montag mach ich nicht", "morgen hab ich frei" = "dayChange": "free". Fällt nur ein Eintrag aus = "skip" mit "blockId". Einmalig anders oder zusätzlich ("am Dienstag erst ab 11", "Mittwoch 15 Uhr Zahnarzt") = "set" mit "weeklyStartTime", "weeklyEndTime", "weeklyTitle" und bei vorhandenen Einträgen "blockId". Doch wieder wie immer = "restore".
   • Im Zweifel gilt eine Änderung nur einmal. Die Grundwoche änderst du nur bei "immer", "ab jetzt", "jeden ...", "alle zwei Wochen" oder wenn die Grundwoche ausdrücklich gemeint ist.
   • Für Bus, Bahn und Termine außer Haus setze "weeklyLeadMinutes" (ohne Angabe 30) und "weeklyTakeAlong", wenn etwas mitzunehmen ist. Bei Arzt oder Therapie "weeklyPrivate": true.
-  • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTheme", "weeklyEveryTwoWeeks" mit "dateIso", "weeklyLeadMinutes", "weeklyTakeAlong", "weeklyPrivate", "weeklyTargetMode": "workshop" | "drive" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
+  • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTheme", "weeklyEveryTwoWeeks" mit "dateIso", "weeklyLeadMinutes", "weeklyTakeAlong", "weeklyPrivate", "weeklyTargetMode": "workshop" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
   • "DELETE_WEEKLY_BLOCK": DARF AUSSCHLIESSLICH ausgelöst werden, wenn der Nutzer explizit einen konkreten Wochenplan-Termin/Block löschen möchte – NIEMALS bei allgemeinem Reden über das Wort „Löschen“, Bugs oder die Fehler & Ideen! Setze primär "blockId" (exakte ID aus [id: ...] in der GRUNDWOCHE, hilfsweise auch "targetItemId") sowie zusätzlich "weeklyWeekday" und/oder "weeklyQuery" (Titel/Zeitfenster).
 - GOOGLE KALENDER ("CREATE_GOOGLE_CALENDAR_EVENT"):
   • Wenn der Nutzer ausdrücklich einen konkreten Termin in seinen Google Kalender eintragen möchte (z. B. "Trag Freitag 10 bis 11:30 Uhr TÜV-Termin in meinen Google Kalender ein"), nutze "actionType": "CREATE_GOOGLE_CALENDAR_EVENT" mit "title", "dateIso" (YYYY-MM-DD aus HEUTIGES DATUM abgeleitet), "startTime" ("HH:mm"), "endTime" ("HH:mm", bei fehlender Endzeit +60 Min) und optional "description".
@@ -2358,7 +2323,7 @@ REGELN:
           options?.weekChanges,
           effectiveGcalEnabled,
           effectiveGcalEvents
-        )
+        ) + (options?.schubsLog && thinkingDepth !== 'blitz' ? `\n\nLETZTE SCHUBSE (zehn Minuten am Stück):\n${options.schubsLog}` : '')
         : '';
       const historyLimit = thinkingDepth === 'blitz' ? 3 : thinkingDepth === 'deep' ? 8 : 6;
       const historyClipChars = thinkingDepth === 'blitz' ? 160 : thinkingDepth === 'deep' ? 450 : 300;

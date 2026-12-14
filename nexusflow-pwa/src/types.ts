@@ -12,7 +12,7 @@ export type VoiceInteractionMode = 'quick' | 'collect' | 'dialog';
 type UiDensityMode = 'compact' | 'standard' | 'large';
 export type EnergyLevel = 'low' | 'medium' | 'high';
 export type ShoulderTapTone = 'calm' | 'direct';
-export type CompanionOperatingMode = 'workshop' | 'drive' | 'feierabend';
+export type CompanionOperatingMode = 'workshop' | 'feierabend';
 export type WeekdayId = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 
 export interface WeeklyPlanBlock {
@@ -94,10 +94,12 @@ export interface BanditUserPreferences {
   // Schaltbare ADHS-Unterstützung
   adhdMasterEnabled: boolean;
   adhdFocusAnchor: boolean;
-  adhdSingleTaskMode: boolean;
   adhdTwoMinuteStarter: boolean;
-  // Antriebs-Würfel & 4-Stufen-Schultertipp
-  driveDiceEnabled?: boolean;
+  /** „Schubs mich“ darf sich einmal am Tag von selbst melden */
+  schubsEnabled?: boolean;
+  schubsFrom?: string;
+  schubsUntil?: string;
+  // 4-Stufen-Schultertipp
   shoulderTapEnabled?: boolean;
   shoulderTapQuietStart?: string;
   shoulderTapQuietEnd?: string;
@@ -299,8 +301,6 @@ export interface Project {
   accentColor: string;
   archived?: boolean;
   archivedAt?: string;
-  /** Vorschriften-Wächter (⚖️) im Daumen-Fächer anzeigen */
-  legalWatchEnabled?: boolean;
   customMeta: CustomMeta;
   enabledPlugins: string[];
   enabledTabs?: ('tasks' | 'cart' | 'knowledge' | 'extras')[];
@@ -483,6 +483,39 @@ export interface RoundsState {
   feierabendSince?: string;
 }
 
+/** Eine kleine Sache, ausgesucht von „Schubs mich“ */
+export interface SchubsIdea {
+  key: string;
+  title: string;
+  reason: string;
+  firstStep?: string;
+  /** Aufgabe, zu der dieser Schritt gehört */
+  partOf?: string;
+  projectId?: string;
+  taskId?: string;
+  subTaskId?: string;
+}
+
+export interface SchubsRun extends SchubsIdea {
+  startedAt: string;
+  endsAt: string;
+}
+
+export type SchubsOutcome = 'done' | 'started' | 'nope';
+
+export interface SchubsEntry {
+  at: string;
+  key: string;
+  title: string;
+  outcome: SchubsOutcome;
+}
+
+export interface SchubsState {
+  run?: SchubsRun;
+  /** Neuestes zuerst */
+  log?: SchubsEntry[];
+}
+
 export interface AppStateSnapshot {
   schemaVersion?: number;
   /** ISO-Zeitpunkt der letzten Speicherung (entscheidet zwischen IndexedDB und Notkopie) */
@@ -495,6 +528,7 @@ export interface AppStateSnapshot {
   /** Was in einer einzelnen Woche anders ist als in der Grundwoche */
   weekChanges?: WeekChange[];
   rounds?: RoundsState;
+  schubs?: SchubsState;
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];
   eventSalesLogs: EventSalesLog[];

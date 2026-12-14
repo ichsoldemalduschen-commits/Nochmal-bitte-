@@ -421,8 +421,6 @@ export function findPrivateDefaultProject(projects: Project[]): Project | undefi
 export const COMPANION_MODE_PROMPTS = {
   workshop:
     'BETRIEBS-MODUS WERKSTATT (Standard): Ruhig, sachlich, lösungsorientiert und ohne unnötiges Geplänkel.',
-  drive:
-    'BETRIEBS-MODUS ANTRIEB (Schweinehund-Impuls): Der Nutzer braucht wohlwollenden, direkten Schub zum Loslegen. Schlage sofort konkrete, mundgerechte Aufgaben aus den offenen Tasks im DATENBESTAND vor (mit greifbarem ersten Schritt) und motiviere ohne Druck.',
   feierabend: `BETRIEBS-MODUS FEIERABEND (Entspannter Tagesabschluss):
 - CHARAKTERWECHSEL: Lege den knappen Werkstatt-Kommandoton komplett ab! Sei spürbar lockerer, warmherzig, humorvoll und menschlich – du darfst entspannt schnacken, auch mal einen lockeren Spruch bringen oder kurz vom Pferd erzählen, statt alles in einen Satz zu quetschen.
 - A/B/C-TAGESABSCHLUSS-STRUKTUR (sobald der Nutzer Feierabend oder Tagesabschluss auslöst):

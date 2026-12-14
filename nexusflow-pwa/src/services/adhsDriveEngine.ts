@@ -1,4 +1,4 @@
-import { ShoulderTapTone, TaskItem } from '../types';
+import { ShoulderTapTone } from '../types';
 import { parseReminderDate } from './cloudSyncAndPush';
 
 function parseHHMMToMinutes(hhmm: string): number | null {
@@ -112,35 +112,3 @@ export function getShoulderTapCopy(
       };
   }
 }
-
-/**
- * Wählt zufällig eine offene Aufgabe aus dem „Schweinehund-Pool“
- * und vermeidet nach Möglichkeit die aktuell angezeigte Aufgabe.
- */
-export function rollHurdleTask(
-  tasks: TaskItem[],
-  currentTaskId?: string | null
-): TaskItem | null {
-  const openTasks = tasks.filter((t) => !t.completed);
-  if (openTasks.length === 0) return null;
-
-  const hurdleAny = openTasks.filter((t) => t.isHurdleTask === true);
-  const tiers = [hurdleAny, openTasks];
-  let chosenPool: TaskItem[] = openTasks;
-
-  for (const tier of tiers) {
-    if (tier.length === 0) continue;
-    const withoutCurrent =
-      currentTaskId && openTasks.length >= 2
-        ? tier.filter((t) => t.id !== currentTaskId)
-        : tier;
-    if (withoutCurrent.length > 0) {
-      chosenPool = withoutCurrent;
-      break;
-    }
-  }
-
-  const index = Math.floor(Math.random() * chosenPool.length);
-  return chosenPool[index] || openTasks[0] || null;
-}
-

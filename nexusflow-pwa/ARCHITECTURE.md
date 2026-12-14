@@ -45,7 +45,7 @@ Atmosphäre & Listenaufbau:
 
 - **Tasks-Kopfzeile beruhigt:**
   - Rechts neben „Tasks“ stehen genau zwei kompakte Buttons: `+` (Aufgabe anlegen, einziger direkter 1-Tipp-Button) und `⋮` (Mehr-Aktionen).
-  - Das `⋮`-Menü (`min-h-[44px] min-w-[44px]`, ruhiges Dropdown mit `rounded-2xl bg-[#191C22] border border-white/10 shadow-xl`) bündelt 1-Fokus, Checkliste zurücksetzen und Aufgaben-Einstellungen (Deep-Link in Zentrale Bereich `focus`).
+  - Das `⋮`-Menü (`min-h-[44px] min-w-[44px]`, ruhiges Dropdown mit `rounded-2xl bg-[#191C22] border border-white/10 shadow-xl`) bündelt Checkliste zurücksetzen und Aufgaben-Einstellungen (Deep-Link in Zentrale Bereich `focus`).
   - Doppelter Einstellungsbutton am Listenende entfällt.
 - **Einheitliche Zwei-Zonen-Karten ohne „•••“:**
   - **Linke Abhak-Zone (mind. 44×44 px, `e.stopPropagation()`):** Tippen hakt NUR ab und dämpft die Schrift (`text-[#94A3B8]`, niemals durchgestrichen, siehe SPEC.md) – klappt die Karte niemals auf.
@@ -143,8 +143,9 @@ Die ehemalige Mono-Datei `FrontWorkspace.tsx` (> 2 500 Zeilen) ist in eigenstän
 | `front/ExtrasView.tsx` | Plugin-Rendering |
 | `front/ReceiptScanView.tsx` | Beleg-Scan-Kartenansicht (Kamera/Upload, Erkennung, Abgleich mit Einkaufswagen) |
 | `front/DeepResearchView.tsx` | Deep-Research-Kartenansicht (Recherche-Start, Dossier-Karten, Quellen, To-do-Übernahme) |
-| `front/HexThumbHub.tsx` | Sechskant-Daumenmodul & Daumen-Fächer (Block D) |
-| `front/SingleFocusOverlay.tsx` | 1-Fokus Lesebrillen-Overlay (Block D) |
+| `front/HexThumbHub.tsx` | Das Sechseck mit seinen Gesten (tippen, halten, hochwischen) |
+| `front/ThumbWheel.tsx` | Daumenrad: fünf Ziele im Bogen um das Sechseck |
+| `front/SchubsView.tsx` | „Schubs mich“: Vorschlag, Zehn-Minuten-Timer, Ergebnis |
 | `front/index.ts` | Barrel-Reexport aller Module |
 
 > **Regel:** Neue Front-Features gehören in das passende Modul oder ein neues Modul unter `src/core/front/`, nicht zurück in die Shell.
@@ -180,7 +181,7 @@ Für jede künftige Änderung gilt ein verbindliches E2E-Qualitätsgate auf mobi
 - **Befehl:** `npm run verify` im Verzeichnis `nexusflow-pwa` (führt `node scripts/self-check.mjs && tsc && vite build && npm run build:vorschau && node scripts/self-check.mjs --dist && playwright test` aus).
 - **Pflicht vor jedem Git-Push:**
   1. `node scripts/self-check.mjs` (Pre-Build) und `npm run build` sowie `--dist`-Chunk-Check müssen fehlerfrei durchlaufen.
-  2. Playwright Mobile-Guard (`tests/mobile-guard.spec.ts`) muss alle **26 Stationen** (inkl. Stetiger Begleiter v2 in Station 21, Wacher Begleiter / Antriebs-Würfel in Station 22, Gastro-Brücke, 1-Klick-HACCP & Smart-Home-Schnellschalter in Station 23, Komfort-Politur in Station 24, Taktil-Politur & opt-in A+C-Jetzt-Vorbühne in Station 25 sowie BYOK-Erststart-Assistent & neutrales Starter-Profil in Station 26) zu 100 % grün durchlaufen.
+  2. Playwright Mobile-Guard (`tests/mobile-guard.spec.ts`) muss alle **26 Stationen** (inkl. Stetiger Begleiter v2 in Station 21, Schultertipp & Energie in Station 22, Gastro-Brücke, 1-Klick-HACCP & Smart-Home-Schnellschalter in Station 23, Komfort-Politur in Station 24, Taktil-Politur & opt-in A+C-Jetzt-Vorbühne in Station 25 sowie BYOK-Erststart-Assistent & neutrales Starter-Profil in Station 26) zu 100 % grün durchlaufen.
   3. Strikte Wächter: 0 ungefangene `pageerror`-Exceptions, 0 unberechtigte `console.error`-Meldungen, 0 horizontale Viewport-Überläufe (`document.documentElement.scrollWidth <= window.innerWidth + 1`).
 
 ---
@@ -193,7 +194,8 @@ Für jede künftige Änderung gilt ein verbindliches E2E-Qualitätsgate auf mobi
   - **Parkplatz `thumbHubPosition`:** `'left' | 'center' | 'right'` (Standard: `'center'`), sicherer Abstand zur Android-Wischleiste (`pb-[max(1rem,env(safe-area-inset-bottom))]`), `touch-action: none`.
   - **Gesten-Trennung (0 ms Latenz für die KI):**
     1. **1× kurzer Tipp:** Sofortiges Aufwachen ohne Wartezeit in **Stufe 1** (Start der Sprachaufnahme/Zuhören-Sitzung, 1–2 konzentrische Sechseck-Lichtringe in Projektfarbe `.hex-pulse-ring-anim`).
-    2. **Kurzer Wisch nach oben (~30 px) ODER ~320 ms gedrückt halten:** Dezente Lade-Kontur in Honig-Gold (`#E5A93C`) + 20-ms-Vibration öffnet das Schnellauswahl-Kontextmenü (Projekte, Bereiche, Werkzeuge mit 1-Fokus, Einkauf (Schwebend), Vorschriften-Wächter ⚖️, Zentrale, „⌨ Kurz tippen…“).
+    2. **Hochwischen (ab 30 px):** öffnet das Daumenrad, siehe Abschnitt „Schubs mich und Daumenrad“.
+    3. **1,6 s gedrückt halten:** startet Stufe 1 direkt mit Dauer-Aufnahme.
 - **`core/VoiceModal.tsx` – 3-Stufen-Morphing:**
   - **Stufe 1 – Kompakter, wacher Begleiter:** Schwebt als abgerundete Karte (~170–190 px, `rounded-[26px] bg-[#191C22]/94 backdrop-blur-md`, Projektfarben-Rand) am unteren Bildschirmrand OHNE Vollbild-Backdrop-Blur (Bühne dahinter sichtbar und scrollbar).
     - Zieh-Griff: Hochziehen -> Stufe 2, Runterziehen -> Stufe 0.
@@ -204,11 +206,7 @@ Für jede künftige Änderung gilt ein verbindliches E2E-Qualitätsgate auf mobi
   - **Stufe 2 – Volles Gespräch & Protokoll:** Vollbild-Backdrop (`bg-[#0B0D11]/78 backdrop-blur-md`), 100 % Erhalt der realen KI- & Sprach-Engine (Web-Speech-API, 5s-Timer, Send-Lock, persistenter Chat, Bestätigungskarten mit Rückgängig, Modus-Schalter ⚡/🧠, Foto-Anhang, Azure Gisela).
     - Kopfzeile mit ⤡ (Verkleinern zu Stufe 1) und ✕ (Schließen zu Stufe 0).
 - **Einkauf:** eigene Ansicht, siehe Abschnitt „Einkauf“. Das schwebende Fenster gibt es nicht mehr.
-- **`front/SingleFocusOverlay.tsx`:** Reines Aufsatz-Overlay (`bg-[#0B0D11]/88 backdrop-blur-md`, z-50).
-  - Zeigt genau **eine** große Aufgaben-Karte (`#191C22`, 3px Projektfarbstreifen links, Titel groß in `Inter`, Zeit in `JetBrains Mono`).
-  - Kleiner Schalter **„5-Min-Start“** mit hauchdünner, gleichmäßig schrumpfender Fortschritts-Linie in Projektfarbe.
-  - Genau zwei große wertfreie Daumen-Knöpfe (`min-h-[48px]`): **„Erstmal parken“** und **„Erledigt ✓“** (inkl. 4-Sekunden-Rückgängig-Leiste).
-- **Vorschriften-Wächter-Schalter (`legalWatchEnabled`):** Pro Projekt in der Zentrale konfigurierbar. Bei Deaktivierung verschwindet das Waage-Icon nach dem Prinzip der geschlossenen Schublade komplett aus der Oberfläche.
+- **1-Fokus und Wächter-Schalter:** entfallen. Die Recherche steht unter „Werkzeuge“.
 
 
 
@@ -261,7 +259,7 @@ Beide Werkzeuge besitzen oben rechts einen ruhigen `⚙`-Button (`min-h-[44px] m
 ### 100-%-Voll-Backup (backupVersion: 2) & 1-Klick-Projekt-Import
 
 - **Vollständiger JSON-Export (Zentrale Bereich 4):** Exportiert abwärtskompatibel alle lokalen IndexedDB-Daten:
-  1. `AppStateSnapshot`: Projekte (inkl. `legalWatchEnabled`, `enabledTabs`, `lifecycle`, `domain`, `archived`), alle Tasks, Einkäufe, Wissens-Einträge.
+  1. `AppStateSnapshot`: Projekte (inkl. `enabledTabs`, `lifecycle`, `domain`, `archived`), alle Tasks, Einkäufe, Wissens-Einträge.
   2. Alle Zusatz-Stores aus `storage.ts`: Nutzer-Präferenzen (`ambientLightMode`, `thumbHubEnabled`, `thumbHubPosition`), Vorlagen-Blueprints, Foto-Pins, persistenter KI-Chat, Beleg-Scans (`scannedReceipts`) und Deep-Research-Dossiers (`savedDossiers`).
   3. Paket-3-Werkzeugdaten: `pizzaCatalog`, `posSlots` (inkl. lokaler Event-Überschreibungen) und `doughCalcDefaults`.
 - **Dateiname:** `bandit-os-vollbackup-YYYY-MM-DD.json`.
@@ -272,7 +270,7 @@ Beide Werkzeuge besitzen oben rechts einen ruhigen `⚙`-Button (`min-h-[44px] m
 
 ## 16  Phase 3 – Sammel-Tasks, Proaktive Erinnerungen & Unsichtbare 3-Modi-Sprach-KI
 
-- **Aufklappbare Sammel-Tasks (`TaskItem.subTasks`):** Aufgaben können beliebig viele Einzelschritte (`SubTaskItem[]`) bündeln. Zugeklappt zeigt die Karte den Fortschrittszähler in `font-mono` (`0/N`) und rotiert automatisch auf den ersten offenen Schritt; bei Erledigung des letzten offenen Sub-Tasks wird der Haupt-Task inkl. 4-Sekunden-Rückgängig-Leiste abgeschlossen (`TasksView.tsx`, `SingleFocusOverlay.tsx`, `Station 11`).
+- **Aufklappbare Sammel-Tasks (`TaskItem.subTasks`):** Aufgaben können beliebig viele Einzelschritte (`SubTaskItem[]`) bündeln. Zugeklappt zeigt die Karte den Fortschrittszähler in `font-mono` (`0/N`) und rotiert automatisch auf den ersten offenen Schritt; bei Erledigung des letzten offenen Sub-Tasks wird der Haupt-Task inkl. 4-Sekunden-Rückgängig-Leiste abgeschlossen (`TasksView.tsx`, `Station 11`).
 - **Proaktive Erinnerungen (`src/hooks/useReminderEngine.ts`):** Polling bei Start, `visibilitychange` und `REMINDER_POLL_INTERVAL_MS` (`30000 ms`) auf fällige `reminderAt`-Zeiten (ISO & `"HH:mm"`) ohne Doppelfeuer (`lastReminderFiredAt`). Löst ruhiges Honig-Gold-In-App-Banner (`#E5A93C` mit `Erledigt ✓`, `+30 Min`, `OK`), ServiceWorker-/Web-Notifications sowie `DTSTART`/`DTEND`-Werte im `.ics`-Export aus (`Station 12`).
 - **Unsichtbare 3-Modi-Erkennung (`src/services/voiceModeClassifier.ts` & `aiRouter.ts`):** Klassifiziert laufende Spracheingaben im Hintergrund nach `quick` (`2800 ms`), `dialog` (`3800 ms`) oder `collect` (`5500 ms`), ersetzt hektisch springende Countdown-Sekunden in `VoiceModal.tsx` durch eine ruhige Fortschrittslinie und steuert automatisches Nachhören über `detectedMode`, `expectFollowUp` und `autoModeDetection` (Default `true`, umschaltbar in Zentrale Bereich 3; `Station 13`).
 
@@ -417,6 +415,17 @@ Regel: **Ein Tipp macht blass, „Einkauf fertig“ räumt weg.** Beides lässt 
 
 ---
 
+### Schubs mich und Daumenrad
+
+Ersetzt 1-Fokus, Antriebs-Würfel, Antriebs-Modus und das alte Schnellauswahl-Menü.
+
+- **Auswahl (`services/schubs.ts`, rein):** `pickSchubs` nimmt genau eine Sache. Aufgaben zählen mehr, wenn sie überfällig, als Schweinehund markiert, für heute vorgemerkt, angefangen oder alt sind oder zum Tagesthema passen. Der Grund nennt immer etwas, das stimmt. Dazu kommt Kleinkram ohne Eintrag (`HOME_IDEAS`: Haushalt, Mails, Belege, Post), aber erst nach der Arbeit. Im Arbeitsblock nur Aufgaben des Projekts.
+- **Ablauf (`SchubsView.tsx`):** „Los, zehn Minuten“ oder „Was anderes“, Timer, „Wie lief’s?“. Der Timer steht als Endzeit in `AppStateSnapshot.schubs.run` und läuft weiter, wenn die App zu ist. „Geschafft“ hakt die Aufgabe ab (mit Rückgängig), alles andere lässt sie liegen. Ergebnisse stehen in `schubs.log` (höchstens 60) und gehen an Gisela.
+- **Von selbst (`getDueSchubsNudges`):** höchstens einmal am Tag zu wechselnder Uhrzeit zwischen `schubsFrom` und `schubsUntil`, nach der Arbeit frühestens eine halbe Stunde später. Nie in einem Block, kurz davor, an freien Tagen, im Feierabend oder ohne Grundwoche. Läuft über `useNudges` und teilt sich die Tagesobergrenze.
+- **Stimme:** „Schubs mich“ und „motivier mich“ öffnen die Ansicht auch ohne Netz. Solange ein Schubs läuft, gelten kurze Antworten wie „geschafft“ als Ergebnis.
+- **Daumenrad (`ThumbWheel.tsx`):** Heute, Einkauf, Projekte, Foto, Schubs mich. Ziehen und loslassen oder antippen. Alle Ziele gibt es auch auf dem normalen Weg. Meldungen am unteren Rand blenden sich so lange aus. Ein kurzer Hinweis kommt höchstens dreimal und nie wieder, sobald das Rad einmal offen war.
+- **Alte Daten:** `companionMode: 'drive'` wird `workshop`, Regeln mit Bereich `drive` gelten immer, Wochenblöcke behalten alles außer dem Modus. Wer den Würfel abgeschaltet hatte (`driveDiceEnabled: false`), bekommt keinen Schubs von selbst.
+
 ## 22  Stetiger Begleiter v2 (Ticket C1) – Modul-Schnitt `src/core/companion/`
 
 Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei und zu 100 % verhaltensgleich in eine schlanke Orchestrator-Hülle (`VoiceModal.tsx`, rückwärtskompatibel zu `App.tsx`) und fünf fokussierte Bausteine unter `src/core/companion/` zerlegt:
@@ -444,17 +453,14 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
 
 ---
 
-## 23  Welle 5 / Ticket 5.1 – „Wacher Begleiter“, Antriebs-Würfel & Energie-Tagesplaner
+## 23  Welle 5 / Ticket 5.1 – „Wacher Begleiter“
 
 - **Reines Antriebs- & Schultertipp-Modul (`src/services/adhsDriveEngine.ts`):**
   - `isWithinQuietHours(now, startHHMM, endHHMM)` prüft Ruhezeiten zuverlässig auch über Mitternacht (z. B. `22:00`–`08:00`) und als Tagesfenster (`13:00`–`15:00`).
   - `computeShoulderTapStage(reminderAt, now)` ermittelt die 4 schuldfreien Eskalationsstufen (`0` nicht fällig, `1` 0–14 Min., `2` 15–44 Min., `3` 45–89 Min., `4` ≥ 90 Min.) und `getShoulderTapCopy` liefert die passende Ansprache (`calm` ↔ `direct`).
-  - `rollHurdleTask` wählt offene `isHurdleTask`-Aufgaben („Schweinehund-Pool“) mit optionalem Energie-Filter und vermeidet Wiederholung der aktuellen Aufgabe; `filterTasksByEnergy` filtert nach `energyLevel` (Altaufgaben ohne Feld gelten als `'medium'`).
 - **4-Stufen-„Festnagel-Schultertipp“ (`useReminderEngine.ts`, `App.tsx`, `AutomationSection.tsx`):**
   - Opt-in über `shoulderTapEnabled` (Default `false`, geschlossene Schublade in Zentrale Bereich 4 inkl. `Ruhezeit von/bis` und Tonfall-Wahl). Innerhalb der Ruhezeit bleiben System-Push & Eskalation stumm; außerhalb löst jede neue Stufe (`lastShoulderTapStage`) einmalig mit ruhigem Mono-Tag `Stufe X/4` in `#E5A93C` aus und wird bei `Erledigt ✓`, `+30 Min` oder `OK` sauber zurückgesetzt bzw. abgeschlossen.
-- **Energie-Akku-Filter & Schweinehund-Pool (`TasksView.tsx`, `SingleFocusOverlay.tsx`, `FocusAndSmartphoneSection.tsx`, `storage.ts`):**
-  - Zwei persistente Zentrale-Schalter in Bereich 2 (`driveDiceEnabled`, `energyPlannerEnabled`, Default `true`) inkl. Voll-Backup-v2- und IDB-Migration.
-  - Akku-Filterleiste (`Alle` / `Niedrig` / `Mittel` / `Hoch`), Formular-Chips, `Antriebs-Würfel (Schweinehund-Pool)` im `⋮`-Menü sowie `Andere Aufgabe würfeln` im `SingleFocusOverlay` (`Station 22`).
+- **Schweinehund (`isHurdleTask`):** Markierung an Aufgaben, „Schubs mich“ nimmt sie öfter dran.
 
 ---
 
@@ -526,12 +532,12 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
 ## 25c  Paket 2 – Entschlackung, App-Deck, Projekt-Zahnrad, Belegscanner & Auto-Chat-Foto-Vision
 
 - **Akku-Anzeige rückstandsfrei entfernt (`TasksView.tsx`, `FocusAndSmartphoneSection.tsx`, `adhsDriveEngine.ts`, `types.ts`, `storage.ts`):**
-  - Akku-/Energie-Filterleiste, Akku-Chips in Aufgabenformularen und `toggle-energy-planner` aus dem UI entfernt (`TaskItem.energyLevel?` bleibt rein optional abwärtskompatibel für Alt-Backups). `TasksNowStage` und Schweinehund-Pool / Antriebs-Würfel bleiben vollständig aktiv.
+  - Akku-/Energie-Filterleiste, Akku-Chips in Aufgabenformularen und `toggle-energy-planner` aus dem UI entfernt (`TaskItem.energyLevel?` bleibt rein optional abwärtskompatibel für Alt-Backups). `TasksNowStage` und die Schweinehund-Markierung bleiben aktiv.
 - **Projektübergreifendes App-Deck (`AppDeckView.tsx`, `AppFeedbackWorkshopPanel.tsx`, `NavigationDrawer.tsx`, `FrontWorkspace.tsx`, `App.tsx`):**
   - Alte 3er-Schnellleiste durch genau einen ruhigen Eintrag **`Apps`** (`drawer-apps-btn`) ersetzt; App-Deck zeigt 2-spaltige Karten (`Einkaufswagen`, `Beleg- & Rechnungsscanner`, `Deep Research`, `App-Werkstatt` synchron zu Zentrale Bereich 5, `Vorarbeiter-Posteingang`, sowie `Smart Home` strikt nach geschlossener Schublade nur bei Aktivierung).
   - Lokaler Schnellpfad in `App.tsx` für Sprach-/Textbefehle wie *„Öffne Einkauf“*, *„Öffne Belegscanner“* und *„Öffne Apps“*.
 - **Projekt-Zahnrad & geteilte Einstellungen (`ProjectSettingsSheet.tsx`, `FrontHeader.tsx`, `ProjectsSection.tsx`):**
-  - Zahnrad (`project-settings-btn`) im geöffneten Projektkopf öffnet `ProjectSettingsSheet` über gemeinsame `ProjectSettingsFields` ohne Logik-Duplikat zu Zentrale Bereich 1 (`COLOR_PRESETS`, Logo, Lebenszyklus, Domain, `enabledTabs`, `overviewEnabled`, `legalWatchEnabled`, `enabledPlugins`, JSON-Export & Archiv).
+  - Zahnrad (`project-settings-btn`) im geöffneten Projektkopf öffnet `ProjectSettingsSheet` über gemeinsame `ProjectSettingsFields` ohne Logik-Duplikat zu Zentrale Bereich 1 (`COLOR_PRESETS`, Logo, Lebenszyklus, Domain, `enabledTabs`, `overviewEnabled`, `enabledPlugins`, JSON-Export & Archiv).
 - **Entschlackter Belegscanner, Vision-API-Hardening & Auto-Chat-Foto-Vision (`ReceiptScanView.tsx`, `deepResearchAndScanner.ts`, `visionCapture.ts`, `aiRouter.ts`, `useVoiceSession.ts`, `CompanionMessageItem.tsx`):**
   - 2-Wege-Umschalter und manuelle Kategorie-Chips aus `ReceiptScanView.tsx` entfernt; prominentes Upload-Feld oben, letzter Scan direkt darunter, Steuerberater-CSV-Paket & Beleg-Historie zugeklappt unter `receipt-tax-accordion`.
   - Gemini-Vision & Deep-Research einheitlich auf `gemini-2.5-flash` / `gemini-2.5-pro` mit `>= 45 s` AbortController-Timeout, Online-Prüfung, bereinigtem JSON-Parser (`parseGeminiJsonResponse`) und erweiterter Canvas-Komprimierung (`<= 1400 px`, Payloadsicherung) umgestellt.
@@ -549,9 +555,9 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
   - Reines Modul `inventoryManager.ts` für deutschen Excel-CSV-Export (`UTF-8-BOM`, `;`, Dezimalkomma, Spalten `Artikel;Menge;Einheit;Mindestbestand;Projekt;Kategorie;Notiz;ID`), verlustfreien Re-Import/Merge (`parseInventoryCsvImport` inkl. `windows-1252`-Fallback) sowie `upsertInventoryByName` (`set` / `delta`, Clamp `>= 0`).
   - Neue App-Deck-Kachel `Bestandsverwaltung` (`appdeck-tile-inventory`) mit `InventoryView` (Projekt-Filter, Suche, `-`/`+`-Stepper, Honig-Gold-Badge `Nachbestellen` + 1-Tipp `Auf Einkauf`, CSV-Export/-Import) sowie Sprach-Aktionen `UPSERT_INVENTORY_ITEM` & `DELETE_INVENTORY_ITEM`.
 - **Betriebs-Modi, Ruhezeit-Timer & selbst-anpassbare Begleiter-Regeln (`NavigationDrawer.tsx`, `useReminderEngine.ts`, `brandConfig.ts`, `aiRouter.ts`, `CompanionStageOne.tsx`, `CompanionChatSheet.tsx`, `AiAndVoiceSection.tsx`):**
-  - 3er-Modus-Pille (`drawer-mode-switcher`: `Werkstatt` · `Antrieb` · `Feierabend`) oben im Seitenmenü inkl. Ruhezeit-Auswahl (`10 Std. Ruhe`, `Bis morgen 07:00`, `Ruhe beenden`, Mono-Anzeige in `#E5A93C`) bei aktivem Feierabend.
+  - „Schubs mich“ und „Feierabend“ (`drawer-mode-switcher`) im Seitenmenü inkl. Ruhezeit-Auswahl (`10 Std. Ruhe`, `Bis morgen 07:00`, `Ruhe beenden`, Mono-Anzeige in `#E5A93C`) bei aktivem Feierabend.
   - `useReminderEngine.ts` unterdrückt während `Date.now() < Date.parse(quietUntilIso)` konsequent alle Erinnerungen, Push-Meldungen und Schultertipp-Eskalationen und setzt abgelaufene Ruhezeiten sauber zurück.
-  - Lockerer, warmherziger Feierabend-Charakterwechsel mit A/B/C-Tagesabschluss (über Seitenleiste, Sprache und optionale `feierabendAutoTime`), Antriebs-Modus mit konkreten Aufgaben-Anstößen sowie persistente `STORAGE_KEYS.COMPANION_RULES` (inkl. Voll-Backup v2, Prompt-Injektion `PERSÖNLICHE BEGLEITER-REGELN DES NUTZERS`, Sprach-Aktionen `SET_COMPANION_MODE` / `SAVE_COMPANION_RULE` / `DELETE_COMPANION_RULE` und zugeklapptem Akkordeon `companion-rules-accordion` in Zentrale Bereich 3; `Station 29`).
+  - Lockerer, warmherziger Feierabend-Charakterwechsel mit A/B/C-Tagesabschluss (über Seitenleiste, Sprache und optionale `feierabendAutoTime`) sowie persistente `STORAGE_KEYS.COMPANION_RULES` (inkl. Voll-Backup v2, Prompt-Injektion `PERSÖNLICHE BEGLEITER-REGELN DES NUTZERS`, Sprach-Aktionen `SET_COMPANION_MODE` / `SAVE_COMPANION_RULE` / `DELETE_COMPANION_RULE` und zugeklapptem Akkordeon `companion-rules-accordion` in Zentrale Bereich 3; `Station 29`).
 
 - **25e. Paket 4.1 – Offline-Wochenplan (Mo–So), Auto-Modus/Ruhezeit & `.ics`-Serienexport:**
   - **Datenmodell & IDB-Persistenz (`types.ts`, `storage.ts`):** `WeekdayId` (`mon`–`sun`), `WeeklyPlanBlock` in `STORAGE_KEYS.WEEKLY_PLAN_BLOCKS` (`loadWeeklyPlanBlocks()` / `saveWeeklyPlanBlocks()`), lückenlos in `downloadFullBackupV2` und `importFullBackupV2`, sowie abwärtskompatibles `BanditUserPreferences.weeklyPlanAutoModeEnabled` (Default: `false`).
@@ -564,14 +570,14 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
   - **Zentrale, Wochenplan & Gisela (`AutomationSection.tsx`, `WeeklyPlanView.tsx`, `aiRouter.ts`, `App.tsx`):** Geschlossene Schublade in Zentrale Bereich 4 (`toggle-google-calendar-sync`, Client-ID, Kalender-ID, 3-Schritte-Origin-Hilfe mit Kopierbutton, Verbinden/Sync/Trennen); `In Google Kalender schreiben` und zugeklapptes Termine-Akkordeon im Wochenplan; Kontext-Injektion in `aiRouter.ts` (nur `standard`/`deep`) und Sprach-Aktion `CREATE_GOOGLE_CALENDAR_EVENT` (`Station 31`).
 
 - **25g. Post-Paket-4.2 Hardening, Lazy-Loading & Altlasten-Bereinigung:**
-  - **Code-Splitting (`App.tsx`, `FrontWorkspace.tsx`, `AppDeckView.tsx`, `front/index.ts`):** `BackofficeWorkspace`, `DeepResearchAndAuditModal`, `SingleFocusOverlay`, `Flip7CoverView`, `ReceiptScanView`, `DeepResearchView`, `InventoryView`, `WeeklyPlanView` und `ProjectSettingsSheet` laden erst bei Bedarf via `React.lazy` + `<Suspense>` (mit `#111317`-Fallback ohne Layout-Sprung); der Entry-Chunk `index-*.js` bleibt strikt **`<= 450 KB`**.
+  - **Code-Splitting (`App.tsx`, `FrontWorkspace.tsx`, `AppDeckView.tsx`, `front/index.ts`):** `BackofficeWorkspace`, `DeepResearchAndAuditModal`, `SchubsView`, `Flip7CoverView`, `ReceiptScanView`, `DeepResearchView`, `InventoryView`, `WeeklyPlanView` und `ProjectSettingsSheet` laden erst bei Bedarf via `React.lazy` + `<Suspense>` (mit `#111317`-Fallback ohne Layout-Sprung); der Entry-Chunk `index-*.js` bleibt strikt **`<= 450 KB`**.
   - **Timer-, Modus- & Matching-Hardening (`aiRouter.ts`, `App.tsx`, `useReminderEngine.ts`, `WeeklyPlanView.tsx`, `azureSpeech.ts`, `storage.ts`):** Kompakte `id: Titel`-Liste (max. 36 Zeichen / 12 Einträge) für `blitz` + Open-Item-Priorität in `findBestItemMatch`; persistierter Tages-Marker `banditos_auto_feierabend_date` verhindert Re-Trigger von `feierabendAutoTime`; `applyActiveWeeklyBlock` respektiert längere manuelle `quietUntilIso` (`Math.max`); `useReminderEngine` bereinigt abgelaufenes `quietUntilIso` auch bei deaktivierten Erinnerungen, leert die Queue bei `isWithinQuietHours` unabhängig von `shoulderTapEnabled` und verhindert Doppel-Scans direkt nach `onMarkFired`; reaktivierter `preferredModelMode`-Fallback (`ALWAYS_PRO`/`ALWAYS_FLASH`/`SMART_PRO`), Google-Kalender-Offline-Differenzierung ohne Login-Reset, bereinigte Cache-Instanzen nach `PATCH`, 60s-Token-Expiry-Sync, `photoPins`-Restore & Dossier-/Beleg-Normalisierung beim Backup-v2-Import sowie Audio-Watchdog/Fehler-Cleanup in `testGiselaVoice` (`Station 32`).
   - **Altlasten & BYOK:** Verwaiste `visionCapture.ts`-/IDB-Vision-Reste, ungenutzte Exports und doppelter `formatIcsLocalDateTime`-Code über `exportBridge.ts` bereinigt; neutraler CSV-Dateiname `event-abrechnungen-*.csv`.
 
 - **25h. UI/UX-Runde 2 – Paket 1 (Akut-Fixes, Privat-Projektfarbe, Modul-Schalter, App-Werkstatt & Android-Zurück):**
   - **`DELETE_WEEKLY_BLOCK`- & Gemini-4-Hardening (`aiRouter.ts`, `weeklyPlanManager.ts`, `App.tsx`):** `WOCHENPLAN`-Kontext im System-Prompt übergibt zu jedem Block eindeutig `[id: ...]`; `DELETE_WEEKLY_BLOCK` besitzt einen strengeren Trigger-Schutz gegen allgemeine Gespräche über das Wort „Löschen“ oder App-Bugs; `deleteWeeklyBlock()` matcht primär über `blockId`/`id` sowie fehlertolerant über normalisierten Wochentag, Zeitfenster und Titel-/Notiz-Tokens; fehlgeschlagene Treffer überschreiben bestehendes `spokenFeedback` der KI nicht mehr. `fetchAvailableGeminiModels()` und `buildModelCandidateList()` unterstützen `gemini-4-*`-Direktmodelle ohne ungetestete Hardcode-Defaults.
   - **Privat-Farb-Auflösung & Modul-Verdrahtung (`brandConfig.ts`, `App.tsx`, `FrontWorkspace.tsx`, `HexThumbHub.tsx`, `NavigationDrawer.tsx`, `ProjectSettingsSheet.tsx`, `ProjectsSection.tsx`):** Gemeinsame `resolveProjectThemeColors()`-Auflösung nutzt projektübergreifend (`business` & `private`) die eigene gespeicherte Projektfarbe für Sechseck-Außenring, Glow, Kopfzeile und Seitenmenü (Domain-Violett nur noch als Fallback ohne Projektfarbe). In den Projekt-Einstellungen fallen die Klammer-Zusätze (`Dauerbegleiter` / `Einzelprojekt`) sowie der redundante projektbezogene `Einkauf`-Schalter weg; `Tasks`, `Wissen` und `Extras` steuern die sichtbaren Bereiche inklusive automatischem Tab-Fallback und IDB-Persistenz reaktiv (`Station 33`).
-  - **App-Werkstatt, Erledigt-Haken & Android-Zurücktaste (`AppFeedbackWorkshopPanel.tsx`, `TasksNowStage.tsx`, `SingleFocusOverlay.tsx`, `hooks/useAndroidBackHandler.ts`):** App-Werkstatt auf eine zentrale Sammelliste ohne lose Kategorie-Buttons verschlankt (offene Einträge oben, erledigte durchgestrichen und abgetrennt mit `min-h-[44px]`-Abhak-Button); redundante Doppel-Haken in `TasksNowStage` / `SingleFocusOverlay` bereinigt; `useAndroidBackHandler` schließt Overlays, Seitenmenü, Begleiter, Projekt-Einstellungen, Zentrale und App-Deck per `pushState`/`popstate` sauber schichtweise vor App-Austritt (unter Wahrung bestehender URL-Parameter).
+  - **App-Werkstatt, Erledigt-Haken & Android-Zurücktaste (`AppFeedbackWorkshopPanel.tsx`, `TasksNowStage.tsx`, `hooks/useAndroidBackHandler.ts`):** App-Werkstatt auf eine zentrale Sammelliste ohne lose Kategorie-Buttons verschlankt (offene Einträge oben, erledigte durchgestrichen und abgetrennt mit `min-h-[44px]`-Abhak-Button); redundante Doppel-Haken in `TasksNowStage` bereinigt; `useAndroidBackHandler` schließt Overlays, Seitenmenü, Begleiter, Projekt-Einstellungen, Zentrale und App-Deck per `pushState`/`popstate` sauber schichtweise vor App-Austritt (unter Wahrung bestehender URL-Parameter).
 
 - **25i. UI/UX-Runde 2 – Paket 2 (Neue 5-Farben-Design-Charta, Neptune-System-Audit, Salbei-Schalter, Visueller Projekt-Farbkreis & Typografie):**
   - **Design-Charta & Tokens (`designTokens.ts`, `types.ts`, `index.css`, `scripts/self-check.mjs`):** Einführung der ruhigen Schiefer-Anthrazit-Bühne (`#14171D` / `#1C2028` / `#252A34`), Montana BLACK Neptune (`#0F4C5C` / `#163A44` / `#3B8B9E`) als Systemfarbe, exklusives Begleiter-Petrol (`#14B8A6` / `#2DD4BF`) ausschließlich für KI/Mikrofon/Vorarbeiter, Salbei-Grün (`#2E9E6B`) vs. Schiefer-Grau (`#2C3340`) für alle An/Aus-Schalter sowie gezieltes Signal-Rot (`#EF4444`) für Notifications, Warnungen und Löschen (unter Beibehaltung des Überfälligkeits-Schuld-Verbots in `self-check.mjs`).
@@ -579,8 +585,8 @@ Die ehemalige Mono-Komponente `VoiceModal.tsx` (> 2 200 Zeilen) ist verlustfrei 
   - **Visueller Projekt-Farbkreis & Typografie-Schärfung (`ProjectColorPicker.tsx`, `brandConfig.ts`, `ProjectSettingsSheet.tsx`, `TasksNowStage.tsx`, `TasksView.tsx`, `AppDeckView.tsx`):** Touch-fähige HSL-Farbscheibe mit Helligkeitsregler, 14 Schnellauswahl-Farben und Live-Vorschau inkl. automatisch abgeleiteten Untergruppen-/Kontrasttönen (`deriveProjectColorVariants`) in `ProjectSettingsSheet` und Zentrale Bereich 1; größere Aufgaben-/Kachel-Überschriften vor kompakteren Icons (`Station 34`).
 - **25j. UI/UX-Runde 2 – Paket 3 (Zentraler Homescreen, Kaltstart-Impuls, Header-Entschlackung, Vorarbeiter-Overlay, Seitenleisten-Ordnung, Vorbühne & Entdoppelter Einkaufswagen):**
   - **Homescreen & Kaltstart-Impuls (`HomeScreenView.tsx`, `MiniAppGrid.tsx`, `AppDeckView.tsx`, `App.tsx`, `index.css`):** Zentraler Homescreen als Start-Base mit `BRAND_CONFIG.appName`-Kopf in Neptune, großzügigen Arbeit-/Privat-Projektkacheln und geteilten Mini-App-Kacheln (`MiniAppGrid`, konsistent mit `AppDeckView.tsx`) bei weiterhin erreichbarem `HexThumbHub`; einmaliger nicht-blockierender Kaltstart-Impuls (`.nf-cold-start-emblem`, ~390 ms, per `sessionStorage` gegen Wiederholung geschützt, respektiert `prefers-reduced-motion`, `organicMotion === false`, `?mode=cover` und Shortcut-/Share-URLs); Android-Zurück kehrt sauber aus Overlays/Mini-Apps/Projektbühne zum Homescreen zurück.
-  - **Schlanker Header & Kompakter Vorarbeiter-Button (`FrontHeader.tsx`, `FrontWorkspace.tsx`, `ForemanInboxCard.tsx`):** Projekt-Header auf linksseitiges Logo (öffnet Seitenleiste), kontraststarken Projektnamen sowie maximal zwei Kontrollen rechts reduziert: kompakter Begleiter-Petrol-Vorarbeiter-Button mit Signal-Rot-Badge (öffnet `ForemanInboxCard` ruhig als Overlay statt permanenter Bühnenleiste) und zentrales `⋮`-Menü (`Projekt-Einstellungen`, `Antriebs-Würfel`, `Checkliste zurücksetzen`, `Suchen / Filtern`, `+ Neue Aufgabe`).
-  - **Seitenleiste, Vorbühne & Einkaufswagen (`NavigationDrawer.tsx`, `TasksNowStage.tsx`, `CartView.tsx`, `FloatingCartOverlay.tsx`):** Seitenleiste ohne Überbeschriftungen mit klarem Homescreen-Sprung und fixer Reihenfolge (`Projekte` → `Apps` → `Antrieb` / `Feierabend` inkl. Ruhezeit-Timer ohne `Werkstatt`-Knopf → `Zentrale`); Vorbühne ohne „Jetzt im Fokus“-Etikett mit großem Aufgabentitel, gegliederter Beschreibung und reinem Salbei-Haken-Button; Einkaufswagen auf genau eine Dropdown-Wahl + kompaktes Filter-/Such-Icon sowie `Erledigte entfernen` im `⋮`-Menü mit einheitlichen `rounded-2xl`-Radien verschlankt (`Station 35`).
+  - **Schlanker Header & Kompakter Vorarbeiter-Button (`FrontHeader.tsx`, `FrontWorkspace.tsx`, `ForemanInboxCard.tsx`):** Projekt-Header auf linksseitiges Logo (öffnet Seitenleiste), kontraststarken Projektnamen sowie maximal zwei Kontrollen rechts reduziert: kompakter Begleiter-Petrol-Vorarbeiter-Button mit Signal-Rot-Badge (öffnet `ForemanInboxCard` ruhig als Overlay statt permanenter Bühnenleiste) und zentrales `⋮`-Menü (`Projekt-Einstellungen`, `Checkliste zurücksetzen`, `Suchen / Filtern`, `+ Neue Aufgabe`).
+  - **Seitenleiste, Vorbühne & Einkaufswagen (`NavigationDrawer.tsx`, `TasksNowStage.tsx`, `CartView.tsx`, `FloatingCartOverlay.tsx`):** Seitenleiste ohne Überbeschriftungen mit klarem Homescreen-Sprung und fixer Reihenfolge (`Projekte` → `Apps` → `Schubs mich` / `Feierabend` inkl. Ruhezeit-Timer ohne `Werkstatt`-Knopf → `Zentrale`); Vorbühne ohne „Jetzt im Fokus“-Etikett mit großem Aufgabentitel, gegliederter Beschreibung und reinem Salbei-Haken-Button; Einkaufswagen auf genau eine Dropdown-Wahl + kompaktes Filter-/Such-Icon sowie `Erledigte entfernen` im `⋮`-Menü mit einheitlichen `rounded-2xl`-Radien verschlankt (`Station 35`).
 - **25k. UI/UX-Runde 2 – Paket 4 (Finale: Begleiter Stufe 1/2 Vereinheitlichung, Echtes Sechseck-Atmen & 2-s-Halten, Strukturierte Sprachnotizen + Zeitstempel & Chat-Verdichtung):**
   - **Begleiter Stufe 1/2 (`CompanionStageOne.tsx`, `CompanionChatSheet.tsx`, `CompanionComposer.tsx`, `CompanionDepthDropdown.tsx`, `VoiceModal.tsx`, `useVoiceSession.ts`):** Projekt-Label aus beiden Köpfen entfernt; doppelte Transkript-Leiste in Stufe 1 durch eine einzige auto-scrollende Eingabe-/Transkriptzeile ersetzt; kein ungewolltes Auto-Vollbild beim Absenden aus Stufe 1; Bestätigungskachel von oben (`companion-action-tile`) mit **`Rückgängig`** und **`Öffnen`**; einheitlicher Stumm-Button (`companion-mute-toggle`), platzsparendes Denktiefe-Dropdown (`Blitz` / `Standard` / `Nachdenken`), reines Schloss-Icon (`companion-listen-lock-btn`) ohne sperrige „Dauer“-Beschriftung, feine `#2DD4BF`-Rand-Abbaulinie sowie in beiden Stufen dasselbe Sechseck für Mikrofon/Senden (`CompanionHexButton.tsx`; beim Zuhören vollflächig `#2DD4BF` mit Schallwellen).
   - **Sechseck-Kontur, Organisches Atmen & 2-s-Halten (`HexThumbHub.tsx`, `index.css`, `App.tsx`):** Quadratische `rounded-2xl`-Schimmer/Box-Shadows entfernt; Kontur, Klick-/Wellenpulse (`nf-hex-wave-ring`, `nf-hex-breathe`) und Begleiter-Petrol-Leuchten liegen strikt auf der exakten SVG-Hexagon-Geometrie (Außenring = Projektfarbe, Inneres/Mikro = Begleiter-Petrol); 1,6–2 s Gedrückthalten startet direkt den Dauer-Aufnahmemodus (`initialListenLock`), während Wisch-nach-oben und `⊞` den Schnell-Fächer öffnen.
