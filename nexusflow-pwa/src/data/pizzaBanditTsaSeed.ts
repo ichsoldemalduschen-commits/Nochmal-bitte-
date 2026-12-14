@@ -175,8 +175,8 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
           kind: 'info',
           title: 'TSA Feuerwehranhänger – Baugruppen-Maße, Gewichte & Shelly-Endpunkte',
           content: [
-            '• Basis-Fahrzeug: Feuerwehr-TSA | Zul. Gesamtgewicht: 1.000 kg (ungebremst/gebremst je Achse prüfen)',
-            '• Innenmaß Kofferaufbau: ca. 2.000 x 1.350 x 1.150 mm',
+            '• Basis-Fahrzeug: Feuerwehr-TSA | Gewichte: nur die Werte aus dem eigenen Fahrzeugschein eintragen',
+            '• Innenmaß Kofferaufbau: selbst messen und hier eintragen',
             '• Baugruppe 5 (Shelly Plus 2PM): Lokaler AP / WLAN -> http://shelly.local/rpc/Switch.Toggle?id=0',
             '• Gasprüfung nach G 607 / DGUV Vorschrift 79: Vor Erstbetrieb abnehmen lassen'
           ].join('\n'),
