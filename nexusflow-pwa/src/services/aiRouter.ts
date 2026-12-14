@@ -43,8 +43,11 @@ import {
   describeDay,
   describeNextDays,
   parseDateKey,
-  parseFreeDay
+  parseFreeDay,
+  startOfWeek,
+  toDateKey
 } from './weekSchedule';
+import type { TaskPlan } from './rounds';
 import { formatGoogleEventsCompactSummary } from './googleCalendarBridge';
 import { speakText, stopAllSpeech, stopSpeaking, testGiselaVoice, unlockAudioPlayback } from './azureSpeech';
 import { classifyLiveSpeechIntent } from './voiceModeClassifier';
@@ -229,6 +232,8 @@ interface StructuredAiActionPlan {
   /** Lokale Zeit „YYYY-MM-DDTHH:mm“, „none“ entfernt die Erinnerung */
   reminderAt?: string;
   reminderRecurrence?: ReminderRecurrence;
+  /** Aufgabe für einen Tag oder eine Woche vormerken, ohne Uhrzeit */
+  planTask?: TaskPlan;
   inventoryName?: string;
   inventoryQuantity?: number;
   inventoryUnit?: string;
@@ -537,7 +542,7 @@ function withFlashThinkingDisabled(
   };
 }
 
-async function callGeminiWithAutoFallback(
+export async function callGeminiWithAutoFallback(
   apiKey: string,
   task: 'sort' | 'qa',
   payload: Record<string, unknown>,
@@ -809,6 +814,11 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
             enum: ['none', 'daily', 'weekly'],
             description: 'Wiederholung der Erinnerung: daily = jeden Tag, weekly = jede Woche am selben Wochentag.'
           },
+          planTask: {
+            type: 'STRING',
+            enum: ['today', 'tomorrow', 'this-week', 'next-week', 'none'],
+            description: 'Aufgabe bei ADD_TASK oder UPDATE_TASK ohne Uhrzeit für einen Tag oder eine Woche vormerken.'
+          },
           inventoryName: {
             type: 'STRING',
             description: 'Artikelname für UPSERT_INVENTORY_ITEM oder DELETE_INVENTORY_ITEM.'
@@ -967,7 +977,11 @@ function describeTaskForAi(task: TaskItem): string {
   const parts = [
     task.priority && task.priority !== 'Mittel' ? `Priorität ${task.priority}` : '',
     task.estimatedMinutes > 0 ? `${task.estimatedMinutes} Min.` : '',
-    task.reminderAt ? `Erinnerung ${formatReminderSpoken(task.reminderAt, task.reminderRecurrence)}` : ''
+    task.reminderAt ? `Erinnerung ${formatReminderSpoken(task.reminderAt, task.reminderRecurrence)}` : '',
+    task.plannedDay === toDateKey(new Date()) ? 'für heute vorgemerkt' : '',
+    task.plannedWeek && task.plannedWeek >= toDateKey(startOfWeek(new Date()))
+      ? `vorgemerkt für Woche ab ${task.plannedWeek}`
+      : ''
   ].filter(Boolean);
   return parts.length > 0 ? ` (${parts.join(', ')})` : '';
 }
@@ -1065,7 +1079,7 @@ function buildWorkspaceContextSummary(
           .slice(0, maxActiveTasks)
           .map(
             (t) =>
-              `- [Task id="${t.id}"] ${t.title}${t.assemblyGroup ? ` (Gruppe: ${t.assemblyGroup})` : ''}${describeTaskForAi(t)}`
+              `- [Task id="${t.id}"] ${t.title}${t.assemblyGroup ? ` (Thema: ${t.assemblyGroup})` : ''}${describeTaskForAi(t)}`
           )
           .join('\n');
         const completedTasks =
@@ -2263,6 +2277,7 @@ REGELN:
   • "jeden Tag" = "daily", "jeden Montag" = "weekly" mit dem nächsten passenden Tag. Andere Rhythmen (z. B. alle zwei Wochen) gibt es noch nicht: lege die erste Erinnerung an und sage das dazu.
   • Gibt es die Aufgabe schon, nutze UPDATE_TASK. "Erinnere mich nicht mehr" = "reminderAt": "none".
   • Nenne in der Antwort Tag und Uhrzeit.
+- VORMERKEN ("planTask"): "Das mach ich morgen", "Nimm das mit in die Woche" ohne Uhrzeit = UPDATE_TASK (oder ADD_TASK) mit "planTask". Am Wochenende meint „die Woche“ die nächste: "next-week". Liegen gebliebene Aufgaben kommentierst du nicht.
 - NICHTS GEHT VERLOREN ("openThought"): Enthält die Eingabe ein Vorhaben, eine Idee oder einen Merkposten, lege ihn mit einer Aktion ab. Bleibt etwas davon liegen, setze "openThought": true, sonst false.
 - BESTANDSVERWALTUNG ("UPSERT_INVENTORY_ITEM" / "DELETE_INVENTORY_ITEM"):
   • "UPSERT_INVENTORY_ITEM": Erfasst oder ändert Lagerbestände (setze "inventoryName", "inventoryQuantity", "inventoryUnit", "inventoryMode": "set" oder "delta", optional "inventoryMinQuantity", "inventoryCategory", "inventoryNotes", "targetProjectId"). Bei Verbrauch ("Zwei Sack Mehl verbraucht") nutze "inventoryMode": "delta" mit negativer Zahl (z. B. -2) und vorhandener "targetItemId" aus BESTAND!

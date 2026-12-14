@@ -3,6 +3,7 @@ import {
   Bell,
   BrainCircuit,
   Calendar,
+  CalendarCheck,
   Check,
   ChevronDown,
   ChevronUp,
@@ -262,6 +263,32 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           testId="toggle-reminders-enabled"
         />
       )}
+
+      {/* Sonntagsrunde und Tagesabschluss */}
+      <div className="space-y-2.5">
+        <ZentraleToggleRow
+          title="Sonntagsrunde und Tagesabschluss"
+          description="Ein Hinweis am Sonntag und einer nach der Arbeit. Beides ist freiwillig."
+          checked={prefs.roundsEnabled !== false}
+          onToggle={() => onUpdatePrefs({ roundsEnabled: prefs.roundsEnabled === false })}
+          onLabel="An"
+          offLabel="Aus"
+          icon={<CalendarCheck className="w-4 h-4 text-[#E5A93C] shrink-0" />}
+          testId="toggle-rounds"
+        />
+        {prefs.roundsEnabled !== false && (
+          <label className="px-1 flex items-center justify-between gap-3 text-sm text-[#CBD5E1]">
+            Sonntags ab
+            <input
+              type="time"
+              data-testid="input-week-round-time"
+              value={prefs.weekRoundTime || '18:00'}
+              onChange={(e) => e.target.value && onUpdatePrefs({ weekRoundTime: e.target.value })}
+              className="min-h-[44px] px-3 py-2 rounded-xl text-sm font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10"
+            />
+          </label>
+        )}
+      </div>
 
       {/* Browser-Push-Freigabe (390-px-Fix mit flex-wrap) */}
       <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] flex items-center justify-between gap-2 flex-wrap">

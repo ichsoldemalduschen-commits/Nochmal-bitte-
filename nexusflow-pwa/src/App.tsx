@@ -30,6 +30,7 @@ import {
   ThinkingDepth,
   VoiceInteractionMode,
   WeekChange,
+  RoundsState,
   WeekdayId,
   WeeklyPlanBlock
 } from './types';
@@ -124,6 +125,7 @@ import {
   upsertWeeklyBlock
 } from './services/weeklyPlanManager';
 import {
+  addDays,
   applyDayChange,
   getActiveWeeklyBlock,
   getDueLeadNudges,
@@ -133,6 +135,10 @@ import {
 import { useNudges } from './hooks/useNudges';
 import { isWithinQuietHours } from './services/adhsDriveEngine';
 import { NudgeBanner } from './core/front/NudgeBanner';
+import { getDueRoundNudges, resolveTaskPlan } from './services/rounds';
+import { useRounds } from './hooks/useRounds';
+import type { InboxListProps } from './core/front/InboxSheet';
+import type { RoundActions, TaskPatch } from './core/front/rounds/roundTypes';
 import {
   GoogleCalendarAuthError,
   buildGoogleEventPayloadFromDateAndTime,
@@ -213,6 +219,7 @@ const LazyOverlayFallback = <LateLoadingHint className="fixed inset-0 z-50 bg-[#
 const AUTO_FEIERABEND_DATE_KEY = scopedKey('banditos_auto_feierabend_date');
 
 const NO_WEEK_CHANGES: WeekChange[] = [];
+const NO_ROUNDS: RoundsState = {};
 
 function readAutoFeierabendDate(): string {
   if (typeof window === 'undefined') return '';
@@ -570,6 +577,7 @@ export default function App() {
   };
 
   const weekChanges = state.weekChanges || NO_WEEK_CHANGES;
+  const rounds = state.rounds || NO_ROUNDS;
   const weekChangesRef = useRef<WeekChange[]>(weekChanges);
   weekChangesRef.current = weekChanges;
 
@@ -919,8 +927,45 @@ export default function App() {
         prefs.shoulderTapQuietStart || '22:00',
         prefs.shoulderTapQuietEnd || '08:00'
       ),
-    getDue: (now) => getDueLeadNudges(weeklyPlanBlocks, weekChanges, now)
+    getDue: (now) => [
+      ...getDueLeadNudges(weeklyPlanBlocks, weekChanges, now),
+      ...(prefs.roundsEnabled === false
+        ? []
+        : getDueRoundNudges(
+          {
+            rounds,
+            blocks: weeklyPlanBlocks,
+            changes: weekChanges,
+            projects: state.projects,
+            roundTime: prefs.weekRoundTime || '18:00',
+            feierabendTime: prefs.feierabendAutoTime || ''
+          },
+          now
+        ))
+    ]
   });
+
+  const patchRounds = (patch: Partial<RoundsState>) =>
+    setState((prev) => ({ ...prev, rounds: { ...prev.rounds, ...patch } }));
+
+  useRounds({
+    hydrated,
+    prefs,
+    rounds,
+    blocks: weeklyPlanBlocks,
+    changes: weekChanges,
+    onPatchRounds: patchRounds,
+    onEndFeierabend: () => handleUpdatePrefs({ companionMode: 'workshop' })
+  });
+
+  const openRound = (round: 'week-round' | 'day-close') => {
+    setIsBackoffice(false);
+    setFloatingCartOpen(false);
+    setVoiceModalOpen(false);
+    setDrawerOpen(false);
+    setAppDeckOrigin('home');
+    setAppDeckState(round);
+  };
 
   useEffect(() => {
     if (!hydrated) return;
@@ -1698,7 +1743,14 @@ export default function App() {
     updateProject(projId, (p) => ({
       ...p,
       tasks: p.tasks.map((t) =>
-        t.id === taskId ? { ...t, completed: !t.completed, lastModified: ts } : t
+        t.id === taskId
+          ? {
+            ...t,
+            completed: !t.completed,
+            completedAt: t.completed ? undefined : new Date().toISOString(),
+            lastModified: ts
+          }
+          : t
       )
     }));
   };
@@ -1749,6 +1801,7 @@ export default function App() {
           ...t,
           subTasks: nextSubs,
           completed: allDone ? true : false,
+          completedAt: allDone ? t.completedAt || new Date().toISOString() : undefined,
           lastModified: ts
         };
       })
@@ -1803,6 +1856,9 @@ export default function App() {
         return {
           ...t,
           ...patch,
+          ...(patch.completed !== undefined && patch.completed !== t.completed
+            ? { completedAt: patch.completed ? nowIso : undefined }
+            : {}),
           lastModified: ts,
           ...(summary
             ? {
@@ -3792,6 +3848,8 @@ export default function App() {
                 }
                 : {}),
               completed: nextCompleted,
+              completedAt: nextCompleted ? prevTask.completedAt || nowIso : undefined,
+              ...(act.planTask ? resolveTaskPlan(act.planTask, new Date()) : {}),
               aiTouched: true,
               lastModified: timestamp,
               updatedAt: nowIso,
@@ -4075,6 +4133,7 @@ export default function App() {
             changeReason: safeNote,
             source: 'KI-Zuordnung',
             assemblyGroup: act.assemblyGroup,
+            ...(act.planTask ? resolveTaskPlan(act.planTask, new Date()) : {}),
             updatedAt: nowIso,
             changeLog: [{ at: nowIso, actor: 'ai', summary: safeNote }],
             customMeta: {}
@@ -4172,10 +4231,28 @@ export default function App() {
       /^(?:bitte\s+)?(?:öffne|oeffne|zeige?|mach(?:e)?(?:\s+mal)?\s+auf|gehe?\s+zu|starte)\s+/.test(
         normalizedNav
       ) ||
-      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|werkzeuge|einstellungen|zentrale|fehler\s+(?:und|&)\s+ideen|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager|wochenplan|(?:diese\s+|grund)?woche)(?:\s+(?:öffnen|oeffnen|zeigen))?$/i.test(
+      /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|werkzeuge|einstellungen|zentrale|fehler\s+(?:und|&)\s+ideen|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager|wochenplan|(?:diese\s+|grund)?woche|sonntagsrunde|wochenbesprechung|wochenrunde|tagesabschluss|feierabend|tag abschließen)(?:\s+(?:öffnen|oeffnen|zeigen|machen|starten))?[.!]?$/i.test(
         normalizedNav
       );
     if (!isExplicitOpen) return null;
+
+    const round = /\b(?:sonntagsrunde|wochenbesprechung|wochenrunde)\b/.test(normalizedNav)
+      ? 'week-round'
+      : /\b(?:tagesabschluss|feierabend|tag abschließen)\b/.test(normalizedNav)
+        ? 'day-close'
+        : null;
+    if (round) {
+      openRound(round);
+      const text = round === 'week-round' ? 'Dann schauen wir auf die Woche.' : 'Kurz sortieren, dann ist Schluss.';
+      return {
+        replyText: text,
+        spokenText: text,
+        needsClarification: false,
+        expectFollowUp: false,
+        engine: 'Lokal (Navigation)',
+        actions: []
+      };
+    }
 
     if (/\b(?:wochenplan|(?:diese\s+|grund)?woche)\b/.test(normalizedNav)) {
       setIsBackoffice(false);
@@ -4626,6 +4703,98 @@ export default function App() {
   });
 
   const getOpenProjectId = () => (isHomeScreenRef.current ? undefined : activeProject?.id);
+
+  const inboxListProps: InboxListProps = {
+    items: inbox,
+    memos: offlineAudioMemos,
+    projects: state.projects.filter((p) => !p.archived),
+    hasAiAccess: Boolean(state.userApiKey.trim()),
+    onFile: (item, kind, projectId) => handleFileInboxThought(item, kind, projectId),
+    onAskCompanion: (item) => {
+      setInboxOpen(false);
+      setVoicePrefillText(item.text);
+      setVoiceThoughtId(item.id);
+      handleOpenVoice(1, false);
+    },
+    onCalendarSaved: (item) => {
+      removeThought(item.id);
+      registerExternalUndo({
+        message: 'Termin im Kalender geöffnet',
+        undo: () => restoreThought(item)
+      });
+    },
+    onDelete: (item) => {
+      removeThought(item.id);
+      registerExternalUndo({
+        message: 'Gedanke gelöscht',
+        undo: () => restoreThought(item)
+      });
+    },
+    onDeleteMemo: (memo) => {
+      const next = offlineAudioMemos.filter((m) => m.id !== memo.id);
+      setOfflineAudioMemos(next);
+      void saveOfflineAudioMemos(next);
+      registerExternalUndo({
+        message: 'Aufnahme gelöscht',
+        undo: () => {
+          const restored = [memo, ...next];
+          setOfflineAudioMemos(restored);
+          void saveOfflineAudioMemos(restored);
+        }
+      });
+    }
+  };
+
+  const patchTasks = (patches: TaskPatch[]) => {
+    const ts = formatNow();
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => {
+        const own = patches.filter((entry) => entry.projectId === p.id);
+        if (own.length === 0) return p;
+        return {
+          ...p,
+          tasks: p.tasks.map((t) => {
+            const patch = own.find((entry) => entry.taskId === t.id)?.patch;
+            return patch ? { ...t, ...patch, lastModified: ts } : t;
+          })
+        };
+      })
+    }));
+  };
+
+  const roundActions: RoundActions = {
+    state: rounds,
+    inbox: inboxListProps,
+    userApiKey: state.userApiKey,
+    onPatchTasks: patchTasks,
+    onApplyThemes: (themes) => {
+      patchTasks(themes.map(({ theme, ...task }) => ({ ...task, patch: { assemblyGroup: theme } })));
+      registerExternalUndo({
+        message: countLabel(themes.length, 'Aufgabe', 'Aufgaben') + ' sortiert',
+        undo: () =>
+          patchTasks(themes.map(({ projectId, taskId }) => ({ projectId, taskId, patch: { assemblyGroup: undefined } })))
+      });
+    },
+    onToggleTask: handleToggleTask,
+    onCaptureThought: (text) => {
+      captureThought(text, { source: 'typed' }, false);
+    },
+    onFinishWeek: (weekKey) => {
+      patchRounds({ weekDone: weekKey });
+      notify('Die Woche steht.');
+    },
+    onCloseDay: (quietUntilMorning) => {
+      patchRounds({ dayClosed: toDateKey(new Date()) });
+      const morning = addDays(new Date(), 1);
+      morning.setHours(7);
+      handleUpdatePrefs({
+        companionMode: 'feierabend',
+        ...(quietUntilMorning ? { quietUntilIso: morning.toISOString() } : {})
+      });
+      notify('Schönen Feierabend!');
+    }
+  };
 
   /** Nicht abgeschickter Text beim Schließen: behalten, aber nicht ungefragt einsortieren. */
   const handleKeepUnsentThought = (text: string, source: InboxItem['source'], thoughtId?: string) => {
@@ -5223,15 +5392,7 @@ export default function App() {
             activeProject={activeProject}
             fallbackProjectName={state.projects[0]?.name || activeBrandMeta.defaultProjectName}
             topTasks={topThreeOpenTasks}
-            onToggleTask={(projId, taskId) => {
-              const ts = formatNow();
-              updateProject(projId, (p) => ({
-                ...p,
-                tasks: p.tasks.map((t) =>
-                  t.id === taskId ? { ...t, completed: !t.completed, lastModified: ts } : t
-                )
-              }));
-            }}
+            onToggleTask={handleToggleTask}
             onOpenVoice={() => {
               setAutoStartMicOnOpen(true);
               setVoiceModalOpen(true);
@@ -5507,6 +5668,7 @@ export default function App() {
               onUpdateWeeklyPlanBlocks={handleUpdateWeeklyPlanBlocks}
               weekChanges={weekChanges}
               onUpdateWeekChanges={handleUpdateWeekChanges}
+              roundActions={roundActions}
               googleCalendarCache={googleCalendarCache}
               googleCalendarTokenValid={googleCalendarTokenValid}
               onPushWeeklyPlanToGoogle={handlePushWeeklyPlanToGoogle}
@@ -5903,44 +6065,7 @@ export default function App() {
         <ModalPresence open={inboxOpen}>
           <Suspense fallback={LazyOverlayFallback}>
             <InboxSheet
-              items={inbox}
-              memos={offlineAudioMemos}
-              projects={state.projects.filter((p) => !p.archived)}
-              hasAiAccess={Boolean(state.userApiKey.trim())}
-              onFile={handleFileInboxThought}
-              onAskCompanion={(item) => {
-                setInboxOpen(false);
-                setVoicePrefillText(item.text);
-                setVoiceThoughtId(item.id);
-                handleOpenVoice(1, false);
-              }}
-              onCalendarSaved={(item) => {
-                removeThought(item.id);
-                registerExternalUndo({
-                  message: 'Termin im Kalender geöffnet',
-                  undo: () => restoreThought(item)
-                });
-              }}
-              onDelete={(item) => {
-                removeThought(item.id);
-                registerExternalUndo({
-                  message: 'Gedanke gelöscht',
-                  undo: () => restoreThought(item)
-                });
-              }}
-              onDeleteMemo={(memo) => {
-                const next = offlineAudioMemos.filter((m) => m.id !== memo.id);
-                setOfflineAudioMemos(next);
-                void saveOfflineAudioMemos(next);
-                registerExternalUndo({
-                  message: 'Aufnahme gelöscht',
-                  undo: () => {
-                    const restored = [memo, ...next];
-                    setOfflineAudioMemos(restored);
-                    void saveOfflineAudioMemos(restored);
-                  }
-                });
-              }}
+              {...inboxListProps}
               onClose={() => setInboxOpen(false)}
             />
           </Suspense>
@@ -6336,7 +6461,17 @@ export default function App() {
           </div>
         )}
 
-        {activeNudge && !activeReminder && <NudgeBanner nudge={activeNudge} onDismiss={dismissNudge} />}
+        {activeNudge && !activeReminder && (
+          <NudgeBanner
+            nudge={activeNudge}
+            actionLabel={activeNudge.target ? 'Los geht’s' : undefined}
+            onAction={() => {
+              if (activeNudge.target) openRound(activeNudge.target);
+              dismissNudge();
+            }}
+            onDismiss={dismissNudge}
+          />
+        )}
 
         {storageAlerts}
 

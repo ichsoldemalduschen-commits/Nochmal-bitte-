@@ -239,8 +239,9 @@ function isDueByTonight(task: TaskItem, now: Date): boolean {
 }
 
 /**
- * Aufgaben für jetzt: erst was heute eine Uhrzeit hat, dann das Thema des laufenden Blocks,
- * dann der Rest dieses Projekts. Privates taucht während eines Arbeitsblocks nicht auf.
+ * Aufgaben für jetzt: erst was heute dran ist (Uhrzeit oder gestern vorgemerkt), dann das Thema
+ * des laufenden Blocks, dann der Rest dieses Projekts. Was in der Sonntagsrunde ausgesucht
+ * wurde, steht jeweils vorn. Privates taucht während eines Arbeitsblocks nicht auf.
  */
 export function pickTodayTasks(
   projects: Project[],
@@ -252,13 +253,16 @@ export function pickTodayTasks(
   const all = active.flatMap((project) =>
     project.tasks.filter((t) => !t.completed).map((task) => ({ project, task }))
   );
+  const today = toDateKey(now);
+  const thisWeek = toDateKey(startOfWeek(now));
   const rank = ({ project, task }: TodayTask): number => {
-    if (isDueByTonight(task, now)) return 0;
+    if (isDueByTonight(task, now) || task.plannedDay === today) return 0;
     if (focusProject && project.id !== focusProject.id) return 9;
     // Arzt, Therapie und Ähnliches: hier drängt sich nichts auf
     if (focus?.isPrivate && !focusProject && !focus.theme) return 9;
-    if (focus?.theme && sameTheme(task.assemblyGroup, focus.theme)) return 1;
-    return 2;
+    const picked = task.plannedWeek === thisWeek ? 0 : 1;
+    if (focus?.theme && sameTheme(task.assemblyGroup, focus.theme)) return 1 + picked;
+    return 3 + picked;
   };
   return all
     .filter((item) => rank(item) < 9)
@@ -343,6 +347,8 @@ export interface Nudge {
   key: string;
   title: string;
   text: string;
+  /** Ansicht, die der Knopf im Hinweis öffnet */
+  target?: 'week-round' | 'day-close';
   /** Kommt auch, wenn das Tageslimit erreicht ist (z. B. vor dem Bus) */
   urgent?: boolean;
 }

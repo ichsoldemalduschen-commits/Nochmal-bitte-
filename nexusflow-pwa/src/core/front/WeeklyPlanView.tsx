@@ -51,6 +51,7 @@ export interface WeeklyPlanViewProps {
   onConnectGoogleCalendar?: () => Promise<boolean | void>;
   onOpenGoogleCalendarSettings?: () => void;
   onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
+  onStartWeekRound?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -89,6 +90,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
   onConnectGoogleCalendar,
   onOpenGoogleCalendarSettings,
   onRegisterUndo,
+  onStartWeekRound,
   onNotify
 }) => {
   const sectionRef = useSoftList<HTMLDivElement>();
@@ -485,6 +487,17 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
           </div>
         )}
       </div>
+
+      {tab === 'days' && onStartWeekRound && (
+        <button
+          type="button"
+          data-testid="week-start-round"
+          onClick={onStartWeekRound}
+          className="w-full min-h-[48px] px-4 rounded-2xl text-sm font-semibold bg-[#1C2028] text-[#F1F5F9] border border-white/10 active:scale-[0.98] transition cursor-pointer"
+        >
+          Sonntagsrunde machen
+        </button>
+      )}
 
       {tab === 'days' && (
         <NextDaysView

@@ -3120,6 +3120,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const feierabendDrawerBtn = page.locator('[data-testid="drawer-mode-feierabend"]');
     expect((await feierabendDrawerBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await feierabendDrawerBtn.click();
+    // Erst der kurze Tagesabschluss, dann gilt Feierabend
+    await page.locator('[data-testid="day-close-finish"]').click();
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
 
     const quiet10hBtn = page.locator('[data-testid="quiet-10h-btn"]');
     await expect(quiet10hBtn).toBeVisible();

@@ -20,7 +20,9 @@ import {
   toDateKey,
   TodayTask
 } from '../../services/weekSchedule';
+import { isDayCloseDue, isWeekRoundDue, RoundContext } from '../../services/rounds';
 
+/** Wie viele Aufgaben „Heute“ zeigt, ohne dass man aufklappt */
 const TASKS_AT_A_GLANCE = 3;
 /** Ab dann lohnt der Blick auf morgen */
 const TOMORROW_FROM_HOUR = 16;
@@ -33,6 +35,9 @@ interface TodayPanelProps {
   onToggleTask: (projectId: string, taskId: string) => void;
   onOpenTask: (project: Project, task: TaskItem) => void;
   onOpenWeek: () => void;
+  /** Fehlt, wenn Sonntagsrunde und Tagesabschluss ausgeschaltet sind */
+  roundSettings?: Pick<RoundContext, 'rounds' | 'roundTime' | 'feierabendTime'>;
+  onOpenRound: (round: 'week-round' | 'day-close') => void;
   onRegisterUndo: (action: { message: string; undo: () => void }) => void;
 }
 
@@ -66,6 +71,8 @@ export const TodayPanel: React.FC<TodayPanelProps> = ({
   onToggleTask,
   onOpenTask,
   onOpenWeek,
+  roundSettings,
+  onOpenRound,
   onRegisterUndo
 }) => {
   const [now, setNow] = useState(() => new Date());
@@ -121,6 +128,14 @@ export const TodayPanel: React.FC<TodayPanelProps> = ({
     }, CHECK_GLOW_MS);
   };
 
+  const dueRound = !roundSettings
+    ? null
+    : isWeekRoundDue(roundSettings.rounds, now, roundSettings.roundTime)
+      ? 'week-round'
+      : isDayCloseDue({ ...roundSettings, blocks, changes, projects }, now)
+        ? 'day-close'
+        : null;
+
   const headline = active
     ? active.title
     : dayOff
@@ -165,6 +180,18 @@ export const TodayPanel: React.FC<TodayPanelProps> = ({
         </span>
         <ChevronRight className="w-5 h-5 text-[#94A3B8] shrink-0" aria-hidden="true" />
       </button>
+
+      {dueRound && (
+        <button
+          type="button"
+          data-testid={`today-${dueRound}`}
+          onClick={() => onOpenRound(dueRound)}
+          className="w-full min-h-[48px] px-4 rounded-2xl text-[15px] font-bold text-white border border-[#3B8B9E]/40 active:scale-[0.98] transition cursor-pointer"
+          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+        >
+          {dueRound === 'week-round' ? 'Sonntagsrunde starten' : 'Tag abschließen'}
+        </button>
+      )}
 
       {blocks.length === 0 && googleEvents.length === 0 && (
         <button

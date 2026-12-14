@@ -3,6 +3,7 @@ import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
 import { scopedKey, scopeKeys } from '../config/previewScope';
 import { normalizeInbox } from './inbox';
+import { normalizeRounds } from './rounds';
 import { parseDateKey, toDateKey } from './weekSchedule';
 import { createNeutralStarterSnapshot } from './neutralStarterSeed';
 import {
@@ -563,6 +564,7 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
     projects,
     inbox: normalizeInbox(src.inbox),
     weekChanges: normalizeWeekChanges(src.weekChanges),
+    rounds: normalizeRounds(src.rounds),
     aiLogs,
     selfChecks: Array.isArray(src.selfChecks) ? src.selfChecks : [],
     eventSalesLogs: Array.isArray(src.eventSalesLogs) ? src.eventSalesLogs : [],
@@ -1145,6 +1147,8 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   companionMode: 'workshop',
   quietUntilIso: '',
   feierabendAutoTime: '',
+  roundsEnabled: true,
+  weekRoundTime: '18:00',
   weeklyPlanAutoModeEnabled: false,
   googleCalendarSyncEnabled: false,
   googleCalendarClientId: '',
@@ -1331,6 +1335,11 @@ export function normalizeUserPrefs(
     companionMode,
     quietUntilIso,
     feierabendAutoTime,
+    roundsEnabled:
+      typeof src.roundsEnabled === 'boolean' ? src.roundsEnabled : DEFAULT_USER_PREFS.roundsEnabled,
+    weekRoundTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(src.weekRoundTime || ''))
+      ? src.weekRoundTime
+      : DEFAULT_USER_PREFS.weekRoundTime,
     weeklyPlanAutoModeEnabled,
     googleCalendarSyncEnabled,
     googleCalendarClientId,

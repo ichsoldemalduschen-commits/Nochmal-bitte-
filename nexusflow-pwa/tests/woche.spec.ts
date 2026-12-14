@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import {
   applyDayChange,
   describeNextDays,
@@ -13,67 +13,21 @@ import {
   restoreDay,
   runsOnDate
 } from '../src/services/weekSchedule';
-import { openProject, waitForHome } from './helpers';
+import {
+  at,
+  block,
+  MONDAY,
+  noOverflow,
+  openProject,
+  project,
+  start,
+  STATE_KEY,
+  store,
+  task,
+  WEEK_KEY
+} from './helpers';
 
 /** Umbau Paket 3: Grundwoche, einzelne Tage, Heute und Anstupser. */
-const STATE_KEY = 'nexusflow_pwa_v1_state';
-const PREFS_KEY = 'banditos_user_prefs_v3';
-const WEEK_KEY = 'banditos_weekly_plan_blocks_v1';
-
-async function store<T = any>(page: Page, key: string, value?: unknown): Promise<T> {
-  return page.evaluate(
-    ([k, v]) =>
-      new Promise<any>((resolve, reject) => {
-        const open = indexedDB.open('keyval-store');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const db = open.result;
-          const write = v !== undefined;
-          const tx = db.transaction('keyval', write ? 'readwrite' : 'readonly');
-          const req = write
-            ? tx.objectStore('keyval').put(v, k as string)
-            : tx.objectStore('keyval').get(k as string);
-          tx.oncomplete = () => {
-            db.close();
-            resolve(req.result);
-          };
-        };
-      }),
-    [key, value] as [string, unknown]
-  );
-}
-
-const block = (id: string, weekday: string, startTime: string, endTime: string, title: string, extra = {}): any => ({
-  id,
-  weekday,
-  startTime,
-  endTime,
-  title,
-  enabled: true,
-  autoQuiet: false,
-  updatedAt: '',
-  ...extra
-});
-
-const task = (id: string, title: string, extra = {}): any => ({
-  id,
-  title,
-  completed: false,
-  priority: 'Mittel',
-  estimatedMinutes: 25,
-  dayBlock: null,
-  aiTouched: false,
-  lastModified: '',
-  customMeta: {},
-  ...extra
-});
-
-const project = (id: string, name: string, domain: string, tasks: any[]): any => ({ id, name, domain, tasks });
-
-// Montag, 14. Dezember 2026, 10 Uhr
-const MONDAY = new Date(2026, 11, 14, 10, 0);
-const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute);
-
 const titlesOn = (blocks: any[], changes: any[], date: Date) =>
   getDayEntries(blocks, changes, date).map((e) => e.block.title);
 
@@ -172,46 +126,6 @@ test.describe('Wochenlogik', () => {
     expect(mayNudge(log, nudge, '2026-12-15')).toBe(true);
   });
 });
-
-/** Startet an einem festen Zeitpunkt mit eigener Woche. */
-async function start(page: Page, now: Date, { weeklyPlanBlocks = [], ...patch }: Record<string, unknown> = {}) {
-  await page.clock.install({ time: now });
-  await page.goto('./');
-  await waitForHome(page);
-  await expect.poll(async () => (await store(page, STATE_KEY))?.projects?.length ?? 0).toBeGreaterThan(0);
-  const state = await store(page, STATE_KEY);
-  const saved = await store(page, PREFS_KEY);
-  await page.goto('./manifest.webmanifest');
-  const empty = { cart: [], knowledge: [], enabledPlugins: [] };
-  await store(page, STATE_KEY, {
-    ...state,
-    projects: [
-      {
-        ...state.projects[0],
-        ...empty,
-        id: 'proj-a',
-        name: 'Anhänger',
-        domain: 'business',
-        tasks: [
-          task('t1', 'Boden schleifen'),
-          task('t2', 'Kabel ziehen', { assemblyGroup: 'Elektrik' }),
-          task('t3', 'Sicherung setzen', { assemblyGroup: 'Elektrik' }),
-          task('t4', 'Lampe testen', { assemblyGroup: 'Elektrik' }),
-          task('t5', 'Tür ölen', { completed: true })
-        ]
-      },
-      { ...state.projects[0], ...empty, id: 'proj-b', name: 'Zuhause', domain: 'private', tasks: [task('t6', 'Wäsche')] }
-    ],
-    ...patch
-  });
-  await store(page, WEEK_KEY, weeklyPlanBlocks);
-  await store(page, PREFS_KEY, { ...(saved || {}), onboardingCompleted: true });
-  await page.goto('./');
-  await waitForHome(page);
-}
-
-const noOverflow = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 const work = block('b-mo', 'mon', '09:00', '17:00', 'Werkstatt', {
   projectId: 'proj-a',

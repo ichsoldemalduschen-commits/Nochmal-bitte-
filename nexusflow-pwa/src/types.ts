@@ -139,6 +139,9 @@ export interface BanditUserPreferences {
   companionMode?: CompanionOperatingMode;
   quietUntilIso?: string;
   feierabendAutoTime?: string;
+  /** Sonntagsrunde und Tagesabschluss anbieten */
+  roundsEnabled?: boolean;
+  weekRoundTime?: string;
   // Paket 4.1: Wochenplan steuert Betriebs-Modus & Ruhezeit
   weeklyPlanAutoModeEnabled?: boolean;
   // Paket 4.2: 2-Wege-Google-Kalender-Anbindung (Browser-OAuth2)
@@ -222,6 +225,11 @@ export interface TaskItem {
   lastReminderFiredAt?: string;
   energyLevel?: EnergyLevel;
   isHurdleTask?: boolean;
+  /** In der Sonntagsrunde für die Woche ab diesem Montag ausgesucht (YYYY-MM-DD) */
+  plannedWeek?: string;
+  /** Beim Tagesabschluss für diesen Tag vorgemerkt (YYYY-MM-DD) */
+  plannedDay?: string;
+  completedAt?: string;
   lastShoulderTapStage?: number;
   aiTouched: boolean;
   lastModified: string;
@@ -464,6 +472,15 @@ export interface CalendarLink {
   url: string;
 }
 
+export interface RoundsState {
+  /** Montag der Woche, für die zuletzt die Sonntagsrunde gemacht wurde */
+  weekDone?: string;
+  /** Tag des letzten Tagesabschlusses */
+  dayClosed?: string;
+  /** Seit wann der Feierabend-Modus läuft. Am nächsten Morgen endet er von selbst */
+  feierabendSince?: string;
+}
+
 export interface AppStateSnapshot {
   schemaVersion?: number;
   /** ISO-Zeitpunkt der letzten Speicherung (entscheidet zwischen IndexedDB und Notkopie) */
@@ -475,6 +492,7 @@ export interface AppStateSnapshot {
   inbox?: InboxItem[];
   /** Was in einer einzelnen Woche anders ist als in der Grundwoche */
   weekChanges?: WeekChange[];
+  rounds?: RoundsState;
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];
   eventSalesLogs: EventSalesLog[];

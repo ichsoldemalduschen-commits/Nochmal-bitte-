@@ -8,7 +8,7 @@ import { CalendarLinkButtons } from '../companion/CalendarLinkButtons';
 
 type ThoughtKind = 'task' | 'cart' | 'knowledge';
 
-interface InboxSheetProps {
+export interface InboxListProps {
   items: InboxItem[];
   memos: OfflineAudioMemo[];
   projects: Project[];
@@ -18,7 +18,6 @@ interface InboxSheetProps {
   onCalendarSaved: (item: InboxItem) => void;
   onDelete: (item: InboxItem) => void;
   onDeleteMemo: (memo: OfflineAudioMemo) => void;
-  onClose: () => void;
 }
 
 const KINDS: Array<{ kind: ThoughtKind; label: string }> = [
@@ -48,7 +47,7 @@ const DeleteButton: React.FC<{ label: string; onClick: () => void }> = ({ label,
 
 const InboxCard: React.FC<
   { item: InboxItem; defaultProjectId: string } & Pick<
-    InboxSheetProps,
+    InboxListProps,
     'projects' | 'hasAiAccess' | 'onFile' | 'onAskCompanion' | 'onCalendarSaved' | 'onDelete'
   >
 > = ({
@@ -135,15 +134,50 @@ const InboxCard: React.FC<
   );
 };
 
+/** Die Einträge selbst, auch in der Sonntagsrunde. */
+export const InboxList: React.FC<InboxListProps> = ({ items, memos, projects, onDeleteMemo, ...cardProps }) => {
+  const defaultProjectId = (findPrivateDefaultProject(projects) || projects[0])?.id || '';
+  if (items.length + memos.length === 0) {
+    return <p className="text-sm text-[#94A3B8] text-center py-8">Alles einsortiert.</p>;
+  }
+  return (
+    <ul className="space-y-3">
+      {memos.map((memo) => (
+        <li
+          key={memo.id}
+          data-testid={`inbox-memo-${memo.id}`}
+          className="rounded-2xl border border-white/[0.07] bg-[#14171D] p-3.5 space-y-2.5"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-sm text-[#F1F5F9]">Aufnahme, {memo.durationSec} s</p>
+              <p className="text-xs text-[#94A3B8] mt-1">{formatWhen(memo.createdAt)}</p>
+            </div>
+            <DeleteButton label="Aufnahme löschen" onClick={() => onDeleteMemo(memo)} />
+          </div>
+          {memo.audioDataUrl && <audio controls src={memo.audioDataUrl} className="w-full h-11" />}
+          <p className="text-xs text-[#CBD5E1] leading-relaxed">
+            {cardProps.hasAiAccess
+              ? 'Wird aufgeschrieben und einsortiert, sobald es geht.'
+              : 'Zum Aufschreiben fehlt noch der Zugang zur KI (Einstellungen).'}
+          </p>
+        </li>
+      ))}
+      {items.map((item) => (
+        <InboxCard
+          key={item.id}
+          item={item}
+          defaultProjectId={defaultProjectId}
+          projects={projects}
+          {...cardProps}
+        />
+      ))}
+    </ul>
+  );
+};
+
 /** Alles, was noch keinen Platz hat. Hier geht nichts von selbst verloren. */
-export const InboxSheet: React.FC<InboxSheetProps> = ({
-  items,
-  memos,
-  projects,
-  onDeleteMemo,
-  onClose,
-  ...cardProps
-}) => {
+export const InboxSheet: React.FC<InboxListProps & { onClose: () => void }> = ({ onClose, ...listProps }) => {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -151,8 +185,6 @@ export const InboxSheet: React.FC<InboxSheetProps> = ({
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
-
-  const defaultProjectId = (findPrivateDefaultProject(projects) || projects[0])?.id || '';
 
   return (
     <div
@@ -188,42 +220,7 @@ export const InboxSheet: React.FC<InboxSheetProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 pb-20">
-          {items.length + memos.length === 0 ? (
-            <p className="text-sm text-[#94A3B8] text-center py-8">Alles einsortiert.</p>
-          ) : (
-            <ul className="space-y-3">
-              {memos.map((memo) => (
-                <li
-                  key={memo.id}
-                  data-testid={`inbox-memo-${memo.id}`}
-                  className="rounded-2xl border border-white/[0.07] bg-[#14171D] p-3.5 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm text-[#F1F5F9]">Aufnahme, {memo.durationSec} s</p>
-                      <p className="text-xs text-[#94A3B8] mt-1">{formatWhen(memo.createdAt)}</p>
-                    </div>
-                    <DeleteButton label="Aufnahme löschen" onClick={() => onDeleteMemo(memo)} />
-                  </div>
-                  {memo.audioDataUrl && <audio controls src={memo.audioDataUrl} className="w-full h-11" />}
-                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    {cardProps.hasAiAccess
-                      ? 'Wird aufgeschrieben und einsortiert, sobald es geht.'
-                      : 'Zum Aufschreiben fehlt noch der Zugang zur KI (Einstellungen).'}
-                  </p>
-                </li>
-              ))}
-              {items.map((item) => (
-                <InboxCard
-                  key={item.id}
-                  item={item}
-                  defaultProjectId={defaultProjectId}
-                  projects={projects}
-                  {...cardProps}
-                />
-              ))}
-            </ul>
-          )}
+          <InboxList {...listProps} />
         </div>
       </div>
     </div>

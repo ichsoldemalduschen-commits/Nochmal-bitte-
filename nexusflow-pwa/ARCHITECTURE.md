@@ -160,7 +160,7 @@ Die Shell ist `BackofficeWorkspace.tsx` mit fünf zugeklappten Bereichen unter `
 | Bereich | `ZentraleSectionId` | Sichtbar | Für Fortgeschrittene |
 |---|---|---|---|
 | Projekte (`ProjectsSection.tsx`) | `projects` | Liste, neues Projekt, archivierte zurückholen; Antippen öffnet `ProjectSettingsSheet` im Projekt (einzige Stelle für Projekteinstellungen) | Alle Projekte durch Beispieldaten ersetzen (mit Sicherheitskopie) |
-| Werkzeuge & Erinnerungen (`AutomationSection.tsx`) | `automation` | Erinnerungen, Push-Freigabe, Google Kalender, Smart Home | System-Push, Schultertipp, Vorschriften, Beleg-Prüfung, Mitdenker, Murmel-Autopilot, Gastro-Brücke |
+| Werkzeuge & Erinnerungen (`AutomationSection.tsx`) | `automation` | Erinnerungen, Sonntagsrunde und Tagesabschluss, Push-Freigabe, Google Kalender, Smart Home | System-Push, Schultertipp, Vorschriften, Beleg-Prüfung, Mitdenker, Murmel-Autopilot, Gastro-Brücke |
 | Gisela (`AiAndVoiceSection.tsx`) | `ai` | Schlüssel, Denktiefe, Ton, Stimme, Betriebs-Modus, Regeln | Gesprächsverhalten, Chat-Fenster |
 | Darstellung & Bedienung (`FocusAndSmartphoneSection.tsx`) | `focus` | Größe, Hintergrund, Sechseck, Vibration, Kacheln auf der Startseite, Hauptschalter Fokus-Hilfe | Einzelne Fokus-Helfer, Cover-Display, Teilen, Schnellstarts |
 | Sicherung & Daten (`SystemAndBackupSection.tsx`) | `system` | Sichern, zurückholen, übertragen | Cloud, Vorlagen, Chronologie, KI-Protokoll, Starter-Werkzeuge |
@@ -386,6 +386,24 @@ Regel: **Die Grundwoche ist ein lockeres Korsett.** Sie wird in der App eingetra
 - Entfernt: projektübergreifende „Gesamt“-Ansicht samt `overviewEnabled`, Tagesplaner in den Einstellungen.
 - Welche Kacheln die Startseite zeigt, steht in `prefs.hiddenTools` (Einstellungen → Darstellung & Bedienung).
 - Tests: `tests/woche.spec.ts`.
+
+### Sonntagsrunde und Tagesabschluss
+
+Regel: **Beides ist ein Angebot.** Was liegen bleibt, bleibt liegen, ohne Kommentar. Es gibt keine Zähler für Liegengebliebenes.
+
+| Baustein | Aufgabe |
+|---|---|
+| `services/rounds.ts` | Reine Logik: wann eine Runde dran ist (nie mitten in einem Termin, nie nach 22 Uhr), Aufgabenauswahl für die Woche, Vormerken |
+| `front/rounds/WeekRoundView.tsx` | Schritte: Eingang, Themen, Tage, Aufgaben. Leere Schritte fallen weg, jeder lässt sich überspringen |
+| `front/rounds/DayCloseView.tsx` | Geschafft, heute noch offen (mit „Morgen“), Blick auf morgen, Gedanke für den Eingang, Feierabend |
+| `services/themeSorter.ts`, `front/rounds/ThemeSorter.tsx` | Die KI schlägt Themen vor, es gilt erst nach „Übernehmen“. Ohne KI zählt nur Wortgleichheit |
+| `hooks/useRounds.ts` | Der Feierabend-Modus endet am nächsten Morgen ab 5 Uhr von selbst |
+
+- `TaskItem.plannedWeek` (Montag der Woche) und `plannedDay` stellen eine Aufgabe unter „Heute“ nach vorn. Veraltete Werte wirken einfach nicht mehr.
+- `TaskItem.completedAt` wird beim Abhaken gesetzt und füllt „Geschafft“.
+- Stand der Runden: `AppStateSnapshot.rounds`. Schalter: `prefs.roundsEnabled`, Uhrzeit: `prefs.weekRoundTime`.
+- Der Abschluss richtet sich nach dem Ende der Arbeit aus der Woche, sonst nach `prefs.feierabendAutoTime`.
+- Tests: `tests/runde.spec.ts`.
 
 ---
 

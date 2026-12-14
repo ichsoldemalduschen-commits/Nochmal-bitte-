@@ -38,6 +38,7 @@ import {
   buildMiniAppCards,
   useMiniAppCounts
 } from './MiniAppGrid';
+import type { RoundActions } from './rounds/roundTypes';
 
 const ReceiptScanView = React.lazy(() =>
   import('./ReceiptScanView').then((m) => ({ default: m.ReceiptScanView }))
@@ -47,6 +48,12 @@ const DeepResearchView = React.lazy(() =>
 );
 const InventoryView = React.lazy(() =>
   import('./InventoryView').then((m) => ({ default: m.InventoryView }))
+);
+const WeekRoundView = React.lazy(() =>
+  import('./rounds/WeekRoundView').then((m) => ({ default: m.WeekRoundView }))
+);
+const DayCloseView = React.lazy(() =>
+  import('./rounds/DayCloseView').then((m) => ({ default: m.DayCloseView }))
 );
 const WeeklyPlanView = React.lazy(() =>
   import('./WeeklyPlanView').then((m) => ({ default: m.WeeklyPlanView }))
@@ -127,6 +134,7 @@ interface AppDeckViewProps {
   onUpdateWeeklyPlanBlocks?: (blocks: WeeklyPlanBlock[]) => void;
   weekChanges?: WeekChange[];
   onUpdateWeekChanges?: (changes: WeekChange[]) => void;
+  roundActions?: RoundActions;
   onSelectProject: (project: Project) => void;
   onOpenNewProjectModal?: (domain?: DomainType) => void;
   googleCalendarCache?: GoogleCalendarCacheState;
@@ -156,7 +164,9 @@ const APP_TITLES: Record<AppDeckMiniAppId, string> = {
   research: 'Recherche',
   workshop: 'Fehler & Ideen',
   foreman: 'Vorschläge',
-  smarthome: 'Smart Home'
+  smarthome: 'Smart Home',
+  'week-round': 'Sonntagsrunde',
+  'day-close': 'Tagesabschluss'
 };
 
 /**
@@ -197,6 +207,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onUpdateWeeklyPlanBlocks,
   weekChanges = [],
   onUpdateWeekChanges,
+  roundActions,
   onSelectProject,
   onOpenNewProjectModal,
   googleCalendarCache,
@@ -317,8 +328,27 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               onConnectGoogleCalendar={onConnectGoogleCalendar}
               onOpenGoogleCalendarSettings={() => onOpenSettings('automation')}
               onRegisterUndo={onRegisterUndo}
+              onStartWeekRound={() => onSelectApp('week-round')}
               onNotify={onNotify}
             />
+          </Suspense>
+        )}
+
+        {(activeAppId === 'week-round' || activeAppId === 'day-close') && roundActions && (
+          <Suspense fallback={LazyDeckPanelFallback}>
+            {React.createElement(activeAppId === 'week-round' ? WeekRoundView : DayCloseView, {
+              projects: allProjects,
+              blocks: weeklyPlanBlocks,
+              changes: weekChanges,
+              onUpdateChanges: onUpdateWeekChanges || (() => {}),
+              googleCalendarCache:
+                prefs.googleCalendarSyncEnabled === true ? googleCalendarCache : undefined,
+              onSyncGoogleEvents,
+              onRegisterUndo,
+              onNotify,
+              onLeave: () => onSelectApp(null),
+              actions: roundActions
+            })}
           </Suspense>
         )}
 

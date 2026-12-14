@@ -43,6 +43,7 @@ interface NavigationDrawerProps {
   weekChanges?: WeekChange[];
   driveDiceEnabled?: boolean;
   onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
+  onOpenDayClose?: () => void;
   onSetQuietUntilIso?: (iso: string) => void;
   onRollDriveDice?: () => void;
   onOpenHomeScreen?: () => void;
@@ -70,6 +71,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   weekChanges = [],
   driveDiceEnabled = true,
   onChangeCompanionMode,
+  onOpenDayClose,
   onSetQuietUntilIso,
   onRollDriveDice,
   onOpenHomeScreen,
@@ -355,9 +357,14 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                       type="button"
                       data-testid={`drawer-mode-${modeOpt.id}`}
                       aria-pressed={isSelected}
-                      onClick={() =>
-                        onChangeCompanionMode(isSelected ? 'workshop' : modeOpt.id)
-                      }
+                      onClick={() => {
+                        if (modeOpt.id === 'feierabend' && !isSelected && onOpenDayClose) {
+                          onClose();
+                          onOpenDayClose();
+                          return;
+                        }
+                        onChangeCompanionMode(isSelected ? 'workshop' : modeOpt.id);
+                      }}
                       className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                         isSelected
                           ? 'text-white border-[#34D399]/50 shadow-sm'

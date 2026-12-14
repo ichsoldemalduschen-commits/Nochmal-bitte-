@@ -62,6 +62,7 @@ import {
 } from './front';
 
 import { ProjectTiles } from './front/ProjectTiles';
+import type { RoundActions } from './front/rounds/roundTypes';
 
 const ReceiptScanView = React.lazy(() =>
   import('./front/ReceiptScanView').then((m) => ({ default: m.ReceiptScanView }))
@@ -209,6 +210,7 @@ interface FrontWorkspaceProps {
   weeklyPlanBlocks?: WeeklyPlanBlock[];
   onUpdateWeeklyPlanBlocks?: (blocks: WeeklyPlanBlock[]) => void;
   weekChanges?: WeekChange[];
+  roundActions?: RoundActions;
   onUpdateWeekChanges?: (changes: WeekChange[]) => void;
   onHighlightItem?: (itemId: string) => void;
   googleCalendarCache?: GoogleCalendarCacheState;
@@ -316,6 +318,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   weeklyPlanBlocks = [],
   onUpdateWeeklyPlanBlocks,
   weekChanges = [],
+  roundActions,
   onUpdateWeekChanges,
   onHighlightItem,
   googleCalendarCache,
@@ -819,6 +822,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           else updatePrefs({ quietUntilIso: iso });
         }}
         onRollDriveDice={handleRollDriveDice}
+        onOpenDayClose={() => (onOpenMiniAppFromHome || setAppDeckState)('day-close')}
         onOpenHomeScreen={() => {
           setAppDeckState('closed');
           onChangeIsHomeScreen?.(true);
@@ -835,7 +839,13 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       {appDeckState !== 'closed' && activeProject ? (
         <AppDeckView
           activeAppId={appDeckState === 'home' ? null : appDeckState}
-          backButtonLabel={appDeckOrigin === 'home' ? 'Home' : 'Werkzeuge'}
+          backButtonLabel={
+            appDeckState === 'week-round' || appDeckState === 'day-close'
+              ? 'Zurück'
+              : appDeckOrigin === 'home'
+                ? 'Home'
+                : 'Werkzeuge'
+          }
           onSelectApp={(miniId) =>
             setAppDeckState(miniId || (appDeckOrigin === 'home' ? 'closed' : 'home'))
           }
@@ -882,6 +892,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onUpdateWeeklyPlanBlocks={onUpdateWeeklyPlanBlocks}
           weekChanges={weekChanges}
           onUpdateWeekChanges={onUpdateWeekChanges}
+          roundActions={roundActions}
           onSelectProject={(proj) => selectProjectAndSection(proj, 'tasks')}
           onOpenNewProjectModal={onOpenNewProjectModal}
           googleCalendarCache={googleCalendarCache}
@@ -915,6 +926,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           smartHomeSwitches={smartHomeSwitches}
           inboxCount={inboxCount}
           onOpenInbox={onOpenInbox}
+          rounds={roundActions?.state}
           onToggleTask={onToggleTask}
           onOpenTask={(proj, task) => {
             selectProjectAndSection(proj, 'tasks');

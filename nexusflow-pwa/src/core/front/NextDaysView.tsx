@@ -24,6 +24,8 @@ interface NextDaysViewProps {
   changes: WeekChange[];
   onUpdateChanges: (changes: WeekChange[]) => void;
   now: Date;
+  /** Erster gezeigter Tag, sonst heute */
+  firstDay?: Date;
   /** Fehlt, wenn der Google Kalender nicht eingeschaltet ist */
   googleCalendarCache?: GoogleCalendarCacheState;
   isRefreshing: boolean;
@@ -43,6 +45,7 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
   changes,
   onUpdateChanges,
   now,
+  firstDay = now,
   googleCalendarCache,
   isRefreshing,
   onRefreshGoogle,
@@ -86,8 +89,9 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
     setOpenKey(null);
   };
 
-  const renderDay = (date: Date, index: number) => {
+  const renderDay = (date: Date) => {
     const dateKey = toDateKey(date);
+    const isToday = dateKey === toDateKey(now);
     const label = formatDayLabel(date);
     const entries = getDayEntries(blocks, changes, date);
     const items = buildDayTimeline(entries, googleCalendarCache?.events || [], date);
@@ -98,12 +102,12 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
         key={dateKey}
         data-testid={`week-day-${dateKey}`}
         className={`p-4 rounded-2xl bg-[#1C2028] border space-y-1 ${
-          index === 0 ? 'border-[#E5A93C]/40' : 'border-white/[0.07]'
+          isToday ? 'border-[#E5A93C]/40' : 'border-white/[0.07]'
         }`}
       >
         <div className="flex items-center justify-between gap-2">
           <h4 className="min-w-0 text-[17px] font-bold text-[#F1F5F9] break-words">
-            {index === 0 ? `Heute, ${label}` : label}
+            {isToday ? `Heute, ${label}` : label}
           </h4>
           <button
             type="button"
@@ -239,7 +243,7 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
 
   return (
     <div data-testid="next-days-view" className="space-y-3">
-      {Array.from({ length: dayCount }, (_, i) => addDays(now, i)).map(renderDay)}
+      {Array.from({ length: dayCount }, (_, i) => addDays(firstDay, i)).map(renderDay)}
 
       {dayCount < MAX_DAYS && (
         <button

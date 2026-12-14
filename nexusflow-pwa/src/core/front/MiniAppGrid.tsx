@@ -38,7 +38,10 @@ export type AppDeckMiniAppId =
   | 'research'
   | 'workshop'
   | 'foreman'
-  | 'smarthome';
+  | 'smarthome'
+  // Keine Kacheln: öffnen sich über „Heute“, „Woche“ und das Menü
+  | 'week-round'
+  | 'day-close';
 
 export interface MiniAppCardDef {
   id: AppDeckMiniAppId;

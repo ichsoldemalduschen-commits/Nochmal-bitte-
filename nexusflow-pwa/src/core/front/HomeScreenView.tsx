@@ -7,6 +7,7 @@ import {
   GoogleCalendarEventItem,
   InventoryItem,
   Project,
+  RoundsState,
   SmartHomeSwitchItem,
   TaskItem,
   WeekChange,
@@ -36,6 +37,7 @@ export interface HomeScreenViewProps {
   /** Gedanken, die noch keinen Platz haben */
   inboxCount?: number;
   onOpenInbox?: () => void;
+  rounds?: RoundsState;
   onToggleTask: (projectId: string, taskId: string) => void;
   onOpenTask: (project: Project, task: TaskItem) => void;
   onRegisterUndo: (action: { message: string; undo: () => void }) => void;
@@ -58,6 +60,7 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
   smartHomeSwitches,
   inboxCount = 0,
   onOpenInbox,
+  rounds,
   onToggleTask,
   onOpenTask,
   onRegisterUndo,
@@ -169,6 +172,16 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
         onToggleTask={onToggleTask}
         onOpenTask={onOpenTask}
         onOpenWeek={() => onOpenMiniApp('weekly-plan')}
+        roundSettings={
+          rounds && prefs.roundsEnabled !== false
+            ? {
+                rounds,
+                roundTime: prefs.weekRoundTime || '18:00',
+                feierabendTime: prefs.feierabendAutoTime || ''
+              }
+            : undefined
+        }
+        onOpenRound={onOpenMiniApp}
         onRegisterUndo={onRegisterUndo}
       />
 
