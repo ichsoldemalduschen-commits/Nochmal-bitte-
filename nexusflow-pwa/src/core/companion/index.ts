@@ -17,3 +17,4 @@ export {
   triggerTextDownload,
   type ExportableChatMessage
 } from './companionExport';
+export { CompanionLight, type CompanionMood } from './CompanionLight';

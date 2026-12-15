@@ -10,6 +10,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { PLUGIN_REGISTRY } from '../../plugins/registry';
 import { downloadProjectJson } from '../../services/storage';
+import { compressImageFile } from '../../services/aiRouter';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 import { ZentraleToggleRow } from '../backoffice/ZentralePrimitives';
 import { ProjectColorPicker } from './ProjectColorPicker';
@@ -67,6 +68,24 @@ const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
     input.click();
   };
 
+  const handleBannerPick = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = async (e: Event) => {
+      const file = (e.target as HTMLInputElement | null)?.files?.[0];
+      if (!file) return;
+      const { dataUrl } = await compressImageFile(file);
+      if (!dataUrl.startsWith('data:image/')) {
+        onNotify('Das Bild ließ sich nicht lesen.');
+        return;
+      }
+      onUpdateProject?.(project.id, { bannerUrl: dataUrl });
+      onNotify('Banner gespeichert.');
+    };
+    input.click();
+  };
+
   const resolvedProjectTheme = resolveProjectThemeColors(project, project.domain);
 
   return (
@@ -112,6 +131,40 @@ const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
             Standard-Logo
           </button>
         )}
+      </div>
+
+      {/* Banner: macht die Karte in der Projektliste zur Bildkarte. Das Bild bleibt auf dem Gerät. */}
+      <div className="space-y-1.5">
+        <label className="text-[#94A3B8] font-medium block">Banner in der Projektliste:</label>
+        {project.bannerUrl && (
+          <img
+            data-testid="project-banner-preview"
+            src={project.bannerUrl}
+            alt=""
+            className="w-full aspect-[2.35/1] object-cover rounded-2xl border border-white/10"
+          />
+        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            data-testid="project-banner-pick"
+            onClick={handleBannerPick}
+            className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[#F1F5F9] flex items-center gap-2 active:scale-95 transition border border-white/10 bg-[#252A34] hover:bg-[#2C3340] cursor-pointer"
+          >
+            <Camera className="w-4 h-4 text-[#3B8B9E]" />
+            <span>{project.bannerUrl ? 'Banner ändern' : 'Banner wählen'}</span>
+          </button>
+          {project.bannerUrl && (
+            <button
+              type="button"
+              data-testid="project-banner-remove"
+              onClick={() => onUpdateProject?.(project.id, { bannerUrl: undefined })}
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#252A34] border border-white/[0.07] active:scale-95 transition cursor-pointer"
+            >
+              Banner entfernen
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Name bearbeiten */}

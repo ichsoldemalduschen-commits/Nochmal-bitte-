@@ -3726,13 +3726,13 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       const bodyBg = getComputedStyle(document.body).backgroundColor;
       const menuBtn = document.querySelector('[data-testid="home-zentrale-btn"]') as HTMLElement | null;
       const hexBtn = document.querySelector('button[aria-label="Daumen-Steuerung"]') as HTMLElement | null;
-      const micIcon = hexBtn?.querySelector('svg.lucide-mic') as HTMLElement | null;
+      const light = hexBtn?.querySelector('[data-companion-light] circle') as SVGElement | null;
       return {
         nfCanvasVar: rootStyle.getPropertyValue('--nf-canvas').trim().toUpperCase(),
         nfNeptuneVar: rootStyle.getPropertyValue('--nf-neptune-base').trim().toUpperCase(),
         bodyBg,
         menuBg: menuBtn ? getComputedStyle(menuBtn).backgroundColor : '',
-        micColor: micIcon ? getComputedStyle(micIcon).color : '',
+        lightColor: light?.getAttribute('fill') || '',
         innerWidth: window.innerWidth,
         scrollWidth: document.documentElement.scrollWidth
       };
@@ -3742,7 +3742,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(themeDiagnostics.nfNeptuneVar).toBe('#013C4A');
     expect(themeDiagnostics.bodyBg).toBe('rgb(20, 23, 29)');
     expect(themeDiagnostics.menuBg).toBe('rgb(1, 60, 74)');
-    expect(themeDiagnostics.micColor).toBe('rgb(45, 212, 191)');
+    // Gisela ist ein Licht in ihrem Petrol
+    expect(themeDiagnostics.lightColor.toUpperCase()).toBe('#14B8A6');
     expect(themeDiagnostics.scrollWidth).toBeLessThanOrEqual(390);
     await assertNoHorizontalOverflow(page, 'Station 34 – Bühne');
     await enterFirstProjectFromHome(page);

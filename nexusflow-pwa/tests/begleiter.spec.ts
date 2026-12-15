@@ -239,8 +239,9 @@ test.describe('Begleiter und Meldungen', () => {
     const LISTEN = 'rgb(45, 212, 191)';
     if ((await hex1.getAttribute('data-listening')) !== 'true') await lock.click();
     await expect(hex1).toHaveAttribute('data-listening', 'true');
-    await expect(hex1.locator('svg.lucide-audio-lines')).toBeVisible();
-    await expect(hex1.locator('polygon')).toHaveCSS('fill', LISTEN);
+    // Gisela ist ein Licht: beim Zuhören hell und pulsierend, ohne Zeichen
+    await expect(hex1.locator('[data-companion-light="listening"]')).toHaveCount(1);
+    await expect(hex1.locator('svg.lucide-mic, svg.lucide-audio-lines')).toHaveCount(0);
 
     await stage1(page).locator('button[aria-label="Vergrößern zu Vollbild"]').click();
     const hex2 = stage2(page).locator('[data-testid="companion-combined-action-btn"]');
@@ -249,7 +250,7 @@ test.describe('Begleiter und Meldungen', () => {
     if ((await lock.getAttribute('aria-pressed')) !== 'true') await lock.click();
     await expect(lock).toHaveCSS('background-color', LISTEN);
     await expect(hex2).toHaveAttribute('data-listening', 'true');
-    await expect(hex2.locator('polygon')).toHaveCSS('fill', LISTEN);
+    await expect(hex2.locator('[data-companion-light="listening"]')).toHaveCount(1);
     await expect(hex2.locator('polygon')).toHaveCount(1);
     await expect(page.locator('button[aria-label="Daumen-Steuerung"]')).toHaveCount(0);
     await lock.click();
@@ -257,7 +258,7 @@ test.describe('Begleiter und Meldungen', () => {
     await page.waitForTimeout(400);
     await hex2.click();
     await expect(hex2).toHaveAttribute('data-listening', 'false');
-    await expect(hex2.locator('svg.lucide-mic')).toBeVisible();
+    await expect(hex2.locator('[data-companion-light="rest"]')).toHaveCount(1);
 
     // Verdichten steckt im Drei-Punkte-Menü
     await stage2(page).locator('button[aria-label="Chat-Optionen"]').click();

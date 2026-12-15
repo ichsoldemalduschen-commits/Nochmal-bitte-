@@ -1,5 +1,6 @@
 import React from 'react';
-import { AudioLines, Loader2, Mic, Send, Square } from 'lucide-react';
+import { Send, Square } from 'lucide-react';
+import { CompanionLight } from './CompanionLight';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 
 export interface CompanionHexButtonProps {
@@ -16,8 +17,9 @@ export interface CompanionHexButtonProps {
 }
 
 /**
- * Das eine Sechseck in Stufe 1 und 2. Beim Zuhören ist es vollflächig gefüllt und zeigt
- * Schallwellen statt Mikrofon, damit der Zustand auch bei Tageslicht erkennbar ist.
+ * Das eine Sechseck in Stufe 1 und 2. Gisela ist darin ein Licht: beim Zuhören hell und
+ * schnell pulsierend, beim Nachdenken golden. Zeichen nur, wenn ein Tipp etwas anderes
+ * tut als Zuhören: Senden oder Vorlesen stoppen.
  */
 export const CompanionHexButton: React.FC<CompanionHexButtonProps> = ({
   testId,
@@ -37,7 +39,7 @@ export const CompanionHexButton: React.FC<CompanionHexButtonProps> = ({
       : canSend || showListening
         ? DESIGN_TOKENS.companionHighlight
         : idleStrokeColor;
-  const iconColor = showListening ? DESIGN_TOKENS.canvas : DESIGN_TOKENS.companionHighlight;
+  const mood = isProcessing ? 'thinking' : showListening ? 'listening' : isSpeaking ? 'speaking' : 'rest';
 
   return (
     <button
@@ -60,26 +62,21 @@ export const CompanionHexButton: React.FC<CompanionHexButtonProps> = ({
           organicMotion && showListening ? 'hex-active-listening' : ''
         }`}
       >
+        <CompanionLight box={56} points="28,4 49,16 49,40 28,52 7,40 7,16" mood={mood} motion={organicMotion} />
         <polygon
           points="28,4 49,16 49,40 28,52 7,40 7,16"
-          fill={showListening ? DESIGN_TOKENS.companionHighlight : DESIGN_TOKENS.canvas}
+          fill="none"
           stroke={strokeColor}
           strokeWidth="2.4"
           strokeLinejoin="round"
         />
       </svg>
       <span className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-        {isProcessing ? (
-          <Loader2 className="w-5 h-5 animate-spin text-[#E5A93C]" />
-        ) : isSpeaking ? (
-          <Square className="w-4 h-4 fill-current text-[#E5A93C]" />
+        {isProcessing ? null : isSpeaking ? (
+          <Square className="w-4 h-4 fill-current text-[#E5A93C] drop-shadow" />
         ) : canSend ? (
-          <Send className="w-5 h-5" style={{ color: iconColor }} />
-        ) : showListening ? (
-          <AudioLines className="w-6 h-6 stroke-[2.4]" style={{ color: iconColor }} />
-        ) : (
-          <Mic className="w-5 h-5" style={{ color: iconColor }} />
-        )}
+          <Send className="w-5 h-5 text-white drop-shadow" />
+        ) : null}
       </span>
     </button>
   );

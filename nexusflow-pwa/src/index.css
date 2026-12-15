@@ -564,3 +564,50 @@ body:has([aria-label='KI-Begleiter Kompakt']) .reminder-banner {
   top: max(1rem, env(safe-area-inset-top));
   bottom: auto;
 }
+
+/* Gisela als lebendiges Licht: Farben fließen im Sechseck (CompanionLight.tsx) */
+.gl-move .gl-w1,
+.gl-move .gl-w2,
+.gl-move .gl-w3 {
+  transform-box: view-box;
+  animation: gl-drift 7s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.gl-move .gl-w2 { animation-duration: 9s; animation-direction: alternate-reverse; }
+.gl-move .gl-w3 { animation-duration: 5s; }
+@keyframes gl-drift {
+  from { transform: translate(-10%, 6%); }
+  to { transform: translate(16%, -18%); }
+}
+/* Zuhören: schneller und mit Herzschlag, sichtbar auch bei Tageslicht */
+.gl-listening .gl-w1 { animation-duration: 2.2s; }
+.gl-listening .gl-w2 { animation-duration: 2.8s; }
+.gl-listening .gl-w3 { animation-duration: 1.7s; }
+.gl-listening {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: gl-beat 1.1s ease-in-out infinite;
+}
+@keyframes gl-beat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+/* Nachdenken: Gold kreist langsam */
+.gl-thinking {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: gl-swirl 3.2s linear infinite;
+}
+@keyframes gl-swirl {
+  to { transform: rotate(360deg); }
+}
+.gl-speaking .gl-w1 { animation-duration: 3.5s; }
+.gl-speaking .gl-w3 { animation-duration: 2.5s; }
+@media (prefers-reduced-motion: reduce) {
+  .gl-move,
+  .gl-move .gl-w1,
+  .gl-move .gl-w2,
+  .gl-move .gl-w3 {
+    animation: none !important;
+  }
+}

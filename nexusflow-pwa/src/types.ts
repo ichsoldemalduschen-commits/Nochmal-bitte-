@@ -302,6 +302,8 @@ export interface Project {
   subtitle: string;
   icon: string;
   customLogoUrl: string | null;
+  /** Eigenes Bannerbild (nur als Bilddaten auf dem Gerät), macht die Projektkarte zur Bildkarte */
+  bannerUrl?: string;
   accentColor: string;
   archived?: boolean;
   archivedAt?: string;

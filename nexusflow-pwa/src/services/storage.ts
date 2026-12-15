@@ -480,6 +480,8 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
     subtitle: String(src.subtitle || ''),
     icon: String(src.icon || 'FolderKanban'),
     customLogoUrl: src.customLogoUrl ?? null,
+    bannerUrl:
+      typeof src.bannerUrl === 'string' && src.bannerUrl.startsWith('data:image/') ? src.bannerUrl : undefined,
     accentColor: String(src.accentColor || DESIGN_TOKENS.projectPresets.pizzaBandit),
     archived,
     customMeta,

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AudioLines, Loader2, Mic, Volume2, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { CompanionLight } from '../companion/CompanionLight';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { scopedKey } from '../../config/previewScope';
 import { unlockAudioPlayback } from '../../services/azureSpeech';
@@ -337,12 +338,6 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
                       : ''
                 }`}
             >
-              <defs>
-                <radialGradient id="nfHexInnerPetrol" cx="50%" cy="50%" r="55%">
-                  <stop offset="0%" stopColor={DESIGN_TOKENS.companionPetrol} stopOpacity="0.18" />
-                  <stop offset="100%" stopColor={DESIGN_TOKENS.canvas} stopOpacity="0.96" />
-                </radialGradient>
-              </defs>
 
               {/* Organische Doppel-Wellen auf exakter Hexagon-Geometrie während aktiver Sprachphase */}
               {organicMotion && isCompanionActive && (companionIsListening || companionIsSpeaking) && (
@@ -381,10 +376,26 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
               ))}
 
               {/* Exakte Einzel-Hexagon-Kontur: Außenring = Projektfarbe, Füllung = dunkles Schiefer-Anthrazit + Petrol-Schimmer */}
+              {/* Gisela als Licht im Inneren */}
+              <CompanionLight
+                box={72}
+                points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
+                motion={organicMotion}
+                mood={
+                  isCompanionActive && companionIsListening
+                    ? 'listening'
+                    : isCompanionActive && companionIsProcessing
+                      ? 'thinking'
+                      : isCompanionActive && companionIsSpeaking
+                        ? 'speaking'
+                        : 'rest'
+                }
+              />
+
               <polygon
                 data-testid="hex-outer-polygon"
                 points="36,6 63,21.6 63,50.4 36,66 9,50.4 9,21.6"
-                fill="url(#nfHexInnerPetrol)"
+                fill="none"
                 stroke={
                   isCompanionActive && companionIsProcessing
                     ? '#E5A93C'
@@ -411,31 +422,12 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
               )}
             </svg>
 
-            {/* Icon im Zentrum (exklusives Begleiter-Petrol, sanft ohne hartes Blinken) */}
-            <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-              {isCompanionActive && companionIsListening ? (
-                <AudioLines
-                  className="w-6 h-6"
-                  style={{ color: DESIGN_TOKENS.companionHighlight }}
-                />
-              ) : isCompanionActive && companionIsProcessing ? (
-                <Loader2 className="w-6 h-6 text-[#E5A93C] animate-spin" />
-              ) : isCompanionActive && companionIsSpeaking ? (
-                <Volume2 className="w-6 h-6 text-[#14B8A6] hex-speak-anim" />
-              ) : isCompanionActive ? (
-                <Mic
-                  className="w-6 h-6 stroke-[2.2]"
-                  style={{ color: DESIGN_TOKENS.companionHighlight }}
-                />
-              ) : isFanOpen ? (
-                <X className="w-6 h-6 text-white stroke-[2.2]" />
-              ) : (
-                <Mic
-                  className="w-6 h-6 stroke-[2.2]"
-                  style={{ color: DESIGN_TOKENS.companionHighlight }}
-                />
-              )}
-            </div>
+            {/* Gisela zeigt sich als Licht; nur das offene Daumenrad bekommt ein X zum Schließen */}
+            {isFanOpen && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+                <X className="w-6 h-6 text-white stroke-[2.2] drop-shadow" />
+              </div>
+            )}
           </button>
         </div>
       )}

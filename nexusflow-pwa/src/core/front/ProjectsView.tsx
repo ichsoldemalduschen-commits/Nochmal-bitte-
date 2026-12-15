@@ -32,6 +32,23 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             {group.projects.map((project) => {
               const color = resolveProjectThemeColors(project, group.domain).primary;
               const openCount = project.tasks.filter((t) => !t.completed).length;
+              if (project.bannerUrl) {
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    data-testid={`home-project-card-${project.id}`}
+                    data-banner="true"
+                    aria-label={project.name}
+                    onClick={() => onSelectProject(project)}
+                    className="block w-full aspect-[2.35/1] rounded-[22px] border border-white/[0.07] overflow-hidden relative shadow-sm active:scale-[0.99] transition cursor-pointer"
+                    style={{ backgroundColor: color }}
+                  >
+                    <img src={project.bannerUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                    <span className="sr-only">{project.name}</span>
+                  </button>
+                );
+              }
               return (
                 <button
                   key={project.id}
