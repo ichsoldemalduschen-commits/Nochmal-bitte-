@@ -157,4 +157,57 @@ test.describe('Bauplan', () => {
     await expect(page.locator('[data-testid^="bauplan-teil-"]')).toHaveCount(2);
     await expect.poll(async () => (await savedBauplan(page))?.teile?.length).toBe(2);
   });
+  test('Ansicht von oben: Teile antippen zeigt Maße, Platz und offene Aufgaben', async ({ page }) => {
+    await openBauplan(page, {
+      tasks: [
+        task('t1', 'Schrauben nachziehen', { assemblyGroup: 'Regal' }),
+        task('t2', 'Erledigt', { assemblyGroup: 'Regal', completed: true })
+      ],
+      customMeta: {
+        bauplan: {
+          raum: { laengeMm: 3000, breiteMm: 2000 },
+          teile: [
+            { id: 'r', name: 'Regal', bereich: 'Regal', laengeMm: 1200, breiteMm: 500, hoeheMm: 1800, xMm: 0, yMm: 0, stand: 'fertig', quelle: 'gemessen', notiz: 'Oben schwer' },
+            { id: 'k', name: 'Kiste', laengeMm: 400, breiteMm: 600, xMm: 1200, yMm: 2400, stand: 'fehlt' },
+            { id: 'o', name: 'Ohne Platz', laengeMm: 100 }
+          ]
+        }
+      }
+    });
+    const map = page.locator('[data-testid="bauplan-map"]');
+    await expect(map).toBeVisible();
+    await expect(page.locator('[data-testid="bauplan-map-unplaced"]')).toContainText('Ohne Platz');
+    await expect(page.locator('[data-testid="bauplan-infoboard"]')).toHaveCount(0);
+
+    const mapBox = await map.boundingBox();
+    expect(mapBox?.width ?? 999).toBeLessThanOrEqual(390);
+
+    await page.locator('[data-testid="bauplan-map-teil-r"]').click();
+    const info = page.locator('[data-testid="bauplan-infoboard"]');
+    await expect(info).toContainText('Regal');
+    await expect(info).toContainText('120 × 50 × 180 cm');
+    await expect(info).toContainText('0 cm von links');
+    await expect(info).toContainText('Fertig');
+    await expect(info).toContainText('Gemessen');
+    await expect(info).toContainText('Oben schwer');
+    await expect(page.locator('[data-testid="bauplan-info-tasks"]')).toContainText('Schrauben nachziehen');
+    await expect(page.locator('[data-testid="bauplan-info-tasks"]')).not.toContainText('Erledigt');
+
+    await page.locator('[data-testid="bauplan-map-teil-k"]').click();
+    await expect(info).toContainText('Kiste');
+    await expect(page.locator('[data-testid="bauplan-info-tasks"]')).toContainText('Gib dem Teil einen Bereich');
+
+    await page.locator('[data-testid="bauplan-info-edit-btn"]').click();
+    await expect(page.locator('[data-testid="bauplan-form"]')).toBeVisible();
+    await expect(page.locator('[data-testid="bauplan-field-name"]')).toHaveValue('Kiste');
+
+    await page.getByRole('button', { name: 'Infos schließen' }).click();
+    await expect(info).toHaveCount(0);
+  });
+
+  test('Ohne Innenmaß erklärt die Ansicht, was fehlt', async ({ page }) => {
+    await openBauplan(page, { customMeta: { bauplan: { teile: [{ name: 'Regal' }] } } });
+    await expect(page.locator('[data-testid="bauplan-map-hint"]')).toContainText('Länge und Breite');
+    await expect(page.locator('[data-testid="bauplan-map"]')).toHaveCount(0);
+  });
 });

@@ -18,12 +18,7 @@ import {
   readBauplan
 } from '../../services/bauplan';
 import { TeilFormular } from './TeilFormular';
-
-const STAND_FARBE: Record<BauplanStand, string> = {
-  fertig: DESIGN_TOKENS.toggleSageLight,
-  'im-bau': DESIGN_TOKENS.accentHoney,
-  fehlt: DESIGN_TOKENS.textMeta
-};
+import { BauplanDraufsicht, STAND_FARBE } from './BauplanDraufsicht';
 
 const standLabel = (s: BauplanStand) => BAUPLAN_STAENDE.find((x) => x.id === s)?.label ?? s;
 const quelleLabel = (q: string) => BAUPLAN_QUELLEN.find((x) => x.id === q)?.label ?? q;
@@ -36,6 +31,7 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
   const daten = useMemo(() => readBauplan(project.customMeta), [project.customMeta]);
   const bereiche = useMemo(() => bekannteBereiche(daten, project.tasks || []), [daten, project.tasks]);
   const [bearbeiteId, setBearbeiteId] = useState<string | null>(null);
+  const [ausgewaehltId, setAusgewaehltId] = useState<string | null>(null);
   const [neuOffen, setNeuOffen] = useState(false);
   const [ersatz, setErsatz] = useState<BauplanDaten | null>(null);
   const [raumEingabe, setRaumEingabe] = useState(() => raumAlsText(daten.raum));
@@ -73,6 +69,7 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
     const teil = daten.teile.find((t) => t.id === id);
     speichern({ ...daten, teile: daten.teile.filter((t) => t.id !== id) });
     setBearbeiteId(null);
+    if (ausgewaehltId === id) setAusgewaehltId(null);
     if (teil) onNotify(`„${teil.name}“ gelöscht.`);
   };
 
@@ -168,6 +165,20 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
           ))}
         </div>
       </div>
+
+      <BauplanDraufsicht
+        daten={daten}
+        tasks={project.tasks || []}
+        ausgewaehltId={ausgewaehltId}
+        onSelect={setAusgewaehltId}
+        onEdit={(id) => {
+          setBearbeiteId(id);
+          setNeuOffen(false);
+          window.requestAnimationFrame(() =>
+            document.querySelector('[data-testid="bauplan-form"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          );
+        }}
+      />
 
       {neuOffen ? (
         <TeilFormular
