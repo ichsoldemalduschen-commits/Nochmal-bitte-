@@ -230,18 +230,29 @@ export function sameTheme(a?: string, b?: string): boolean {
   return Boolean(a?.trim()) && a!.trim().toLowerCase() === (b || '').trim().toLowerCase();
 }
 
-/** Ist eine Erinnerung heute fällig oder liegen geblieben? Reine Uhrzeiten gelten täglich. */
+/**
+ * Ist eine Erinnerung heute fällig oder liegen geblieben? Eine reine Uhrzeit ohne Datum
+ * (alte Beispieldaten) gilt nicht als „jeden Tag heute“.
+ */
 function isDueByTonight(task: TaskItem, now: Date): boolean {
   const raw = task.reminderAt?.trim();
-  if (!raw) return false;
-  if (/^\d{1,2}:\d{2}$/.test(raw)) return true;
+  if (!raw || !/^\d{4}-\d{2}-\d{2}/.test(raw)) return false;
   return raw.slice(0, 10) <= toDateKey(now);
 }
 
+/** Sortierschlüssel nach Uhrzeit: Überfälliges und Frühes zuerst, ohne Zeit ans Ende. */
+function reminderSortKey(task: TaskItem): string {
+  const raw = task.reminderAt?.trim() || '';
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw : '~';
+}
+
+const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /**
- * Aufgaben für jetzt: erst was heute dran ist (Uhrzeit oder gestern vorgemerkt), dann das Thema
- * des laufenden Blocks, dann der Rest dieses Projekts. Was in der Sonntagsrunde ausgesucht
- * wurde, steht jeweils vorn. Privates taucht während eines Arbeitsblocks nicht auf.
+ * Aufgaben für jetzt: erst was heute dran ist (Erinnerung heute, liegen geblieben oder für heute
+ * vorgemerkt), nach Uhrzeit. Läuft oder kommt ein Block mit Projekt oder Thema, folgen dessen
+ * Aufgaben; was in der Sonntagsrunde ausgesucht wurde, steht dabei vorn. Ohne Block bleibt es
+ * bei dem, was heute dran ist. Privates taucht während eines Arbeitsblocks nicht auf.
  */
 export function pickTodayTasks(
   projects: Project[],
@@ -257,12 +268,12 @@ export function pickTodayTasks(
   const thisWeek = toDateKey(startOfWeek(now));
   const rank = ({ project, task }: TodayTask): number => {
     if (isDueByTonight(task, now) || task.plannedDay === today) return 0;
+    // Ohne Block nur, was heute dran ist; ein Block ohne Projekt holt nur sein Thema dazu
     if (focusProject && project.id !== focusProject.id) return 9;
-    // Arzt, Therapie und Ähnliches: hier drängt sich nichts auf
-    if (focus?.isPrivate && !focusProject && !focus.theme) return 9;
+    if (focus?.isPrivate && !focusProject) return 9;
     const picked = task.plannedWeek === thisWeek ? 0 : 1;
     if (focus?.theme && sameTheme(task.assemblyGroup, focus.theme)) return 1 + picked;
-    return 3 + picked;
+    return focusProject ? 3 + picked : 9;
   };
   return all
     .filter((item) => rank(item) < 9)
@@ -270,6 +281,9 @@ export function pickTodayTasks(
     .sort(
       (a, b) =>
         a.rank - b.rank ||
+        (a.rank === 0
+          ? compareText(reminderSortKey(a.item.task), reminderSortKey(b.item.task))
+          : 0) ||
         (PRIORITY_RANK[a.item.task.priority] ?? 1) - (PRIORITY_RANK[b.item.task.priority] ?? 1) ||
         a.index - b.index
     )

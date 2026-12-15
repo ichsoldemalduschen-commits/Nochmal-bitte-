@@ -75,7 +75,8 @@ test.describe('Runden-Logik', () => {
         task('a1', 'Alte Woche', { plannedWeek: '2026-12-07' })
       ])
     ];
-    expect(pickTodayTasks(planned, null, MONDAY).map((t) => t.task.id)).toEqual(['d1', 'w1', 'n1', 'a1']);
+    expect(pickTodayTasks(planned, null, MONDAY).map((t) => t.task.id)).toEqual(['d1']);
+    expect(pickTodayTasks(planned, work, MONDAY).map((t) => t.task.id)).toEqual(['d1', 'w1', 'n1', 'a1']);
     expect(listOpenToday(planned, [], [], MONDAY).map((t) => t.task.id)).toEqual(['d1']);
     expect(listOpenToday(planned, [{ ...work, theme: undefined }], [], MONDAY).map((t) => t.task.id)).toEqual(['w1', 'd1']);
     expect(resolveTaskPlan('next-week', at(13, 18))).toEqual({ plannedWeek: '2026-12-14' });

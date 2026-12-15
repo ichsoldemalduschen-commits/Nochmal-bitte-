@@ -98,9 +98,28 @@ test.describe('Wochenlogik', () => {
     ];
     const pick = (focus: any) => pickTodayTasks(projects, focus, MONDAY).map((t) => t.task.title);
     expect(pick(week[0])).toEqual(['Anrufen', 'Kabel', 'Wichtig', 'Boden']);
-    expect(pick(null)).toEqual(['Anrufen', 'Wichtig', 'Boden', 'Kabel', 'Wäsche', 'Übermorgen']);
+    // Ohne Block nur, was heute dran ist, keine Flut aus allen Projekten
+    expect(pick(null)).toEqual(['Anrufen']);
     // Privater Termin ohne Projekt: nur was heute wirklich fällig ist
     expect(pick(block('p', 'mon', '09:00', '11:00', 'Arzt', { isPrivate: true }))).toEqual(['Anrufen']);
+  });
+
+  test('Heute: nach Uhrzeit, Liegengebliebenes zuerst, reine Uhrzeit nicht jeden Tag', () => {
+    const projects = [
+      project('proj-a', 'Anhänger', 'business', [
+        task('1', 'Abends', { reminderAt: '2026-12-14T19:30' }),
+        task('2', 'Nachmittags', { reminderAt: '2026-12-14T17:30', priority: 'Niedrig' }),
+        task('3', 'Von gestern', { reminderAt: '2026-12-13T09:00' }),
+        task('4', 'Alte Beispielzeit', { reminderAt: '18:00' }),
+        task('5', 'Vorgemerkt', { plannedDay: '2026-12-14', priority: 'Hoch' })
+      ])
+    ];
+    expect(pickTodayTasks(projects, null, MONDAY).map((t) => t.task.title)).toEqual([
+      'Von gestern',
+      'Nachmittags',
+      'Abends',
+      'Vorgemerkt'
+    ]);
   });
 
   test('Anstupser: rechtzeitig, private Titel bleiben privat, Tagesgrenze gilt', () => {
