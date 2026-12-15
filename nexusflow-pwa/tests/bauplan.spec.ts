@@ -3,10 +3,12 @@ import { openProject, store, waitForHome, STATE_KEY, PREFS_KEY, task } from './h
 import {
   formatCm,
   formatMasse,
+  namensPunkt,
   normalizeBauplan,
   offeneAufgabenFuerBereich,
   parseBauplanImport,
-  parseCmInput
+  parseCmInput,
+  ueberlappendeTeile
 } from '../src/services/bauplan';
 
 /** Bauplan-Baustein: Teile mit Maßen, Platz und Stand. Werte hier sind frei erfunden. */
@@ -209,5 +211,31 @@ test.describe('Bauplan', () => {
     await openBauplan(page, { customMeta: { bauplan: { teile: [{ name: 'Regal' }] } } });
     await expect(page.locator('[data-testid="bauplan-map-hint"]')).toContainText('Länge und Breite');
     await expect(page.locator('[data-testid="bauplan-map"]')).toHaveCount(0);
+  });
+  test('Übereinanderliegende Teile: Namen weichen aus, Nachbarn sind erreichbar', async ({ page }) => {
+    const unten = normalizeBauplan({ teile: [{ id: 'u', name: 'Unten', laengeMm: 2000, breiteMm: 600, xMm: 0, yMm: 0 }] }).teile[0];
+    const oben = normalizeBauplan({ teile: [{ id: 'o', name: 'Oben', laengeMm: 1000, breiteMm: 600, xMm: 0, yMm: 500 }] }).teile[0];
+    const weg = normalizeBauplan({ teile: [{ id: 'w', name: 'Weg', laengeMm: 100, breiteMm: 100, xMm: 900, yMm: 0 }] }).teile[0];
+    expect(namensPunkt(unten, [oben], 50)?.y).toBeCloseTo(55);
+    expect(namensPunkt(oben, [], 50)).toEqual({ x: 300, y: 1000 });
+    expect(namensPunkt(unten, [{ ...oben, yMm: 0, laengeMm: 2000 }], 50)).toBeNull();
+    expect(ueberlappendeTeile(unten, [unten, oben, weg]).map((t) => t.id)).toEqual(['o']);
+
+    await openBauplan(page, {
+      customMeta: {
+        bauplan: {
+          raum: { laengeMm: 2000, breiteMm: 1000 },
+          teile: [
+            { id: 'u', name: 'Unten', laengeMm: 2000, breiteMm: 600, xMm: 0, yMm: 0 },
+            { id: 'o', name: 'Oben', laengeMm: 1000, breiteMm: 600, xMm: 0, yMm: 500, zMm: 300 }
+          ]
+        }
+      }
+    });
+    await page.locator('[data-testid="bauplan-map-teil-o"]').click();
+    await expect(page.locator('[data-testid="bauplan-infoboard"]')).toContainText('Oben');
+    await page.locator('[data-testid="bauplan-info-nachbar-u"]').click();
+    await expect(page.locator('[data-testid="bauplan-infoboard"] h5')).toHaveText('Unten');
+    await expect(page.locator('[data-testid="bauplan-map-teil-u"]')).toHaveAttribute('aria-pressed', 'true');
   });
 });

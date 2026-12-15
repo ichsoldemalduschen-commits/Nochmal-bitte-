@@ -11,7 +11,9 @@ import {
   formatCm,
   formatMasse,
   istPlatziert,
-  offeneAufgabenFuerBereich
+  namensPunkt,
+  offeneAufgabenFuerBereich,
+  ueberlappendeTeile
 } from '../../services/bauplan';
 
 export const STAND_FARBE: Record<BauplanStand, string> = {
@@ -48,8 +50,8 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
     () =>
       daten.teile
         .filter(istPlatziert)
-        .sort((a, b) => (a.zMm ?? 0) - (b.zMm ?? 0) || (a.id === ausgewaehltId ? 1 : b.id === ausgewaehltId ? -1 : 0)),
-    [daten.teile, ausgewaehltId]
+        .sort((a, b) => (a.zMm ?? 0) - (b.zMm ?? 0)),
+    [daten.teile]
   );
   const ohnePlatz = daten.teile.filter((t) => !istPlatziert(t));
   const ausgewaehlt = daten.teile.find((t) => t.id === ausgewaehltId) ?? null;
@@ -114,13 +116,13 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
           stroke={DESIGN_TOKENS.textSecondary}
           strokeWidth={sw * 1.5}
         />
-        {platziert.map((t) => {
+        {platziert.map((t, index) => {
           const farbe = STAND_FARBE[t.stand];
           const aktiv = t.id === ausgewaehltId;
           const w = t.breiteMm!;
           const h = t.laengeMm!;
-          const passtText = h >= fs * 1.5;
-          const label = passtText ? kuerzen(t.name, Math.floor(w / (fs * 0.6))) : '';
+          const punkt = namensPunkt(t, platziert.slice(index + 1), fs);
+          const label = punkt ? kuerzen(t.name, Math.floor(w / (fs * 0.6))) : '';
           return (
             <g
               key={t.id}
@@ -153,10 +155,10 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
                 strokeWidth={aktiv ? sw * 3 : sw}
                 strokeDasharray={t.stand === 'fehlt' ? `${fs * 0.4} ${fs * 0.3}` : undefined}
               />
-              {label && (
+              {label && punkt && (
                 <text
-                  x={t.xMm! + w / 2}
-                  y={t.yMm! + h / 2}
+                  x={punkt.x}
+                  y={punkt.y}
                   fontSize={fs}
                   textAnchor="middle"
                   dominantBaseline="central"
@@ -178,7 +180,16 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
         </p>
       )}
 
-      {ausgewaehlt && <Infoboard teil={ausgewaehlt} tasks={tasks} onClose={() => onSelect(null)} onEdit={onEdit} />}
+      {ausgewaehlt && (
+        <Infoboard
+          teil={ausgewaehlt}
+          tasks={tasks}
+          nachbarn={ueberlappendeTeile(ausgewaehlt, daten.teile)}
+          onSelect={onSelect}
+          onClose={() => onSelect(null)}
+          onEdit={onEdit}
+        />
+      )}
     </div>
   );
 };
@@ -186,11 +197,13 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
 interface InfoboardProps {
   teil: BauplanTeil;
   tasks: TaskItem[];
+  nachbarn: BauplanTeil[];
+  onSelect: (id: string) => void;
   onClose: () => void;
   onEdit: (id: string) => void;
 }
 
-const Infoboard: React.FC<InfoboardProps> = ({ teil, tasks, onClose, onEdit }) => {
+const Infoboard: React.FC<InfoboardProps> = ({ teil, tasks, nachbarn, onSelect, onClose, onEdit }) => {
   const aufgaben = offeneAufgabenFuerBereich(tasks, teil.bereich);
   const platz = [
     teil.xMm !== undefined ? `${formatCm(teil.xMm)} cm von links` : '',
@@ -242,6 +255,25 @@ const Infoboard: React.FC<InfoboardProps> = ({ teil, tasks, onClose, onEdit }) =
 
       {teil.notiz && (
         <p className="text-sm text-[#CBD5E1] whitespace-pre-wrap break-words leading-relaxed">{teil.notiz}</p>
+      )}
+
+      {nachbarn.length > 0 && (
+        <div data-testid="bauplan-info-nachbarn" className="space-y-1">
+          <span className="text-xs text-[#94A3B8] block">Liegt von oben gesehen mit diesen Teilen übereinander:</span>
+          <div className="flex flex-wrap gap-2">
+            {nachbarn.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                data-testid={`bauplan-info-nachbar-${n.id}`}
+                onClick={() => onSelect(n.id)}
+                className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#CBD5E1] border border-white/10 active:scale-95 transition cursor-pointer"
+              >
+                {n.name}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       <div data-testid="bauplan-info-tasks" className="space-y-1">

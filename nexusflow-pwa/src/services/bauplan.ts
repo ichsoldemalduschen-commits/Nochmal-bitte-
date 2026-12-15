@@ -208,3 +208,42 @@ export function bekannteBereiche(daten: BauplanDaten, tasks: TaskItem[]): string
   tasks.forEach((t) => add(t.assemblyGroup?.trim() || t.title.match(/^\[(.*?)\]/)?.[1]?.trim() || ''));
   return Array.from(out.values()).sort((a, b) => a.localeCompare(b, 'de'));
 }
+
+function rechteck(t: BauplanTeil) {
+  return { x: t.xMm!, y: t.yMm!, w: t.breiteMm!, h: t.laengeMm! };
+}
+
+/** Platzierte Teile, die sich von oben gesehen mit diesem Teil überschneiden. */
+export function ueberlappendeTeile(teil: BauplanTeil, alle: BauplanTeil[]): BauplanTeil[] {
+  if (!istPlatziert(teil)) return [];
+  const a = rechteck(teil);
+  return alle.filter((t) => {
+    if (t.id === teil.id || !istPlatziert(t)) return false;
+    const b = rechteck(t);
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  });
+}
+
+/**
+ * Wo der Name eines Teils stehen kann, ohne unter einem darüberliegenden Teil zu verschwinden:
+ * Mitte, sonst oben, sonst unten. `null`, wenn kein Platz frei ist.
+ */
+export function namensPunkt(
+  teil: BauplanTeil,
+  darueber: BauplanTeil[],
+  schriftMm: number
+): { x: number; y: number } | null {
+  if (!istPlatziert(teil)) return null;
+  const r = rechteck(teil);
+  if (r.h < schriftMm * 1.5) return null;
+  const x = r.x + r.w / 2;
+  const kandidaten = [r.y + r.h / 2, r.y + schriftMm * 1.1, r.y + r.h - schriftMm * 1.1];
+  const verdeckt = (y: number) =>
+    darueber.some((t) => {
+      if (!istPlatziert(t)) return false;
+      const b = rechteck(t);
+      return x >= b.x && x <= b.x + b.w && y + schriftMm / 2 >= b.y && y - schriftMm / 2 <= b.y + b.h;
+    });
+  const y = kandidaten.find((k) => !verdeckt(k));
+  return y === undefined ? null : { x, y };
+}
