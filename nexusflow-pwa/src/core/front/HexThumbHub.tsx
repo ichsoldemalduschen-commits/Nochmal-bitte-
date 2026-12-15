@@ -13,6 +13,33 @@ const MAX_HINTS = 3;
 const HINT_MS = 8000;
 const HINT_KEY = scopedKey('banditos_wheel_hint_v1');
 
+/** So kurz nach dem Loslassen gehört ein Klick noch zum selben Finger */
+const CLICK_AFTER_RELEASE_MS = 400;
+
+/**
+ * Beim Loslassen öffnet sich etwas und das Sechseck verschwindet. Der Klick, den das Handy
+ * danach für denselben Finger nachschiebt, träfe sonst den Knopf, der jetzt darunter liegt
+ * (Denktiefe, Dauer-Aufnahme). Er wird geschluckt. Zeiten kommen vom Gerät selbst.
+ */
+function swallowClickAfterRelease(): void {
+  const done = () => {
+    document.removeEventListener('pointerup', onUp, true);
+    document.removeEventListener('pointercancel', done, true);
+  };
+  const onUp = (up: Event) => {
+    done();
+    const stop = (click: Event) => {
+      document.removeEventListener('click', stop, true);
+      if (click.timeStamp - up.timeStamp > CLICK_AFTER_RELEASE_MS) return;
+      click.preventDefault();
+      click.stopPropagation();
+    };
+    document.addEventListener('click', stop, true);
+  };
+  document.addEventListener('pointerup', onUp, true);
+  document.addEventListener('pointercancel', done, true);
+}
+
 function readHintCount(): number {
   try {
     return Number(window.localStorage.getItem(HINT_KEY)) || 0;
@@ -144,6 +171,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
     // Der Wisch zählt auch, wenn der Finger dabei über die Rückgängig-Leiste fährt
     e.currentTarget.setPointerCapture?.(e.pointerId);
     if (e.button !== 0) return;
+    swallowClickAfterRelease();
     setIsScrolledDown(false);
     didTriggerGestureRef.current = false;
     pointerStartRef.current = { x: e.clientX, y: e.clientY, time: Date.now() };

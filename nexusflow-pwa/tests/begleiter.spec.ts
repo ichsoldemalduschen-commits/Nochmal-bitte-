@@ -174,6 +174,34 @@ test.describe('Begleiter und Meldungen', () => {
     await expect.poll(() => cartTitles(page)).toEqual([]);
   });
 
+  test('Ein Fingertipp auf den Rand des Sechsecks löst nichts darunter aus', async ({ page }) => {
+    await openEmptyProject(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    const hex = page.locator('button[aria-label="Daumen-Steuerung"]');
+    const tap = async (x: number, y: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await page.waitForTimeout(60);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    for (const side of ['left', 'right'] as const) {
+      const box = (await hex.boundingBox())!;
+      const x = side === 'left' ? box.x + 14 : box.x + box.width - 14;
+      await tap(x, box.y + box.height - 12);
+      await expect(stage1(page)).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(page.locator('[data-testid="depth-toggle-btn"]')).toHaveAttribute('aria-expanded', 'false');
+      await expect(stage1(page).locator('[data-testid="companion-listen-lock-btn"]')).toHaveAttribute('aria-pressed', 'false');
+      await page.goBack();
+      await expect(stage1(page)).toHaveCount(0);
+    }
+    // Ein späterer, eigener Tipp kommt wieder an
+    await openCompanion(page);
+    await page.waitForTimeout(500);
+    await stage1(page).locator('[data-testid="depth-toggle-btn"]').click();
+    await expect(page.locator('[data-testid="depth-toggle-btn"]')).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('Zuhören: gefülltes Sechseck mit Schallwellen in Stufe 1 und 2, immer nur ein Sechseck', async ({ page }) => {
     await page.addInitScript(() => {
       class MockRecognition {
