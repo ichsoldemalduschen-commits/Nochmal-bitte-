@@ -6,13 +6,13 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { ProcurementCheckPanel } from '../../plugins/procurementCheck';
 import { triggerHapticFeedback } from '../../services/aiRouter';
 import {
-  ALL_LISTS_ID,
   buildShoppingLists,
   isOpenNow,
+  listStores,
   parseQuickAdd,
-  pickStartList,
   resolveListTarget,
-  ShoppingEntry
+  ShoppingEntry,
+  WEEK_LIST_ID
 } from '../../services/shopping';
 import { useSoftList } from '../../hooks/useSoftList';
 import { AiTouchedDot } from './AiTouchedDot';
@@ -24,7 +24,12 @@ export interface NewCartItem {
   reason?: string;
   list?: 'week';
   later?: boolean;
+  store?: string;
 }
+
+/** Wocheneinkauf (für den Laden) oder Merkliste (alles für später, nach Projekt) */
+type CartMode = 'week' | 'merk';
+const MERK_ID = 'merk';
 
 interface CartViewProps {
   allProjects: Project[];
@@ -62,17 +67,27 @@ const formatDetails = (item: CartItem) => {
 
 const ItemDetails: React.FC<{
   entry: ShoppingEntry;
+  stores: string[];
   moveTargets: Array<{ id: string; name: string }>;
   onSave: (patch: Partial<CartItem>) => void;
   onMove: (listId: string) => void;
   onConfirm: () => void;
   onDelete: () => void;
-}> = ({ entry: { item }, moveTargets, onSave, onMove, onConfirm, onDelete }) => {
+}> = ({ entry: { item }, stores, moveTargets, onSave, onMove, onConfirm, onDelete }) => {
   const [title, setTitle] = useState(item.title);
   const [quantity, setQuantity] = useState(item.quantity);
   const [price, setPrice] = useState(item.price);
+  const [store, setStore] = useState(item.store || '');
+  const [note, setNote] = useState(item.note || '');
+  const [newStoreOpen, setNewStoreOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
-  const changed = title.trim() !== item.title || quantity.trim() !== item.quantity || price.trim() !== item.price;
+  const changed =
+    title.trim() !== item.title ||
+    quantity.trim() !== item.quantity ||
+    price.trim() !== item.price ||
+    store.trim() !== (item.store || '') ||
+    note.trim() !== (item.note || '').trim();
+  const storeChoices = Array.from(new Set([...stores, ...(item.store ? [item.store] : [])]));
 
   return (
     <div className="px-3.5 pb-3.5 pt-1 space-y-2.5">
@@ -110,11 +125,73 @@ const ItemDetails: React.FC<{
           className={`${FIELD} flex-1 min-w-0`}
         />
       </div>
+      <div className="space-y-1.5">
+        <span className="block px-1 text-sm font-semibold text-[#94A3B8]">Laden</span>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Laden">
+          {storeChoices.map((name) => (
+            <button
+              key={name}
+              type="button"
+              data-testid="cart-edit-store"
+              aria-pressed={store === name}
+              onClick={() => setStore(store === name ? '' : name)}
+              className={`min-h-[44px] max-w-full px-3.5 rounded-2xl text-sm font-semibold border truncate active:scale-95 transition cursor-pointer ${
+                store === name
+                  ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                  : 'bg-[#14171D] text-[#CBD5E1] border-white/10'
+              }`}
+            >
+              {name}
+            </button>
+          ))}
+          {newStoreOpen ? (
+            <input
+              type="text"
+              data-testid="cart-edit-store-new"
+              aria-label="Neuer Laden"
+              placeholder="Laden"
+              autoFocus
+              value={storeChoices.includes(store) ? '' : store}
+              onChange={(e) => setStore(e.target.value)}
+              className={`${FIELD} w-36 min-w-0`}
+            />
+          ) : (
+            <button
+              type="button"
+              data-testid="cart-edit-store-add"
+              aria-label="Neuen Laden eintragen"
+              onClick={() => setNewStoreOpen(true)}
+              className="w-11 min-h-[44px] rounded-2xl border border-white/10 bg-[#14171D] text-[#CBD5E1] flex items-center justify-center active:scale-95 transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+      <label className="block space-y-1.5">
+        <span className="block px-1 text-sm font-semibold text-[#94A3B8]">Info</span>
+        <textarea
+          data-testid="cart-edit-note"
+          rows={2}
+          placeholder="z. B. die kleinen im Angebot"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          className={`${FIELD} w-full py-2.5 resize-none`}
+        />
+      </label>
       {changed && title.trim() && (
         <button
           type="button"
           data-testid="cart-edit-save"
-          onClick={() => onSave({ title: title.trim(), quantity: quantity.trim() || '1x', price: price.trim() })}
+          onClick={() =>
+            onSave({
+              title: title.trim(),
+              quantity: quantity.trim() || '1x',
+              price: price.trim(),
+              store: store.trim() || undefined,
+              note: note.trim() ? note.trim() : undefined
+            })
+          }
           className="w-full min-h-[44px] rounded-2xl text-sm font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer"
           style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
         >
@@ -169,7 +246,21 @@ const ItemDetails: React.FC<{
   );
 };
 
-/** Einkauf: eine Liste zur Zeit. Antippen macht blass, „Einkauf fertig“ räumt weg. */
+/** Ein Abschnitt der Liste: Laden im Wocheneinkauf, Projekt in der Merkliste. */
+interface Group {
+  key: string;
+  title: string;
+  color?: string;
+  entries: ShoppingEntry[];
+}
+
+const NO_STORE = 'Egal wo';
+
+/**
+ * Einkauf: oben nur Wocheneinkauf und Merkliste. Der Wocheneinkauf ist die Liste für den Laden,
+ * nach Laden sortiert, sobald ein Artikel einen hat. Die Merkliste sammelt alles aus den
+ * Projekten mit Einkauf, nach Projekt. Antippen macht blass, „Einkauf fertig“ räumt weg.
+ */
 export const CartView: React.FC<CartViewProps> = ({
   allProjects,
   fixedProjectId,
@@ -190,7 +281,18 @@ export const CartView: React.FC<CartViewProps> = ({
   const listRef = useSoftList<HTMLDivElement>();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lists = useMemo(() => buildShoppingLists(allProjects), [allProjects]);
-  const [chosenId, setChosenId] = useState(() => fixedProjectId || initialListId || pickStartList(lists));
+  const weekList = lists[0];
+  const projectLists = lists.filter((l) => l.id !== WEEK_LIST_ID);
+  const stores = useMemo(() => listStores(allProjects), [allProjects]);
+  const startMode = (): CartMode => {
+    if (initialListId) return initialListId === WEEK_LIST_ID ? 'week' : 'merk';
+    if (weekList?.openCount) return 'week';
+    return projectLists.some((l) => l.openCount > 0) ? 'merk' : 'week';
+  };
+  const [mode, setMode] = useState<CartMode>(startMode);
+  const [merkTargetId, setMerkTargetId] = useState<string | null>(
+    initialListId && initialListId !== WEEK_LIST_ID ? initialListId : null
+  );
   const [draft, setDraft] = useState('');
   const [laterOpen, setLaterOpen] = useState(false);
   const [openItemId, setOpenItemId] = useState<string | null>(null);
@@ -200,35 +302,64 @@ export const CartView: React.FC<CartViewProps> = ({
 
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   useEffect(() => {
-    if (initialListId && !fixedProjectId) setChosenId(initialListId);
+    if (!initialListId || fixedProjectId) return;
+    setMode(initialListId === WEEK_LIST_ID ? 'week' : 'merk');
+    if (initialListId !== WEEK_LIST_ID) setMerkTargetId(initialListId);
   }, [initialListId, fixedProjectId]);
 
-  const listId =
-    chosenId === ALL_LISTS_ID || lists.some((l) => l.id === chosenId) ? chosenId : pickStartList(lists);
-  const isAll = listId === ALL_LISTS_ID;
-  const current = lists.find((l) => l.id === listId);
+  const fixedList = fixedProjectId ? lists.find((l) => l.id === fixedProjectId) : undefined;
+  const isMerk = !fixedProjectId && mode === 'merk';
+  // Neues in der Merkliste landet beim zuletzt gewählten Projekt, sonst beim ersten privaten
+  const merkTarget =
+    projectLists.find((l) => l.id === merkTargetId) ||
+    projectLists.find((l) => allProjects.find((p) => p.id === l.id)?.domain === 'private') ||
+    projectLists[0];
+  const addListId = fixedProjectId || (isMerk ? merkTarget?.id : WEEK_LIST_ID);
+  const homeListId = fixedProjectId || (isMerk ? null : WEEK_LIST_ID);
+
   const needle = searchQuery.trim().toLowerCase();
-  const entries = (isAll ? lists.flatMap((l) => l.entries) : current?.entries || []).filter(
-    (e) => !needle || e.item.title.toLowerCase().includes(needle)
-  );
+  const source = fixedProjectId
+    ? fixedList?.entries || []
+    : isMerk
+      ? projectLists.flatMap((l) => l.entries)
+      : weekList?.entries || [];
+  const entries = source.filter((e) => !needle || e.item.title.toLowerCase().includes(needle));
   const settled = (e: ShoppingEntry) => e.item.completed && !fresh.includes(e.item.id);
   const now = entries.filter((e) => e.item.completed || isOpenNow(e.item));
-  const nowSorted = [...now.filter((e) => !settled(e)), ...now.filter(settled)];
+  const active = now.filter((e) => !settled(e));
+  const done = now.filter(settled);
   const later = entries.filter((e) => !e.item.completed && e.item.later);
   const bought = entries.filter((e) => e.item.completed);
   const openCount = entries.filter((e) => isOpenNow(e.item)).length;
   const showLater = laterOpen || later.some((e) => e.item.id === highlightedItemId);
 
-  // Sichtbar: Wocheneinkauf, das erste private Projekt, alles mit Inhalt und die gewählte Liste
-  const firstPrivateId = allProjects.find((p) => !p.archived && p.domain === 'private')?.id;
-  const chips = lists.filter(
-    (l, i) => i === 0 || l.id === firstPrivateId || l.id === listId || l.entries.length > 0
-  );
-  const otherLists = lists.filter((l) => !chips.includes(l));
-  const showAll = isAll || lists.filter((l) => l.openCount > 0).length > 1;
+  const projectColor = (projectId: string) => {
+    const project = allProjects.find((p) => p.id === projectId);
+    return project ? resolveProjectThemeColors(project, project.domain).primary : DESIGN_TOKENS.neptune.highlight;
+  };
+
+  /** Merkliste nach Projekt; sonst nach Laden, sobald ein offener Artikel einen hat */
+  const groups: Group[] = (() => {
+    if (isMerk) {
+      return projectLists
+        .map((l) => ({
+          key: l.id,
+          title: l.name,
+          color: projectColor(l.id),
+          entries: active.filter((e) => e.projectId === l.id)
+        }))
+        .filter((g) => g.entries.length > 0);
+    }
+    if (!active.some((e) => e.item.store)) return [{ key: 'alle', title: '', entries: active }];
+    const named = Array.from(new Set(active.map((e) => e.item.store || '').filter(Boolean)));
+    return [
+      ...named.map((name) => ({ key: name, title: name, entries: active.filter((e) => e.item.store === name) })),
+      { key: NO_STORE, title: NO_STORE, entries: active.filter((e) => !e.item.store) }
+    ].filter((g) => g.entries.length > 0);
+  })();
 
   const add = (later: boolean) => {
-    const target = resolveListTarget(allProjects, listId);
+    const target = addListId ? resolveListTarget(allProjects, addListId) : null;
     const items = parseQuickAdd(draft);
     if (!target || items.length === 0) return;
     triggerHapticFeedback(10);
@@ -293,11 +424,8 @@ export const CartView: React.FC<CartViewProps> = ({
     const { item, projectId } = entry;
     const { price, quantity } = formatDetails(item);
     const isOpen = openItemId === item.id;
-    const project = allProjects.find((p) => p.id === projectId);
-    const color =
-      item.list === 'week' || !project
-        ? DESIGN_TOKENS.neptune.base
-        : resolveProjectThemeColors(project, project.domain).primary;
+    // Laden steht nur dabei, wo die Liste nicht schon danach sortiert ist
+    const shownStore = isMerk ? item.store : '';
     return (
       <div
         key={`${projectId}-${item.id}`}
@@ -305,11 +433,7 @@ export const CartView: React.FC<CartViewProps> = ({
         className={`rounded-2xl border transition-colors duration-300 overflow-hidden ${
           highlightedItemId === item.id ? 'ring-2 ring-[#3B8B9E]' : ''
         }`}
-        style={{
-          backgroundColor: DESIGN_TOKENS.surface,
-          borderColor: DESIGN_TOKENS.borderSubtle,
-          ...(isAll ? { borderLeft: `3px solid ${color}` } : {})
-        }}
+        style={{ backgroundColor: DESIGN_TOKENS.surface, borderColor: DESIGN_TOKENS.borderSubtle }}
       >
         <div className="flex items-center">
           <button
@@ -338,9 +462,14 @@ export const CartView: React.FC<CartViewProps> = ({
                 <span className="min-w-0 break-words">{item.title}</span>
                 {item.aiTouched && <AiTouchedDot />}
               </span>
-              {(quantity || price || isAll) && (
+              {item.note && (
+                <span data-testid="cart-item-note" className="block text-sm text-[#CBD5E1] leading-snug break-words">
+                  {item.note}
+                </span>
+              )}
+              {(quantity || price || shownStore) && (
                 <span className="block text-sm text-[#94A3B8]">
-                  {[quantity, price, isAll ? entry.listName : ''].filter(Boolean).join(' · ')}
+                  {[quantity, price, shownStore].filter(Boolean).join(' · ')}
                 </span>
               )}
             </span>
@@ -370,6 +499,7 @@ export const CartView: React.FC<CartViewProps> = ({
         {isOpen && (
           <ItemDetails
             entry={entry}
+            stores={stores}
             moveTargets={lists.filter((l) => l.id !== (item.list === 'week' ? 'week' : projectId))}
             onSave={(patch) => {
               onUpdateCartItem(projectId, item.id, patch);
@@ -384,51 +514,42 @@ export const CartView: React.FC<CartViewProps> = ({
     );
   };
 
+  const modes: Array<{ id: CartMode; label: string; testId: string }> = [
+    { id: 'week', label: 'Wocheneinkauf', testId: `cart-list-${WEEK_LIST_ID}` },
+    { id: 'merk', label: 'Merkliste', testId: `cart-list-${MERK_ID}` }
+  ];
+
   return (
     <section ref={sectionRef} data-testid="cart-view" className="space-y-3.5">
       {!fixedProjectId && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Liste wählen">
-          {[...chips, ...(showAll ? [{ id: ALL_LISTS_ID, name: 'Alles', openCount: 0 }] : [])].map((l) => (
+        <div
+          className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#101318] border border-white/[0.05]"
+          role="group"
+          aria-label="Liste wählen"
+        >
+          {modes.map((m) => (
             <button
-              key={l.id}
+              key={m.id}
               type="button"
-              data-testid={`cart-list-${l.id}`}
-              aria-pressed={l.id === listId}
+              data-testid={m.testId}
+              aria-pressed={mode === m.id}
               onClick={() => {
-                setChosenId(l.id);
+                setMode(m.id);
                 setOpenItemId(null);
                 setLaterOpen(false);
               }}
-              className={`max-w-full min-h-[44px] px-3.5 rounded-2xl text-sm font-semibold border flex items-center gap-2 active:scale-95 transition cursor-pointer ${
-                l.id === listId
-                  ? 'bg-[#163A44] text-white border-[#3B8B9E]'
-                  : 'bg-[#1C2028] text-[#CBD5E1] border-white/[0.07]'
+              className={`min-h-[44px] px-3 rounded-xl text-[15px] font-semibold active:scale-95 transition cursor-pointer ${
+                mode === m.id ? 'text-white' : 'text-[#94A3B8]'
               }`}
+              style={mode === m.id ? { backgroundColor: DESIGN_TOKENS.neptune.base } : undefined}
             >
-              <span className="truncate">{l.name}</span>
-              {l.openCount > 0 && <span className="font-mono text-[#94A3B8]">{l.openCount}</span>}
+              {m.label}
             </button>
           ))}
-          {otherLists.length > 0 && (
-            <select
-              data-testid="cart-list-other"
-              aria-label="Andere Liste"
-              value=""
-              onChange={(e) => e.target.value && setChosenId(e.target.value)}
-              className="min-h-[44px] max-w-[9rem] px-3 rounded-2xl text-sm font-semibold bg-[#1C2028] text-[#94A3B8] border border-white/[0.07] cursor-pointer"
-            >
-              <option value="">Andere …</option>
-              {otherLists.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
       )}
 
-      {!isAll && (
+      {addListId && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -453,6 +574,21 @@ export const CartView: React.FC<CartViewProps> = ({
               className={`${FIELD} w-full min-h-[52px] pl-11`}
             />
           </div>
+          {draft.trim() && isMerk && projectLists.length > 1 && (
+            <select
+              data-testid="cart-add-project"
+              aria-label="Für welches Projekt"
+              value={merkTarget?.id || ''}
+              onChange={(e) => setMerkTargetId(e.target.value)}
+              className={`${FIELD} w-full text-sm cursor-pointer`}
+            >
+              {projectLists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  Für {l.name}
+                </option>
+              ))}
+            </select>
+          )}
           {draft.trim() && (
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -471,20 +607,37 @@ export const CartView: React.FC<CartViewProps> = ({
         </form>
       )}
 
-      <div className="flex items-baseline justify-between gap-2 px-1">
-        <h3 className="text-base font-bold text-[#F1F5F9]">Jetzt kaufen</h3>
-        <span data-testid="cart-open-count" className="text-sm text-[#94A3B8]">
-          {openCount} offen
-        </span>
-      </div>
-      <div ref={listRef} className="space-y-2" data-testid="cart-now">
-        {nowSorted.map(renderRow)}
-        {nowSorted.length === 0 && (
+      <div ref={listRef} className="space-y-2" data-testid="cart-now" data-list={homeListId || MERK_ID}>
+        {groups.map((g) => (
+          <React.Fragment key={g.key}>
+            {g.title && (
+              <h3
+                data-testid="cart-group"
+                className="flex items-center gap-2 px-1 pt-1.5 text-[15px] font-bold text-[#F1F5F9]"
+              >
+                {g.color && (
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: g.color }} aria-hidden="true" />
+                )}
+                <span className="min-w-0 truncate">{g.title}</span>
+              </h3>
+            )}
+            {g.entries.map(renderRow)}
+          </React.Fragment>
+        ))}
+        {done.map(renderRow)}
+        {now.length === 0 && (
           <p data-testid="cart-empty" className="px-1 text-[15px] text-[#94A3B8]">
-            Nichts offen. Tipp oben ein, was fehlt, auch mehreres mit Komma.
+            {isMerk
+              ? 'Nichts gemerkt. Tipp oben ein, was du irgendwann brauchst.'
+              : 'Nichts offen. Tipp oben ein, was fehlt, auch mehreres mit Komma.'}
           </p>
         )}
       </div>
+      {now.length > 0 && (
+        <p data-testid="cart-open-count" className="px-1 text-right text-sm text-[#94A3B8]">
+          {openCount} offen
+        </p>
+      )}
 
       {bought.length > 0 && (
         <button

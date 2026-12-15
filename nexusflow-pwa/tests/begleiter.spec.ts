@@ -316,7 +316,7 @@ test.describe('Begleiter und Meldungen', () => {
     await page.locator('[data-testid="project-back-btn"]').click();
     await page.locator('[data-testid="project-tile-cart"]').click();
 
-    await expect(page.locator('[data-testid="cart-open-count"]')).toHaveText('0 offen');
+    await expect(page.locator('[data-testid="cart-open-count"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="cart-empty"]')).toBeVisible();
 
     await openCompanion(page);

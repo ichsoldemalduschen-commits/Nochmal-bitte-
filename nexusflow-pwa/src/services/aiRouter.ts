@@ -62,7 +62,7 @@ import {
 } from './reminderText';
 import { toLocalDateTimeInputValue } from './reminderTime';
 import { describeKeptThought, isLateActionAllowed } from './inbox';
-import { parseOfflineNumberToken, splitOfflineCartItem } from './offlineQuantity';
+import { mentionsWeekList, parseOfflineNumberToken, splitOfflineCartItem } from './offlineQuantity';
 import { isShortClearCommand } from './shortCommand';
 
 export {
@@ -238,6 +238,8 @@ interface StructuredAiActionPlan {
   /** Einkauf: Wocheneinkauf oder Liste des Projekts */
   shoppingList?: 'week' | 'project';
   shoppingWhen?: 'now' | 'later';
+  /** Einkauf: Laden, in dem es gekauft wird („Metro“) */
+  shoppingStore?: string;
   inventoryName?: string;
   inventoryQuantity?: number;
   inventoryUnit?: string;
@@ -832,6 +834,10 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
             type: 'STRING',
             enum: ['now', 'later'],
             description: 'Bei ADD_CART_ITEM: later = irgendwann, eilt nicht. Sonst now.'
+          },
+          shoppingStore: {
+            type: 'STRING',
+            description: 'Bei ADD_CART_ITEM: Laden, wenn genannt („Mehl von der Metro“ = Metro). Sonst leer lassen.'
           },
           inventoryName: {
             type: 'STRING',
@@ -2052,7 +2058,8 @@ export function buildLocalFallbackPlan(
       shortCheckableTitle: enforceMaxSixWords(cartItem?.title ?? cleanTitle, 'Neuer Eintrag'),
       detailedExplanation: formatOfflineStructuredNote(seg),
       quantityOrMeasure: cartItem?.quantity ?? '1x',
-      ...(cartItem && /wocheneinkauf/i.test(seg) ? { shoppingList: 'week' as const } : {}),
+      ...(cartItem && mentionsWeekList(seg) ? { shoppingList: 'week' as const } : {}),
+      ...(cartItem?.store ? { shoppingStore: cartItem.store } : {}),
       ...(cartItem && /\birgendwann\b/i.test(seg) ? { shoppingWhen: 'later' as const } : {}),
       estimatedPrice: '',
       changeFooterNote: 'Lokal zugeordnet',
@@ -2266,7 +2273,7 @@ REGELN:
   • Gibt es die Aufgabe schon, nutze UPDATE_TASK. "Erinnere mich nicht mehr" = "reminderAt": "none".
   • Nenne in der Antwort Tag und Uhrzeit.
 - VORMERKEN ("planTask"): "Das mach ich morgen", "Nimm das mit in die Woche" ohne Uhrzeit = UPDATE_TASK (oder ADD_TASK) mit "planTask". Am Wochenende meint „die Woche“ die nächste: "next-week". Liegen gebliebene Aufgaben kommentierst du nicht.
-- EINKAUF ("ADD_CART_ITEM"): Es gibt den Wocheneinkauf und je Projekt eine Liste. Lebensmittel, Drogerie und Haushalt ohne genanntes Projekt = "shoppingList": "week". Material für ein Projekt = "project" mit "targetProjectId". "Irgendwann", "wenn mal Geld da ist", "eilt nicht" = "shoppingWhen": "later". Soll ein vorhandener Artikel auf eine andere Liste oder von irgendwann auf jetzt, nutze ADD_CART_ITEM mit seiner "targetItemId". Mehrere Artikel sind mehrere Aktionen.
+- EINKAUF ("ADD_CART_ITEM"): Es gibt den Wocheneinkauf und je Projekt eine Liste. Lebensmittel, Drogerie und Haushalt ohne genanntes Projekt = "shoppingList": "week". Material für ein Projekt = "project" mit "targetProjectId". "Irgendwann", "wenn mal Geld da ist", "eilt nicht" = "shoppingWhen": "later". Nennt der Nutzer einen Laden („Mehl von der Metro“, „bei Lidl“), steht er in "shoppingStore", nicht im Titel. Soll ein vorhandener Artikel auf eine andere Liste oder von irgendwann auf jetzt, nutze ADD_CART_ITEM mit seiner "targetItemId". Mehrere Artikel sind mehrere Aktionen.
 - NICHTS GEHT VERLOREN ("openThought"): Enthält die Eingabe ein Vorhaben, eine Idee oder einen Merkposten, lege ihn mit einer Aktion ab. Bleibt etwas davon liegen, setze "openThought": true, sonst false.
 - BESTANDSVERWALTUNG ("UPSERT_INVENTORY_ITEM" / "DELETE_INVENTORY_ITEM"):
   • "UPSERT_INVENTORY_ITEM": Erfasst oder ändert Lagerbestände (setze "inventoryName", "inventoryQuantity", "inventoryUnit", "inventoryMode": "set" oder "delta", optional "inventoryMinQuantity", "inventoryCategory", "inventoryNotes", "targetProjectId"). Bei Verbrauch ("Zwei Sack Mehl verbraucht") nutze "inventoryMode": "delta" mit negativer Zahl (z. B. -2) und vorhandener "targetItemId" aus BESTAND!

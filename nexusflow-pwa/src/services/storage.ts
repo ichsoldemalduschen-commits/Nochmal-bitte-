@@ -437,6 +437,8 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
     boughtAt: c?.boughtAt || undefined,
     list: c?.list === 'week' ? 'week' : undefined,
     later: c?.later === true ? true : undefined,
+    store: typeof c?.store === 'string' && c.store.trim() ? c.store.trim() : undefined,
+    note: typeof c?.note === 'string' && c.note.trim() ? c.note : undefined,
     aiTouched: Boolean(c?.aiTouched),
     lastModified: c?.lastModified || formatNow(),
     changeReason: c?.changeReason || '',

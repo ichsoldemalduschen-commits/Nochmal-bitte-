@@ -257,12 +257,12 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Einkaufswagen Ansicht sichtbar
     const cartView = page.locator('[data-testid="cart-view"]');
     await expect(cartView).toBeVisible();
-    for (const id of ['week', 'all']) {
+    for (const id of ['week', 'merk']) {
       const chip = cartView.locator(`[data-testid="cart-list-${id}"]`);
       await expect(chip).toBeVisible();
       expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    await cartView.locator('[data-testid="cart-list-all"]').click();
+    await cartView.locator('[data-testid="cart-list-merk"]').click();
 
     // Preise sauber mit € formatiert
     const euroPrices = cartView.locator('[data-testid="cart-item-toggle"]:has-text("€")');
@@ -1561,7 +1561,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="app-deck-card-cart"]').click();
     const cartSection = page.locator('[data-testid="cart-view"]');
     await expect(cartSection).toBeVisible();
-    await cartSection.locator('[data-testid="cart-list-all"]').click();
+    await cartSection.locator('[data-testid="cart-list-merk"]').click();
     const gasReglerCard = cartSection.locator('div[id^="item-card-"]:has-text("Gewerbe-Gasdruckregler 50 mbar")');
     await expect(gasReglerCard.locator('[data-testid="cart-item-toggle"]')).toBeChecked();
     await assertNoHorizontalOverflow(page, 'Station 18 – Artikel im Einkaufswagen abgehakt');
@@ -2234,7 +2234,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="drawer-apps-btn"]').click();
     await page.locator('[data-testid="app-deck-card-cart"]').click();
     const cartSection = page.locator('[data-testid="cart-view"]');
-    await cartSection.locator('[data-testid="cart-list-all"]').click();
+    await cartSection.locator('[data-testid="cart-list-merk"]').click();
     await expect(cartSection).toContainText('Pizzakartons');
     await assertNoHorizontalOverflow(page, 'Station 23 – Einkaufswagen nach Gastro-Brücke');
 

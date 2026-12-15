@@ -44,14 +44,14 @@ const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
   const isPermanent = project.lifecycle !== 'project';
 
   const modules: Array<{
-    id: 'tasks' | 'knowledge' | 'extras';
+    id: 'tasks' | 'cart' | 'knowledge' | 'extras';
     label: string;
   }> = [
     { id: 'tasks', label: 'Aufgaben' },
+    { id: 'cart', label: 'Einkauf' },
     { id: 'knowledge', label: 'Wissen' },
     { id: 'extras', label: 'Extras' }
   ];
-  const activeModuleCount = modules.filter((m) => currentTabs.includes(m.id)).length;
 
   const handleProjectLogoUpload = () => {
     const input = document.createElement('input');
@@ -211,9 +211,9 @@ const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
       {/* Aktive Module */}
       <div className="space-y-1">
         <label className="text-[#94A3B8] font-medium block">
-          Aktive Modul-Bereiche ({activeModuleCount} / 3 aktiv):
+          Bereiche in diesem Projekt:
         </label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {modules.map((m) => {
             const isEnabled = currentTabs.includes(m.id);
             return (

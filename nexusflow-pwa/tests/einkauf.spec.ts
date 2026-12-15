@@ -4,9 +4,9 @@ import {
   countProjectOpen,
   moveToList,
   parseQuickAdd,
-  pickStartList,
   resolveListTarget
 } from '../src/services/shopping';
+import { splitOfflineCartItem } from '../src/services/offlineQuantity';
 import { MONDAY, noOverflow, openProject, project, start, STATE_KEY, store } from './helpers';
 
 /** Umbau Paket 5: Wocheneinkauf, eine Liste je Projekt, „Jetzt kaufen“ und „Irgendwann“. */
@@ -44,10 +44,11 @@ test('Listen-Logik: Wocheneinkauf ist nur eine Markierung, nichts verschwindet',
     ['Anhänger', 1, 2]
   ]);
   expect(projects().map(countProjectOpen)).toEqual([1, 1]);
-  expect(pickStartList(lists)).toBe('week');
-  // Alter Stand ohne Wocheneinkauf: auf geht, wo etwas steht
-  const old = [withCart(projects()[0], [article('x', 'Alt')]), withCart(projects()[1], [])];
-  expect(pickStartList(buildShoppingLists(old))).toBe('proj-a');
+  // Projekt ohne Einkauf erscheint nicht, außer es steht noch etwas darauf
+  const noCart = projects().map((p) => ({ ...p, enabledTabs: ['tasks'] }));
+  expect(buildShoppingLists(noCart).map((l) => l.id)).toEqual(['week', 'proj-b', 'proj-a']);
+  const emptyNoCart = [{ ...projects()[0], enabledTabs: ['tasks'], cart: [] }, projects()[1]];
+  expect(buildShoppingLists(emptyNoCart as any).map((l) => l.id)).toEqual(['week', 'proj-b']);
   // Archiviertes Projekt nimmt den Wocheneinkauf nicht mit
   const archived = projects().map((p) => (p.id === 'proj-b' ? { ...p, archived: true } : p));
   expect(buildShoppingLists(archived)[0].entries).toHaveLength(2);
@@ -67,6 +68,17 @@ test('Listen-Logik: Wocheneinkauf ist nur eine Markierung, nichts verschwindet',
     { title: 'Brot', quantity: '1x' },
     { title: 'Mehl', quantity: '500 g' },
     { title: 'Schraube 4,5 mm', quantity: '1x' }
+  ]);
+});
+
+test('Laden aus dem Satz: von der Metro, bei Lidl, auch mit Tippfehler im Wocheneinkauf', () => {
+  expect(splitOfflineCartItem('Kaufe 5 kg Mehl von der Metro')).toEqual({ title: 'Mehl', quantity: '5 kg', store: 'Metro' });
+  expect(splitOfflineCartItem('Tomaten bei Lidl zum Wocheneinkauf')).toEqual({ title: 'Tomaten', quantity: '1x', store: 'Lidl' });
+  expect(splitOfflineCartItem('zum qocheneinkauf Milch')).toEqual({ title: 'Milch', quantity: '1x' });
+  expect(splitOfflineCartItem('Schrauben von 4 mm')).toEqual({ title: 'Schrauben von 4 mm', quantity: '1x' });
+  expect(parseQuickAdd('Mehl von der Metro, Kaffee')).toEqual([
+    { title: 'Mehl', quantity: '1x', store: 'Metro' },
+    { title: 'Kaffee', quantity: '1x' }
   ]);
 });
 
@@ -114,6 +126,37 @@ test.describe('Einkauf', () => {
     expect(await cartOf(page, 'proj-a')).toHaveLength(2);
   });
 
+  test('Laden und Info nachträglich: Wocheneinkauf sortiert sich nach Laden', async ({ page }) => {
+    await start(page, MONDAY, { projects: projects() });
+    await page.locator('[data-testid="home-app-tile-cart"]').click();
+    await expect(page.locator('[data-testid="cart-group"]')).toHaveCount(0);
+    await card(page, 'w1').locator('[data-testid="cart-item-more"]').click();
+    await page.locator('[data-testid="cart-edit-store-add"]').click();
+    await page.locator('[data-testid="cart-edit-store-new"]').fill('Metro');
+    await page.locator('[data-testid="cart-edit-note"]').fill('Die große Flasche');
+    await noOverflow(page);
+    await page.locator('[data-testid="cart-edit-save"]').click();
+    await expect(page.locator('[data-testid="cart-group"]')).toHaveText(['Metro', 'Egal wo']);
+    await expect(card(page, 'w1')).toContainText('Die große Flasche');
+    // Der Laden steht beim nächsten Artikel als Knopf zur Wahl
+    await card(page, 'w2').locator('[data-testid="cart-item-more"]').click();
+    await page.locator('[data-testid="cart-edit-store"]', { hasText: 'Metro' }).click();
+    await page.locator('[data-testid="cart-edit-save"]').click();
+    await expect(page.locator('[data-testid="cart-group"]')).toHaveText(['Metro']);
+    await page.clock.runFor(1500);
+    expect((await cartOf(page, 'proj-b')).find((c) => c.id === 'w1')).toMatchObject({ store: 'Metro', note: 'Die große Flasche', list: 'week' });
+
+    // Merkliste: nach Projekt, mit Farbpunkt, ohne Wocheneinkauf
+    await page.locator('[data-testid="cart-list-merk"]').click();
+    await expect(page.locator('[data-testid="cart-group"]')).toHaveText(['Zuhause', 'Anhänger']);
+    await expect(card(page, 'w1')).toHaveCount(0);
+    await page.locator('[data-testid="cart-add-input"]').fill('Plane');
+    await page.locator('[data-testid="cart-add-project"]').selectOption('proj-a');
+    await page.locator('[data-testid="cart-add-now"]').click();
+    await page.clock.runFor(1500);
+    expect((await cartOf(page, 'proj-a')).find((c) => c.title === 'Plane')).toBeTruthy();
+  });
+
   test('Irgendwann zählt nicht mit, geht mit einem Tipp auf jetzt und wandert auf andere Listen', async ({ page }) => {
     await start(page, MONDAY, { projects: projects() });
     await openProject(page, 'proj-b');
@@ -158,7 +201,7 @@ test.describe('Einkauf', () => {
       projects: [withCart(projects()[0], [old, article('alt2', 'Leim', { completed: true, boughtAt: '2026-12-01' })]), withCart(projects()[1], [])]
     });
     await page.locator('[data-testid="home-app-tile-cart"]').click();
-    await expect(page.locator('[data-testid="cart-list-proj-a"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid="cart-list-merk"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(card(page, 'alt')).toContainText('6 m · 12 €');
     await expect(toggle(page, 'alt2')).toBeChecked();
     await toggle(page, 'alt2').click();

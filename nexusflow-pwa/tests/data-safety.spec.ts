@@ -384,7 +384,7 @@ test.describe('Datensicherheit', () => {
 
     // Alle Listen: von der Schnellauswahl und von der Startseite, auf geht die erste mit Offenem
     await (await openFan(page)).locator('[data-testid="wheel-cart"]').click();
-    await expect(page.locator('[data-testid="cart-list-proj-b"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid="cart-list-merk"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(foreignItem).toBeVisible();
     await page.goto('./?action=cart');
     await expect(foreignItem).toBeVisible();

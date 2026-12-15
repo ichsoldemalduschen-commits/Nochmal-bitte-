@@ -40,12 +40,39 @@ const CONNECTOR = /^(?:mit|ohne|für|fuer|aus|von|zum|zur|und|oder|in)(?=\s)/i;
 
 const ORDER_PREFIX =
   /^(?:(?:bitte|ich|wir|du|noch|mal|mir|uns|muss|müssen|musst|will|wollen|kaufen?|kauf|besorgen?|besorg|bestellen?|bestell|brauchen?|brauch|holen?|hol|packen?|pack|ergänzen?|notieren?|füge|lege|leg|schreibe?|setze?|merke?|dir|einkaufen|einkauf)(?:\s*:\s*|\s+))+/i;
-const ORDER_SUFFIX =
-  /\s+(?:(?:noch\s+)?(?:ein)?(?:kaufen|besorgen|bestellen|holen)|(?:auf|in|zu|zum|zur)\s+(?:(?:die|den|der|dem|meine|meinen|meiner)\s+)?(?:wochen)?einkauf(?:swagen|sliste|szettel)?(?:\s+hinzu(?:fügen)?)?)\s*[.!]?$/i;
+/** „Wocheneinkauf“, auch mit einem verrutschten Anfangsbuchstaben („qocheneinkauf“). */
+const LIST_WORD = '(?:[a-zäöü]?ochen)?einkauf(?:swagen|sliste|szettel)?';
+const LIST_PHRASE = `(?:auf|in|zu|zum|zur|für|fuer)\\s+(?:(?:die|den|der|dem|meine|meinen|meiner)\\s+)?${LIST_WORD}`;
+const ORDER_SUFFIX = new RegExp(
+  `\\s+(?:(?:noch\\s+)?(?:ein)?(?:kaufen|besorgen|bestellen|holen)|${LIST_PHRASE}(?:\\s+hinzu(?:fügen)?)?)\\s*[.!]?$`,
+  'i'
+);
+/** „zum Wocheneinkauf Milch“: die Liste steht vorn */
+const LIST_PREFIX = new RegExp(`^${LIST_PHRASE}\\s*:?\\s+`, 'i');
+/** „Mehl von der Metro“, „Tomaten bei Lidl“, „Kaffee vom Markt“: Laden am Ende, groß geschrieben */
+const STORE_SUFFIX =
+  /\s+(?:(?:bei|von)(?:\s+(?:der|dem|den))?|beim|vom)\s+([A-ZÄÖÜ][\wäöüß&.'-]*(?:\s+[A-ZÄÖÜ][\wäöüß&.'-]*)?)\s*[.!]?$/;
+
+/** Ist im Satz der Wocheneinkauf gemeint? */
+export const mentionsWeekList = (text: string): boolean => /\b[a-zäöü]?ocheneinkauf/i.test(text);
 
 /** Trennt einen Einkaufs-Satz in Artikel und Menge. Ohne erkennbare Menge gilt „1x“. */
-export function splitOfflineCartItem(text: string): { title: string; quantity: string } {
-  const rest = text.trim().replace(/\s+/g, ' ').replace(/\birgendwann\b\s*/i, '').replace(ORDER_PREFIX, '').replace(ORDER_SUFFIX, '').trim();
+export function splitOfflineCartItem(text: string): { title: string; quantity: string; store?: string } {
+  const cleaned = text
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\birgendwann\b\s*/i, '')
+    .replace(ORDER_PREFIX, '')
+    .replace(LIST_PREFIX, '')
+    .replace(ORDER_SUFFIX, '')
+    .trim();
+  const storeMatch = cleaned.match(STORE_SUFFIX);
+  const store = storeMatch ? storeMatch[1] : undefined;
+  const item = splitQuantity((storeMatch ? cleaned.slice(0, storeMatch.index) : cleaned).replace(ORDER_SUFFIX, '').trim(), text);
+  return store ? { ...item, store } : item;
+}
+
+function splitQuantity(rest: string, text: string): { title: string; quantity: string } {
   const fallback = { title: rest || text.trim(), quantity: '1x' };
 
   const few = rest.match(/^ein paar\s+(.+)$/);

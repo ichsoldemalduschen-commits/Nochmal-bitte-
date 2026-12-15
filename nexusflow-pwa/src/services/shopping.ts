@@ -8,7 +8,6 @@ import { splitOfflineCartItem } from './offlineQuantity';
  * und alte Stände ohne Sonderweg weiterlaufen.
  */
 export const WEEK_LIST_ID = 'week';
-export const ALL_LISTS_ID = 'all';
 
 export interface ShoppingEntry {
   item: CartItem;
@@ -48,7 +47,14 @@ const toList = (id: string, name: string, entries: ShoppingEntry[]): ShoppingLis
   openCount: entries.filter((e) => isOpenNow(e.item)).length
 });
 
-/** Wocheneinkauf zuerst, dann private und danach die übrigen Projekte. */
+/**
+ * Hat das Projekt eine eigene Einkaufsliste? Abschaltbar in den Projekteinstellungen.
+ * Steht trotzdem noch etwas darauf, bleibt die Liste sichtbar, damit nichts verloren geht.
+ */
+export const hasCartList = (project: Project): boolean =>
+  (project.enabledTabs || ['cart']).includes('cart') || projectItems(project).length > 0;
+
+/** Wocheneinkauf zuerst, dann private und danach die übrigen Projekte mit Einkauf. */
 export function buildShoppingLists(projects: Project[]): ShoppingList[] {
   // Auch aus archivierten Projekten: der Wocheneinkauf darf mit keinem Projekt verschwinden
   const week = projects.flatMap((p) =>
@@ -56,7 +62,7 @@ export function buildShoppingLists(projects: Project[]): ShoppingList[] {
       .filter(isWeekItem)
       .map((item) => ({ item, projectId: p.id, listName: 'Wocheneinkauf' }))
   );
-  const open = projects.filter((p) => !p.archived);
+  const open = projects.filter((p) => !p.archived && hasCartList(p));
   const sorted = [...open.filter((p) => p.domain === 'private'), ...open.filter((p) => p.domain !== 'private')];
   return [
     toList(WEEK_LIST_ID, 'Wocheneinkauf', week),
@@ -70,10 +76,16 @@ export function buildShoppingLists(projects: Project[]): ShoppingList[] {
   ];
 }
 
-/** Womit der Einkauf aufgeht: Wocheneinkauf, oder wenn dort nichts steht, die erste Liste mit etwas Offenem. */
-export function pickStartList(lists: ShoppingList[]): string {
-  if (lists[0]?.openCount) return lists[0].id;
-  return lists.find((l) => l.openCount > 0)?.id || WEEK_LIST_ID;
+/** Alle Läden, die schon einmal vergeben wurden, nach Häufigkeit. */
+export function listStores(projects: Project[]): string[] {
+  const count = new Map<string, number>();
+  projects.forEach((p) =>
+    (p.cart || []).forEach((c) => {
+      const name = c.store?.trim();
+      if (name) count.set(name, (count.get(name) || 0) + 1);
+    })
+  );
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')).map(([name]) => name);
 }
 
 /** In welches Projekt ein Eintrag für diese Liste gehört. */

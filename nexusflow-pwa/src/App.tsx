@@ -2037,6 +2037,7 @@ export default function App() {
       reason?: string;
       list?: 'week';
       later?: boolean;
+      store?: string;
     }>
   ) => {
     const ts = formatNow();
@@ -2051,6 +2052,7 @@ export default function App() {
           completed: false,
           ...(it.list ? { list: it.list } : {}),
           ...(it.later ? { later: true } : {}),
+          ...(it.store ? { store: it.store } : {}),
           aiTouched: false,
           lastModified: ts,
           changeReason: it.reason || 'Hinzugefügt',
@@ -4044,6 +4046,13 @@ export default function App() {
               listId,
               act.shoppingWhen ? later : before.later
             );
+            const newStore = act.shoppingStore?.trim();
+            if (newStore) {
+              nextProjects = nextProjects.map((p) => ({
+                ...p,
+                cart: p.cart.map((c) => (c.id === before.id ? { ...c, store: newStore } : c))
+              }));
+            }
             didMutateProjects = true;
             const host = nextProjects.find((p) => p.cart.some((c) => c.id === before.id))!;
             const undoFn = () =>
@@ -4078,6 +4087,7 @@ export default function App() {
             completed: false,
             ...(onWeekList ? { list: 'week' as const } : {}),
             ...(later ? { later: true } : {}),
+            ...(act.shoppingStore?.trim() ? { store: act.shoppingStore.trim() } : {}),
             aiTouched: true,
             lastModified: timestamp,
             changeReason: safeNote,

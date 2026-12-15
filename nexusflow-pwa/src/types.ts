@@ -276,6 +276,10 @@ export interface CartItem {
   list?: 'week';
   /** „Irgendwann“ statt „Jetzt kaufen“. */
   later?: boolean;
+  /** Wo es gekauft wird, frei benannt („Metro“). Leer = egal wo. */
+  store?: string;
+  /** Eigene Info zum Artikel, jederzeit nachträglich. */
+  note?: string;
   aiTouched: boolean;
   lastModified: string;
   changeReason: string;
