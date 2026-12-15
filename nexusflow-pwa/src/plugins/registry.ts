@@ -3,6 +3,7 @@ import { PluginDefinition } from '../types';
 import { PosTapClickerPlugin } from './posTapClicker';
 import { EventQuantityCalcPlugin } from './eventQuantityCalc';
 import { HaccpProtocolPlugin } from './haccpProtocol';
+import { BauplanPlugin } from './bauplan/BauplanPlugin';
 
 export const PLUGIN_REGISTRY: PluginDefinition[] = [
   {
@@ -34,5 +35,15 @@ export const PLUGIN_REGISTRY: PluginDefinition[] = [
     recommendedDomains: ['arbeit'],
     metaKeysUsed: [],
     render: (ctx) => React.createElement(HaccpProtocolPlugin, ctx)
+  },
+  {
+    id: 'bauplan',
+    name: 'Bauplan',
+    shortLabel: 'Bauplan',
+    description:
+      'Teile mit Maßen, Platz und Stand. Zeigt den Raum von oben, antippen zeigt Maße und offene Aufgaben.',
+    recommendedDomains: ['arbeit', 'privat'],
+    metaKeysUsed: ['bauplan'],
+    render: (ctx) => React.createElement(BauplanPlugin, ctx)
   }
 ];
