@@ -8,7 +8,12 @@ import {
   offeneAufgabenFuerBereich,
   parseBauplanImport,
   parseCmInput,
-  ueberlappendeTeile
+  ueberlappendeTeile,
+  projektion,
+  aufSeite,
+  zeilenListe,
+  packlisteAusZeilen,
+  boxAlsText
 } from '../src/services/bauplan';
 
 /** Bauplan-Baustein: Teile mit Maßen, Platz und Stand. Werte hier sind frei erfunden. */
@@ -237,5 +242,138 @@ test.describe('Bauplan', () => {
     await page.locator('[data-testid="bauplan-info-nachbar-u"]').click();
     await expect(page.locator('[data-testid="bauplan-infoboard"] h5')).toHaveText('Unten');
     await expect(page.locator('[data-testid="bauplan-map-teil-u"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('Seitenansicht und Boxen: Rechnen ohne Oberfläche', () => {
+    const teil = normalizeBauplan({
+      teile: [{ id: 'a', name: 'Ablage', laengeMm: 1000, breiteMm: 400, hoeheMm: 200, xMm: 100, yMm: 300, zMm: 500 }]
+    }).teile[0];
+    expect(projektion(teil, 'seite', 1200)).toEqual({ x: 300, y: 500, w: 1000, h: 200 });
+    expect(projektion({ ...teil, zMm: undefined }, 'seite', 1200)?.y).toBe(1000);
+    expect(projektion({ ...teil, hoeheMm: undefined }, 'seite', 1200)).toBeNull();
+    expect(projektion(teil, 'seite')).toBeNull();
+    expect(aufSeite(teil, 'links', 1200)).toBe(true);
+    expect(aufSeite(teil, 'rechts', 1200)).toBe(false);
+    expect(aufSeite({ ...teil, xMm: undefined }, 'links', 1200)).toBe(false);
+    expect(aufSeite({ ...teil, xMm: undefined }, 'alle', 1200)).toBe(true);
+
+    expect(zeilenListe('- Zange\n\n2) Kabel \n• Tape')).toEqual(['Zange', 'Kabel', 'Tape']);
+    const alt = [
+      { id: 'p1', text: 'Zange', gepackt: true },
+      { id: 'p2', text: 'Weg', gepackt: true }
+    ];
+    const neu = packlisteAusZeilen(['Kabel', 'Zange'], alt);
+    expect(neu.map((x) => [x.text, x.gepackt])).toEqual([
+      ['Kabel', false],
+      ['Zange', true]
+    ]);
+    expect(neu[1].id).toBe('p1');
+
+    const d = normalizeBauplan({
+      boxen: [
+        { id: 'b', name: ' Service ', zweck: 'Tresen', inhalt: ['Servietten', { text: 'Kasse', gepackt: true }, ''], aufbau: ['Tisch', ''] },
+        { name: '' }
+      ]
+    });
+    expect(d.boxen).toHaveLength(1);
+    expect(d.boxen[0].name).toBe('Service');
+    expect(d.boxen[0].inhalt.map((i) => i.gepackt)).toEqual([false, true]);
+    expect(d.boxen[0].aufbau).toEqual(['Tisch']);
+    expect(boxAlsText(d.boxen[0])).toBe('Service\nWofür: Tresen\n\nInhalt:\n- Servietten\n- Kasse\n\nAufbau:\n1. Tisch');
+    expect(parseBauplanImport('{"bauplan":{"boxen":[{"name":"X"}]}}')?.boxen).toHaveLength(1);
+  });
+
+  test('Seitenansicht zeigt Höhen, Hälften lassen sich trennen', async ({ page }) => {
+    await openBauplan(page, {
+      customMeta: {
+        bauplan: {
+          raum: { laengeMm: 2000, breiteMm: 1200, hoeheMm: 1200 },
+          teile: [
+            { id: 'l', name: 'Links unten', laengeMm: 1500, breiteMm: 500, hoeheMm: 400, xMm: 0, yMm: 500 },
+            { id: 'h', name: 'Links oben', laengeMm: 600, breiteMm: 500, hoeheMm: 300, xMm: 0, yMm: 1400, zMm: 700 },
+            { id: 'r', name: 'Rechts', laengeMm: 900, breiteMm: 500, hoeheMm: 500, xMm: 700, yMm: 0 },
+            { id: 'o', name: 'Ohne Höhe', laengeMm: 300, breiteMm: 300, xMm: 700, yMm: 1200 }
+          ]
+        }
+      }
+    });
+    await expect(page.locator('[data-testid="bauplan-map"]')).toHaveAttribute('data-ansicht', 'oben');
+    await page.locator('[data-testid="bauplan-ansicht-seite"]').click();
+    await expect(page.locator('[data-testid="bauplan-map"]')).toHaveAttribute('data-ansicht', 'seite');
+    await expect(page.locator('[data-testid^="bauplan-map-teil-"]')).toHaveCount(3);
+    await expect(page.locator('[data-testid="bauplan-map-unplaced"]')).toContainText('Ohne Höhe');
+
+    await page.locator('[data-testid="bauplan-seite-links"]').click();
+    await expect(page.locator('[data-testid^="bauplan-map-teil-"]')).toHaveCount(2);
+    await expect(page.locator('[data-testid="bauplan-map-teil-r"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="bauplan-map-unplaced"]')).toHaveCount(0);
+
+    await page.locator('[data-testid="bauplan-map-teil-h"]').click();
+    await expect(page.locator('[data-testid="bauplan-infoboard"]')).toContainText('70 cm über Boden');
+
+    await page.locator('[data-testid="bauplan-seite-rechts"]').click();
+    await expect(page.locator('[data-testid^="bauplan-map-teil-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="bauplan-map-teil-r"]')).toBeVisible();
+  });
+
+  test('Boxen: anlegen, packen, teilen, ändern und löschen', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as any).__geteilt = [];
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async (data: any) => {
+          (window as any).__geteilt.push(data);
+        }
+      });
+    });
+    await openBauplan(page);
+    await page.locator('[data-testid="bauplan-tab-boxen"]').click();
+    await expect(page.locator('[data-testid="box-empty"]')).toBeVisible();
+    await expect(page.locator('[data-testid="bauplan-map"]')).toHaveCount(0);
+
+    await page.locator('[data-testid="box-add-btn"]').click();
+    await page.locator('[data-testid="box-save-btn"]').click();
+    await expect(page.locator('[data-testid="box-form-error"]')).toBeVisible();
+    await page.locator('[data-testid="box-field-name"]').fill('Servicebox');
+    await page.locator('[data-testid="box-field-zweck"]').fill('Tresen');
+    await page.locator('[data-testid="box-field-inhalt"]').fill('Servietten\nKasse\n- Tafel');
+    await page.locator('[data-testid="box-field-aufbau"]').fill('Tisch stellen\nTafel aufhängen');
+    await page.locator('[data-testid="box-save-btn"]').click();
+
+    await expect(page.locator('[data-testid="bauplan-count"]')).toHaveText('1 Box');
+    const saved = async () => (await savedBauplan(page))?.boxen?.[0];
+    await expect.poll(async () => (await saved())?.inhalt?.length).toBe(3);
+    const box = await saved();
+    const id = box.id;
+    await expect(page.locator(`[data-testid="box-count-${id}"]`)).toHaveText('0/3');
+    await expect(page.locator(`[data-testid="box-aufbau-${id}"]`)).toContainText('Tafel aufhängen');
+
+    const kasse = page.locator(`[data-testid="box-item-${box.inhalt[1].id}"]`);
+    expect((await kasse.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await kasse.click();
+    await expect(kasse).toHaveAttribute('aria-pressed', 'true');
+    await expect(kasse).not.toHaveCSS('text-decoration-line', 'line-through');
+    await expect(page.locator(`[data-testid="box-count-${id}"]`)).toHaveText('1/3');
+
+    await page.locator(`[data-testid="box-share-${id}"]`).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__geteilt.length)).toBe(1);
+    const geteilt = await page.evaluate(() => (window as any).__geteilt[0]);
+    expect(geteilt.text).toContain('- Kasse');
+    expect(geteilt.text).toContain('2. Tafel aufhängen');
+
+    await page.locator(`[data-testid="box-edit-${id}"]`).click();
+    await page.locator('[data-testid="box-field-inhalt"]').fill('Kasse\nWechselgeld');
+    await page.locator('[data-testid="box-save-btn"]').click();
+    await expect(page.locator(`[data-testid="box-count-${id}"]`)).toHaveText('1/2');
+
+    await page.locator(`[data-testid="box-reset-${id}"]`).click();
+    await expect(page.locator(`[data-testid="box-count-${id}"]`)).toHaveText('0/2');
+    await expect.poll(async () => (await saved())?.inhalt?.some((i: any) => i.gepackt)).toBe(false);
+
+    await page.locator(`[data-testid="box-edit-${id}"]`).click();
+    await page.locator('[data-testid="box-delete-btn"]').click();
+    await expect(page.locator('[data-testid="box-delete-btn"]')).toHaveText('Wirklich löschen?');
+    await page.locator('[data-testid="box-delete-btn"]').click();
+    await expect(page.locator('[data-testid="box-empty"]')).toBeVisible();
   });
 });

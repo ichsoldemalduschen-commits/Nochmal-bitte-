@@ -1,18 +1,22 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { TaskItem } from '../../types';
 import {
   BAUPLAN_QUELLEN,
   BAUPLAN_STAENDE,
+  BauplanAnsicht,
   BauplanDaten,
+  BauplanSeite,
   BauplanStand,
   BauplanTeil,
+  Rechteck,
+  aufSeite,
   formatCm,
   formatMasse,
-  istPlatziert,
-  namensPunkt,
+  namensPunktRechteck,
   offeneAufgabenFuerBereich,
+  projektion,
   ueberlappendeTeile
 } from '../../services/bauplan';
 
@@ -23,6 +27,22 @@ export const STAND_FARBE: Record<BauplanStand, string> = {
 };
 
 const MAX_AUFGABEN = 5;
+
+const ANSICHTEN: Array<{ id: BauplanAnsicht; label: string }> = [
+  { id: 'oben', label: 'Von oben' },
+  { id: 'seite', label: 'Von der Seite' }
+];
+
+const SEITEN: Array<{ id: BauplanSeite; label: string }> = [
+  { id: 'alle', label: 'Alle' },
+  { id: 'links', label: 'Linke Hälfte' },
+  { id: 'rechts', label: 'Rechte Hälfte' }
+];
+
+const chipClass = (active: boolean) =>
+  `min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border transition active:scale-95 cursor-pointer ${
+    active ? 'bg-[#163A44] text-[#F1F5F9] border-[#3B8B9E]' : 'bg-[#14171D] text-[#94A3B8] border-white/10'
+  }`;
 
 interface BauplanDraufsichtProps {
   daten: BauplanDaten;
@@ -37,7 +57,12 @@ function kuerzen(name: string, maxZeichen: number): string {
   return name.length <= maxZeichen ? name : `${name.slice(0, Math.max(1, maxZeichen - 1))}…`;
 }
 
-/** Ansicht von oben, vorne ist oben. Teile antippen zeigt ihre Infos. */
+interface Gezeichnet {
+  teil: BauplanTeil;
+  r: Rechteck;
+}
+
+/** Ansicht von oben (vorne ist oben) oder von der linken Seite (vorne ist links). Antippen zeigt Infos. */
 export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
   daten,
   tasks,
@@ -45,34 +70,87 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
   onSelect,
   onEdit
 }) => {
-  const { laengeMm, breiteMm } = daten.raum;
-  const platziert = useMemo(
-    () =>
-      daten.teile
-        .filter(istPlatziert)
-        .sort((a, b) => (a.zMm ?? 0) - (b.zMm ?? 0)),
-    [daten.teile]
-  );
-  const ohnePlatz = daten.teile.filter((t) => !istPlatziert(t));
-  const ausgewaehlt = daten.teile.find((t) => t.id === ausgewaehltId) ?? null;
+  const [ansicht, setAnsicht] = useState<BauplanAnsicht>('oben');
+  const [seite, setSeite] = useState<BauplanSeite>('alle');
+  const { laengeMm, breiteMm, hoeheMm } = daten.raum;
+  const istSeite = ansicht === 'seite';
 
-  if (!laengeMm || !breiteMm) {
+  const gezeichnet = useMemo<Gezeichnet[]>(() => {
+    const out: Gezeichnet[] = [];
+    for (const teil of daten.teile) {
+      if (istSeite && !aufSeite(teil, seite, breiteMm)) continue;
+      const r = projektion(teil, ansicht, hoeheMm);
+      if (r) out.push({ teil, r });
+    }
+    return istSeite
+      ? out.sort((a, b) => (b.teil.xMm ?? Infinity) - (a.teil.xMm ?? Infinity))
+      : out.sort((a, b) => (a.teil.zMm ?? 0) - (b.teil.zMm ?? 0));
+  }, [daten.teile, ansicht, seite, breiteMm, hoeheMm, istSeite]);
+
+  const fehlend = daten.teile.filter(
+    (t) => (!istSeite || aufSeite(t, seite, breiteMm)) && projektion(t, ansicht, hoeheMm ?? 1) === null
+  );
+  const ausgewaehlt = daten.teile.find((t) => t.id === ausgewaehltId) ?? null;
+  const raumW = istSeite ? laengeMm : breiteMm;
+  const raumH = istSeite ? hoeheMm : laengeMm;
+
+  const umschalter = (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {ANSICHTEN.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            data-testid={`bauplan-ansicht-${a.id}`}
+            aria-pressed={ansicht === a.id}
+            onClick={() => setAnsicht(a.id)}
+            className={chipClass(ansicht === a.id)}
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
+      {istSeite && (
+        <div className="flex flex-wrap gap-2">
+          {SEITEN.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              data-testid={`bauplan-seite-${x.id}`}
+              aria-pressed={seite === x.id}
+              onClick={() => setSeite(x.id)}
+              className={chipClass(seite === x.id)}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  if (!raumW || !raumH) {
     return (
-      <p data-testid="bauplan-map-hint" className="text-sm text-[#94A3B8] leading-relaxed">
-        Für die Ansicht von oben fehlen noch Länge und Breite des Innenmaßes.
-      </p>
+      <div className="space-y-2">
+        {umschalter}
+        <p data-testid="bauplan-map-hint" className="text-sm text-[#94A3B8] leading-relaxed">
+          {istSeite
+            ? 'Für die Seitenansicht fehlen noch Länge und Höhe des Innenmaßes.'
+            : 'Für die Ansicht von oben fehlen noch Länge und Breite des Innenmaßes.'}
+        </p>
+      </div>
     );
   }
 
   let minX = 0;
   let minY = 0;
-  let maxX = breiteMm;
-  let maxY = laengeMm;
-  for (const t of platziert) {
-    minX = Math.min(minX, t.xMm!);
-    minY = Math.min(minY, t.yMm!);
-    maxX = Math.max(maxX, t.xMm! + t.breiteMm!);
-    maxY = Math.max(maxY, t.yMm! + t.laengeMm!);
+  let maxX = raumW;
+  let maxY = raumH;
+  for (const { r } of gezeichnet) {
+    minX = Math.min(minX, r.x);
+    minY = Math.min(minY, r.y);
+    maxX = Math.max(maxX, r.x + r.w);
+    maxY = Math.max(maxY, r.y + r.h);
   }
   const spanW = maxX - minX;
   const fs = (spanW / 300) * 12;
@@ -83,46 +161,58 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
   const vbW = spanW + rand * 2;
   const vbH = maxY - minY + oben * 2;
   const sw = fs * 0.1;
+  const beschriftung = { fontSize: fs, fill: DESIGN_TOKENS.textMeta };
 
   return (
     <div className="space-y-2">
+      {umschalter}
       <svg
         data-testid="bauplan-map"
+        data-ansicht={ansicht}
         viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
         className="w-full max-h-[460px] rounded-xl bg-[#14171D] border border-white/5"
         role="img"
-        aria-label="Bauplan von oben, vorne ist oben"
+        aria-label={istSeite ? 'Bauplan von der linken Seite, vorne ist links' : 'Bauplan von oben, vorne ist oben'}
         onClick={() => onSelect(null)}
       >
-        <text x={breiteMm / 2} y={-fs * 0.7} fontSize={fs} textAnchor="middle" fill={DESIGN_TOKENS.textMeta}>
-          vorne
-        </text>
-        <text
-          x={breiteMm / 2}
-          y={maxY + fs * 1.4}
-          fontSize={fs}
-          textAnchor="middle"
-          fill={DESIGN_TOKENS.textMeta}
-        >
-          hinten
-        </text>
+        {istSeite ? (
+          <>
+            <text x={0} y={minY - fs * 0.7} textAnchor="start" {...beschriftung}>
+              vorne
+            </text>
+            <text x={raumW} y={minY - fs * 0.7} textAnchor="end" {...beschriftung}>
+              hinten
+            </text>
+          </>
+        ) : (
+          <>
+            <text x={raumW / 2} y={minY - fs * 0.7} textAnchor="middle" {...beschriftung}>
+              vorne
+            </text>
+            <text x={raumW / 2} y={maxY + fs * 1.4} textAnchor="middle" {...beschriftung}>
+              hinten
+            </text>
+          </>
+        )}
         <rect
           x={0}
           y={0}
-          width={breiteMm}
-          height={laengeMm}
+          width={raumW}
+          height={raumH}
           rx={fs * 0.3}
           fill={DESIGN_TOKENS.surface}
           stroke={DESIGN_TOKENS.textSecondary}
           strokeWidth={sw * 1.5}
         />
-        {platziert.map((t, index) => {
+        {gezeichnet.map(({ teil: t, r }, index) => {
           const farbe = STAND_FARBE[t.stand];
           const aktiv = t.id === ausgewaehltId;
-          const w = t.breiteMm!;
-          const h = t.laengeMm!;
-          const punkt = namensPunkt(t, platziert.slice(index + 1), fs);
-          const label = punkt ? kuerzen(t.name, Math.floor(w / (fs * 0.6))) : '';
+          const punkt = namensPunktRechteck(
+            r,
+            gezeichnet.slice(index + 1).map((g) => g.r),
+            fs
+          );
+          const label = punkt ? kuerzen(t.name, Math.floor(r.w / (fs * 0.6))) : '';
           return (
             <g
               key={t.id}
@@ -144,10 +234,10 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
               }}
             >
               <rect
-                x={t.xMm}
-                y={t.yMm}
-                width={w}
-                height={h}
+                x={r.x}
+                y={r.y}
+                width={r.w}
+                height={r.h}
                 rx={fs * 0.2}
                 fill={farbe}
                 fillOpacity={aktiv ? 0.35 : 0.16}
@@ -173,10 +263,11 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
         })}
       </svg>
 
-      {ohnePlatz.length > 0 && (
+      {fehlend.length > 0 && (
         <p data-testid="bauplan-map-unplaced" className="text-xs text-[#94A3B8] leading-relaxed">
-          Noch ohne Platz: {ohnePlatz.map((t) => t.name).join(', ')}. Dafür braucht ein Teil Länge, Breite und
-          den Abstand von links und von vorne.
+          {istSeite
+            ? `Fehlt in dieser Ansicht: ${fehlend.map((t) => t.name).join(', ')}. Dafür braucht ein Teil Länge, Höhe und den Abstand von vorne. Ohne Angabe „über Boden“ steht es auf dem Boden.`
+            : `Noch ohne Platz: ${fehlend.map((t) => t.name).join(', ')}. Dafür braucht ein Teil Länge, Breite und den Abstand von links und von vorne.`}
         </p>
       )}
 
@@ -184,7 +275,14 @@ export const BauplanDraufsicht: React.FC<BauplanDraufsichtProps> = ({
         <Infoboard
           teil={ausgewaehlt}
           tasks={tasks}
-          nachbarn={ueberlappendeTeile(ausgewaehlt, daten.teile)}
+          nachbarn={ueberlappendeTeile(ausgewaehlt, daten.teile, ansicht, hoeheMm).filter(
+            (t) => !istSeite || aufSeite(t, seite, breiteMm)
+          )}
+          nachbarText={
+            istSeite
+              ? 'Liegt von der Seite gesehen mit diesen Teilen übereinander:'
+              : 'Liegt von oben gesehen mit diesen Teilen übereinander:'
+          }
           onSelect={onSelect}
           onClose={() => onSelect(null)}
           onEdit={onEdit}
@@ -198,12 +296,13 @@ interface InfoboardProps {
   teil: BauplanTeil;
   tasks: TaskItem[];
   nachbarn: BauplanTeil[];
+  nachbarText: string;
   onSelect: (id: string) => void;
   onClose: () => void;
   onEdit: (id: string) => void;
 }
 
-const Infoboard: React.FC<InfoboardProps> = ({ teil, tasks, nachbarn, onSelect, onClose, onEdit }) => {
+const Infoboard: React.FC<InfoboardProps> = ({ teil, tasks, nachbarn, nachbarText, onSelect, onClose, onEdit }) => {
   const aufgaben = offeneAufgabenFuerBereich(tasks, teil.bereich);
   const platz = [
     teil.xMm !== undefined ? `${formatCm(teil.xMm)} cm von links` : '',
@@ -259,7 +358,7 @@ const Infoboard: React.FC<InfoboardProps> = ({ teil, tasks, nachbarn, onSelect, 
 
       {nachbarn.length > 0 && (
         <div data-testid="bauplan-info-nachbarn" className="space-y-1">
-          <span className="text-xs text-[#94A3B8] block">Liegt von oben gesehen mit diesen Teilen übereinander:</span>
+          <span className="text-xs text-[#94A3B8] block">{nachbarText}</span>
           <div className="flex flex-wrap gap-2">
             {nachbarn.map((n) => (
               <button

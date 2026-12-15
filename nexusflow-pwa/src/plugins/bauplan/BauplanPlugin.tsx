@@ -19,6 +19,14 @@ import {
 } from '../../services/bauplan';
 import { TeilFormular } from './TeilFormular';
 import { BauplanDraufsicht, STAND_FARBE } from './BauplanDraufsicht';
+import { BoxenView } from './BoxenView';
+
+const BEREICHE = [
+  { id: 'plan', label: 'Plan' },
+  { id: 'boxen', label: 'Boxen' }
+] as const;
+
+const zahl = (n: number, eins: string, viele: string) => (n === 1 ? `1 ${eins}` : `${n} ${viele}`);
 
 const standLabel = (s: BauplanStand) => BAUPLAN_STAENDE.find((x) => x.id === s)?.label ?? s;
 const quelleLabel = (q: string) => BAUPLAN_QUELLEN.find((x) => x.id === q)?.label ?? q;
@@ -32,6 +40,7 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
   const bereiche = useMemo(() => bekannteBereiche(daten, project.tasks || []), [daten, project.tasks]);
   const [bearbeiteId, setBearbeiteId] = useState<string | null>(null);
   const [ausgewaehltId, setAusgewaehltId] = useState<string | null>(null);
+  const [bereich, setBereich] = useState<'plan' | 'boxen'>('plan');
   const [neuOffen, setNeuOffen] = useState(false);
   const [ersatz, setErsatz] = useState<BauplanDaten | null>(null);
   const [raumEingabe, setRaumEingabe] = useState(() => raumAlsText(daten.raum));
@@ -92,9 +101,9 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
       onNotify('Die Datei enthält keinen Bauplan.');
       return;
     }
-    if (daten.teile.length === 0 && daten.raum.laengeMm === undefined) {
+    if (daten.teile.length === 0 && daten.boxen.length === 0 && daten.raum.laengeMm === undefined) {
       speichern(geladen);
-      onNotify(`Bauplan geladen: ${geladen.teile.length} Teile.`);
+      onNotify(`Bauplan geladen: ${zahl(geladen.teile.length, 'Teil', 'Teile')}, ${zahl(geladen.boxen.length, 'Box', 'Boxen')}.`);
       return;
     }
     setErsatz(geladen);
@@ -120,10 +129,38 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
           <h4 className="text-base font-bold text-[#F1F5F9] leading-snug">Bauplan</h4>
         </div>
         <span data-testid="bauplan-count" className="text-xs font-mono text-[#94A3B8] shrink-0">
-          {daten.teile.length === 1 ? '1 Teil' : `${daten.teile.length} Teile`}
+          {bereich === 'plan' ? zahl(daten.teile.length, 'Teil', 'Teile') : zahl(daten.boxen.length, 'Box', 'Boxen')}
         </span>
       </div>
 
+      <div className="grid grid-cols-2 gap-2" role="tablist">
+        {BEREICHE.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            role="tab"
+            data-testid={`bauplan-tab-${b.id}`}
+            aria-selected={bereich === b.id}
+            onClick={() => setBereich(b.id)}
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold border transition active:scale-95 cursor-pointer ${
+              bereich === b.id
+                ? 'bg-[#163A44] text-[#F1F5F9] border-[#3B8B9E]'
+                : 'bg-[#14171D] text-[#94A3B8] border-white/10'
+            }`}
+          >
+            {b.label}
+          </button>
+        ))}
+      </div>
+
+      {bereich === 'boxen' ? (
+        <BoxenView
+          boxen={daten.boxen}
+          onChange={(boxen) => speichern({ ...daten, boxen })}
+          onNotify={onNotify}
+        />
+      ) : (
+      <>
       <div className="p-3 rounded-2xl bg-[#14171D] border border-white/5 space-y-2">
         <span className="text-xs font-semibold text-[#CBD5E1] block">Innenmaß in cm</span>
         <div className="grid grid-cols-3 gap-2">
@@ -250,6 +287,8 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
           )
         )}
       </ul>
+      </>
+      )}
 
       {ersatz && (
         <div
@@ -257,7 +296,7 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
           className="p-3 rounded-2xl bg-[#252A34] border border-[#E5A93C]/40 space-y-2"
         >
           <p className="text-sm text-[#F1F5F9] leading-relaxed">
-            Die Datei ersetzt deinen Bauplan ({daten.teile.length} Teile) durch {ersatz.teile.length} Teile.
+            Die Datei ersetzt deinen Bauplan ({zahl(daten.teile.length, 'Teil', 'Teile')}, {zahl(daten.boxen.length, 'Box', 'Boxen')}) durch {zahl(ersatz.teile.length, 'Teil', 'Teile')} und {zahl(ersatz.boxen.length, 'Box', 'Boxen')}.
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -265,7 +304,7 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
               data-testid="bauplan-replace-yes"
               onClick={() => {
                 speichern(ersatz);
-                onNotify(`Bauplan geladen: ${ersatz.teile.length} Teile.`);
+                onNotify(`Bauplan geladen: ${zahl(ersatz.teile.length, 'Teil', 'Teile')}, ${zahl(ersatz.boxen.length, 'Box', 'Boxen')}.`);
                 setErsatz(null);
               }}
               className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold bg-[#E5A93C] text-[#14171D] active:scale-95 transition cursor-pointer"
@@ -297,7 +336,7 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
           type="button"
           data-testid="bauplan-export-btn"
           onClick={handleExport}
-          disabled={daten.teile.length === 0}
+          disabled={daten.teile.length === 0 && daten.boxen.length === 0}
           className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-40"
         >
           <Download className="w-4 h-4 text-[#3B8B9E]" />
