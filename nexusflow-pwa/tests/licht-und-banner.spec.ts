@@ -46,8 +46,10 @@ test('Eigenes Banner macht die Projektkarte zur Bildkarte und lässt sich wieder
   await expect(card).toHaveAttribute('data-banner', 'true');
   await expect(card).toHaveAttribute('aria-label', 'Anhänger');
   await expect(card.locator('img')).toBeVisible();
+  // Ganzes Bild im eigenen Seitenverhältnis (Testbild 470 × 200)
   const box = await card.boundingBox();
-  expect(Math.round(box!.width / box!.height)).toBe(2);
+  expect(box!.width / box!.height).toBeGreaterThan(2.2);
+  expect(box!.width / box!.height).toBeLessThan(2.5);
   // Andere Projekte bleiben ruhige Karten
   await expect(page.locator('[data-testid="home-project-card-proj-b"]')).not.toHaveAttribute('data-banner', 'true');
   await noOverflow(page);

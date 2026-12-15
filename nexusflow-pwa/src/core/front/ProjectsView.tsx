@@ -41,10 +41,11 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                     data-banner="true"
                     aria-label={project.name}
                     onClick={() => onSelectProject(project)}
-                    className="block w-full aspect-[2.35/1] rounded-[22px] border border-white/[0.07] overflow-hidden relative shadow-sm active:scale-[0.99] transition cursor-pointer"
+                    className="block w-full min-h-[64px] rounded-[22px] border border-white/[0.07] overflow-hidden relative shadow-sm active:scale-[0.99] transition cursor-pointer"
                     style={{ backgroundColor: color }}
                   >
-                    <img src={project.bannerUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                    {/* Ganzes Bild in seinem eigenen Seitenverhältnis, nichts abgeschnitten */}
+                    <img src={project.bannerUrl} alt="" className="block w-full h-auto max-h-[220px] object-contain" />
                     <span className="sr-only">{project.name}</span>
                   </button>
                 );

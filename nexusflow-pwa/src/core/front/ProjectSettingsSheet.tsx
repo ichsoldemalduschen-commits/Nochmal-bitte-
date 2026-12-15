@@ -141,7 +141,7 @@ const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
             data-testid="project-banner-preview"
             src={project.bannerUrl}
             alt=""
-            className="w-full aspect-[2.35/1] object-cover rounded-2xl border border-white/10"
+            className="block w-full h-auto max-h-[160px] object-contain rounded-2xl border border-white/10"
           />
         )}
         <div className="flex items-center gap-2 flex-wrap">
