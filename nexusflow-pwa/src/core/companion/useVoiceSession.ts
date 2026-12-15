@@ -2223,6 +2223,13 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   // Kachel zeigt nur frisch Erledigtes dieser Sitzung, nie den alten Verlauf
   const tileMessage = messages.find((m) => m.id === tileMessageId);
 
+  // Im großen Gespräch steht das Ergebnis schon da: zurück in Stufe 1 gilt es als gesehen.
+  // Nur eine offene Rückfrage kommt wieder, weil sie noch eine Antwort braucht.
+  const tileNeedsAnswer = Boolean(tileMessage?.actions?.some((a) => a.confirmationPending && !a.undone));
+  useEffect(() => {
+    if (currentStage === 2 && tileMessageId && !tileNeedsAnswer) setTileMessageId(null);
+  }, [currentStage, tileMessageId, tileNeedsAnswer]);
+
   return {
     messages,
     transcript,

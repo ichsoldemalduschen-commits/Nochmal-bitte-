@@ -26,15 +26,23 @@ function swallowClickAfterRelease(): void {
     document.removeEventListener('pointerup', onUp, true);
     document.removeEventListener('pointercancel', done, true);
   };
-  const onUp = (up: Event) => {
+  const onUp = (up: PointerEvent) => {
     done();
-    const stop = (click: Event) => {
+    const release = () => {
       document.removeEventListener('click', stop, true);
+      document.removeEventListener('pointerdown', release, true);
+    };
+    const stop = (click: MouseEvent) => {
+      release();
+      // Nur der Klick desselben Fingers: gleich danach und genau an derselben Stelle
       if (click.timeStamp - up.timeStamp > CLICK_AFTER_RELEASE_MS) return;
+      if (Math.abs(click.clientX - up.clientX) > 2 || Math.abs(click.clientY - up.clientY) > 2) return;
       click.preventDefault();
       click.stopPropagation();
     };
     document.addEventListener('click', stop, true);
+    // Ein neuer Fingerdruck heißt: der alte Klick kommt nicht mehr
+    document.addEventListener('pointerdown', release, true);
   };
   document.addEventListener('pointerup', onUp, true);
   document.addEventListener('pointercancel', done, true);

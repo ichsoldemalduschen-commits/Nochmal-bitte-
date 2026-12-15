@@ -16,17 +16,18 @@ export const NudgeBanner: React.FC<NudgeBannerProps> = ({ nudge, actionLabel, on
     role="alertdialog"
     aria-label={nudge.title}
     data-testid="nudge-banner"
-    className="reminder-banner fixed left-1/2 -translate-x-1/2 z-[48] w-[calc(100%-24px)] max-w-[440px] rounded-2xl border p-3.5 shadow-2xl space-y-3 animate-fadeIn"
+    className="reminder-banner fixed left-1/2 -translate-x-1/2 z-[48] w-[calc(100%-48px)] max-w-[360px] rounded-[20px] border p-3.5 space-y-3 animate-fadeIn"
     style={{
-      backgroundColor: DESIGN_TOKENS.surface,
-      borderColor: `${DESIGN_TOKENS.accentHoney}66`
+      backgroundColor: DESIGN_TOKENS.notice.background,
+      borderColor: `${DESIGN_TOKENS.accentHoney}66`,
+      boxShadow: DESIGN_TOKENS.notice.shadow
     }}
   >
     <div className="flex items-start gap-3 min-w-0">
       <BellRing className="w-5 h-5 mt-0.5 shrink-0 text-[#E5A93C]" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-base font-semibold text-[#F1F5F9] leading-snug break-words">{nudge.title}</p>
-        <p className="text-sm text-[#CBD5E1] leading-snug break-words mt-0.5">{nudge.text}</p>
+        <p className="text-sm text-[#C5E4EA] leading-snug break-words mt-0.5">{nudge.text}</p>
       </div>
     </div>
     <div className="flex gap-2">
@@ -45,7 +46,7 @@ export const NudgeBanner: React.FC<NudgeBannerProps> = ({ nudge, actionLabel, on
         type="button"
         data-testid="nudge-dismiss"
         onClick={onDismiss}
-        className="flex-1 min-h-[44px] px-3 rounded-xl text-sm font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 active:scale-95 transition cursor-pointer"
+        className="flex-1 min-h-[44px] px-3 rounded-xl text-sm font-semibold bg-[#013C4A] text-[#F1F5F9] border border-white/20 active:scale-95 transition cursor-pointer"
       >
         OK
       </button>

@@ -23,7 +23,6 @@ import { AiExecutedAction, Attachment, Project, ThinkingDepth } from '../../type
 import { CompanionComposer } from './CompanionComposer';
 import { CompanionMessageItem } from './CompanionMessageItem';
 import { ConversationMessage } from './useVoiceSession';
-import { VoiceWaveformBars } from './VoiceWaveformBars';
 
 export interface CompanionChatSheetProps {
   activeProjects: Project[];
@@ -304,13 +303,7 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
                     color: isListening ? DESIGN_TOKENS.companionHighlight : DESIGN_TOKENS.textPrimary
                   }}
                 >
-                  <span className="truncate">{phaseText}</span>
-                  {isListening && (
-                    <VoiceWaveformBars
-                      color={DESIGN_TOKENS.companionHighlight}
-                      organicMotion={organicMotion}
-                    />
-                  )}
+                  <span className={isListening ? 'sr-only' : 'truncate'}>{phaseText}</span>
                 </div>
                 {wakeLockActive && (
                   <div className="text-xs text-[#94A3B8] truncate">Display wach</div>

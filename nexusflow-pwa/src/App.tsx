@@ -6525,10 +6525,14 @@ export default function App() {
               role="status"
               data-testid="app-notice"
               data-tone={resolveNoticeTone(toast)}
-              className={`max-w-[408px] px-4 py-2.5 rounded-2xl text-white text-xs font-semibold leading-snug shadow-2xl flex items-start gap-2 border animate-fadeIn ${
-                resolveNoticeTone(toast) === 'hint' ? 'border-[#E5A93C]/60' : 'border-[#3B8B9E]/45'
+              className={`max-w-[360px] px-4 py-2.5 rounded-[20px] text-white text-sm font-semibold leading-snug flex items-start gap-2 border animate-fadeIn ${
+                resolveNoticeTone(toast) === 'hint' ? 'border-[#E5A93C]/60' : ''
               }`}
-              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+              style={{
+                backgroundColor: DESIGN_TOKENS.notice.background,
+                ...(resolveNoticeTone(toast) === 'hint' ? {} : { borderColor: DESIGN_TOKENS.notice.border }),
+                boxShadow: DESIGN_TOKENS.notice.shadow
+              }}
             >
               {resolveNoticeTone(toast) === 'hint' ? (
                 <Info className="w-4 h-4 shrink-0 text-[#E5A93C]" />

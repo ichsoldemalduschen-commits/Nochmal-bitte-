@@ -65,10 +65,11 @@ export const CompanionActionTile: React.FC<CompanionActionTileProps> = ({
         data-testid="companion-action-tile"
         // Wer die Liste berührt oder schiebt, liest noch: Zeit beginnt von vorn
         onPointerDown={restartTimer}
-        className="companion-tile-drop pointer-events-auto max-w-[416px] mx-auto rounded-2xl border shadow-2xl px-3.5 pt-3 pb-1"
+        className="companion-tile-drop pointer-events-auto max-w-[360px] mx-auto rounded-[20px] border px-3.5 pt-3 pb-1"
         style={{
-          backgroundColor: DESIGN_TOKENS.surface,
-          borderColor: 'rgba(45, 212, 191, 0.45)'
+          backgroundColor: DESIGN_TOKENS.notice.background,
+          borderColor: DESIGN_TOKENS.notice.border,
+          boxShadow: DESIGN_TOKENS.notice.shadow
         }}
       >
         <ul className="max-h-[38vh] overflow-y-auto space-y-2.5">
@@ -79,19 +80,19 @@ export const CompanionActionTile: React.FC<CompanionActionTileProps> = ({
               <li key={act.actionId} className="flex items-start gap-2.5">
                 <Check
                   className={`w-4 h-4 mt-0.5 shrink-0 ${
-                    act.confirmationPending ? 'text-[#E5A93C]' : 'text-[#2E9E6B]'
+                    act.confirmationPending ? 'text-[#E5A93C]' : 'text-[#7EE7D6]'
                   }`}
                 />
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="text-xs text-[#94A3B8]">{getActionDoneLabel(act)}</div>
+                  <div className="text-xs text-[#C5E4EA]">{getActionDoneLabel(act)}</div>
                   <div className="text-sm font-semibold text-[#F1F5F9] leading-snug break-words">
                     {act.shortCheckableTitle}
                   </div>
-                  <div className="text-xs text-[#94A3B8] leading-snug break-words">
+                  <div className="text-xs text-[#C5E4EA] leading-snug break-words">
                     {[quantity, getActionPlaceLabel(act)].filter(Boolean).join(' · ')}
                   </div>
                   {detail && (
-                    <p className="text-xs text-[#CBD5E1] leading-snug whitespace-pre-wrap break-words">
+                    <p className="text-xs text-[#C5E4EA] leading-snug whitespace-pre-wrap break-words">
                       {detail}
                     </p>
                   )}
@@ -148,7 +149,7 @@ export const CompanionActionTile: React.FC<CompanionActionTileProps> = ({
                   onClick={onOpen}
                   className={tapTarget}
                 >
-                  <span className={`${pill} bg-[#163A44] text-[#F1F5F9] border-[#3B8B9E]/60`}>
+                  <span className={`${pill} bg-[#013C4A] text-[#F1F5F9] border-white/25`}>
                     Öffnen
                   </span>
                 </button>

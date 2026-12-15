@@ -1092,7 +1092,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const stage1Input = stage1Region.locator('input[placeholder*="Befehl oder Notiz"]');
     await expect(stage1Input).toHaveValue(/Notiere mal Aufgabe für/, { timeout: 3000 });
     await page.waitForTimeout(2300);
-    await expect(stage1Region.locator('text=Höre zu...')).toBeVisible();
+    await expect(stage1Region.locator('[data-testid="stage1-hex-action"]')).toHaveAttribute('data-listening', 'true');
     await expect(stage1Input).toHaveValue(/Notiere mal Aufgabe für/);
     await assertNoHorizontalOverflow(page, 'Station 14 – Offener Satzanfang bleibt aktiv');
 

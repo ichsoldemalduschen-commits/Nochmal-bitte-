@@ -148,6 +148,19 @@ test.describe('Begleiter und Meldungen', () => {
     await expect(tile(page)).toHaveCount(0);
   });
 
+  test('Was im großen Gespräch stand, meldet sich in Stufe 1 nicht noch einmal', async ({ page }) => {
+    await openEmptyProject(page);
+    await openCompanion(page);
+    await sendInStage1(page, 'Kaufe Backpapier');
+    await expect(tile(page)).toBeVisible();
+    await stage1(page).locator('button[aria-label="Vergrößern zu Vollbild"]').click();
+    await expect(stage2(page)).toContainText('Backpapier');
+    await stage2(page).locator('button[aria-label="Verkleinern zu Stufe 1"]').click();
+    await expect(stage1(page)).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(tile(page)).toHaveCount(0);
+  });
+
   test('Kachel fragt vor dem Leeren nach und bleibt bis zur Antwort stehen', async ({ page }) => {
     const bought = { id: 'c1', title: 'Schrauben', quantity: '1x', price: '', completed: true, aiTouched: false, lastModified: '', changeReason: '', source: '', customMeta: {} };
     await mockGemini(page, {

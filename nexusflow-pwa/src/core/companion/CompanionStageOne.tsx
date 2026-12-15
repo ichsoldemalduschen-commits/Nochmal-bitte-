@@ -20,7 +20,6 @@ import { CompanionDepthDropdown } from './CompanionDepthDropdown';
 import { CompanionHexButton } from './CompanionHexButton';
 import { MemoRecordingHint } from './MemoRecordingHint';
 import { ConversationMessage } from './useVoiceSession';
-import { VoiceWaveformBars } from './VoiceWaveformBars';
 
 // Symbole im Kopf: optisch klein, Tippfläche bleibt 44 px
 const HEADER_TAP_TARGET =
@@ -210,8 +209,9 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                   : DESIGN_TOKENS.companionPetrol
               }}
             />
+            {/* Zuhören zeigt das Sechseck allein durch seine Bewegung; Vorlesehilfen hören es weiter */}
             <span
-              className="font-semibold text-sm shrink-0"
+              className={`font-semibold text-sm shrink-0 ${isListening && memoSeconds === null ? 'sr-only' : ''}`}
               style={{
                 color: isProcessing
                   ? DESIGN_TOKENS.accentHoney
@@ -222,12 +222,6 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
             >
               {statusLabel}
             </span>
-            {isListening && !listenLockEnabled && (
-              <VoiceWaveformBars
-                color={DESIGN_TOKENS.companionHighlight}
-                organicMotion={organicMotion}
-              />
-            )}
             {wakeLockActive && (
               <span className="text-xs text-[#94A3B8] shrink-0 hidden sm:inline">· Wach</span>
             )}

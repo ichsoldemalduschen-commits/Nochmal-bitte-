@@ -680,11 +680,11 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       {configNotice && (
         <div
           role="alert"
-          className="fixed top-[calc(env(safe-area-inset-top)+1.25rem)] left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[420px] min-h-[44px] px-4 py-3 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md"
+          className="fixed top-[calc(env(safe-area-inset-top)+1.25rem)] left-1/2 -translate-x-1/2 z-50 w-[84%] max-w-[360px] min-h-[44px] px-4 py-3 rounded-[20px] border flex items-center justify-between gap-3 animate-fadeIn"
           style={{
-            backgroundColor: '#1C2028',
-            borderColor: 'rgba(229,169,60,0.35)',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.6), 0 0 16px rgba(229,169,60,0.12)'
+            backgroundColor: DESIGN_TOKENS.notice.background,
+            borderColor: 'rgba(229,169,60,0.45)',
+            boxShadow: DESIGN_TOKENS.notice.shadow
           }}
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -714,14 +714,15 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           data-testid="undo-toast-bar"
           className={`fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4rem)] left-1/2 -translate-x-1/2 ${
             inboxOpen ? 'z-[59]' : 'z-[47]'
-          } w-[92%] max-w-[420px] min-h-[44px] px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center justify-between gap-3 animate-fadeIn backdrop-blur-md`}
+          } w-[84%] max-w-[360px] min-h-[44px] px-4 py-2 rounded-[20px] border flex items-center justify-between gap-3 animate-fadeIn`}
           style={{
-            backgroundColor: '#1C2028',
-            borderColor: 'rgba(255,255,255,0.08)'
+            backgroundColor: DESIGN_TOKENS.notice.background,
+            borderColor: DESIGN_TOKENS.notice.border,
+            boxShadow: DESIGN_TOKENS.notice.shadow
           }}
         >
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <RotateCcw className="w-4 h-4 text-[#94A3B8] shrink-0" />
+            <RotateCcw className="w-4 h-4 text-[#C5E4EA] shrink-0" />
             <span className="text-xs font-medium text-[#F1F5F9] truncate">
               {(undoAction || externalUndoAction)!.message}
             </span>
@@ -735,7 +736,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
               onClearExternalUndo?.();
               triggerHapticFeedback(10);
             }}
-            className="min-h-[44px] min-w-[44px] px-3.5 rounded-xl text-xs font-bold bg-[#163A44] text-[#3B8B9E] border border-[#3B8B9E]/40 shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center"
+            className="min-h-[44px] min-w-[44px] px-3 -mr-2 rounded-xl text-sm font-bold text-white shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center"
           >
             Rückgängig
           </button>

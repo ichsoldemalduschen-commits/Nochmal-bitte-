@@ -25,6 +25,17 @@ export const DESIGN_TOKENS = {
     border: '#3B8B9E'
   },
 
+  // Schwebende Meldungen: Neptune, etwas heller, schmaler als Karten und mit Schatten,
+  // damit man sofort sieht, dass sie über allem liegen
+  notice: {
+    background: '#0B5566',
+    border: 'rgba(126, 231, 214, 0.35)',
+    text: '#F1F5F9',
+    meta: '#C5E4EA',
+    check: '#7EE7D6',
+    shadow: '0 14px 36px rgba(0, 0, 0, 0.75)'
+  },
+
   // 3. Exklusives Begleiter-Petrol (ausschließlich KI, Sechseck-Kern/Mikrofon/Schimmer, Vorarbeiter)
   companionPetrol: '#14B8A6',
   companionHighlight: '#2DD4BF',
