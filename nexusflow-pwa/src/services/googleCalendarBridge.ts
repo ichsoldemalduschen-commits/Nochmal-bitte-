@@ -80,7 +80,7 @@ const WEEKDAY_TO_JS_DAY: Record<WeekdayId, number> = {
 };
 
 const MODE_LABELS: Record<CompanionOperatingMode, string> = {
-  workshop: 'Werkstatt',
+  workshop: 'Arbeit',
   feierabend: 'Feierabend'
 };
 

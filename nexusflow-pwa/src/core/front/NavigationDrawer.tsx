@@ -1,28 +1,21 @@
 import React from 'react';
 import {
   ChevronRight,
-  FolderPlus,
   Home,
   LayoutGrid,
   Moon,
   Puzzle,
   Settings,
-  X,
-  Zap
+  X
 } from 'lucide-react';
 import {
   CompanionOperatingMode,
-  DomainType,
   Project,
-  ProjectTabId,
-  WeekChange,
-  WeeklyPlanBlock
+  ProjectTabId
 } from '../../types';
 import { getActiveBrandMeta, resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { loadUserPrefs } from '../../services/storage';
-import { isOpenNow } from '../../services/shopping';
-import { getActiveWeeklyBlock } from '../../services/weekSchedule';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
 import type { ZentraleSectionId } from '../BackofficeWorkspace';
 import { ThemeColors } from './FrontHeader';
@@ -40,17 +33,12 @@ interface NavigationDrawerProps {
   starterProfile?: 'bandit' | 'neutral';
   companionMode?: CompanionOperatingMode;
   quietUntilIso?: string;
-  weeklyPlanBlocks?: WeeklyPlanBlock[];
-  weekChanges?: WeekChange[];
   onChangeCompanionMode?: (mode: CompanionOperatingMode) => void;
-  onOpenDayClose?: () => void;
   onSetQuietUntilIso?: (iso: string) => void;
-  onOpenSchubs?: () => void;
   onOpenHomeScreen?: () => void;
   onSelectProjectAndSection: (proj: Project, tab: ProjectTabId) => void;
   onOpenAppDeck?: () => void;
   onClose: () => void;
-  onOpenNewProjectModal: (domain?: DomainType) => void;
   onOpenAddonsBackoffice: (section?: ZentraleSectionId) => void;
   isTabEnabled: (proj: Project | undefined, tab: 'tasks' | 'cart' | 'knowledge' | 'extras') => boolean;
 }
@@ -67,17 +55,12 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   starterProfile,
   companionMode = 'workshop',
   quietUntilIso = '',
-  weeklyPlanBlocks = [],
-  weekChanges = [],
   onChangeCompanionMode,
-  onOpenDayClose,
   onSetQuietUntilIso,
-  onOpenSchubs,
   onOpenHomeScreen,
   onSelectProjectAndSection,
   onOpenAppDeck,
   onClose,
-  onOpenNewProjectModal,
   onOpenAddonsBackoffice,
   isTabEnabled
 }) => {
@@ -182,10 +165,6 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
     });
   };
 
-  const totalOpenCartCount = [...workProjects, ...privateProjects]
-    .flatMap((p) => p.cart || [])
-    .filter(isOpenNow).length;
-
   const parsedQuietMs = quietUntilIso ? Date.parse(quietUntilIso) : NaN;
   const isQuietActive = Number.isFinite(parsedQuietMs) && Date.now() < parsedQuietMs;
   const quietTimeLabel = isQuietActive
@@ -247,7 +226,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                     onOpenHomeScreen();
                     onClose();
                   }}
-                  aria-label="Zum Homescreen"
+                  aria-label="Zu Heute"
                   className={`min-h-[44px] px-3 rounded-2xl text-xs font-bold border flex items-center gap-1.5 active:scale-95 transition cursor-pointer ${
                     isHomeScreen
                       ? 'bg-[#163A44] text-white border-[#3B8B9E]'
@@ -255,7 +234,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   }`}
                 >
                   <Home className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                  <span>Home</span>
+                  <span>Heute</span>
                 </button>
               )}
 
@@ -285,18 +264,6 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             {renderProjectList(privateProjects, 'private')}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenNewProjectModal();
-            }}
-            className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl text-xs font-semibold bg-[#1C2028] text-[#F1F5F9] border border-white/[0.07] flex items-center gap-2.5 hover:bg-[#252A34] active:scale-95 transition cursor-pointer"
-          >
-            <FolderPlus className="w-4 h-4 text-[#3B8B9E]" />
-            <span>Neues Projekt anlegen</span>
-          </button>
-
           {/* 2. APPS (UNTER DEN PROJEKTEN, IN NEPTUNE) */}
           {onOpenAppDeck && (
             <button
@@ -314,21 +281,9 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <LayoutGrid className="w-[18px] h-[18px] text-[#3B8B9E] shrink-0" />
-                <div className="text-left min-w-0">
-                  <div className="text-[15px] font-semibold leading-snug">Werkzeuge</div>
-                  <div className="text-xs text-[#94A3B8] truncate">
-                    Einkauf · Belege · Recherche
-                  </div>
-                </div>
+                <div className="text-[15px] font-semibold leading-snug">Werkzeuge</div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {totalOpenCartCount > 0 && (
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[#14171D] text-[#3B8B9E] border border-white/[0.07]">
-                    {totalOpenCartCount}
-                  </span>
-                )}
-                <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
-              </div>
+              <ChevronRight className="w-4 h-4 text-[#94A3B8] shrink-0" />
             </button>
           )}
         </div>
@@ -337,63 +292,19 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         <div className="p-4 border-t border-white/[0.07] space-y-3 bg-[#1C2028]">
           {onChangeCompanionMode && (
             <div className="space-y-2">
-              <div
-                data-testid="drawer-mode-switcher"
-                role="group"
-                aria-label="Schubs und Feierabend"
-                className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#14171D] border border-white/[0.07]"
-              >
-                <button
-                  type="button"
-                  data-testid="drawer-schubs-btn"
-                  onClick={() => {
-                    onClose();
-                    onOpenSchubs?.();
-                  }}
-                  className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-sm font-bold text-[#F1F5F9] flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                >
-                  <Zap className="w-4 h-4 text-[#E5A93C] shrink-0" />
-                  Schubs mich
-                </button>
+              {companionMode === 'feierabend' && (
                 <button
                   type="button"
                   data-testid="drawer-mode-feierabend"
-                  aria-pressed={companionMode === 'feierabend'}
-                  onClick={() => {
-                    if (companionMode !== 'feierabend' && onOpenDayClose) {
-                      onClose();
-                      onOpenDayClose();
-                      return;
-                    }
-                    onChangeCompanionMode(companionMode === 'feierabend' ? 'workshop' : 'feierabend');
-                  }}
-                  className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-sm font-bold border transition active:scale-95 cursor-pointer ${
-                    companionMode === 'feierabend'
-                      ? 'text-white border-[#34D399]/50 shadow-sm'
-                      : 'text-[#F1F5F9] border-transparent'
-                  }`}
-                  style={companionMode === 'feierabend' ? { backgroundColor: DESIGN_TOKENS.toggleSage } : undefined}
+                  aria-pressed="true"
+                  onClick={() => onChangeCompanionMode('workshop')}
+                  className="w-full min-h-[44px] px-3.5 rounded-2xl text-sm font-bold text-white border border-[#34D399]/50 flex items-center justify-between gap-2 active:scale-95 transition cursor-pointer"
+                  style={{ backgroundColor: DESIGN_TOKENS.toggleSage }}
                 >
-                  Feierabend
+                  <span>Feierabend</span>
+                  <span className="text-xs font-semibold">Beenden</span>
                 </button>
-              </div>
-
-              {(() => {
-                const activeWeeklyMatch = getActiveWeeklyBlock(weeklyPlanBlocks, new Date(), weekChanges);
-                if (!activeWeeklyMatch) return null;
-                return (
-                  <div
-                    data-testid="drawer-active-weekly-block"
-                    className="px-2 py-0.5 text-xs text-[#94A3B8] truncate"
-                  >
-                    Gerade:{' '}
-                    <span className="font-mono text-[#E5A93C]">
-                      {activeWeeklyMatch.block.startTime}–{activeWeeklyMatch.block.endTime}
-                    </span>{' '}
-                    · {activeWeeklyMatch.block.title}
-                  </div>
-                );
-              })()}
+              )}
 
               {companionMode === 'feierabend' && onSetQuietUntilIso && (
                 <div

@@ -49,7 +49,7 @@ const WEEKDAY_TO_ICS_BYDAY: Record<WeekdayId, string> = {
 };
 
 const MODE_LABELS: Record<CompanionOperatingMode, string> = {
-  workshop: 'Werkstatt',
+  workshop: 'Arbeit',
   feierabend: 'Feierabend'
 };
 

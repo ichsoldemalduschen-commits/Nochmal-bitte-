@@ -711,7 +711,7 @@ export default function App() {
     notify(
       mode === 'feierabend'
         ? 'Feierabend-Modus aktiv.'
-        : 'Werkstatt-Modus aktiv.'
+        : 'Arbeitsmodus aktiv.'
     );
   };
 
@@ -3182,7 +3182,7 @@ export default function App() {
           const modeLabel =
             nextMode === 'feierabend'
               ? 'Feierabend'
-              : 'Werkstatt';
+              : 'Arbeit';
           latestUndoToast = {
             message: `Modus „${modeLabel}“ aktiviert`,
             undo: undoFn
@@ -5565,7 +5565,7 @@ export default function App() {
           className="h-1 w-full transition-colors duration-500"
           style={{
             backgroundColor:
-              isHomeScreen && appDeckState === 'closed'
+              isHomeScreen || appDeckState !== 'closed'
                 ? DESIGN_TOKENS.neptune.base
                 : activeVisualTheme.primary
           }}
@@ -6011,7 +6011,7 @@ export default function App() {
               companionIsProcessing={companionIsProcessing}
               companionIsSpeaking={companionIsSpeaking}
               ringColor={
-                isHomeScreen && appDeckState === 'closed'
+                isHomeScreen || appDeckState !== 'closed'
                   ? DESIGN_TOKENS.neptune.highlight
                   : activeVisualTheme.primary
               }

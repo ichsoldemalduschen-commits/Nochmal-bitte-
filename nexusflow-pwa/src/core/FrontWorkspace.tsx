@@ -462,8 +462,12 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     void saveUserPrefs(next);
   };
 
+  // Gemeinsame Bereiche (Heute, Werkzeuge, Einkauf) bleiben Neptune; Projektfarbe nur im Projekt
+  const inSharedArea = isHomeScreen || appDeckState !== 'closed';
   const themeColors = useMemo(() => {
-    const resolved = resolveProjectThemeColors(activeProject, activeDomain);
+    const resolved = inSharedArea
+      ? resolveProjectThemeColors({ id: 'gemeinsam', domain: 'business', accentColor: DESIGN_TOKENS.neptune.highlight, customMeta: {} })
+      : resolveProjectThemeColors(activeProject, activeDomain);
     return {
       primary: resolved.primary,
       highlight: resolved.highlight,
@@ -471,7 +475,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       glow: resolved.glow,
       label: resolved.label
     };
-  }, [activeDomain, activeProject]);
+  }, [activeDomain, activeProject, inSharedArea]);
 
   const isPrivDomain = (d?: DomainType) => d === 'private';
   const projectsSource = allProjects.length > 0 ? allProjects : domainProjects;
@@ -621,7 +625,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   );
 
   const ambientStageColor =
-    isHomeScreen && appDeckState === 'closed' ? '#013C4A' : themeColors.primary;
+    inSharedArea ? DESIGN_TOKENS.neptune.base : themeColors.primary;
 
   return (
     <div
@@ -806,8 +810,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         starterProfile={prefs.starterProfile}
         companionMode={prefs.companionMode || 'workshop'}
         quietUntilIso={prefs.quietUntilIso || ''}
-        weeklyPlanBlocks={weeklyPlanBlocks}
-        weekChanges={weekChanges}
         onChangeCompanionMode={(mode) => {
           if (onChangeCompanionMode) onChangeCompanionMode(mode);
           else updatePrefs({ companionMode: mode });
@@ -816,8 +818,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           if (onSetQuietUntilIso) onSetQuietUntilIso(iso);
           else updatePrefs({ quietUntilIso: iso });
         }}
-        onOpenSchubs={() => onOpenSchubs?.()}
-        onOpenDayClose={() => (onOpenMiniAppFromHome || setAppDeckState)('day-close')}
         onOpenHomeScreen={() => {
           setAppDeckState('closed');
           onChangeIsHomeScreen?.(true);
@@ -825,7 +825,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         onSelectProjectAndSection={selectProjectAndSection}
         onOpenAppDeck={() => setAppDeckState('home')}
         onClose={() => setDrawerOpen(false)}
-        onOpenNewProjectModal={onOpenNewProjectModal}
         onOpenAddonsBackoffice={onOpenAddonsBackoffice}
         isTabEnabled={isTabEnabled}
       />
@@ -838,7 +837,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             appDeckState === 'week-round' || appDeckState === 'day-close'
               ? 'Zurück'
               : appDeckOrigin === 'home'
-                ? 'Home'
+                ? 'Heute'
                 : 'Werkzeuge'
           }
           onSelectApp={(miniId) =>

@@ -335,7 +335,7 @@ export const WeekBlockForm: React.FC<WeekBlockFormProps> = ({
               className={inputClass}
             >
               <option value="">Nein</option>
-              <option value="workshop">Werkstatt</option>
+              <option value="workshop">Arbeit</option>
               <option value="feierabend">Feierabend</option>
             </select>
           </Field>

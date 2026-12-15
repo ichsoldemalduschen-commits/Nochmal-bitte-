@@ -1182,7 +1182,7 @@ const FEIERABEND_TRIGGER_REGEX =
   /\b(?:feierabend|tagesabschluss)\b/i;
 
 const WORKSHOP_TRIGGER_REGEX =
-  /\b(?:werkstatt[-\s]?modus|zurück\s+in\s+(?:die\s+)?werkstatt|ruhe\s+beenden)\b/i;
+  /\b(?:werkstatt[-\s]?modus|arbeits[-\s]?modus|zurück\s+(?:an\s+die|zur)\s+arbeit|zurück\s+in\s+(?:die\s+)?werkstatt|ruhe\s+beenden)\b/i;
 
 const COMPANION_RULE_SAVE_REGEX =
   /(?:merk(?:e)?\s+dir\s+als\s+(?:begleiter[-\s]?)?regel|neue\s+(?:begleiter[-\s]?)?regel|regel\s+(?:hinzufügen|speichern|merken))/i;
@@ -1558,15 +1558,15 @@ export function buildLocalFallbackPlan(
       needsClarification: false,
       detectedMode: 'quick',
       expectFollowUp: false,
-      spokenFeedback: 'Werkstatt-Modus aktiv.',
-      directAnswer: 'Betriebs-Modus wieder auf Werkstatt gesetzt (sachlich & ruhig).',
-      summary: 'Werkstatt-Modus aktiviert.',
+      spokenFeedback: 'Arbeitsmodus aktiv.',
+      directAnswer: 'Wieder im Arbeitsmodus (sachlich & ruhig).',
+      summary: 'Arbeitsmodus aktiviert.',
       actions: [
         {
           actionType: 'SET_COMPANION_MODE',
           targetProjectId: resolvedBaseProjId,
           companionMode: 'workshop',
-          shortCheckableTitle: 'Werkstatt-Modus aktiv',
+          shortCheckableTitle: 'Arbeitsmodus aktiv',
           detailedExplanation: trimmed,
           changeFooterNote: 'Betriebs-Modus',
           priority: 'Mittel'
@@ -2279,7 +2279,7 @@ REGELN:
   • "UPSERT_INVENTORY_ITEM": Erfasst oder ändert Lagerbestände (setze "inventoryName", "inventoryQuantity", "inventoryUnit", "inventoryMode": "set" oder "delta", optional "inventoryMinQuantity", "inventoryCategory", "inventoryNotes", "targetProjectId"). Bei Verbrauch ("Zwei Sack Mehl verbraucht") nutze "inventoryMode": "delta" mit negativer Zahl (z. B. -2) und vorhandener "targetItemId" aus BESTAND!
   • "DELETE_INVENTORY_ITEM": Entfernt einen Bestandsartikel per "targetItemId" oder "inventoryName".
 - BETRIEBS-MODUS & GEMERKTE REGELN:
-  • "SET_COMPANION_MODE": Schaltet zwischen "workshop" (Werkstatt) und "feierabend" (Feierabend) über "companionMode". Bei Sätzen wie "Mach 10 Stunden Feierabend" setze zusätzlich "quietHours": 10; bei "Feierabend bis morgen früh" setze "quietUntilHour": 7. Bei Feierabend/Tagesabschluss gib direkt im selben Zug die warme A/B/C-Tagesabschluss-Antwort!
+  • "SET_COMPANION_MODE": Schaltet zwischen "workshop" (Arbeit) und "feierabend" (Feierabend) über "companionMode". Bei Sätzen wie "Mach 10 Stunden Feierabend" setze zusätzlich "quietHours": 10; bei "Feierabend bis morgen früh" setze "quietUntilHour": 7. Bei Feierabend/Tagesabschluss gib direkt im selben Zug die warme A/B/C-Tagesabschluss-Antwort!
   • "SAVE_COMPANION_RULE": Speichert eine selbst-anpassbare Regel für dich ("ruleText" und "ruleScope": "always" | "workshop" | "feierabend"), wenn der Nutzer z. B. sagt "Merk dir als Regel: ...".
   • "DELETE_COMPANION_RULE": Löscht eine gemerkte Regel über "targetItemId" oder "ruleQuery".
 - ANTRIEB: Fehlt dem Nutzer der Antrieb oder erschlägt ihn die Liste, nenne genau EINE kleine Sache mit einem ehrlichen Grund, locker und frech, nie streng. Sag dazu, dass „Schubs mich“ zehn Minuten dafür stoppt. Während eines Arbeitsblocks schlägst du keinen Haushalt vor.

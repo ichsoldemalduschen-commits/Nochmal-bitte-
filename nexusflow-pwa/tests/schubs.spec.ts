@@ -263,7 +263,7 @@ test.describe('Schubs und Daumenrad in der App', () => {
     await expect(page.locator('[data-testid="today-panel"]')).toContainText('Antriebsstunde');
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
     await page.locator('[data-testid="settings-automation"]').click();
     // Wer den Würfel abgeschaltet hatte, wird nicht von selbst geschubst

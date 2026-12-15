@@ -515,9 +515,6 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             <h1 className="text-base sm:text-lg font-bold text-[#F1F5F9] leading-snug">
               Werkzeuge
             </h1>
-            <p className="text-xs text-[#94A3B8] truncate">
-              Projektübergreifende Werkzeuge
-            </p>
           </div>
         </div>
       </div>

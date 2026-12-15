@@ -23,7 +23,7 @@ import {
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { countLowStockInventoryItems } from '../../services/inventoryManager';
 import { isOpenNow } from '../../services/shopping';
-import { getActiveWeeklyBlock } from '../../services/weekSchedule';
+import { getActiveWeeklyBlock, publicTitle } from '../../services/weekSchedule';
 import {
   loadSavedDossiers,
   loadScannedReceipts,
@@ -48,8 +48,10 @@ export interface MiniAppCardDef {
   id: AppDeckMiniAppId;
   testId: string;
   title: string;
+  /** Nur, was Aufmerksamkeit braucht; leer = keine Zahl */
   counter: string;
-  subtitle: string;
+  /** Nur, wenn er etwas Neues sagt (laufender Block, wenig Bestand) */
+  subtitle?: string;
   highlightHoney?: boolean;
   hasUnreadBadgeDot?: boolean;
   icon: React.ReactNode;
@@ -124,16 +126,14 @@ export function buildMiniAppCards(params: {
       id: 'cart',
       testId: 'app-deck-card-cart',
       title: 'Einkauf',
-      counter: `${openCartCount} offen`,
-      subtitle: 'Alle Projekte',
+      counter: openCartCount > 0 ? String(openCartCount) : '',
       icon: <ShoppingCart className="w-[18px] h-[18px] text-[#3B8B9E]" />
     },
     {
       id: 'projects',
       testId: 'appdeck-tile-projects',
       title: 'Projekte',
-      counter: `${activeProjects.length}`,
-      subtitle: 'Arbeit & Privat',
+      counter: '',
       icon: <FolderOpen className="w-[18px] h-[18px] text-[#3B8B9E]" />
     },
     {
@@ -141,7 +141,7 @@ export function buildMiniAppCards(params: {
       testId: 'appdeck-tile-weekly-plan',
       title: 'Woche',
       counter: activeWeeklyMatch ? `bis ${activeWeeklyMatch.block.endTime}` : '',
-      subtitle: activeWeeklyMatch ? activeWeeklyMatch.block.title : 'Tage & Grundwoche',
+      subtitle: activeWeeklyMatch ? publicTitle(activeWeeklyMatch.block) : undefined,
       highlightHoney: Boolean(activeWeeklyMatch),
       icon: (
         <Calendar
@@ -155,8 +155,7 @@ export function buildMiniAppCards(params: {
       id: 'inventory',
       testId: 'appdeck-tile-inventory',
       title: 'Bestand',
-      counter: `${inventoryItems.length} Artikel`,
-      subtitle: lowStockCount > 0 ? `${lowStockCount} niedrig` : 'Lager & Excel-CSV',
+      counter: lowStockCount > 0 ? `${lowStockCount} niedrig` : '',
       highlightHoney: lowStockCount > 0,
       icon: (
         <Package
@@ -170,24 +169,21 @@ export function buildMiniAppCards(params: {
       id: 'receipt',
       testId: 'app-deck-card-receipt',
       title: 'Belege',
-      counter: `${receiptCount} Belege`,
-      subtitle: 'Kassenbon & CSV',
+      counter: '',
       icon: <Camera className="w-[18px] h-[18px] text-[#3B8B9E]" />
     },
     {
       id: 'research',
       testId: 'app-deck-card-research',
       title: 'Recherche',
-      counter: `${dossierCount} Dossiers`,
-      subtitle: 'Quellen & Technik',
+      counter: '',
       icon: <Sparkles className="w-[18px] h-[18px] text-[#14B8A6]" />
     },
     {
       id: 'workshop',
       testId: 'app-deck-card-workshop',
       title: 'Fehler & Ideen',
-      counter: `${openFeedbackCount} offen`,
-      subtitle: 'Bugs & Ideen',
+      counter: '',
       icon: <Bug className="w-[18px] h-[18px] text-[#3B8B9E]" />
     }
   ];
@@ -197,8 +193,7 @@ export function buildMiniAppCards(params: {
       id: 'foreman',
       testId: 'app-deck-card-foreman',
       title: 'Vorschläge',
-      counter: `${openForemanCount} offen`,
-      subtitle: 'Mitdenker & Tipps',
+      counter: openForemanCount > 0 ? `${openForemanCount} neu` : '',
       hasUnreadBadgeDot: openForemanCount > 0,
       icon: <Inbox className="w-[18px] h-[18px] text-[#14B8A6]" />
     });
@@ -209,8 +204,7 @@ export function buildMiniAppCards(params: {
       id: 'smarthome',
       testId: 'app-deck-card-smarthome',
       title: 'Smart Home',
-      counter: `${smartHomeSwitches.length} Schalter`,
-      subtitle: 'Direktsteuerung',
+      counter: '',
       icon: <Home className="w-[18px] h-[18px] text-[#3B8B9E]" />
     });
   }
@@ -243,7 +237,7 @@ export const MiniAppGrid: React.FC<MiniAppGridProps> = ({
             <span className="w-9 h-9 rounded-xl bg-[#14171D] border border-white/[0.07] flex items-center justify-center shrink-0">
               {card.icon}
             </span>
-            {card.counter && !card.counter.startsWith('0 ') && <span
+            {card.counter && <span
               className={`inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2 py-0.5 rounded-lg border ${
                 card.highlightHoney
                   ? 'bg-[#E5A93C]/12 text-[#E5A93C] border-[#E5A93C]/30'
@@ -264,13 +258,15 @@ export const MiniAppGrid: React.FC<MiniAppGridProps> = ({
             <div className="text-[17px] font-semibold text-[#F1F5F9] leading-snug break-words hyphens-auto">
               {card.title}
             </div>
-            <div
-              className={`text-xs truncate mt-0.5 ${
-                card.highlightHoney ? 'text-[#E5A93C] font-semibold' : 'text-[#94A3B8]'
-              }`}
-            >
-              {card.subtitle}
-            </div>
+            {card.subtitle && (
+              <div
+                className={`text-xs truncate mt-0.5 ${
+                  card.highlightHoney ? 'text-[#E5A93C] font-semibold' : 'text-[#94A3B8]'
+                }`}
+              >
+                {card.subtitle}
+              </div>
+            )}
           </div>
         </button>
       ))}

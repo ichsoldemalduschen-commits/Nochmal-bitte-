@@ -484,7 +484,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(section5Btn).toBeVisible();
 
     // Standardmäßig alle 5 ZUGEKLAPPT (Inhalte verborgen)
-    await expect(page.locator('text=Aktive Modul-Bereiche')).toBeHidden();
+    await expect(page.locator('text=Bereiche in diesem Projekt')).toBeHidden();
     await expect(page.locator('text=ADHS- & Fokus-Unterstützung')).toBeHidden();
     await expect(page.locator('input[placeholder*="Gemini API-Key"]')).toBeHidden();
     await expect(page.locator('[data-testid="toggle-reminders-enabled"]')).toBeHidden();
@@ -516,7 +516,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Farb-Presets, Bild-Tausch, enabledTabs/Module, JSON-Export, Archivieren, Vorschriften-Wächter Schalter vorhanden
     await expect(page.locator('text=Akzentfarbe:')).toBeVisible();
     await expect(page.locator('button:has-text("Bild ändern")')).toBeVisible();
-    await expect(page.locator('text=Aktive Modul-Bereiche')).toBeVisible();
+    await expect(page.locator('text=Bereiche in diesem Projekt')).toBeVisible();
     await expect(page.locator('button:has-text("JSON")').first()).toBeVisible();
     await expect(page.locator('button:has-text("Archivieren")').first()).toBeVisible();
 
@@ -2890,7 +2890,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('text=Akzentfarbe:')).toBeVisible();
     await expect(sheet.locator('text=Lebenszyklus')).toBeVisible();
-    await expect(sheet.locator('text=Aktive Modul-Bereiche')).toBeVisible();
+    await expect(sheet.locator('text=Bereiche in diesem Projekt')).toBeVisible();
     await expect(sheet.locator('text=Extras in diesem Projekt')).toBeVisible();
     await expect(sheet.locator('button:has-text("Archivieren")')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 28 – Projekt-Zahnrad Sheet offen');
@@ -3021,15 +3021,25 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 29 – Nach CSV-Import & Auf Einkauf');
 
     // ── 3. Betriebs-Modus, Ruhezeit-Timer, Quick-Chip & Begleiter-Regeln ──────
+    // Feierabend steht nicht mehr im Seitenmenü: er kommt über Gisela oder „Tag abschließen“
     await page.locator('button[aria-label="Navigation öffnen"]').click();
-    const modeSwitcher = page.locator('[data-testid="drawer-mode-switcher"]');
-    await expect(modeSwitcher).toBeVisible();
+    await expect(page.locator('[data-testid="drawer-mode-switcher"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveCount(0);
+    await page.locator('button[aria-label="Navigation schließen"]').click();
+    // Feierabend läuft (wie nach „Tag abschließen“)
+    await page.evaluate(() => new Promise<void>((res) => {
+      const o = indexedDB.open('keyval-store');
+      o.onsuccess = () => {
+        const store = o.result.transaction('keyval', 'readwrite').objectStore('keyval');
+        const r = store.get('banditos_user_prefs_v3');
+        r.onsuccess = () => { store.put({ ...r.result, companionMode: 'feierabend' }, 'banditos_user_prefs_v3').onsuccess = () => res(); };
+      };
+    }));
+    await page.reload();
+    await expect(page.locator('h1')).toBeVisible({ timeout: 10000 });
+    await page.locator('button[aria-label="Navigation öffnen"]').click();
     const feierabendDrawerBtn = page.locator('[data-testid="drawer-mode-feierabend"]');
     expect((await feierabendDrawerBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await feierabendDrawerBtn.click();
-    // Erst der kurze Tagesabschluss, dann gilt Feierabend
-    await page.locator('[data-testid="day-close-finish"]').click();
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
 
     const quiet10hBtn = page.locator('[data-testid="quiet-10h-btn"]');
     await expect(quiet10hBtn).toBeVisible();
@@ -3564,12 +3574,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     );
     await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveCount(0);
 
-    // Feierabend gezielt abwählen -> kehrt in neutralen Standard-Alltag zurück, auch nach Reload
+    // Feierabend gezielt beenden -> kehrt in neutralen Standard-Alltag zurück, auch nach Reload
     await page.locator('[data-testid="drawer-mode-feierabend"]').click();
-    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    );
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveCount(0);
     await page.waitForTimeout(350);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
@@ -3577,10 +3584,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.locator('button[aria-label="Navigation öffnen"]').click();
     await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    );
+    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveCount(0);
 
     // Aufräumen
     await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
@@ -3639,8 +3643,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(sheet.locator('text=(project)')).toHaveCount(0);
 
     const moduleToggles = sheet.locator('[data-testid^="project-module-toggle-"]');
-    await expect(moduleToggles).toHaveCount(3);
-    await expect(sheet.locator('[data-testid="project-module-toggle-cart"]')).toHaveCount(0);
+    // Einkauf ist je Projekt abschaltbar (nicht jedes Projekt braucht einen Einkauf)
+    await expect(moduleToggles).toHaveCount(4);
+    await expect(sheet.locator('[data-testid="project-module-toggle-cart"]')).toHaveAttribute('aria-pressed', 'true');
 
     // Wissen abschalten -> Wissen-Sektion verschwindet reaktiv von der Bühne; wieder anschalten stellt sie her
     const knowledgeHeading = page.locator('[data-testid="project-tile-knowledge"]');
@@ -3953,19 +3958,18 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect((await drawerHomeBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     const drawerAppsBtn = page.locator('[data-testid="drawer-apps-btn"]');
-    const drawerModeSwitcher = page.locator('[data-testid="drawer-mode-switcher"]');
     const drawerZentraleBtn = page.getByRole('button', { name: 'Einstellungen', exact: true });
     await expect(page.locator('[data-testid="drawer-mode-workshop"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="drawer-schubs-btn"]')).toBeVisible();
-    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toBeVisible();
+    // Schubs, Feierabend und „Neues Projekt“ wohnen woanders
+    await expect(page.locator('[data-testid="drawer-schubs-btn"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="drawer-mode-switcher"]')).toHaveCount(0);
+    await expect(page.getByText('Neues Projekt anlegen')).toHaveCount(0);
 
     const pizzaProjBox = await page.locator('button:has-text("Pizza Bandit")').first().boundingBox();
     const appsBox = await drawerAppsBtn.boundingBox();
-    const modeBox = await drawerModeSwitcher.boundingBox();
     const zentraleBox = await drawerZentraleBtn.boundingBox();
     expect((pizzaProjBox?.y ?? 999) < (appsBox?.y ?? 0)).toBe(true);
-    expect((appsBox?.y ?? 999) < (modeBox?.y ?? 0)).toBe(true);
-    expect((modeBox?.y ?? 999) < (zentraleBox?.y ?? 0)).toBe(true);
+    expect((appsBox?.y ?? 999) < (zentraleBox?.y ?? 0)).toBe(true);
     await assertNoHorizontalOverflow(page, 'Station 35 – Aufgeräumte Seitenleiste');
 
 

@@ -56,7 +56,7 @@ export interface WeeklyPlanViewProps {
 }
 
 const MODE_LABELS: Record<CompanionOperatingMode, string> = {
-  workshop: 'Werkstatt',
+  workshop: 'Arbeit',
   feierabend: 'Feierabend'
 };
 
