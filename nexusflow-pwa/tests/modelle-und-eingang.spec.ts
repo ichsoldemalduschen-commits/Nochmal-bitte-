@@ -164,7 +164,8 @@ test.describe('Modelle und Eingang', () => {
       status: 'open'
     }));
     await start(page, { extra: { [FEEDBACK_KEY]: entries } });
-    await page.locator('[data-testid="home-app-tile-workshop"]').click();
+    await page.getByTestId('bar-tools').click();
+    await page.locator('[data-testid="app-deck-card-workshop"]').click();
     await expect(page.locator('[data-testid="app-deck-workshop-view"]')).toBeVisible();
     const list = page.locator('[data-testid="app-feedback-list"]');
     await expect(list).toBeVisible();

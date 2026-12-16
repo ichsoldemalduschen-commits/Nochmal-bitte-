@@ -187,7 +187,8 @@ test.describe('Heute und Woche', () => {
 
   test('Tag frei machen, einzelnes streichen und zurück zur Grundwoche', async ({ page }) => {
     await start(page, MONDAY, { weeklyPlanBlocks: [work, block('b-di', 'tue', '08:00', '12:00', 'Kurs')] });
-    await page.locator('[data-testid="home-app-tile-weekly-plan"]').click();
+    await page.getByTestId('bar-tools').click();
+    await page.locator('[data-testid="appdeck-tile-weekly-plan"]').click();
     const monday = page.locator('[data-testid="week-day-2026-12-14"]');
     const tuesday = page.locator('[data-testid="week-day-2026-12-15"]');
     await expect(monday).toContainText('Werkstatt · Elektrik');
@@ -306,21 +307,14 @@ test.describe('Heute und Woche', () => {
     await expect(page.locator('#item-card-t1')).toBeVisible();
   });
 
-  test('Werkzeuge lassen sich ausblenden und bleiben im Menü', async ({ page }) => {
+  test('Alle Werkzeuge stehen unter Werkzeuge, Startseite ohne Kacheln', async ({ page }) => {
     await start(page, MONDAY);
-    await expect(page.locator('[data-testid="home-app-tile-inventory"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="home-app-tile-research"]')).toBeVisible();
-    await page.locator('[data-testid="home-zentrale-btn"]').click();
-    await page.locator('[data-testid="settings-focus"]').click();
-    await page.locator('[data-testid="advanced-focus"]').click();
-    await page.locator('[data-testid="toggle-home-tool-research"]').click();
-    await page.locator('[data-testid="toggle-home-tool-inventory"]').click();
-    await page.getByRole('button', { name: 'Zurück', exact: true }).click();
-    await expect(page.locator('[data-testid="home-app-tile-research"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="home-app-tile-inventory"]')).toBeVisible();
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.locator('[data-testid="drawer-apps-btn"]').click();
-    await expect(page.locator('[data-testid="app-deck-card-research"]')).toBeVisible();
+    await expect(page.locator('[data-testid^="home-app-tile-"]')).toHaveCount(0);
+    await page.locator('[data-testid="bar-tools"]').click();
+    for (const id of ['research', 'receipt', 'workshop']) {
+      await expect(page.locator(`[data-testid="app-deck-card-${id}"]`)).toBeVisible();
+    }
+    await expect(page.locator('[data-testid="appdeck-tile-weekly-plan"]')).toBeVisible();
   });
 
   test('Alter Stand ohne Ausnahmen und mit alten Wochenblöcken bleibt vollständig', async ({ page }) => {

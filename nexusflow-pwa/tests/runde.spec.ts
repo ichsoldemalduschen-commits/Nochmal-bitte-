@@ -208,7 +208,8 @@ test.describe('Sonntagsrunde und Tagesabschluss', () => {
         ])
       ].map((p) => ({ ...p, cart: [], knowledge: [], enabledPlugins: [] }))
     });
-    await page.locator('[data-testid="home-app-tile-weekly-plan"]').click();
+    await page.getByTestId('bar-tools').click();
+    await page.locator('[data-testid="appdeck-tile-weekly-plan"]').click();
     await page.locator('[data-testid="week-start-round"]').click();
     const sorter = page.locator('[data-testid="theme-sorter"]');
     await sorter.locator('[data-testid="theme-suggest"]').click();

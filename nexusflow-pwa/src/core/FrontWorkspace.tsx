@@ -49,7 +49,6 @@ import type { CartReconcileMatch } from '../services/receiptForeman';
 import type { SavedScannedReceipt } from '../services/storage';
 import { analyzeProjectConsistency } from '../services/silentThinker';
 import {
-  NavigationDrawer,
   FrontHeader,
   HomeScreenView,
   TasksView,
@@ -201,8 +200,6 @@ interface FrontWorkspaceProps {
   appDeckOrigin?: 'home' | 'deck';
   onChangeAppDeckState?: (next: 'closed' | 'home' | AppDeckMiniAppId) => void;
   onOpenMiniAppFromHome?: (appId: AppDeckMiniAppId) => void;
-  drawerOpen?: boolean;
-  onChangeDrawerOpen?: (open: boolean) => void;
   projectSettingsOpen?: boolean;
   onChangeProjectSettingsOpen?: (open: boolean) => void;
   foremanSheetOpen?: boolean;
@@ -312,8 +309,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   appDeckOrigin = 'deck',
   onChangeAppDeckState,
   onOpenMiniAppFromHome,
-  drawerOpen: drawerOpenProp,
-  onChangeDrawerOpen,
   projectSettingsOpen: projectSettingsOpenProp,
   onChangeProjectSettingsOpen,
   foremanSheetOpen: foremanSheetOpenProp,
@@ -344,12 +339,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
 }) => {
   const [localPrefs, setLocalPrefs] = useState<BanditUserPreferences>(loadUserPrefs);
   const prefs = prefsProp || localPrefs;
-  const [localDrawerOpen, setLocalDrawerOpen] = useState(false);
-  const drawerOpen = drawerOpenProp ?? localDrawerOpen;
-  const setDrawerOpen = (next: boolean) => {
-    if (onChangeDrawerOpen) onChangeDrawerOpen(next);
-    else setLocalDrawerOpen(next);
-  };
   const [localAppDeckState, setLocalAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
   const appDeckState = appDeckStateProp ?? localAppDeckState;
   const setAppDeckState = (next: 'closed' | 'home' | AppDeckMiniAppId) => {
@@ -390,10 +379,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   const [configNotice, setConfigNotice] = useState<{ message: string; actionLabel: string; section?: ZentraleSectionId } | null>(null);
   const configNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const touchStartXRef = useRef<number | null>(null);
-  const touchStartYRef = useRef<number | null>(null);
-  const drawerDragXRef = useRef<number>(0);
-  const [drawerDragX, setDrawerDragX] = useState<number>(0);
 
   const handleRegisterUndo = (action: { message: string; undo: () => void }) => {
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
@@ -410,49 +395,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     configNoticeTimerRef.current = setTimeout(() => {
       setConfigNotice(null);
     }, 4500);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    touchStartXRef.current = t.clientX;
-    touchStartYRef.current = t.clientY;
-    drawerDragXRef.current = 0;
-    setDrawerDragX(0);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartXRef.current === null || touchStartYRef.current === null) return;
-    const t = e.touches[0];
-    const deltaX = t.clientX - touchStartXRef.current;
-    const deltaY = Math.abs(t.clientY - touchStartYRef.current);
-    if (deltaY > 60) return; // vertical scroll – ignore
-
-    if (!drawerOpen && touchStartXRef.current <= 30 && deltaX > 0) {
-      const drag = Math.min(deltaX, window.innerWidth * 0.85);
-      drawerDragXRef.current = drag;
-      setDrawerDragX(drag);
-    } else if (drawerOpen && deltaX < 0) {
-      const drag = Math.max(deltaX, -(window.innerWidth * 0.85));
-      drawerDragXRef.current = drag;
-      setDrawerDragX(drag);
-    }
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartXRef.current === null || touchStartYRef.current === null) return;
-    const t = e.changedTouches[0];
-    const deltaX = t.clientX - touchStartXRef.current;
-    const deltaY = Math.abs(t.clientY - touchStartYRef.current);
-
-    if (!drawerOpen && touchStartXRef.current <= 30 && deltaX > 50 && deltaY < 60) {
-      setDrawerOpen(true);
-    } else if (drawerOpen && deltaX < -50 && deltaY < 60) {
-      setDrawerOpen(false);
-    }
-    touchStartXRef.current = null;
-    touchStartYRef.current = null;
-    setDrawerDragX(0);
-    drawerDragXRef.current = 0;
   };
 
   const updatePrefs = (patch: Partial<BanditUserPreferences>) => {
@@ -515,7 +457,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     if (proj.domain !== activeDomain) onSwitchDomain(proj.domain);
     onSelectProject(proj.id);
     onChangeTab(tab);
-    setDrawerOpen(false);
   };
 
   const isProjectStart = activeTab === 'tasks';
@@ -631,19 +572,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     inSharedArea ? DESIGN_TOKENS.neptune.base : themeColors.primary;
 
   return (
-    <div
-      className="relative min-h-[75vh] space-y-3.5 pb-40 [&>.fixed]:!mt-0"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-    >
-      {/* Edge-Zone: unsichtbares 30px-Band am linken Viewport-Rand für Edge-Pull-Erkennung */}
-      {!drawerOpen && (
-        <div
-          className="fixed top-0 left-0 h-full w-[30px] z-30 pointer-events-none"
-          aria-hidden="true"
-        />
-      )}
+    <div className="relative min-h-[75vh] space-y-3.5 pb-40 [&>.fixed]:!mt-0">
 
       {/* ORGANISCHE HINTERGRUNDBELEUCHTUNG */}
       {ambientLightMode === 'static' && (
@@ -719,7 +648,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
         <div
           role="status"
           data-testid="undo-toast-bar"
-          className={`fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4rem)] left-1/2 -translate-x-1/2 ${
+          className={`fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] left-1/2 -translate-x-1/2 ${
             inboxOpen ? 'z-[59]' : 'z-[47]'
           } w-[84%] max-w-[360px] min-h-[44px] px-4 py-2 rounded-[20px] border flex items-center justify-between gap-3 animate-fadeIn`}
           style={{
@@ -799,39 +728,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           </div>
         )}
 
-      {/* LINKER SWIPE-DRAWER (z-[55] damit über minimiertem VoiceModal z-50) */}
-      <NavigationDrawer
-        drawerOpen={drawerOpen}
-        drawerDragX={drawerDragX}
-        themeColors={themeColors}
-        workProjects={workProjects}
-        privateProjects={privateProjects}
-        activeProject={activeProject}
-        isHomeScreen={isHomeScreen}
-        activeTab={activeTab}
-        isAppDeckOpen={appDeckState !== 'closed'}
-        starterProfile={prefs.starterProfile}
-        companionMode={prefs.companionMode || 'workshop'}
-        quietUntilIso={prefs.quietUntilIso || ''}
-        onChangeCompanionMode={(mode) => {
-          if (onChangeCompanionMode) onChangeCompanionMode(mode);
-          else updatePrefs({ companionMode: mode });
-        }}
-        onSetQuietUntilIso={(iso) => {
-          if (onSetQuietUntilIso) onSetQuietUntilIso(iso);
-          else updatePrefs({ quietUntilIso: iso });
-        }}
-        onOpenHomeScreen={() => {
-          setAppDeckState('closed');
-          onChangeIsHomeScreen?.(true);
-        }}
-        onSelectProjectAndSection={selectProjectAndSection}
-        onOpenAppDeck={() => setAppDeckState('home')}
-        onClose={() => setDrawerOpen(false)}
-        onOpenAddonsBackoffice={onOpenAddonsBackoffice}
-        isTabEnabled={isTabEnabled}
-      />
-
       {/* PROJEKTÜBERGREIFENDES APP-DECK, ZENTRALER HOMESCREEN ODER PROJEKTANSICHT */}
       {appDeckState !== 'closed' && activeProject ? (
         <AppDeckView
@@ -846,7 +742,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onSelectApp={(miniId) =>
             setAppDeckState(miniId || (appDeckOrigin === 'home' ? 'closed' : 'home'))
           }
-          onOpenDrawer={() => setDrawerOpen(true)}
           activeProject={activeProject}
           allProjects={projectsSource}
           themeColors={themeColors}
@@ -915,13 +810,9 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           allProjects={projectsSource}
           prefs={prefs}
           coldStartPulseActive={coldStartPulseActive}
-          appFeedbackLog={appFeedbackLog}
-          inventoryItems={inventoryItems}
           weeklyPlanBlocks={weeklyPlanBlocks}
           weekChanges={weekChanges}
           googleEvents={prefs.googleCalendarSyncEnabled ? googleCalendarCache?.events || [] : []}
-          foremanProposals={allVisibleForemanProposals}
-          smartHomeSwitches={smartHomeSwitches}
           inboxCount={inboxCount}
           onOpenInbox={onOpenInbox}
           rounds={roundActions?.state}
@@ -955,7 +846,14 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             }
           }}
           onOpenZentrale={() => onOpenAddonsBackoffice()}
-          onOpenDrawer={() => setDrawerOpen(true)}
+          onChangeCompanionMode={(mode) => {
+            if (onChangeCompanionMode) onChangeCompanionMode(mode);
+            else updatePrefs({ companionMode: mode });
+          }}
+          onSetQuietUntilIso={(iso) => {
+            if (onSetQuietUntilIso) onSetQuietUntilIso(iso);
+            else updatePrefs({ quietUntilIso: iso });
+          }}
         />
       ) : (
         <>
@@ -974,7 +872,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                 if (showSearch) setSearchQuery('');
               }}
               onSetSearchQuery={setSearchQuery}
-              onOpenDrawer={() => setDrawerOpen(true)}
               onOpenForeman={() => setForemanSheetOpen(true)}
               onOpenProjectSettings={
                 onUpdateProject ? () => setProjectSettingsOpen(true) : undefined

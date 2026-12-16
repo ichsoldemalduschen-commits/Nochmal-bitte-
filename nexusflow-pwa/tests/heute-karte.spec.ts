@@ -105,13 +105,41 @@ test.describe('Heute-Karte', () => {
       await expect(page.getByText('Anhänger').first()).toBeVisible();
     });
 
-    test('Seitenmenü reicht bis ganz oben, auch im Projekt', async ({ page }) => {
+    test('Leiste unten führt zu jedem Bereich, kein Seitenmenü mehr', async ({ page }) => {
       await start(page, at(14, 9), { weeklyPlanBlocks: day, projects });
-      await page.locator('[data-testid="today-card-b-1"] button[aria-label="Anhänger öffnen"]').click();
-      await page.locator('button[aria-label="Navigation öffnen"]').first().click();
-      await expect(page.locator('.bandit-drawer')).toHaveCSS('opacity', '1');
-      const top = await page.evaluate(() => document.querySelector('.bandit-drawer')!.getBoundingClientRect().top);
-      expect(top).toBe(0);
+      await expect(page.locator('button[aria-label="Navigation öffnen"]')).toHaveCount(0);
+      await expect(page.locator('.bandit-drawer')).toHaveCount(0);
+      await expect(page.locator('[data-testid="bar-today"]')).toHaveAttribute('aria-current', 'page');
+
+      await page.locator('[data-testid="bar-cart"]').click();
+      await expect(page.locator('[data-testid="bar-cart"]')).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('heading', { name: 'Einkauf' })).toBeVisible();
+      await expect(page.locator('[data-testid="app-deck-back-btn"]')).toHaveCount(0);
+
+      await page.locator('[data-testid="bar-tools"]').click();
+      await expect(page.getByRole('heading', { name: 'Werkzeuge' })).toBeVisible();
+      // Einkauf und Projekte stehen nur noch in der Leiste
+      await expect(page.locator('[data-testid="app-deck-card-cart"], [data-testid="appdeck-tile-projects"]')).toHaveCount(0);
+
+      await page.locator('[data-testid="bar-projects"]').click();
+      await page.locator('[data-testid^="home-project-card-"]', { hasText: 'Anhänger' }).click();
+      await expect(page.locator('[data-testid="bar-projects"]')).toHaveAttribute('aria-current', 'page');
+
+      await page.locator('[data-testid="bar-today"]').click();
+      await expect(page.locator('[data-testid="today-panel"]')).toBeVisible();
+      await expect(page.locator('[data-testid^="home-app-tile-"]')).toHaveCount(0);
+    });
+
+    test('Feierabend und Ruhe lassen sich auf Heute beenden', async ({ page }) => {
+      await start(page, at(14, 20), { weeklyPlanBlocks: day, projects, prefs: { companionMode: 'feierabend' } });
+      const box = page.locator('[data-testid="quiet-controls"]');
+      await expect(box).toContainText('Feierabend');
+      await page.locator('[data-testid="quiet-10h-btn"]').click();
+      await expect(page.locator('[data-testid="quiet-status-label"]')).toContainText('Ruhe bis');
+      await page.locator('[data-testid="quiet-end-btn"]').click();
+      await expect(page.locator('[data-testid="quiet-status-label"]')).toHaveCount(0);
+      await page.locator('[data-testid="feierabend-end-btn"]').click();
+      await expect(box).toHaveCount(0);
     });
   });
 });

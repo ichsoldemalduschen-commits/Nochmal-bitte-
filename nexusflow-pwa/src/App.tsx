@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock, Info, Scale, Mic, X, Send } from 'lucide-react';
+import { CheckCircle2, Clock, Info, X } from 'lucide-react';
 import {
   AiExecutedAction,
   AiLogEntry,
@@ -159,6 +159,7 @@ import { RealityCheckModal, SelfCheckModal } from './plugins/mindfulChecks';
 import { VoiceModal, VoiceModalProps } from './core/VoiceModal';
 import { FrontWorkspace } from './core/FrontWorkspace';
 import { HexThumbHub } from './core/front/HexThumbHub';
+import { BottomBar, type BottomBarTarget } from './core/front/BottomBar';
 import {
   AppDeckMiniAppId,
   ByokOnboardingModal,
@@ -182,7 +183,7 @@ import {
 } from './services/inbox';
 import { describeReminder } from './services/reminderText';
 import { splitOfflineCartItem } from './services/offlineQuantity';
-import { getWeekHost, isWeekItem, moveToList, WEEK_LIST_ID } from './services/shopping';
+import { getWeekHost, isOpenNow, isWeekItem, moveToList, WEEK_LIST_ID } from './services/shopping';
 import { ThoughtResult, useInbox } from './hooks/useInbox';
 import type { CommandResult } from './core/companion/useVoiceSession';
 import { LateLoadingHint } from './components/LateLoadingHint';
@@ -468,7 +469,6 @@ export default function App() {
   const [isHomeScreen, setIsHomeScreen] = useState(true);
   const [appDeckState, setAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
   const [appDeckOrigin, setAppDeckOrigin] = useState<'home' | 'deck'>('deck');
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const [foremanSheetOpen, setForemanSheetOpen] = useState(false);
   const [coldStartPulseActive, setColdStartPulseActive] = useState(false);
@@ -489,6 +489,7 @@ export default function App() {
   const [audioGuideOpen, setAudioGuideOpen] = useState(false);
   const audioGuideCloseRef = useRef<(() => void) | null>(null);
   const [quickFanOpen, setQuickFanOpen] = useState(false);
+  const wheelPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const [deepResearchModalOpen, setDeepResearchModalOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [autoStartMicOnOpen, setAutoStartMicOnOpen] = useState(true);
@@ -504,7 +505,6 @@ export default function App() {
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
   const [photoPins, setPhotoPins] = useState<Record<string, PhotoMeasurePin[]>>({});
   const [newPinLabel, setNewPinLabel] = useState('');
-  const [bottomAiText, setBottomAiText] = useState('');
   const [schubsOpen, setSchubsOpen] = useState(false);
   const [schubsIdea, setSchubsIdea] = useState<SchubsIdea | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -984,7 +984,6 @@ export default function App() {
 
   const openSchubs = (idea: SchubsIdea | null = null) => {
     setVoiceModalOpen(false);
-    setDrawerOpen(false);
     setSchubsIdea(idea);
     setSchubsOpen(true);
   };
@@ -1036,7 +1035,6 @@ export default function App() {
   const openRound = (round: 'week-round' | 'day-close') => {
     setIsBackoffice(false);
     setVoiceModalOpen(false);
-    setDrawerOpen(false);
     setAppDeckOrigin('home');
     setAppDeckState(round);
   };
@@ -1657,9 +1655,6 @@ export default function App() {
     if (projectSettingsOpen) {
       layers.push({ id: 'project-settings', onClose: () => setProjectSettingsOpen(false) });
     }
-    if (drawerOpen) {
-      layers.push({ id: 'drawer', onClose: () => setDrawerOpen(false) });
-    }
     if (quickFanOpen) {
       layers.push({ id: 'quick-fan', onClose: () => setQuickFanOpen(false) });
     }
@@ -1718,7 +1713,6 @@ export default function App() {
     isBackoffice,
     foremanSheetOpen,
     projectSettingsOpen,
-    drawerOpen,
     quickFanOpen,
     voiceModalOpen,
     schubsOpen,
@@ -4929,20 +4923,44 @@ export default function App() {
     }
   };
 
-  const handleWheelTarget = (target: WheelTargetId) => {
-    if (target === 'schubs') {
-      openSchubs();
-      return;
-    }
+  /** Leiste unten: jeder Bereich an einem festen Platz */
+  const handleBarTarget = (target: BottomBarTarget) => {
     setIsBackoffice(false);
+    setQuickFanOpen(false);
     if (target === 'today') {
       setAppDeckState('closed');
       setIsHomeScreen(true);
       return;
     }
+    if (target === 'tools') {
+      setAppDeckOrigin('deck');
+      setAppDeckState('home');
+      return;
+    }
     if (target === 'cart') setCartListId(null);
-    setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
+    setAppDeckOrigin('home');
     setAppDeckState(target);
+  };
+  const bottomBarActive: BottomBarTarget | null =
+    appDeckState === 'cart'
+      ? 'cart'
+      : appDeckState === 'projects'
+        ? 'projects'
+        : appDeckState === 'week-round' || appDeckState === 'day-close'
+          ? null
+          : appDeckState !== 'closed'
+            ? 'tools'
+            : isHomeScreen
+              ? 'today'
+              : 'projects';
+
+  const handleWheelTarget = (target: WheelTargetId) => {
+    if (target === 'schubs') {
+      openSchubs();
+      return;
+    }
+    // Ein Foto für alles: Gisela erkennt, ob es ein Beleg, ein Typenschild oder die Baustelle ist
+    wheelPhotoInputRef.current?.click();
   };
 
   /** Nicht abgeschickter Text beim Schließen: behalten, aber nicht ungefragt einsortieren. */
@@ -5240,31 +5258,6 @@ export default function App() {
       };
     });
     notify('Eintrag verschoben.');
-  };
-
-  const handleBottomAiSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const val = bottomAiText.trim();
-    if (!val) {
-      setAutoStartMicOnOpen(false);
-      setVoiceModalOpen(true);
-      return;
-    }
-    setBottomAiText('');
-    const keep = isThoughtWorthKeeping(val);
-    const thoughtId = keep
-      ? captureThought(val, { source: 'typed', projectId: getOpenProjectId() })
-      : null;
-    const result = await handleDistributeVoiceCommand(val, null);
-    if (thoughtId) {
-      settleThought(thoughtId, {
-        outcome: result?.thoughtOutcome || (result ? 'done' : 'waiting'),
-        note: result?.inboxNote || result?.replyText,
-        actions: result?.actions,
-        calendarLinks: result?.calendarLinks
-      });
-    }
-    if (result?.replyText) notify(result.replyText);
   };
 
   const handleJumpToAction = (act: AiExecutedAction) => {
@@ -5825,8 +5818,6 @@ export default function App() {
                 setAppDeckOrigin('home');
                 setAppDeckState(miniId);
               }}
-              drawerOpen={drawerOpen}
-              onChangeDrawerOpen={setDrawerOpen}
               projectSettingsOpen={projectSettingsOpen}
               onChangeProjectSettingsOpen={setProjectSettingsOpen}
               foremanSheetOpen={foremanSheetOpen}
@@ -6029,8 +6020,28 @@ export default function App() {
         </main>
 
         {/* UNTERE HAUPTSTEUERUNG: Sechskant-Daumenmodul (hinter Feature-Flag) ODER Klassische Leiste */}
+        <input
+          ref={wheelPhotoInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          data-testid="wheel-photo-input"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void openCompanionFor(isHomeScreen || appDeckState !== 'closed' ? undefined : activeProject, file);
+          }}
+        />
+        {!isBackoffice && !voiceModalOpen && (
+          <BottomBar
+            position={state.thumbHubPosition || 'center'}
+            active={bottomBarActive}
+            onSelect={handleBarTarget}
+            cartCount={state.projects.filter((p) => !p.archived).flatMap((p) => p.cart || []).filter(isOpenNow).length}
+          />
+        )}
         {!isBackoffice && (
-          state.thumbHubEnabled !== false ? (
             <HexThumbHub
               position={state.thumbHubPosition || 'center'}
               organicMotion={prefs.organicMotion !== false}
@@ -6052,63 +6063,6 @@ export default function App() {
                   : activeVisualTheme.primary
               }
             />
-          ) : (
-            <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-0 z-40 pointer-events-none">
-              <div className="max-w-[440px] mx-auto px-3">
-                <form
-                  onSubmit={handleBottomAiSubmit}
-                  className="pointer-events-auto rounded-2xl border border-white/10 p-1.5 shadow-2xl flex items-center gap-1.5"
-                  style={{ backgroundColor: '#1C2028' }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setDeepResearchModalOpen(true)}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#3B8B9E] hover:text-white bg-[#252A34] border border-white/[0.07] active:scale-95 transition shrink-0"
-                    aria-label="Recherche"
-                  >
-                    <Scale className="w-4 h-4" />
-                  </button>
-
-                  <input
-                    type="text"
-                    value={bottomAiText}
-                    onChange={(e) => setBottomAiText(e.target.value)}
-                    placeholder="Frag mich etwas oder gib einen Befehl..."
-                    className="flex-1 min-h-[44px] px-3 py-2 rounded-2xl text-xs bg-transparent text-white placeholder-[#94A3B8] outline-none min-w-0"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (bottomAiText.trim()) {
-                        handleBottomAiSubmit();
-                      } else {
-                        handleOpenVoice(2, true);
-                      }
-                    }}
-                    aria-label={bottomAiText.trim() ? 'Befehl senden' : 'Sofort sprechen'}
-                    className="min-h-[44px] min-w-[44px] px-3.5 py-2.5 rounded-2xl text-white font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition shadow-lg"
-                    style={{
-                      backgroundColor: activeVisualTheme.primary,
-                      boxShadow: `0 4px 16px ${activeVisualTheme.glow}`
-                    }}
-                  >
-                    {bottomAiText.trim() ? (
-                      <>
-                        <Send className="w-4 h-4" />
-                        <span className="hidden sm:inline">Senden</span>
-                      </>
-                    ) : (
-                      <>
-                        <Mic className="w-4 h-4" />
-                        <span>Sprechen</span>
-                      </>
-                    )}
-                  </button>
-                </form>
-              </div>
-            </div>
-          )
         )}
 
         <ModalPresence open={schubsOpen}>

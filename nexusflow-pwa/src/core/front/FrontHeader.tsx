@@ -12,6 +12,7 @@ import {
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { Project } from '../../types';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
+import { useCompactOnScroll } from './PageHeader';
 
 export interface ThemeColors {
   primary: string;
@@ -31,7 +32,6 @@ interface FrontHeaderProps {
   hasCompletedTasks?: boolean;
   onToggleSearch?: () => void;
   onSetSearchQuery?: (q: string) => void;
-  onOpenDrawer: () => void;
   onOpenForeman?: () => void;
   onOpenProjectSettings?: () => void;
   onResetChecklist?: () => void;
@@ -51,7 +51,6 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
   hasCompletedTasks = false,
   onToggleSearch,
   onSetSearchQuery,
-  onOpenDrawer,
   onOpenForeman,
   onOpenProjectSettings,
   onResetChecklist,
@@ -60,6 +59,7 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
   onUploadProjectLogo: _onUploadProjectLogo
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const compact = useCompactOnScroll();
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -84,29 +84,22 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
 
   return (
     <>
-      {/* SCHLANKER PROJEKT-HEADER: Links Logo (Seitenleiste), Mitte Name, Rechts max. Vorarbeiter + ⋮ */}
+      {/* SCHLANKER PROJEKT-HEADER: Links Logo, Mitte Name, Rechts max. Vorarbeiter + ⋮ */}
       <header
-        className="p-3.5 rounded-2xl border flex items-center justify-between gap-2.5 shadow-lg transition-colors duration-500 relative"
-        style={{
-          backgroundColor: DESIGN_TOKENS.surface,
-          borderColor: DESIGN_TOKENS.borderSubtle
-        }}
+        data-testid="page-header"
+        data-compact={compact ? 'true' : 'false'}
+        className={`sticky top-[env(safe-area-inset-top)] z-[29] -mx-3 px-4 flex items-center justify-between gap-2.5 border-b transition-[padding,background-color,border-color] duration-200 ${
+          compact ? 'py-1.5 bg-[#14171D] border-white/[0.06]' : 'py-1 bg-transparent border-transparent'
+        }`}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <button
-            type="button"
-            data-testid="header-drawer-logo-btn"
-            onClick={onOpenDrawer}
-            aria-label="Navigation öffnen"
-            title="Navigation öffnen"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl bg-[#14171D] hover:bg-[#252A34] border border-white/[0.07] shrink-0 flex items-center justify-center active:scale-95 transition shadow-sm cursor-pointer"
-          >
-            <ProjectAvatar project={activeProject} sizeClass="w-9 h-9" />
-          </button>
+          <div data-testid="header-project-logo" className="shrink-0 flex items-center justify-center">
+            <ProjectAvatar project={activeProject} sizeClass={compact ? 'w-8 h-8' : 'w-10 h-10'} />
+          </div>
 
-          <div className="min-w-0 flex-1 cursor-pointer" onClick={onOpenDrawer}>
+          <div className="min-w-0 flex-1">
             <h1
-              className="text-base sm:text-lg font-bold leading-snug break-words transition-colors"
+              className={`font-extrabold leading-tight truncate transition-[font-size] duration-200 ${compact ? 'text-xl' : 'text-[26px]'}`}
               style={{ color: themeColors.readableText || themeColors.highlight }}
             >
               {activeProject.name}
@@ -156,13 +149,11 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
             aria-expanded={menuOpen}
             title="Projekt-Aktionen"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border shrink-0 flex items-center justify-center active:scale-95 transition cursor-pointer ${
-              menuOpen
-                ? 'bg-[#252A34] text-white border-[#3B8B9E]/50'
-                : 'bg-[#14171D] hover:bg-[#252A34] text-[#94A3B8] hover:text-[#F1F5F9] border-white/[0.07]'
+            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl shrink-0 flex items-center justify-center active:scale-95 transition cursor-pointer ${
+              menuOpen ? 'bg-white/10 text-white' : 'text-[#CBD5E1] hover:bg-white/5'
             }`}
           >
-            <MoreVertical className="w-5 h-5" />
+            <MoreVertical className="w-6 h-6" />
           </button>
 
           {menuOpen && (

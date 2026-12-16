@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { test, expect, Locator, Page } from '@playwright/test';
-import { openProject, openProjectList, waitForHome } from './helpers';
+import { openProject, openProjectList, waitForHome, openSettings } from './helpers';
 import { splitOfflineCartItem } from '../src/services/offlineQuantity';
 
 /**
@@ -188,8 +188,7 @@ test.describe('Datensicherheit', () => {
   async function openSystemSection(page: Page) {
     await page.goto('./');
     await openProject(page);
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettings(page);
     await openSettingsSection(page, 'system');
     await expect(page.getByText('Jetzt hochladen')).toBeVisible();
   }
@@ -372,7 +371,7 @@ test.describe('Datensicherheit', () => {
 
     // Anderes Projekt, andere Liste
     const openCartOf = async (id: string) => {
-      await (await openFan(page)).locator('[data-testid="wheel-projects"]').click();
+      await page.getByTestId('bar-projects').click();
       await page.locator(`[data-testid="home-project-card-${id}"]`).click();
       await page.locator('[data-testid="project-tile-cart"]').click();
     };
@@ -383,7 +382,7 @@ test.describe('Datensicherheit', () => {
     await expect(foreignItem).toHaveCount(0);
 
     // Alle Listen: von der Schnellauswahl und von der Startseite, auf geht die erste mit Offenem
-    await (await openFan(page)).locator('[data-testid="wheel-cart"]').click();
+    await page.getByTestId('bar-cart').click();
     await expect(page.locator('[data-testid="cart-list-merk"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(foreignItem).toBeVisible();
     await page.goto('./?action=cart');
@@ -492,8 +491,7 @@ test.describe('Datensicherheit', () => {
     await startWithOwnProject(page);
     await page.goto('./');
     await openProject(page);
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await openSettings(page);
     await openSettingsSection(page, 'projects');
     await page.getByRole('button', { name: 'Alle Projekte durch Beispieldaten ersetzen' }).click();
     await page.getByRole('button', { name: 'Ja, ersetzen' }).click();
@@ -559,8 +557,7 @@ test.describe('Datensicherheit', () => {
     await page.route('**/assets/BackofficeWorkspace*', (route) => route.abort());
     const openZentrale = async () => {
       await openProject(page);
-      await page.locator('button[aria-label="Navigation öffnen"]').click();
-      await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+      await openSettings(page);
     };
     await page.goto('./');
     const reloaded = page.waitForEvent('load');

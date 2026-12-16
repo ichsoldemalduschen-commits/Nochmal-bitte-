@@ -1,15 +1,13 @@
 import React from 'react';
-import { Camera, FolderOpen, ShoppingCart, Sun, Zap } from 'lucide-react';
+import { Camera, Zap } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { ModalPresence } from '../../components/ModalPresence';
 
-export type WheelTargetId = 'today' | 'cart' | 'projects' | 'receipt' | 'schubs';
+/** Nur Schnelles: Heute, Einkauf, Projekte und Werkzeuge liegen in der Leiste unten */
+export type WheelTargetId = 'photo' | 'schubs';
 
 const TARGETS: Array<{ id: WheelTargetId; label: string; icon: React.ElementType }> = [
-  { id: 'today', label: 'Heute', icon: Sun },
-  { id: 'cart', label: 'Einkauf', icon: ShoppingCart },
-  { id: 'projects', label: 'Projekte', icon: FolderOpen },
-  { id: 'receipt', label: 'Foto', icon: Camera },
+  { id: 'photo', label: 'Foto', icon: Camera },
   { id: 'schubs', label: 'Schubs mich', icon: Zap }
 ];
 
@@ -18,14 +16,14 @@ const CATCH_RADIUS = 46;
 
 /** Abstände vom Sechseck: mittig ein Halbkreis, am Rand ein Viertelkreis nach innen. */
 function getSpots(position: 'left' | 'center' | 'right') {
-  const radius = position === 'center' ? Math.min(138, window.innerWidth / 2 - 44) : Math.min(212, window.innerWidth - 110);
-  const angles = position === 'center' ? [-80, -40, 0, 40, 80] : [0, 22.5, 45, 67.5, 90];
+  const radius = position === 'center' ? Math.min(138, window.innerWidth / 2 - 44) : Math.min(150, window.innerWidth - 110);
+  const angles = position === 'center' ? [-35, 35] : [20, 70];
   const spots = angles.map((deg) => {
     const rad = (deg * Math.PI) / 180;
     const x = Math.sin(rad) * radius * (position === 'right' ? -1 : 1);
     return { x, y: Math.cos(rad) * radius };
   });
-  // Rechts außen liegt sonst „Heute“ statt links
+  // Rechts außen liegt sonst „Foto“ statt links
   return position === 'right' ? spots.reverse() : spots;
 }
 
@@ -52,7 +50,7 @@ interface ThumbWheelProps {
   onClose: () => void;
 }
 
-/** Fünf Ziele im Bogen um das Sechseck. Ziehen und loslassen, oder einfach antippen. */
+/** Zwei Ziele im Bogen über dem Sechseck. Ziehen und loslassen, oder einfach antippen. */
 export const ThumbWheel: React.FC<ThumbWheelProps> = ({ open, position, hovered, onSelect, onClose }) => {
   const spots = getSpots(position);
   const anchor = { left: 'left-[56px]', center: 'left-1/2', right: 'right-[56px]' }[position];
@@ -67,7 +65,7 @@ export const ThumbWheel: React.FC<ThumbWheelProps> = ({ open, position, hovered,
         role="region"
         aria-label="Schnellauswahl"
         data-testid="thumb-wheel"
-        className={`fixed z-40 w-px h-px bottom-[calc(max(1rem,env(safe-area-inset-bottom))+36px)] ${anchor}`}
+        className={`fixed z-40 w-px h-px bottom-[calc(env(safe-area-inset-bottom)+1rem+36px)] ${anchor}`}
       >
         {TARGETS.map(({ id, label, icon: Icon }, i) => {
           const active = hovered === id;

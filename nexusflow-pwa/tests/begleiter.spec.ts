@@ -328,8 +328,8 @@ test.describe('Begleiter und Meldungen', () => {
     await expect(page.locator('[data-testid="feierabend-quick-chip"]')).toHaveCount(0);
 
     await stage1(page).locator('button[aria-label="Chat schließen"]').click();
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await page.getByRole('button', { name: 'Extras', exact: true }).click();
+    await page.goBack();
+    await page.locator('[data-testid="project-tile-extras"]').click();
     await expect(page.locator('[data-testid="extras-empty"]')).toContainText('keine Extras');
   });
 

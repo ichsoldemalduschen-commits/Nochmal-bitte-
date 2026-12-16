@@ -291,7 +291,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
       {hintVisible && !isFanOpen && !isCompanionActive && (
         <div
           data-testid="wheel-hint"
-          className={`fixed z-30 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+84px)] ${positionClasses} px-3.5 py-2 rounded-2xl border border-white/10 bg-[#252A34] text-sm font-medium text-[#F1F5F9] whitespace-nowrap shadow-xl pointer-events-none animate-fadeIn`}
+          className={`fixed z-30 bottom-[calc(env(safe-area-inset-bottom)+1rem+84px)] ${positionClasses} px-3.5 py-2 rounded-2xl border border-white/10 bg-[#252A34] text-sm font-medium text-[#F1F5F9] whitespace-nowrap shadow-xl pointer-events-none animate-fadeIn`}
         >
           Vom Sechseck hochwischen geht auch
         </div>
@@ -300,7 +300,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
       {/* ── Stufe 0 – Präsenter Sechseck-Anker (~72×72 px) mit doppelter Kontur (ausgeblendet sobald VoiceModal offen ist, damit immer genau 1 Sechseck sichtbar bleibt) ── */}
       {(!isCompanionActive || isFanOpen) && (
         <div
-          className={`fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] ${positionClasses} pointer-events-auto transition-all duration-300 ${isScrolledDown && !isFanOpen
+          className={`fixed z-40 bottom-[calc(env(safe-area-inset-bottom)+1rem)] ${positionClasses} pointer-events-auto transition-all duration-300 ${isScrolledDown && !isFanOpen
               ? 'scale-90 opacity-80'
               : 'scale-100 opacity-100'
             }`}

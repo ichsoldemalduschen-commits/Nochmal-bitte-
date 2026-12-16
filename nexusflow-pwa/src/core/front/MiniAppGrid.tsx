@@ -3,11 +3,9 @@ import {
   Bug,
   Calendar,
   Camera,
-  FolderOpen,
   Home,
   Inbox,
   Package,
-  ShoppingCart,
   Sparkles
 } from 'lucide-react';
 import {
@@ -22,7 +20,6 @@ import {
 } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { countLowStockInventoryItems } from '../../services/inventoryManager';
-import { isOpenNow } from '../../services/shopping';
 import { getActiveWeeklyBlock, publicTitle } from '../../services/weekSchedule';
 import {
   loadSavedDossiers,
@@ -95,7 +92,6 @@ export function buildMiniAppCards(params: {
   dossierCount: number;
 }): MiniAppCardDef[] {
   const {
-    allProjects,
     prefs,
     appFeedbackLog,
     inventoryItems,
@@ -107,10 +103,6 @@ export function buildMiniAppCards(params: {
     dossierCount
   } = params;
 
-  const activeProjects = allProjects.filter((p) => !p.archived);
-  const openCartCount = activeProjects
-    .flatMap((p) => p.cart || [])
-    .filter(isOpenNow).length;
   const openFeedbackCount = appFeedbackLog.filter((e) => e.status === 'open').length;
   const openForemanCount = foremanProposals.length;
   const lowStockCount = countLowStockInventoryItems(inventoryItems);
@@ -122,20 +114,6 @@ export function buildMiniAppCards(params: {
   const showSmartHomeCard = prefs.smartHomeEnabled === true;
 
   const cards: MiniAppCardDef[] = [
-    {
-      id: 'cart',
-      testId: 'app-deck-card-cart',
-      title: 'Einkauf',
-      counter: openCartCount > 0 ? String(openCartCount) : '',
-      icon: <ShoppingCart className="w-[18px] h-[18px] text-[#3B8B9E]" />
-    },
-    {
-      id: 'projects',
-      testId: 'appdeck-tile-projects',
-      title: 'Projekte',
-      counter: '',
-      icon: <FolderOpen className="w-[18px] h-[18px] text-[#3B8B9E]" />
-    },
     {
       id: 'weekly-plan',
       testId: 'appdeck-tile-weekly-plan',

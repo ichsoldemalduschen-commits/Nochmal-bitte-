@@ -8,7 +8,7 @@ export async function waitForHome(page: Page) {
 /** Von der Startseite in die Projektliste. */
 export async function openProjectList(page: Page) {
   await waitForHome(page);
-  await page.locator('[data-testid="home-app-tile-projects"]').click();
+  await page.locator('[data-testid="bar-projects"]').click();
   await expect(page.locator('[data-testid="projects-view"]')).toBeVisible();
 }
 
@@ -19,7 +19,13 @@ export async function openProject(page: Page, id?: string) {
     ? page.locator(`[data-testid="home-project-card-${id}"]`)
     : page.locator('[data-testid^="home-project-card-"]').first();
   await card.click();
-  await expect(page.locator('[data-testid="header-drawer-logo-btn"]')).toBeVisible();
+  await expect(page.locator('[data-testid="header-project-logo"]')).toBeVisible();
+}
+
+/** Einstellungen: über „Heute“ in der Leiste und dort das Zahnrad. */
+export async function openSettings(page: Page) {
+  await page.getByTestId('bar-today').click();
+  await page.getByTestId('home-zentrale-btn').click();
 }
 
 export const STATE_KEY = 'nexusflow_pwa_v1_state';
@@ -81,7 +87,7 @@ export const MONDAY = new Date(2026, 11, 14, 10, 0);
 export const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute);
 
 /** Startet an einem festen Zeitpunkt mit eigener Woche. */
-export async function start(page: Page, now: Date, { weeklyPlanBlocks = [], ...patch }: Record<string, unknown> = {}) {
+export async function start(page: Page, now: Date, { weeklyPlanBlocks = [], prefs = {}, ...patch }: Record<string, unknown> = {}) {
   await page.clock.install({ time: now });
   await page.goto('./');
   await waitForHome(page);
@@ -114,7 +120,7 @@ export async function start(page: Page, now: Date, { weeklyPlanBlocks = [], ...p
     ...patch
   });
   await store(page, WEEK_KEY, weeklyPlanBlocks);
-  await store(page, PREFS_KEY, { ...(saved || {}), onboardingCompleted: true });
+  await store(page, PREFS_KEY, { ...(saved || {}), onboardingCompleted: true, ...(prefs as object) });
   await page.goto('./');
   await waitForHome(page);
 }

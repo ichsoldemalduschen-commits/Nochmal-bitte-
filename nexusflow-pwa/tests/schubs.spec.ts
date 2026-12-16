@@ -181,7 +181,7 @@ test.describe('Schubs und Daumenrad in der App', () => {
 
   test('Eine Aufgabe direkt schubsen, per Zurück-Taste schließen, alles liegen lassen', async ({ page }) => {
     await start(page, MONDAY);
-    await page.locator('[data-testid="home-app-tile-projects"]').click();
+    await page.locator('[data-testid="bar-projects"]').click();
     await page.locator('[data-testid="home-project-card-proj-a"]').click();
     await page.locator('#item-card-t1 .cursor-pointer').nth(1).click();
     await page.locator('[data-testid="task-schubs-t1"]').click();
@@ -235,7 +235,7 @@ test.describe('Schubs und Daumenrad in der App', () => {
     await page.mouse.down();
     await page.mouse.move(box.x + 36, box.y - 14, { steps: 4 });
     await page.mouse.up();
-    await expect(wheel.getByRole('button')).toHaveCount(5);
+    await expect(wheel.getByRole('button')).toHaveCount(2);
     await expect(page.locator('[data-testid="hex-outer-polygon"]')).toHaveCount(1);
     for (const button of await wheel.getByRole('button').all()) {
       const b = (await button.boundingBox())!;
@@ -243,7 +243,7 @@ test.describe('Schubs und Daumenrad in der App', () => {
       expect(b.x + b.width).toBeLessThanOrEqual(390);
       expect(b.height).toBeGreaterThanOrEqual(44);
     }
-    await page.locator('[data-testid="wheel-receipt"]').click();
+    await page.locator('[data-testid="wheel-schubs"]').click();
     await expect(wheel).toHaveCount(0);
 
     await page.goto('./');
@@ -262,9 +262,8 @@ test.describe('Schubs und Daumenrad in der App', () => {
     await page.goto('./');
     await expect(page.locator('[data-testid="today-panel"]')).toContainText('Antriebsstunde');
 
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await expect(page.locator('[data-testid="drawer-mode-feierabend"]')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await expect(page.locator('[data-testid="quiet-controls"]')).toHaveCount(0);
+    await page.locator('[data-testid="home-zentrale-btn"]').click();
     await page.locator('[data-testid="settings-automation"]').click();
     // Wer den Würfel abgeschaltet hatte, wird nicht von selbst geschubst
     await expect(page.locator('[data-testid="toggle-schubs"]')).toContainText('Aus');

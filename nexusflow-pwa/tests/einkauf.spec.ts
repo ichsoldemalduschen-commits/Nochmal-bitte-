@@ -92,8 +92,8 @@ test.describe('Einkauf', () => {
 
   test('Wocheneinkauf: eintragen, antippen macht blass, „Einkauf fertig“ räumt weg', async ({ page }) => {
     await start(page, MONDAY, { projects: projects() });
-    await expect(page.locator('[data-testid="home-app-tile-cart"]')).toContainText('4');
-    await page.locator('[data-testid="home-app-tile-cart"]').click();
+    await expect(page.locator('[data-testid="bar-cart"]')).toContainText('4');
+    await page.locator('[data-testid="bar-cart"]').click();
     await expect(page.locator('[data-testid="cart-list-week"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-testid="cart-open-count"]')).toHaveText('2 offen');
     await expect(card(page, 'b1')).toHaveCount(0);
@@ -128,7 +128,7 @@ test.describe('Einkauf', () => {
 
   test('Laden und Info nachträglich: Wocheneinkauf sortiert sich nach Laden', async ({ page }) => {
     await start(page, MONDAY, { projects: projects() });
-    await page.locator('[data-testid="home-app-tile-cart"]').click();
+    await page.locator('[data-testid="bar-cart"]').click();
     await expect(page.locator('[data-testid="cart-group"]')).toHaveCount(0);
     await card(page, 'w1').locator('[data-testid="cart-item-more"]').click();
     await page.locator('[data-testid="cart-edit-store-add"]').click();
@@ -200,7 +200,7 @@ test.describe('Einkauf', () => {
     await start(page, MONDAY, {
       projects: [withCart(projects()[0], [old, article('alt2', 'Leim', { completed: true, boughtAt: '2026-12-01' })]), withCart(projects()[1], [])]
     });
-    await page.locator('[data-testid="home-app-tile-cart"]').click();
+    await page.locator('[data-testid="bar-cart"]').click();
     await expect(page.locator('[data-testid="cart-list-merk"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(card(page, 'alt')).toContainText('6 m · 12 €');
     await expect(toggle(page, 'alt2')).toBeChecked();

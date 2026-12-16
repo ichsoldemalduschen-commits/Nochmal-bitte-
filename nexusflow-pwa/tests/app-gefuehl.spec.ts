@@ -76,10 +76,10 @@ async function scrollToAndSettle(page: Page, y: number) {
   await page.waitForTimeout(100);
 }
 
-const openFromDrawer = async (page: Page, name: string) => {
-  // Ein echter Tipp würde den Test erst nach oben zum Kopf rollen
-  await page.locator('button[aria-label="Navigation öffnen"]').dispatchEvent('click');
-  await page.getByRole('button', { name, exact: true }).click();
+/** Einstellungen aus dem Projekt heraus: über das Projektmenü, ohne erst nach oben zu rollen */
+const openSettingsFromProject = async (page: Page) => {
+  await page.locator('[data-testid="header-more-menu-btn"]').dispatchEvent('click');
+  await page.locator('[data-testid="header-menu-task-settings"]').click();
 };
 
 /**
@@ -122,23 +122,27 @@ test.describe('App-Gefühl', () => {
 
   test('Ansichten beginnen oben, beim Zurückgehen steht man an der alten Stelle', async ({ page }) => {
     await openHome(page);
-    const homeY = 60;
-    await scrollToAndSettle(page, homeY);
-    await openProject(page, 'proj-7');
+    // Die Projektliste ist lang genug zum Scrollen, Heute ist dafür oft zu kurz
+    await page.getByTestId('bar-projects').click();
+    const listY = 60;
+    await scrollToAndSettle(page, listY);
+    await page.locator('[data-testid="home-project-card-proj-7"]').click();
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
     expect(await scrollY(page)).toBe(0);
 
-    // Zurück-Taste: Startseite an alter Stelle
+    // Zurück-Taste: Projektliste an alter Stelle
     await page.goBack();
+    await expect(page.locator('[data-testid="projects-view"]')).toBeVisible();
+    await expect.poll(() => scrollY(page)).toBe(listY);
+    await page.getByTestId('bar-today').click();
     await waitForHome(page);
-    await expect.poll(() => scrollY(page)).toBe(homeY);
 
     // Projekt erneut geöffnet: wieder oben. Über die Zentrale und zurück: alte Stelle
     await openProject(page, 'proj-7');
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
     expect(await scrollY(page)).toBe(0);
     await scrollToAndSettle(page, 420);
-    await openFromDrawer(page, 'Einstellungen');
+    await openSettingsFromProject(page);
     const back = page.getByRole('button', { name: 'Zurück', exact: true });
     await expect(back).toBeInViewport();
     expect(await scrollY(page)).toBe(0);
@@ -284,17 +288,22 @@ test.describe('App-Gefühl', () => {
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('contain');
 
     const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
-    expect(await top('button[aria-label="Navigation öffnen"]')).toBeGreaterThanOrEqual(47);
+    expect(await top('[data-testid="home-zentrale-btn"]')).toBeGreaterThanOrEqual(47);
+    const bar = (await page.locator('[data-testid="bottom-bar"]').boundingBox())!;
+    expect(bar.y + bar.height).toBeLessThanOrEqual(844);
+    const tools = (await page.locator('[data-testid="bar-tools"]').boundingBox())!;
+    expect(tools.y + tools.height).toBeLessThanOrEqual(844 - 34);
 
-    await openProject(page, 'proj-0');
+    await openProject(page, 'proj-7');
     await expect(page.locator('button[aria-label="Projekt-Menü"]')).toBeVisible();
     expect(await top('button[aria-label="Projekt-Menü"]')).toBeGreaterThanOrEqual(47);
     const hex = (await page.locator('button[aria-label="Daumen-Steuerung"]').boundingBox())!;
     expect(hex.y + hex.height).toBeLessThanOrEqual(844 - 34);
 
-    await page.locator('button[aria-label="Navigation öffnen"]').click();
-    await expect(page.locator('button[aria-label="Navigation schließen"]')).toBeInViewport();
-    await expect.poll(() => top('button[aria-label="Navigation schließen"]')).toBeGreaterThanOrEqual(47);
+    // Kopfzeile bleibt beim Scrollen unter der Statusleiste stehen
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect(page.locator('[data-testid="page-header"]')).toHaveAttribute('data-compact', 'true');
+    expect(await top('button[aria-label="Projekt-Menü"]')).toBeGreaterThanOrEqual(47);
   });
 });
 

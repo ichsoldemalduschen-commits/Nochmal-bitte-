@@ -55,7 +55,7 @@ test('Eigenes Banner macht die Projektkarte zur Bildkarte und lässt sich wieder
   await noOverflow(page);
 
   await card.click();
-  await expect(page.locator('[data-testid="header-drawer-logo-btn"]')).toBeVisible();
+  await expect(page.locator('[data-testid="header-project-logo"]')).toBeVisible();
   await openSettings(page);
   await page.locator('[data-testid="project-banner-remove"]').click();
   await expect(page.locator('[data-testid="project-banner-preview"]')).toHaveCount(0);

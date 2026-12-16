@@ -2,8 +2,6 @@ import React, { Suspense } from 'react';
 import {
   ArrowLeft,
   Inbox,
-  LayoutGrid,
-  Menu
 } from 'lucide-react';
 import {
   AppFeedbackEntry,
@@ -28,6 +26,7 @@ import type { ZentraleSectionId } from '../BackofficeWorkspace';
 import { LateLoadingHint } from '../../components/LateLoadingHint';
 import { ThemeColors } from './FrontHeader';
 import { ProjectsView } from './ProjectsView';
+import { PageHeader } from './PageHeader';
 import { ForemanInboxCard } from './ForemanInboxCard';
 import { SmartHomeQuickPanel } from './SmartHomeQuickPanel';
 import { AppFeedbackWorkshopPanel } from './AppFeedbackWorkshopPanel';
@@ -65,11 +64,13 @@ const LazyDeckPanelFallback = (
 
 export type { AppDeckMiniAppId };
 
+/** Diese Ziele erreicht man über die Leiste unten; sie brauchen keinen Zurück-Pfeil */
+const TOP_LEVEL_APPS: AppDeckMiniAppId[] = ['cart', 'projects'];
+
 interface AppDeckViewProps {
   activeAppId: AppDeckMiniAppId | null;
   backButtonLabel?: string;
   onSelectApp: (appId: AppDeckMiniAppId | null) => void;
-  onOpenDrawer: () => void;
   activeProject: Project;
   allProjects: Project[];
   themeColors: ThemeColors;
@@ -179,7 +180,6 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   activeAppId,
   backButtonLabel = 'Werkzeuge',
   onSelectApp,
-  onOpenDrawer,
   activeProject,
   allProjects,
   themeColors,
@@ -237,37 +237,23 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   if (activeAppId) {
     return (
       <div data-testid="app-deck-subview" className="space-y-3.5 animate-fadeIn">
-        <div
-          className="p-3 rounded-2xl border flex items-center justify-between gap-2 shadow-lg"
-          style={{
-            backgroundColor: DESIGN_TOKENS.surface,
-            borderColor: DESIGN_TOKENS.borderSubtle
-          }}
-        >
-          <button
-            type="button"
-            data-testid="app-deck-back-btn"
-            onClick={() => onSelectApp(null)}
-            className="min-h-[44px] px-3.5 rounded-2xl bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition cursor-pointer shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-            <span>{backButtonLabel}</span>
-          </button>
-
-          <h2 className="text-[15px] font-semibold text-[#F1F5F9] truncate text-center flex-1 min-w-0">
-            {APP_TITLES[activeAppId]}
-          </h2>
-
-          <button
-            type="button"
-            onClick={onOpenDrawer}
-            aria-label="Navigation öffnen"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white border border-[#3B8B9E]/40 flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
-            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        </div>
+        {/* Schlanke Kopfzeile wie bei Heute; Einkauf und Projekte sind eigene Ziele der Leiste unten */}
+        <PageHeader
+          title={<span className="truncate">{APP_TITLES[activeAppId]}</span>}
+          leading={
+            !TOP_LEVEL_APPS.includes(activeAppId) ? (
+              <button
+                type="button"
+                data-testid="app-deck-back-btn"
+                onClick={() => onSelectApp(null)}
+                aria-label={`Zurück zu ${backButtonLabel}`}
+                className="w-11 h-11 -ml-2 rounded-2xl text-[#CBD5E1] hover:bg-white/5 flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-6 h-6" aria-hidden="true" />
+              </button>
+            ) : undefined
+          }
+        />
 
         {activeAppId === 'projects' && (
           <ProjectsView
@@ -491,33 +477,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
 
   return (
     <div data-testid="app-deck-view" className="space-y-4 animate-fadeIn">
-      <div
-        className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-lg"
-        style={{
-          backgroundColor: DESIGN_TOKENS.surface,
-          borderColor: DESIGN_TOKENS.borderSubtle
-        }}
-      >
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={onOpenDrawer}
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-white border border-[#3B8B9E]/40 shrink-0 flex items-center justify-center active:scale-95 transition shadow-sm cursor-pointer"
-            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-            aria-label="Navigation öffnen"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <div className="w-9 h-9 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-center shrink-0">
-            <LayoutGrid className="w-[18px] h-[18px] text-[#3B8B9E]" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-base sm:text-lg font-bold text-[#F1F5F9] leading-snug">
-              Werkzeuge
-            </h1>
-          </div>
-        </div>
-      </div>
+      <PageHeader title="Werkzeuge" />
 
       <MiniAppGrid cards={cards} onSelectApp={(id) => onSelectApp(id)} />
     </div>
