@@ -52,9 +52,11 @@ import {
 import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
 import { isOutdatedDirectModel } from '../../services/geminiModels';
 
+/** Welcher Teil gezeigt wird; die Klappkarte drumherum baut die Einstellungsseite */
+export type AiAndVoicePart = 'access' | 'gisela' | 'gisela-advanced' | 'routine';
+
 interface AiAndVoiceSectionProps {
-  isOpen: boolean;
-  onToggle: () => void;
+  part: AiAndVoicePart;
   userApiKey: string;
   onChangeApiKey: (key: string) => void;
   aiVoiceSettings?: AiVoiceSettings;
@@ -70,8 +72,7 @@ interface AiAndVoiceSectionProps {
  * Bereich 3 der Zentrale: Gemini API-Key, Modellwahl, KI-Antwortstil, Quick-Commands & Azure-Stimme „Gisela“.
  */
 export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
-  isOpen,
-  onToggle,
+  part,
   userApiKey,
   onChangeApiKey,
   aiVoiceSettings,
@@ -192,15 +193,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
   const statusText = currentAiSettings.ttsEnabled ? undefined : 'Stumm';
 
   return (
-    <ZentraleAccordion
-      id="ai"
-      title={companionName}
-      subtitle="Zugang, Stimme, Ton, Feierabend, Regeln"
-      statusText={statusText}
-      icon={<Key className="w-[18px] h-[18px] text-[#3B8B9E]" />}
-      isOpen={isOpen}
-      onToggle={onToggle}
-    >
+    <>
+      {part === 'access' && (<>
       {/* Gemini API-Key & Modell */}
       <div className="space-y-3">
         <input
@@ -361,6 +355,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         )}
       </div>
 
+      </>)}
+      {part === 'gisela' && (<>
       {/* Persönlicher KI-Antwortstil & Quick-Commands (umgezogen aus Bereich 2) */}
       <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-3">
         <div className="space-y-1.5">
@@ -577,6 +573,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         </div>
       </div>
 
+      </>)}
+      {part === 'routine' && (<>
       {/* BETRIEBS-MODUS & FEIERABEND */}
       <div
         data-testid="zentrale-operating-mode-section"
@@ -720,6 +718,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         </div>
       </div>
 
+      </>)}
+      {part === 'gisela' && (<>
       {/* ZUGEKLAPPTER UNTERBEREICH: GISELAS GEMERKTE REGELN */}
       <div className="rounded-2xl bg-[#14171D] border border-white/[0.07] overflow-hidden">
         <button
@@ -868,7 +868,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           </div>
         )}
       </div>
-      <ZentraleAdvanced id="ai">
+      </>)}
+      {part === 'gisela-advanced' && (<>
       <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
         {/* Durchgehendes Gespräch */}
         <div >
@@ -1001,7 +1002,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           />
         </div>
       </div>
-      </ZentraleAdvanced>
-    </ZentraleAccordion>
+      </>)}
+    </>
   );
 };

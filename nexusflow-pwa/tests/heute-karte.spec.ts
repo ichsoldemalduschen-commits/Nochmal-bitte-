@@ -149,14 +149,14 @@ test.describe('Heute-Karte', () => {
     test('Sprechtempo lässt sich einstellen und bleibt', async ({ page }) => {
       await start(page, at(14, 9), { weeklyPlanBlocks: day, projects });
       await page.locator('[data-testid="home-zentrale-btn"]').click();
-      await page.locator('[data-testid="settings-ai"]').click();
+      await page.locator('[data-testid="settings-gisela"]').click();
       await expect(page.locator('[data-testid="voice-speed-normal"]')).toHaveAttribute('aria-pressed', 'true');
       await page.locator('[data-testid="voice-speed-slow"]').click();
       await expect(page.locator('[data-testid="voice-speed-slow"]')).toHaveAttribute('aria-pressed', 'true');
       await page.waitForTimeout(300);
       await page.reload();
       await page.locator('[data-testid="home-zentrale-btn"]').click();
-      await page.locator('[data-testid="settings-ai"]').click();
+      await page.locator('[data-testid="settings-gisela"]').click();
       await expect(page.locator('[data-testid="voice-speed-slow"]')).toHaveAttribute('aria-pressed', 'true');
     });
 

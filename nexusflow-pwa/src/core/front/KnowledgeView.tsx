@@ -27,6 +27,7 @@ import { useSoftList } from '../../hooks/useSoftList';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
 import { AiTouchedDot } from './AiTouchedDot';
 import { EmptyHint } from './EmptyHint';
+import { FloatingWindow } from './FloatingWindow';
 import { ThemeColors } from './FrontHeader';
 
 interface KnowledgeViewProps {
@@ -282,8 +283,19 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
         </button>
       </div>
 
-      {/* PROGRESSIVE DISCLOSURE: Eingabeformular für Wissen */}
-      {isAddingKnowledge && (
+      {/* Neues Wissen im schwebenden Fenster */}
+      <FloatingWindow
+        open={isAddingKnowledge}
+        title={newKnowledgeKind === 'explanation' ? 'Neuer Ablauf' : 'Neue Info'}
+        subtitle={activeProject.name}
+        icon={<Plus className="w-5 h-5 text-[#3B8B9E]" />}
+        testId="knowledge-add-window"
+        onClose={() => {
+          setIsAddingKnowledge(false);
+          setNewKnowledgeTitle('');
+          setNewKnowledgeContent('');
+        }}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -299,7 +311,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
             setIsAddingKnowledge(false);
             onNotify('Wissenseintrag gespeichert.');
           }}
-          className="p-4 rounded-2xl bg-[#1C2028] border border-white/10 space-y-3 shadow-lg"
+          className="space-y-3"
         >
           <div className="grid grid-cols-2 gap-2 bg-[#14171D] p-1 rounded-xl border border-white/10">
             <button
@@ -369,7 +381,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
             </button>
           </div>
         </form>
-      )}
+      </FloatingWindow>
 
       {/* WISSENS-LISTE: Karten direkt auf dem Canvas */}
       <div ref={listRef} className="space-y-2.5">

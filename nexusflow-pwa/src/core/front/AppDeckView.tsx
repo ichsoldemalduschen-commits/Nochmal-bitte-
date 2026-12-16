@@ -275,6 +275,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             allProjects={allProjects}
             initialListId={cartListId}
             searchQuery={searchQuery}
+            fixedStores={prefs.fixedStores}
             highlightedItemId={highlightedItemId}
             onToggleCartItem={onToggleCartItem}
             onDeleteCartItem={onDeleteCartItem}
@@ -332,7 +333,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               onPushWeeklyPlanToGoogle={onPushWeeklyPlanToGoogle}
               onSyncGoogleEvents={onSyncGoogleEvents}
               onConnectGoogleCalendar={onConnectGoogleCalendar}
-              onOpenGoogleCalendarSettings={() => onOpenSettings('automation')}
+              onOpenGoogleCalendarSettings={() => onOpenSettings('connections')}
               onRegisterUndo={onRegisterUndo}
               onStartWeekRound={() => onSelectApp('week-round')}
               onNotify={onNotify}

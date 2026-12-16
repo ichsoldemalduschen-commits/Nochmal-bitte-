@@ -972,6 +972,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   allProjects={allProjects}
                   fixedProjectId={activeProject.id}
                   searchQuery={searchQuery}
+                  fixedStores={prefs.fixedStores}
                   highlightedItemId={highlightedItemId}
                   onToggleCartItem={onToggleCartItem}
                   onDeleteCartItem={onDeleteCartItem}
@@ -1006,7 +1007,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   onConfirmRedDot={onConfirmRedDot}
                   onMoveKnowledge={onMoveKnowledge}
                   onSetActiveAudioGuideExp={setActiveAudioGuideExp}
-                  onOpenSettings={() => onOpenAddonsBackoffice('ai')}
+                  onOpenSettings={() => onOpenAddonsBackoffice('gisela')}
                   onAskAi={(prompt) => {
                     navigator.clipboard?.writeText(prompt);
                     onNotify('In Zwischenablage kopiert & Recherche geöffnet.');

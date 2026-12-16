@@ -350,6 +350,33 @@ html[data-organic-motion="off"] .animate-fadeIn {
   animation: bandit-panel-in 240ms var(--ease-bandit-smooth);
 }
 
+/* Schwebendes Fenster: ploppt leicht federnd auf */
+@keyframes bandit-float-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.015);
+  }
+}
+
+@keyframes bandit-float-out {
+  100% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+}
+
+.bandit-float {
+  animation: bandit-float-in 280ms var(--ease-bandit-smooth);
+}
+
+[data-modal="closing"] .bandit-float {
+  animation: bandit-float-out 180ms ease-in forwards;
+}
+
 [data-modal="closing"] * {
   pointer-events: none !important;
 }
@@ -385,6 +412,7 @@ html[data-organic-motion="off"] .animate-fadeIn {
 }
 
 html[data-organic-motion="off"] .bandit-overlay,
+html[data-organic-motion="off"] .bandit-float,
 html[data-organic-motion="off"] .bandit-panel {
   animation: none !important;
 }
@@ -397,6 +425,7 @@ html[data-organic-motion="off"] .bandit-drawer > * {
 @media (prefers-reduced-motion: reduce) {
 
   .bandit-overlay,
+  .bandit-float,
   .bandit-panel {
     animation: none !important;
   }

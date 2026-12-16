@@ -33,6 +33,8 @@ import { useSoftList } from '../../hooks/useSoftList';
 import { ChangeLogAccordion } from './ChangeLogAccordion';
 import { TasksNowStage } from './TasksNowStage';
 import { AiTouchedDot } from './AiTouchedDot';
+import { FloatingWindow } from './FloatingWindow';
+import { ProjectTaskDeck } from './ProjectTaskDeck';
 import { EmptyHint } from './EmptyHint';
 import { ThemeColors } from './FrontHeader';
 
@@ -483,8 +485,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </div>
       </div>
 
-      {/* PROGRESSIVE DISCLOSURE: Eingabeformular für Tasks */}
-      {isAddingTask && (
+      {/* Neue Aufgabe im schwebenden Fenster */}
+      <FloatingWindow
+        open={isAddingTask}
+        title="Neue Aufgabe"
+        subtitle={activeProject.name}
+        icon={<Plus className="w-5 h-5" style={{ color: themeColors.primary }} />}
+        testId="task-add-window"
+        onClose={() => {
+          setIsAddingTask(false);
+          setNewTaskTitle('');
+          setNewTaskGroup('');
+          setNewTaskReminderAt('');
+          setNewTaskRecurrence('none');
+          setShowNewTaskExtendedMeta(false);
+        }}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -513,12 +529,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
             }
             onNotify('Aufgabe hinzugefügt.');
           }}
-          className="p-4 rounded-2xl bg-[#1C2028] border border-white/10 space-y-3 shadow-lg"
+          className="space-y-3"
         >
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-col gap-2">
             <input
               type="text"
               autoFocus
+              data-testid="task-add-title"
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
               placeholder="Neue Aufgabe beschreiben..."
@@ -529,7 +546,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               value={newTaskGroup}
               onChange={(e) => setNewTaskGroup(e.target.value)}
               placeholder="Thema (optional)"
-              className="sm:w-44 min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E]"
+              className="min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 placeholder-[#94A3B8] focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -602,6 +619,23 @@ export const TasksView: React.FC<TasksViewProps> = ({
             </button>
           </div>
         </form>
+      </FloatingWindow>
+
+      {/* Offene Aufgaben als Karten zum Blättern, wie auf Heist */}
+      {!isNowStageActive && (
+        <ProjectTaskDeck
+          tasks={openTasksForNowStage}
+          color={themeColors.primary}
+          tint={`${themeColors.primary}26`}
+          completingTaskId={glowTaskId}
+          onComplete={triggerSoftCompleteTask}
+          onOpen={(task) => {
+            setExpandedActionCards((prev) => ({ ...prev, [task.id]: true }));
+            window.requestAnimationFrame(() =>
+              document.getElementById(`item-card-${task.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            );
+          }}
+        />
       )}
 
       {/* Opt-in A+C-„Jetzt-Vorbühne“ über der Aufgabenliste */}

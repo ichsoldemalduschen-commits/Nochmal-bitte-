@@ -90,6 +90,60 @@ const toggle = (page: Page, id: string) => card(page, id).locator('[data-testid=
 test.describe('Einkauf', () => {
   test.use({ serviceWorkers: 'block' });
 
+  test('Suche, Projektfilter, feste Läden und das Plus-Fenster', async ({ page }) => {
+    await start(page, MONDAY, { projects: projects(), prefs: { fixedStores: ['Metro', 'Lidl'] } });
+    await page.locator('[data-testid="bar-cart"]').click();
+    await page.locator('[data-testid="cart-list-merk"]').click();
+    await expect(page.locator('[data-testid="cart-group"]')).toHaveText(['Zuhause', 'Anhänger']);
+
+    await page.locator('[data-testid="cart-filter-proj-a"]').click();
+    await expect(page.locator('[data-testid="cart-group"]')).toHaveText(['Anhänger']);
+    await expect(card(page, 'b1')).toHaveCount(0);
+    await expect(card(page, 'a1')).toBeVisible();
+
+    // Das Plus übernimmt das gefilterte Projekt, feste Läden stehen bereit
+    await page.locator('[data-testid="cart-add-open"]').click();
+    await expect(page.locator('[data-testid="cart-add-project"]')).toHaveValue('proj-a');
+    await expect(page.locator('[data-testid="cart-add-store"]')).toHaveText(['Metro', 'Lidl']);
+    await noOverflow(page);
+    await page.locator('[data-testid="cart-add-store"]', { hasText: 'Metro' }).click();
+    await page.locator('[data-testid="cart-add-input"]').fill('Dübel');
+    await page.locator('[data-testid="cart-add-now"]').click();
+    await expect(page.locator('[data-testid="cart-add-window"]')).toHaveCount(0);
+    await page.clock.runFor(1500);
+    expect((await cartOf(page, 'proj-a')).find((c) => c.title === 'Dübel')).toMatchObject({ store: 'Metro' });
+
+    await page.locator('[data-testid="cart-filter-all"]').click();
+    await page.locator('[data-testid="cart-search"]').fill('glüh');
+    await expect(card(page, 'b1')).toBeVisible();
+    await expect(card(page, 'a1')).toHaveCount(0);
+    await page.locator('[data-testid="cart-search-clear"]').click();
+    await expect(card(page, 'a1')).toBeVisible();
+
+    // Schließen ohne Eintrag
+    await page.locator('[data-testid="cart-add-open"]').click();
+    await page.locator('[data-testid="cart-add-window-close"]').click();
+    await expect(page.locator('[data-testid="cart-add-window"]')).toHaveCount(0);
+  });
+
+  test('Feste Läden in den Einstellungen anlegen und wieder entfernen', async ({ page }) => {
+    await start(page, MONDAY, { projects: projects() });
+    await page.locator('[data-testid="home-zentrale-btn"]').click();
+    await page.locator('[data-testid="settings-apps"]').click();
+    await page.locator('[data-testid="fixed-store-input"]').fill('Metro');
+    await page.locator('[data-testid="fixed-store-add"]').click();
+    await page.locator('[data-testid="fixed-store-input"]').fill('Aldi');
+    await page.locator('[data-testid="fixed-store-input"]').press('Enter');
+    await expect(page.locator('[data-testid="fixed-store"]')).toHaveText(['Metro', 'Aldi']);
+    await noOverflow(page);
+    await page.locator('[data-testid="fixed-store-remove"]').first().click();
+    await expect(page.locator('[data-testid="fixed-store"]')).toHaveText(['Aldi']);
+    await page.locator('[data-testid="settings-back-btn"]').click();
+    await page.locator('[data-testid="bar-cart"]').click();
+    await page.locator('[data-testid="cart-add-open"]').click();
+    await expect(page.locator('[data-testid="cart-add-store"]')).toHaveText(['Aldi']);
+  });
+
   test('Wocheneinkauf: eintragen, antippen macht blass, „Einkauf fertig“ räumt weg', async ({ page }) => {
     await start(page, MONDAY, { projects: projects() });
     await expect(page.locator('[data-testid="bar-cart"]')).toContainText('4');
@@ -98,11 +152,14 @@ test.describe('Einkauf', () => {
     await expect(page.locator('[data-testid="cart-open-count"]')).toHaveText('2 offen');
     await expect(card(page, 'b1')).toHaveCount(0);
 
+    await page.locator('[data-testid="cart-add-open"]').click();
+    await expect(page.locator('[data-testid="cart-add-window"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cart-add-input"]')).toBeFocused();
     await page.locator('[data-testid="cart-add-input"]').fill('3x Joghurt, Butter');
     await noOverflow(page);
     await page.locator('[data-testid="cart-add-now"]').click();
     await expect(page.locator('[data-testid="cart-open-count"]')).toHaveText('4 offen');
-    await expect(page.locator('[data-testid="cart-add-input"]')).toBeFocused();
+    await expect(page.locator('[data-testid="cart-add-window"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="cart-now"]')).toContainText('3x');
 
     await expect(page.locator('[data-testid="cart-finish"]')).toHaveCount(0);
@@ -150,6 +207,7 @@ test.describe('Einkauf', () => {
     await page.locator('[data-testid="cart-list-merk"]').click();
     await expect(page.locator('[data-testid="cart-group"]')).toHaveText(['Zuhause', 'Anhänger']);
     await expect(card(page, 'w1')).toHaveCount(0);
+    await page.locator('[data-testid="cart-add-open"]').click();
     await page.locator('[data-testid="cart-add-input"]').fill('Plane');
     await page.locator('[data-testid="cart-add-project"]').selectOption('proj-a');
     await page.locator('[data-testid="cart-add-now"]').click();
@@ -188,6 +246,7 @@ test.describe('Einkauf', () => {
     await page.locator('[data-testid="undo-toast-bar"]').getByText('Rückgängig').click();
     await expect(card(page, 'a1')).toBeVisible();
 
+    await page.locator('[data-testid="cart-add-open"]').click();
     await page.locator('[data-testid="cart-add-input"]').fill('Neue Plane');
     await page.locator('[data-testid="cart-add-later"]').click();
     await expect(page.locator('[data-testid="cart-later"]')).toContainText('Neue Plane');

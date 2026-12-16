@@ -12,7 +12,9 @@ const STATE_KEY = 'nexusflow_pwa_v1_state';
 /** Öffnet einen Bereich der Einstellungen samt „Für Fortgeschrittene“. */
 async function openSettingsSection(page: Page, id: string) {
   await page.locator(`[data-testid="settings-${id}"]`).click();
-  await page.locator(`[data-testid="advanced-${id}"]`).click();
+  // Nicht jeder Bereich hat „Für Fortgeschrittene“
+  const advanced = page.locator(`[data-testid="advanced-${id}"]`);
+  if (await advanced.count()) await advanced.click();
 }
 
 async function readStore<T = any>(page: Page, key: string): Promise<T> {
@@ -450,6 +452,7 @@ test.describe('Datensicherheit', () => {
     state.projects[1].businessDomain = 'private';
     await writeStore(page, STATE_KEY, state);
     await page.goto('./?action=cart');
+    await page.locator('[data-testid="cart-add-open"]').click();
     await page.locator('[data-testid="cart-add-input"]').fill('Hafermilch');
     await page.locator('[data-testid="cart-add-now"]').click();
     await expect.poll(() => entriesOf(page, 'proj-b')).toEqual(['Hafermilch']);

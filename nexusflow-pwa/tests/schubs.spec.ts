@@ -262,7 +262,7 @@ test.describe('Schubs und Daumenrad in der App', () => {
 
     await expect(page.locator('[data-testid="quiet-controls"]')).toHaveCount(0);
     await page.locator('[data-testid="home-zentrale-btn"]').click();
-    await page.locator('[data-testid="settings-automation"]').click();
+    await page.locator('[data-testid="settings-routine"]').click();
     // Wer den Würfel abgeschaltet hatte, wird nicht von selbst geschubst
     await expect(page.locator('[data-testid="toggle-schubs"]')).toContainText('Aus');
     await page.locator('[data-testid="toggle-schubs"]').click();

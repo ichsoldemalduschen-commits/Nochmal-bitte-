@@ -39,9 +39,11 @@ import {
 } from '../../services/smartHomeBridge';
 import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
 
+/** Welcher Teil gezeigt wird; die Klappkarte drumherum baut die Einstellungsseite */
+export type AutomationPart = 'routine' | 'routine-advanced' | 'connections' | 'apps' | 'background';
+
 interface AutomationSectionProps {
-  isOpen: boolean;
-  onToggle: () => void;
+  part: AutomationPart;
   remindersEnabled: boolean;
   onToggleRemindersEnabled?: (enabled: boolean) => void;
   prefs: BanditUserPreferences;
@@ -64,8 +66,7 @@ interface AutomationSectionProps {
  * Bereich 4 der Zentrale: Proaktive Erinnerungen, Push-Freigabe, Vorschriften-Wächter & Smart Home.
  */
 export const AutomationSection: React.FC<AutomationSectionProps> = ({
-  isOpen,
-  onToggle,
+  part,
   remindersEnabled,
   onToggleRemindersEnabled,
   prefs,
@@ -241,15 +242,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
   const sectionStatusText = remindersEnabled ? 'Aktiv' : 'Pausiert';
 
   return (
-    <ZentraleAccordion
-      id="automation"
-      title="Werkzeuge & Erinnerungen"
-      subtitle="Erinnerungen, Google Kalender, Smart Home"
-      statusText={sectionStatusText}
-      icon={<Bell className="w-[18px] h-[18px] text-[#3B8B9E]" />}
-      isOpen={isOpen}
-      onToggle={onToggle}
-    >
+    <>
+      {part === 'routine' && (<>
       {/* Proaktive Erinnerungen */}
       {onToggleRemindersEnabled && (
         <ZentraleToggleRow
@@ -359,6 +353,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         </button>
       </div>
 
+      </>)}
+      {part === 'connections' && (<>
       {/* Google Kalender (2-Wege-Sync, geschlossene Schublade) */}
       <div className="space-y-2.5">
         <ZentraleToggleRow
@@ -729,7 +725,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           </div>
         )}
       </div>
-      <ZentraleAdvanced id="automation">
+      </>)}
+      {part === 'routine-advanced' && (<>
       {/* System-Push zusätzlich zum In-App-Banner */}
       <ZentraleToggleRow
         title="Auch als Handy-Mitteilung"
@@ -838,6 +835,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         )}
       </div>
 
+      </>)}
+      {part === 'background' && (<>
       {/* Vorschriften-Wächter (AUDIT_SETTINGS) */}
       <ZentraleToggleRow
         title="Vorschriften-Wächter & Auto-Watchlist"
@@ -866,6 +865,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         testId="toggle-audit-settings"
       />
 
+      </>)}
+      {part === 'apps' && (<>
       {/* Belege automatisch prüfen */}
       <ZentraleToggleRow
         title="Belege automatisch prüfen"
@@ -886,6 +887,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         testId="toggle-receipt-foreman"
       />
 
+      </>)}
+      {part === 'background' && (<>
       {/* Auf Widersprüche achten */}
       <ZentraleToggleRow
         title="Auf Widersprüche achten"
@@ -926,6 +929,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         testId="toggle-murmur-autopilot"
       />
 
+      </>)}
+      {part === 'apps' && (<>
       {/* Verbrauch auf die Einkaufsliste (Foodtruck) */}
       <ZentraleToggleRow
         title="Verbrauch auf die Einkaufsliste"
@@ -945,7 +950,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         icon={<ShoppingCart className="w-4 h-4 text-[#E5A93C] shrink-0" />}
         testId="toggle-gastro-cart-bridge"
       />
-      </ZentraleAdvanced>
-    </ZentraleAccordion>
+      </>)}
+    </>
   );
 };

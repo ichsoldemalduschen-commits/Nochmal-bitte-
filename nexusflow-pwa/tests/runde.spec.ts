@@ -232,7 +232,7 @@ test.describe('Sonntagsrunde und Tagesabschluss', () => {
   test('Abschaltbar, und „Feierabend“ geht auch auf Zuruf', async ({ page }) => {
     await start(page, at(14, 17, 5), { weeklyPlanBlocks: [work], userApiKey: '' });
     await page.locator('[data-testid="home-zentrale-btn"]').click();
-    await page.locator('[data-testid="settings-automation"]').click();
+    await page.locator('[data-testid="settings-routine"]').click();
     await page.locator('[data-testid="toggle-rounds"]').click();
     await expect(page.locator('[data-testid="input-week-round-time"]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Zurück', exact: true }).click();

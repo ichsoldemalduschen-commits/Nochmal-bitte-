@@ -1350,6 +1350,16 @@ export function normalizeUserPrefs(
     weekRoundTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(src.weekRoundTime || ''))
       ? src.weekRoundTime
       : DEFAULT_USER_PREFS.weekRoundTime,
+    fixedStores: Array.isArray(src.fixedStores)
+      ? Array.from(
+          new Set(
+            src.fixedStores
+              .filter((s: unknown): s is string => typeof s === 'string')
+              .map((s: string) => s.trim().slice(0, 40))
+              .filter(Boolean)
+          )
+        ).slice(0, 20)
+      : undefined,
     weeklyPlanAutoModeEnabled,
     googleCalendarSyncEnabled,
     googleCalendarClientId,

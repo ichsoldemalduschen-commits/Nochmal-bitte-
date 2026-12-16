@@ -8,6 +8,7 @@ import { DomainType, Project } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { ZentraleAccordion, ZentraleAdvanced } from './ZentralePrimitives';
+import { FloatingWindow } from '../front/FloatingWindow';
 
 interface ProjectsSectionProps {
   isOpen: boolean;
@@ -77,14 +78,18 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
             <span>Neues Projekt</span>
           </button>
 
-          {createOpen && (
-            <form
-              onSubmit={handleCreateSubmit}
-              className="p-3.5 rounded-2xl bg-[#14171D] border border-white/[0.07] space-y-2.5 animate-fadeIn"
-            >
-              <div className="text-xs font-bold text-[#F1F5F9]">Neues Projekt anlegen</div>
+          <FloatingWindow
+            open={createOpen}
+            title="Neues Projekt"
+            icon={<Plus className="w-5 h-5 text-[#3B8B9E]" />}
+            testId="project-add-window"
+            onClose={() => setCreateOpen(false)}
+          >
+            <form onSubmit={handleCreateSubmit} className="space-y-2.5">
               <input
                 type="text"
+                autoFocus
+                data-testid="project-add-name"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Projektname..."
@@ -139,7 +144,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({
                 </button>
               </div>
             </form>
-          )}
+          </FloatingWindow>
         </div>
       )}
 

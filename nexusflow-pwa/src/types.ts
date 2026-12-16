@@ -159,6 +159,8 @@ export interface BanditUserPreferences {
   /** Sonntagsrunde und Tagesabschluss anbieten */
   roundsEnabled?: boolean;
   weekRoundTime?: string;
+  /** Feste Läden zum Antippen im Einkauf, in dieser Reihenfolge */
+  fixedStores?: string[];
   // Paket 4.1: Wochenplan steuert Betriebs-Modus & Ruhezeit
   weeklyPlanAutoModeEnabled?: boolean;
   // Paket 4.2: 2-Wege-Google-Kalender-Anbindung (Browser-OAuth2)

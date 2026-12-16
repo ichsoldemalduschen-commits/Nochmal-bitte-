@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CheckCircle2, Clock, Info, X } from 'lucide-react';
 import {
   AiExecutedAction,
@@ -45,6 +45,8 @@ import {
   findPrivateDefaultProject
 } from './config/brandConfig';
 import { DESIGN_TOKENS } from './config/designTokens';
+import { FloatingLayer, getFloatingLayers, subscribeFloatingLayers } from './services/floatingLayers';
+import { FloatingWindow } from './core/front/FloatingWindow';
 import { scopedKey } from './config/previewScope';
 import { UNDO_TOAST_MS } from './config/runtimeConfig';
 import { countLabel } from './services/germanCount';
@@ -130,6 +132,8 @@ import {
   addDays,
   applyDayChange,
   getActiveWeeklyBlock,
+  buildDayTimeline,
+  buildTodayCards,
   getDueLeadNudges,
   parseDateKey,
   toDateKey
@@ -213,6 +217,11 @@ import type { SavedScannedReceipt } from './services/storage';
 
 /** Merkt sich, dass Pizza Bandit einmal auf Patina umgestellt wurde */
 const PATINA_MIGRATION_KEY = 'bandit.patina-farbe.v1';
+
+/** Schwebende Fenster, die sich für die Zurück-Taste angemeldet haben */
+function useFloatingLayers(): FloatingLayer[] {
+  return useSyncExternalStore(subscribeFloatingLayers, getFloatingLayers, getFloatingLayers);
+}
 
 const BackofficeWorkspace = React.lazy(() =>
   import('./core/BackofficeWorkspace').then((m) => ({ default: m.BackofficeWorkspace }))
@@ -1634,6 +1643,7 @@ export default function App() {
     }
   };
 
+  const floatingLayers = useFloatingLayers();
   const androidBackLayers = useMemo<AndroidBackLayer[]>(() => {
     if (flip7CoverMode) return [];
     const layers: AndroidBackLayer[] = [];
@@ -1714,17 +1724,18 @@ export default function App() {
     if (onboardingOpen) {
       layers.push({ id: 'onboarding', onClose: handleOnboardingSkip });
     }
-    if (newProjectModalOpen) {
-      layers.push({ id: 'new-project', onClose: () => setNewProjectModalOpen(false) });
-    }
+    // „Neues Projekt“ meldet sich als schwebendes Fenster selbst an
     if (inboxOpen) {
       layers.push({ id: 'inbox', onClose: () => setInboxOpen(false) });
     }
     if (previewAttachment) {
       layers.push({ id: 'preview-attachment', onClose: () => setPreviewAttachment(null) });
     }
+    // Schwebende Fenster liegen immer ganz oben
+    layers.push(...floatingLayers);
     return layers;
   }, [
+    floatingLayers,
     flip7CoverMode,
     isHomeScreen,
     projectFromList,
@@ -1767,6 +1778,19 @@ export default function App() {
     () => resolveProjectThemeColors(activeProject, activeDomain),
     [activeDomain, activeProject]
   );
+
+  /** Außendisplay: heutiger Ablauf, Privates nur als „Termin“ */
+  const flipToday = useMemo(() => {
+    if (!flip7CoverMode) return { timeline: [], focusProjectId: null as string | null };
+    const now = new Date();
+    const { entries, cards, currentIndex } = buildTodayCards(state.projects, weeklyPlanBlocks, weekChanges, now);
+    const events = prefs.googleCalendarSyncEnabled ? googleCalendarCache?.events || [] : [];
+    const privateIds = new Set(entries.filter(({ block }) => block.isPrivate).map(({ block }) => block.id));
+    const timeline = buildDayTimeline(entries, events, now).map((item) =>
+      privateIds.has(item.id) ? { ...item, title: 'Termin' } : item
+    );
+    return { timeline, focusProjectId: cards[currentIndex]?.block?.projectId || null };
+  }, [flip7CoverMode, state.projects, weeklyPlanBlocks, weekChanges, prefs.googleCalendarSyncEnabled, googleCalendarCache]);
 
   const topThreeOpenTasks = useMemo(() => {
     const list: Array<{ projectId: string; projectName: string; task: any }> = [];
@@ -5578,10 +5602,14 @@ export default function App() {
       <>
         <Suspense fallback={LazyFullScreenFallback}>
           <Flip7CoverView
-            activeProject={activeProject}
-            fallbackProjectName={state.projects[0]?.name || activeBrandMeta.defaultProjectName}
-            topTasks={topThreeOpenTasks}
+            projects={state.projects}
+            timeline={flipToday.timeline}
+            focusProjectId={flipToday.focusProjectId}
+            companionName={activeBrandMeta.companionName}
+            notice={toast}
+            onDismissNotice={() => setToast(null)}
             onToggleTask={handleToggleTask}
+            onToggleCartItem={handleToggleCartItem}
             onOpenVoice={() => {
               setAutoStartMicOnOpen(true);
               setVoiceModalOpen(true);
@@ -6205,15 +6233,14 @@ export default function App() {
           onComplete={handleOnboardingComplete}
         />
 
-        <ModalPresence open={newProjectModalOpen}>
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 bandit-overlay bandit-safe">
-            <div
-              className="max-w-sm w-full rounded-2xl border border-white/15 p-5 space-y-3 bandit-panel"
-              style={{ backgroundColor: THEME.bgCard }}
-            >
-              <h3 className="text-sm font-bold text-white">
-                Neues Projekt ({newProjDomain === 'private' ? 'Privat' : 'Business'})
-              </h3>
+        <FloatingWindow
+          open={newProjectModalOpen}
+          title="Neues Projekt"
+          subtitle={newProjDomain === 'private' ? 'Privat' : 'Business'}
+          testId="new-project-window"
+          onClose={() => setNewProjectModalOpen(false)}
+        >
+            <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 {(
                   [
@@ -6277,8 +6304,7 @@ export default function App() {
                 </button>
               </div>
             </div>
-          </div>
-        </ModalPresence>
+        </FloatingWindow>
 
         <ModalPresence open={Boolean(previewAttachment)}>
           {previewAttachment && (

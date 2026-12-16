@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Bell, Key, LayoutGrid, MessageCircle, Plug } from 'lucide-react';
+import { getActiveBrandMeta } from '../config/brandConfig';
 import {
   AiVoiceSettings,
   AmbientLightMode,
@@ -28,11 +29,23 @@ import {
   FocusAndSmartphoneSection,
   ProjectsSection,
   SystemAndBackupSection,
+  ZentraleAccordion,
   ZentraleFooter
 } from './backoffice';
+import { ZentraleAdvanced } from './backoffice/ZentralePrimitives';
+import { FixedStoresEditor } from './backoffice/FixedStoresEditor';
 import type { BlueprintTemplate } from './backoffice/SystemAndBackupSection';
 
-export type ZentraleSectionId = 'projects' | 'focus' | 'ai' | 'automation' | 'system';
+/** Die acht Punkte der Einstellungen, in dieser Reihenfolge */
+export type ZentraleSectionId =
+  | 'projects'
+  | 'apps'
+  | 'gisela'
+  | 'ai'
+  | 'routine'
+  | 'connections'
+  | 'focus'
+  | 'system';
 
 interface BackofficeWorkspaceProps {
   projects: Project[];
@@ -176,6 +189,37 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
     );
   };
 
+  const companionName = getActiveBrandMeta(prefs.starterProfile).companionName;
+  const automationProps = {
+    remindersEnabled,
+    onToggleRemindersEnabled,
+    prefs,
+    onUpdatePrefs: updatePrefs,
+    haWebhookUrl,
+    haEmbedUrl,
+    onChangeHaWebhook,
+    onChangeHaEmbed,
+    smartHomeSwitches,
+    onUpdateSmartHomeSwitches,
+    googleCalendarCache,
+    googleCalendarTokenValid,
+    onConnectGoogleCalendar,
+    onSyncGoogleCalendar,
+    onDisconnectGoogleCalendar,
+    onNotify
+  };
+  const aiProps = {
+    userApiKey,
+    onChangeApiKey,
+    aiVoiceSettings,
+    onUpdateAiVoiceSettings,
+    prefs,
+    onUpdatePrefs: updatePrefs,
+    companionRules,
+    onUpdateCompanionRules,
+    onNotify
+  };
+
   return (
     <div ref={sectionsRef} className="max-w-lg mx-auto space-y-3.5 pb-24">
       <PageHeader
@@ -204,40 +248,80 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onResetProjectStructure={onResetProjectStructure}
       />
 
-      <AutomationSection
-        isOpen={openSection === 'automation'}
-        onToggle={() => toggleSection('automation')}
-        remindersEnabled={remindersEnabled}
-        onToggleRemindersEnabled={onToggleRemindersEnabled}
-        prefs={prefs}
-        onUpdatePrefs={updatePrefs}
-        haWebhookUrl={haWebhookUrl}
-        haEmbedUrl={haEmbedUrl}
-        onChangeHaWebhook={onChangeHaWebhook}
-        onChangeHaEmbed={onChangeHaEmbed}
-        smartHomeSwitches={smartHomeSwitches}
-        onUpdateSmartHomeSwitches={onUpdateSmartHomeSwitches}
-        googleCalendarCache={googleCalendarCache}
-        googleCalendarTokenValid={googleCalendarTokenValid}
-        onConnectGoogleCalendar={onConnectGoogleCalendar}
-        onSyncGoogleCalendar={onSyncGoogleCalendar}
-        onDisconnectGoogleCalendar={onDisconnectGoogleCalendar}
-        onNotify={onNotify}
-      />
+      <ZentraleAccordion
+        id="apps"
+        title="Apps"
+        subtitle="Einkauf, Arbeitszeit, Belege"
+        icon={<LayoutGrid className="w-[18px] h-[18px] text-[#3B8B9E]" />}
+        isOpen={openSection === 'apps'}
+        onToggle={() => toggleSection('apps')}
+      >
+        <FixedStoresEditor
+          stores={prefs.fixedStores || []}
+          onChange={(fixedStores) => updatePrefs({ fixedStores })}
+        />
+        <p data-testid="settings-apps-worktime-hint" className="text-sm text-[#94A3B8] leading-snug">
+          Arbeitszeit schaltest du je Projekt ein: im Projekt oben das Zahnrad, dann bei „Bereiche“.
+        </p>
+        <AutomationSection part="apps" {...automationProps} />
+      </ZentraleAccordion>
 
-      <AiAndVoiceSection
+      <ZentraleAccordion
+        id="gisela"
+        title={companionName}
+        subtitle="Stimme, Ton, Schnellbefehle, Regeln"
+        statusText={aiVoiceSettings && !aiVoiceSettings.ttsEnabled ? 'Stumm' : undefined}
+        icon={<MessageCircle className="w-[18px] h-[18px] text-[#3B8B9E]" />}
+        isOpen={openSection === 'gisela'}
+        onToggle={() => toggleSection('gisela')}
+      >
+        <AiAndVoiceSection part="gisela" {...aiProps} />
+        <ZentraleAdvanced id="gisela">
+          <AiAndVoiceSection part="gisela-advanced" {...aiProps} />
+        </ZentraleAdvanced>
+      </ZentraleAccordion>
+
+      <ZentraleAccordion
+        id="ai"
+        title="KI & Zugang"
+        subtitle="Schlüssel, Denktiefe, was im Hintergrund läuft"
+        statusText={userApiKey ? undefined : 'Kein Schlüssel'}
+        icon={<Key className="w-[18px] h-[18px] text-[#3B8B9E]" />}
         isOpen={openSection === 'ai'}
         onToggle={() => toggleSection('ai')}
-        userApiKey={userApiKey}
-        onChangeApiKey={onChangeApiKey}
-        aiVoiceSettings={aiVoiceSettings}
-        onUpdateAiVoiceSettings={onUpdateAiVoiceSettings}
-        prefs={prefs}
-        onUpdatePrefs={updatePrefs}
-        companionRules={companionRules}
-        onUpdateCompanionRules={onUpdateCompanionRules}
-        onNotify={onNotify}
-      />
+      >
+        <AiAndVoiceSection part="access" {...aiProps} />
+        <ZentraleAdvanced id="ai">
+          <AutomationSection part="background" {...automationProps} />
+        </ZentraleAdvanced>
+      </ZentraleAccordion>
+
+      <ZentraleAccordion
+        id="routine"
+        title="Erinnerungen & Tagesablauf"
+        subtitle="Erinnerungen, Sonntagsrunde, Feierabend"
+        statusText={remindersEnabled ? 'Aktiv' : 'Pausiert'}
+        icon={<Bell className="w-[18px] h-[18px] text-[#3B8B9E]" />}
+        isOpen={openSection === 'routine'}
+        onToggle={() => toggleSection('routine')}
+      >
+        <AutomationSection part="routine" {...automationProps} />
+        <AiAndVoiceSection part="routine" {...aiProps} />
+        <ZentraleAdvanced id="routine">
+          <AutomationSection part="routine-advanced" {...automationProps} />
+        </ZentraleAdvanced>
+      </ZentraleAccordion>
+
+      <ZentraleAccordion
+        id="connections"
+        title="Verbindungen"
+        subtitle="Google Kalender, Smart Home"
+        icon={<Plug className="w-[18px] h-[18px] text-[#3B8B9E]" />}
+        isOpen={openSection === 'connections'}
+        onToggle={() => toggleSection('connections')}
+      >
+        <AutomationSection part="connections" {...automationProps} />
+      </ZentraleAccordion>
 
       <FocusAndSmartphoneSection
         isOpen={openSection === 'focus'}

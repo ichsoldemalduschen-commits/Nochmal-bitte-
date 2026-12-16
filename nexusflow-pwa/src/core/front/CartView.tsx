@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, MoreHorizontal, Plus, Scale, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, MoreHorizontal, Plus, Scale, Search, ShoppingCart, Trash2, X } from 'lucide-react';
+import { FloatingWindow } from './FloatingWindow';
 import { CartItem, Project } from '../../types';
 import { resolveProjectThemeColors } from '../../config/brandConfig';
 import { DESIGN_TOKENS } from '../../config/designTokens';
@@ -38,6 +39,8 @@ interface CartViewProps {
   /** Liste, mit der die Ansicht aufgeht (z. B. nach einem Sprung von der KI). */
   initialListId?: string | null;
   searchQuery: string;
+  /** Feste Läden aus den Einstellungen, stehen vorne */
+  fixedStores?: string[];
   highlightedItemId: string | null;
   onToggleCartItem: (projectId: string, cartId: string) => void;
   onDeleteCartItem: (projectId: string, cartId: string) => void;
@@ -266,6 +269,7 @@ export const CartView: React.FC<CartViewProps> = ({
   fixedProjectId,
   initialListId,
   searchQuery,
+  fixedStores,
   highlightedItemId,
   onToggleCartItem,
   onDeleteCartItem,
@@ -283,7 +287,10 @@ export const CartView: React.FC<CartViewProps> = ({
   const lists = useMemo(() => buildShoppingLists(allProjects), [allProjects]);
   const weekList = lists[0];
   const projectLists = lists.filter((l) => l.id !== WEEK_LIST_ID);
-  const stores = useMemo(() => listStores(allProjects), [allProjects]);
+  const stores = useMemo(
+    () => Array.from(new Set([...(fixedStores || []), ...listStores(allProjects)])),
+    [allProjects, fixedStores]
+  );
   const startMode = (): CartMode => {
     if (initialListId) return initialListId === WEEK_LIST_ID ? 'week' : 'merk';
     if (weekList?.openCount) return 'week';
@@ -294,6 +301,11 @@ export const CartView: React.FC<CartViewProps> = ({
     initialListId && initialListId !== WEEK_LIST_ID ? initialListId : null
   );
   const [draft, setDraft] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
+  const [addStore, setAddStore] = useState('');
+  const [query, setQuery] = useState('');
+  /** Merkliste: nur ein Projekt zeigen */
+  const [projectFilter, setProjectFilter] = useState<string | null>(null);
   const [laterOpen, setLaterOpen] = useState(false);
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   /** Frisch Angetipptes bleibt kurz an seinem Platz, damit nichts unter dem Finger wegrutscht. */
@@ -317,11 +329,12 @@ export const CartView: React.FC<CartViewProps> = ({
   const addListId = fixedProjectId || (isMerk ? merkTarget?.id : WEEK_LIST_ID);
   const homeListId = fixedProjectId || (isMerk ? null : WEEK_LIST_ID);
 
-  const needle = searchQuery.trim().toLowerCase();
+  const needle = (query || searchQuery).trim().toLowerCase();
+  const shownProjectLists = projectLists.filter((l) => !projectFilter || l.id === projectFilter);
   const source = fixedProjectId
     ? fixedList?.entries || []
     : isMerk
-      ? projectLists.flatMap((l) => l.entries)
+      ? shownProjectLists.flatMap((l) => l.entries)
       : weekList?.entries || [];
   const entries = source.filter((e) => !needle || e.item.title.toLowerCase().includes(needle));
   const settled = (e: ShoppingEntry) => e.item.completed && !fresh.includes(e.item.id);
@@ -341,7 +354,7 @@ export const CartView: React.FC<CartViewProps> = ({
   /** Merkliste nach Projekt; sonst nach Laden, sobald ein offener Artikel einen hat */
   const groups: Group[] = (() => {
     if (isMerk) {
-      return projectLists
+      return shownProjectLists
         .map((l) => ({
           key: l.id,
           title: l.name,
@@ -367,13 +380,15 @@ export const CartView: React.FC<CartViewProps> = ({
       target.projectId,
       items.map((it) => ({
         ...it,
+        ...(addStore ? { store: addStore } : {}),
         ...(target.list ? { list: target.list } : {}),
         ...(later ? { later: true } : {})
       }))
     );
     setDraft('');
+    setAddStore('');
+    setAddOpen(false);
     if (later) setLaterOpen(true);
-    inputRef.current?.focus();
   };
 
   const toggle = ({ item, projectId }: ShoppingEntry) => {
@@ -549,32 +564,114 @@ export const CartView: React.FC<CartViewProps> = ({
         </div>
       )}
 
-      {addListId && (
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search
+            className="w-5 h-5 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            data-testid="cart-search"
+            aria-label="In der Liste suchen"
+            placeholder="Suchen"
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className={`${FIELD} w-full min-h-[48px] pl-11 ${query ? 'pr-11' : ''}`}
+          />
+          {query && (
+            <button
+              type="button"
+              data-testid="cart-search-clear"
+              aria-label="Suche leeren"
+              onClick={() => setQuery('')}
+              className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-[#94A3B8] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {addListId && (
+          <button
+            type="button"
+            data-testid="cart-add-open"
+            aria-label="Artikel hinzufügen"
+            onClick={() => {
+              if (isMerk && projectFilter) setMerkTargetId(projectFilter);
+              setAddOpen(true);
+            }}
+            className="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md active:scale-95 transition shrink-0 cursor-pointer"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+          >
+            <Plus className="w-6 h-6" />
+          </button>
+        )}
+      </div>
+
+      {isMerk && projectLists.length > 1 && (
+        <div
+          data-testid="cart-filter"
+          role="group"
+          aria-label="Nach Projekt filtern"
+          className="-mx-1 px-1 flex gap-2 overflow-x-auto no-scrollbar"
+        >
+          {[{ id: null as string | null, name: 'Alle', count: 0 }, ...projectLists.map((l) => ({ id: l.id as string | null, name: l.name, count: l.openCount }))].map((f) => (
+            <button
+              key={f.id || 'alle'}
+              type="button"
+              data-testid={f.id ? `cart-filter-${f.id}` : 'cart-filter-all'}
+              aria-pressed={projectFilter === f.id}
+              onClick={() => setProjectFilter(f.id)}
+              className={`min-h-[40px] px-3.5 rounded-full text-sm font-semibold flex items-center gap-2 shrink-0 border transition cursor-pointer ${
+                projectFilter === f.id
+                  ? 'text-white border-transparent'
+                  : 'text-[#CBD5E1] bg-[#1C2028] border-white/[0.07]'
+              }`}
+              style={projectFilter === f.id ? { backgroundColor: DESIGN_TOKENS.neptune.base } : undefined}
+            >
+              {f.id && (
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: projectColor(f.id) }} aria-hidden="true" />
+              )}
+              <span className="whitespace-nowrap">{f.name}</span>
+              {f.id && f.count > 0 && <span className="text-xs text-[#94A3B8]">{f.count}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <FloatingWindow
+        open={addOpen && Boolean(addListId)}
+        title={isMerk ? 'Für später merken' : fixedProjectId ? 'Neuer Artikel' : 'Fehlt im Wocheneinkauf'}
+        subtitle="Mehreres geht mit Komma, zum Beispiel „2 Milch, Brot“."
+        icon={<ShoppingCart className="w-5 h-5 text-[#3B8B9E]" />}
+        testId="cart-add-window"
+        onClose={() => {
+          setAddOpen(false);
+          setDraft('');
+          setAddStore('');
+        }}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
             add(false);
           }}
-          className="space-y-2"
+          className="space-y-3"
         >
-          <div className="relative">
-            <Plus
-              className="w-5 h-5 text-[#3B8B9E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              ref={inputRef}
-              type="text"
-              data-testid="cart-add-input"
-              aria-label="Was fehlt?"
-              placeholder="Was fehlt?"
-              enterKeyHint="done"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              className={`${FIELD} w-full min-h-[52px] pl-11`}
-            />
-          </div>
-          {draft.trim() && isMerk && projectLists.length > 1 && (
+          <input
+            ref={inputRef}
+            type="text"
+            autoFocus
+            data-testid="cart-add-input"
+            aria-label="Was fehlt?"
+            placeholder="Was fehlt?"
+            enterKeyHint="done"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            className={`${FIELD} w-full min-h-[52px]`}
+          />
+          {isMerk && projectLists.length > 1 && (
             <select
               data-testid="cart-add-project"
               aria-label="Für welches Projekt"
@@ -589,23 +686,50 @@ export const CartView: React.FC<CartViewProps> = ({
               ))}
             </select>
           )}
-          {draft.trim() && (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="submit"
-                data-testid="cart-add-now"
-                className="min-h-[44px] rounded-2xl text-sm font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer"
-                style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-              >
-                Jetzt kaufen
-              </button>
-              <button type="button" data-testid="cart-add-later" onClick={() => add(true)} className={QUIET}>
-                Irgendwann
-              </button>
+          {stores.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-[#94A3B8]">Laden (freiwillig)</div>
+              <div className="flex flex-wrap gap-2" data-testid="cart-add-stores">
+                {stores.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    data-testid="cart-add-store"
+                    aria-pressed={addStore === name}
+                    onClick={() => setAddStore(addStore === name ? '' : name)}
+                    className={`min-h-[40px] px-3.5 rounded-full text-sm font-semibold border transition cursor-pointer ${
+                      addStore === name ? 'text-white border-transparent' : 'text-[#CBD5E1] bg-[#14171D] border-white/10'
+                    }`}
+                    style={addStore === name ? { backgroundColor: DESIGN_TOKENS.neptune.base } : undefined}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="submit"
+              data-testid="cart-add-now"
+              disabled={!draft.trim()}
+              className="min-h-[48px] rounded-2xl text-sm font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition disabled:opacity-40 cursor-pointer"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+            >
+              Jetzt kaufen
+            </button>
+            <button
+              type="button"
+              data-testid="cart-add-later"
+              disabled={!draft.trim()}
+              onClick={() => add(true)}
+              className={`${QUIET} disabled:opacity-40`}
+            >
+              Irgendwann
+            </button>
+          </div>
         </form>
-      )}
+      </FloatingWindow>
 
       <div ref={listRef} className="space-y-2" data-testid="cart-now" data-list={homeListId || MERK_ID}>
         {groups.map((g) => (

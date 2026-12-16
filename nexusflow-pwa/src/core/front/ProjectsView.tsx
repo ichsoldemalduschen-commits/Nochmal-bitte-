@@ -30,8 +30,11 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
           <section key={group.domain} data-testid={group.testId} className="space-y-2.5">
             <h2 className="text-sm font-semibold text-[#94A3B8] px-1">{group.label}</h2>
             {group.projects.map((project) => {
-              const color = resolveProjectThemeColors(project, group.domain).primary;
-              const openCount = project.tasks.filter((t) => !t.completed).length;
+              const colors = resolveProjectThemeColors(project, group.domain);
+              const color = colors.primary;
+              const openTasks = project.tasks.filter((t) => !t.completed);
+              const openCount = openTasks.length;
+              const next = openTasks[0]?.title.replace(/^\[(.*?)\]\s*/, '');
               if (project.bannerUrl) {
                 return (
                   <button
@@ -56,19 +59,40 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                   type="button"
                   data-testid={`home-project-card-${project.id}`}
                   onClick={() => onSelectProject(project)}
-                  className="w-full min-h-[68px] rounded-2xl border border-white/[0.07] bg-[#1C2028] hover:bg-[#252A34] relative overflow-hidden p-3.5 pl-4 flex items-center gap-3 text-left shadow-sm active:scale-[0.99] transition cursor-pointer"
+                  className="w-full rounded-3xl border overflow-hidden text-left shadow-sm active:scale-[0.99] transition cursor-pointer"
+                  style={{
+                    borderColor: `${color}55`,
+                    background: `linear-gradient(180deg, ${color}2E 0%, #1C2028 75%)`
+                  }}
                 >
-                  <span
-                    className="absolute left-0 top-0 bottom-0 w-[3px]"
-                    style={{ backgroundColor: color }}
-                    aria-hidden="true"
-                  />
-                  <ProjectAvatar project={project} sizeClass="w-10 h-10" />
-                  <span className="min-w-0 flex-1 text-[17px] font-semibold text-[#F1F5F9] leading-snug break-words">
-                    {project.name}
+                  <span className="flex items-center gap-3 px-4 pt-4 pb-2">
+                    <ProjectAvatar project={project} sizeClass="w-11 h-11" />
+                    <span
+                      className="min-w-0 flex-1 text-[19px] font-extrabold leading-snug break-words"
+                      style={{ color: colors.readableText || '#F1F5F9' }}
+                    >
+                      {project.name}
+                    </span>
+                    <ChevronRight className="w-5 h-5 text-[#94A3B8] shrink-0" aria-hidden="true" />
                   </span>
-                  <span className="text-sm font-mono text-[#CBD5E1] shrink-0">{openCount} offen</span>
-                  <ChevronRight className="w-4 h-4 text-[#94A3B8] shrink-0" aria-hidden="true" />
+                  <span className="flex items-center gap-3 px-4 pb-4">
+                    <span className="min-w-0 flex-1 text-[15px] text-[#CBD5E1] leading-snug truncate">
+                      {next ? (
+                        <>
+                          <span className="text-[#94A3B8]">Als Nächstes: </span>
+                          {next}
+                        </>
+                      ) : (
+                        <span className="text-[#94A3B8]">Nichts offen</span>
+                      )}
+                    </span>
+                    <span
+                      className="shrink-0 px-2.5 py-1 rounded-full text-sm font-semibold"
+                      style={{ backgroundColor: `${color}26`, color: colors.readableText || '#F1F5F9' }}
+                    >
+                      {openCount} offen
+                    </span>
+                  </span>
                 </button>
               );
             })}
