@@ -177,15 +177,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const tasksHeading = page.locator('h3:has-text("Aufgaben")');
     await expect(tasksHeading).toBeVisible();
 
-    // Kopfzeile beruhigt: Nur genau zwei Buttons (+ und ⋮) rechts neben Tasks
+    // Neben „Aufgaben“ nur noch +, alles andere steht im einen ⋮-Menü oben
     const addTaskBtn = page.locator('button[aria-label="Aufgabe hinzufügen"]');
-    const moreMenuBtn = page.locator('button[aria-label="Weitere Aufgaben-Aktionen"]');
     await expect(addTaskBtn).toBeVisible();
-    await expect(moreMenuBtn).toBeVisible();
+    await expect(page.locator('button[aria-label="Weitere Aufgaben-Aktionen"]')).toHaveCount(0);
 
     // ⋮-Menü öffnen
-    await moreMenuBtn.click();
-    const overflowMenu = page.locator('div[role="menu"][aria-label="Aufgaben-Aktionen"]');
+    await page.locator('[data-testid="header-more-menu-btn"]').click();
+    const overflowMenu = page.locator('[data-testid="header-more-menu"]');
     await expect(overflowMenu).toBeVisible();
     await expect(overflowMenu.locator('button:has-text("Checkliste zurücksetzen")')).toBeVisible();
     await expect(overflowMenu.locator('button:has-text("Aufgaben-Einstellungen & ADHS")')).toBeVisible();
@@ -632,8 +631,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.waitForLoadState('domcontentloaded');
     await enterFirstProjectFromHome(page);
 
-    // 1. Im Tasks-⋮-Menü den Button "Aufgaben-Einstellungen & ADHS" anklicken
-    const moreMenuBtn = page.locator('button[aria-label="Weitere Aufgaben-Aktionen"]');
+    // 1. Im ⋮-Menü des Projekts den Button "Aufgaben-Einstellungen & ADHS" anklicken
+    const moreMenuBtn = page.locator('[data-testid="header-more-menu-btn"]');
     await expect(moreMenuBtn).toBeVisible();
     await moreMenuBtn.click();
 
@@ -2146,7 +2145,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 22 – Neue Aufgaben angelegt');
 
     // Alte Wege zum Würfel sind weg, „Schubs mich“ hat eigene Prüfungen (schubs.spec.ts)
-    await page.locator('button[aria-label="Weitere Aufgaben-Aktionen"]').click();
+    await page.locator('[data-testid="header-more-menu-btn"]').click();
     await expect(page.locator('[data-testid="menu-drive-dice"]')).toHaveCount(0);
   });
 
@@ -3741,7 +3740,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(themeDiagnostics.nfCanvasVar).toBe('#14171D');
     expect(themeDiagnostics.nfNeptuneVar).toBe('#013C4A');
     expect(themeDiagnostics.bodyBg).toBe('rgb(20, 23, 29)');
-    expect(themeDiagnostics.menuBg).toBe('rgb(1, 60, 74)');
+    // Kopfzeile von Heute ist schlank: Einstellungen nur als Symbol ohne Fläche
+    expect(themeDiagnostics.menuBg).toBe('rgba(0, 0, 0, 0)');
     // Gisela ist ein Licht in ihrem Petrol
     expect(themeDiagnostics.lightColor.toUpperCase()).toBe('#14B8A6');
     expect(themeDiagnostics.scrollWidth).toBeLessThanOrEqual(390);
@@ -3851,7 +3851,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const homeView = page.locator('[data-testid="home-screen-view"]');
     await expect(homeView).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('[data-testid="home-brand-emblem"]')).toBeVisible();
+    await expect(page.locator('[data-testid="home-title"]')).toBeVisible();
     await expect
       .poll(async () => page.evaluate(() => sessionStorage.getItem('nf_cold_start_pulse_done')))
       .toBe('1');

@@ -437,7 +437,7 @@ test.describe('Datensicherheit', () => {
       const [t1, t2] = await tasksOf(page, 'proj-a');
       return [t1.subTasks[0].completed, t2.completed];
     };
-    await page.locator('button[aria-label="Aufgaben-Aktionen"], button[aria-label="Weitere Aufgaben-Aktionen"]').last().click();
+    await page.locator('[data-testid="header-more-menu-btn"]').click();
     await page.getByRole('menuitem', { name: 'Checkliste zurücksetzen' }).click();
     await expect.poll(done).toEqual([false, false]);
     await undo.click();

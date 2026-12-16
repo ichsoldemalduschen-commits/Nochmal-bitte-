@@ -119,7 +119,7 @@ test.describe('Eingang', () => {
     page
   }) => {
     await start(page);
-    await expect(page.locator('[data-testid="home-inbox-btn"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="home-inbox-btn"]')).not.toContainText('Eingang');
     await say(page, 'Vielleicht wäre eine zweite Arbeitsfläche hinten am Fenster ganz schön');
     await expect(stage1(page)).toContainText('Liegt im Eingang');
     await expect.poll(() => inboxTexts(page)).toHaveLength(1);

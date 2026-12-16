@@ -166,7 +166,10 @@ test.describe('Heute und Woche', () => {
     await expect(tasks).toHaveCount(3);
     await expect(today).not.toContainText('Boden schleifen');
     await expect(today).not.toContainText('Wäsche');
+    await expect(today.locator('[data-testid="today-card-b-ab"]')).toContainText('Sport');
+    await today.locator('[data-testid="today-band-toggle"]').click();
     await expect(today.locator('[data-testid="today-timeline"]')).toContainText('Sport');
+    await today.locator('[data-testid="today-band-toggle"]').click();
     await noOverflow(page);
 
     await today.locator('[data-testid="today-more"]').click();

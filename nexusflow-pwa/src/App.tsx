@@ -543,6 +543,9 @@ export default function App() {
   const [inboxOpen, setInboxOpen] = useState(false);
   /** Gedanke aus dem Eingang, der gerade mit dem Begleiter geklärt wird */
   const [voiceThoughtId, setVoiceThoughtId] = useState<string | null>(null);
+  /** Von der Heute-Karte: Begleiter gehört zu diesem Projekt, Foto schon angehängt */
+  const [voiceProjectOverride, setVoiceProjectOverride] = useState<string | null>(null);
+  const [voiceAttachment, setVoiceAttachment] = useState<Attachment | null>(null);
   const prefsRef = useRef<BanditUserPreferences>(prefs);
   prefsRef.current = prefs;
   const appFeedbackLogRef = useRef<AppFeedbackEntry[]>(appFeedbackLog);
@@ -1668,6 +1671,8 @@ export default function App() {
           setVoicePrefillText('');
           setVoiceThoughtId(null);
           setVoiceLatchOnOpen(false);
+          setVoiceProjectOverride(null);
+          setVoiceAttachment(null);
         }
       });
     }
@@ -5408,11 +5413,36 @@ export default function App() {
     setVoicePrefillText('');
     setVoiceThoughtId(null);
     setVoiceLatchOnOpen(false);
+    setVoiceProjectOverride(null);
+    setVoiceAttachment(null);
+  };
+
+  /** Foto oder Notiz von der Heute-Karte: Begleiter direkt beim Projekt der Karte */
+  const openCompanionFor = async (project?: Project, photo?: File) => {
+    setVoiceProjectOverride(project?.id || null);
+    if (!photo) {
+      setVoiceAttachment(null);
+      handleOpenVoice();
+      return;
+    }
+    const { dataUrl, sizeKB } = await compressImageFile(photo);
+    setVoiceAttachment({
+      id: `att-${Date.now()}`,
+      name: photo.name || 'Foto.jpg',
+      type: 'image',
+      mimeType: 'image/jpeg',
+      size: sizeKB,
+      dataUrl,
+      textContent: null
+    });
+    handleOpenVoice(1, false);
   };
 
   // Auf der Startseite ist kein Projekt offen: dann gehört Gespeichertes zu Privat, nicht zum zuletzt besuchten
   const voiceProject =
-    state.projects.find((p) => p.id === getEffectiveDefaultProjectId()) || activeProject;
+    (voiceProjectOverride && state.projects.find((p) => p.id === voiceProjectOverride)) ||
+    state.projects.find((p) => p.id === getEffectiveDefaultProjectId()) ||
+    activeProject;
 
   const voiceModalProps: VoiceModalProps = {
     open: voiceModalOpen,
@@ -5423,7 +5453,7 @@ export default function App() {
     companionQuickChipsEnabled: prefs.companionQuickChipsEnabled !== false,
     activeProjectId: voiceProject?.id || activeBrandMeta.defaultProjectId,
     activeProjectName: voiceProject?.name || activeBrandMeta.defaultProjectName,
-    openProjectId: isHomeScreen ? undefined : activeProject?.id,
+    openProjectId: voiceProjectOverride || (isHomeScreen ? undefined : activeProject?.id),
     userApiKey: state.userApiKey,
     offlineAudioMemos,
     onUpdateOfflineAudioMemos: (next) => {
@@ -5431,6 +5461,7 @@ export default function App() {
       void saveOfflineAudioMemos(next);
     },
     initialPrefillText: voicePrefillText,
+    initialAttachment: voiceAttachment,
     initialThoughtId: voiceThoughtId,
     openThoughtIds: inbox.map((i) => i.id),
     onCaptureThought: captureThought,
@@ -5678,6 +5709,7 @@ export default function App() {
                 })
               }
               schubsRun={schubsRun}
+              onOpenCompanionFor={(project, photo) => void openCompanionFor(project, photo)}
               onOpenSchubs={(project, taskId) => {
                 const task = project?.tasks.find((t) => t.id === taskId);
                 openSchubs(project && task ? ideaForTask(project, task, schubs, new Date()) : null);

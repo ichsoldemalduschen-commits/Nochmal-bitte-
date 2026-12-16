@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -7,10 +7,7 @@ import {
   Copy,
   Crosshair,
   Edit3,
-  MoreVertical,
   Plus,
-  RotateCcw,
-  Settings,
   ShoppingCart,
   Timer,
   Trash2
@@ -73,12 +70,9 @@ interface TasksViewProps {
   onSendTaskToCart?: (projectId: string, title: string) => void;
   onAddCartItems: (projectId: string, items: Array<{ title: string; quantity: string; price?: string; reason?: string }>) => void;
   onConfirmRedDot: (projectId: string, section: 'tasks' | 'cart' | 'knowledge', itemId: string) => void;
-  onResetChecklist?: (projectId: string) => void;
-  onResetChecklistForDeployment?: (projectId: string) => void;
   onUpdatePrefs: (patch: Partial<BanditUserPreferences>) => void;
   /** Zehn Minuten mit genau dieser Aufgabe */
   onStartSchubs?: (taskId: string) => void;
-  onOpenSettings?: () => void;
   externalAddTaskSeq?: number;
   onNotify: (msg: string) => void;
   onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
@@ -111,11 +105,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onSendTaskToCart,
   onAddCartItems,
   onConfirmRedDot,
-  onResetChecklist,
-  onResetChecklistForDeployment,
   onUpdatePrefs,
   onStartSchubs,
-  onOpenSettings,
   externalAddTaskSeq = 0,
   onNotify,
   onRegisterUndo,
@@ -145,36 +136,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [glowTaskId, setGlowTaskId] = useState<string | null>(null);
   const [glowSubTaskId, setGlowSubTaskId] = useState<string | null>(null);
   const [subTaskDrafts, setSubTaskDrafts] = useState<Record<string, string>>({});
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (externalAddTaskSeq > 0) {
       setIsAddingTask(true);
     }
   }, [externalAddTaskSeq]);
-
-  useEffect(() => {
-    if (!isMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isMenuOpen]);
 
   const showExtendedMeta =
     typeof taskExtendedMetaEnabled === 'boolean'
@@ -513,58 +480,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <Plus className={`w-[18px] h-[18px] ${isAddingTask ? 'text-white' : 'text-[#3B8B9E]'}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsMenuOpen((v) => !v)}
-            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 ${
-              isMenuOpen
-                ? 'bg-[#252A34] text-white border-white/20'
-                : 'bg-[#1C2028] hover:bg-[#252A34] text-[#94A3B8] hover:text-white border-white/[0.07]'
-            }`}
-            aria-label="Weitere Aufgaben-Aktionen"
-            title="Weitere Optionen"
-          >
-            <MoreVertical className="w-[18px] h-[18px]" />
-          </button>
-
-          {isMenuOpen && (
-            <div
-              ref={menuRef}
-              role="menu"
-              aria-label="Aufgaben-Aktionen"
-              className="absolute right-0 top-12 z-30 w-60 p-1.5 rounded-2xl bg-[#1C2028] border border-white/10 shadow-xl space-y-1 animate-fadeIn"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!activeProject.tasks.some((t) => t.completed)}
-                onClick={() => {
-                  if (onResetChecklist) onResetChecklist(activeProject.id);
-                  else if (onResetChecklistForDeployment) onResetChecklistForDeployment(activeProject.id);
-                  setIsMenuOpen(false);
-                }}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-white/5 text-[#F1F5F9] disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                <span>Checkliste zurücksetzen</span>
-              </button>
-
-              <div className="h-px bg-white/[0.06] my-1" />
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  onOpenSettings?.();
-                }}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-white/5 text-[#94A3B8] hover:text-white active:scale-95 transition cursor-pointer"
-              >
-                <Settings className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-                <span>Aufgaben-Einstellungen &amp; ADHS</span>
-              </button>
-            </div>
-          )}
         </div>
       </div>
 

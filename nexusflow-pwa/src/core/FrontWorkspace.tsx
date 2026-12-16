@@ -178,6 +178,8 @@ interface FrontWorkspaceProps {
   onRecordEventSale: (entry: EventSalesLog) => void;
   /** Ohne Angabe sucht die App etwas aus */
   onOpenSchubs?: (project?: Project, taskId?: string) => void;
+  /** Begleiter öffnen, zu diesem Projekt; mit Foto schon angehängt */
+  onOpenCompanionFor?: (project?: Project, photo?: File) => void;
   schubsRun?: SchubsRun | null;
   onOpenAddonsBackoffice: (section?: ZentraleSectionId) => void;
   prefs?: BanditUserPreferences;
@@ -284,6 +286,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onUpdateProjectMeta,
   onRecordEventSale,
   onOpenSchubs,
+  onOpenCompanionFor,
   schubsRun,
   onOpenAddonsBackoffice,
   prefs: prefsProp,
@@ -629,7 +632,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
 
   return (
     <div
-      className="relative min-h-[75vh] space-y-3.5 pb-40"
+      className="relative min-h-[75vh] space-y-3.5 pb-40 [&>.fixed]:!mt-0"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -929,6 +932,20 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             selectProjectAndSection(proj, 'tasks');
             onHighlightItem?.(task.id);
           }}
+          onOpenProject={(proj) => selectProjectAndSection(proj, 'tasks')}
+          onTodayTool={(tool, proj, photo) => {
+            if (tool === 'photo' || tool === 'note') {
+              onOpenCompanionFor?.(proj, photo);
+              return;
+            }
+            if (tool === 'shopping' && proj && isTabEnabled(proj, 'cart')) {
+              selectProjectAndSection(proj, 'cart');
+              return;
+            }
+            const miniAppId = tool === 'shopping' ? 'cart' : 'receipt';
+            if (onOpenMiniAppFromHome) onOpenMiniAppFromHome(miniAppId);
+            else setAppDeckState(miniAppId);
+          }}
           onRegisterUndo={handleRegisterUndo}
           onOpenMiniApp={(miniAppId) => {
             if (onOpenMiniAppFromHome) {
@@ -976,6 +993,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                 }
                 setExternalAddTaskSeq((seq) => seq + 1);
               }}
+              onOpenTaskSettings={() => onOpenAddonsBackoffice('focus')}
               onUploadProjectLogo={onUploadProjectLogo}
             />
           )}
@@ -1033,11 +1051,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                   onSendTaskToCart={onSendTaskToCart}
                   onAddCartItems={onAddCartItems}
                   onConfirmRedDot={onConfirmRedDot}
-                  onResetChecklist={onResetChecklist}
-                  onResetChecklistForDeployment={onResetChecklistForDeployment}
                   onUpdatePrefs={updatePrefs}
                   onStartSchubs={(taskId) => onOpenSchubs?.(activeProject, taskId)}
-                  onOpenSettings={() => onOpenAddonsBackoffice('focus')}
                   externalAddTaskSeq={externalAddTaskSeq}
                   onNotify={onNotify}
                   onRegisterUndo={handleRegisterUndo}

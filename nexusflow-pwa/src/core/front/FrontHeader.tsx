@@ -5,6 +5,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   X
 } from 'lucide-react';
@@ -35,6 +36,8 @@ interface FrontHeaderProps {
   onOpenProjectSettings?: () => void;
   onResetChecklist?: () => void;
   onRequestAddTask?: () => void;
+  /** Aufgaben-Einstellungen und ADHS-Hilfen */
+  onOpenTaskSettings?: () => void;
   onUploadProjectLogo?: (projectId: string, file: File) => void;
 }
 
@@ -53,6 +56,7 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
   onOpenProjectSettings,
   onResetChecklist,
   onRequestAddTask,
+  onOpenTaskSettings,
   onUploadProjectLogo: _onUploadProjectLogo
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -230,6 +234,22 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
                 >
                   <Plus className="w-4 h-4 text-[#3B8B9E] shrink-0" />
                   <span>Neue Aufgabe</span>
+                </button>
+              )}
+
+              {onOpenTaskSettings && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="header-menu-task-settings"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenTaskSettings();
+                  }}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center gap-2.5 hover:bg-[#252A34] text-[#F1F5F9] active:scale-95 transition cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-[#3B8B9E] shrink-0" />
+                  <span>Aufgaben-Einstellungen &amp; ADHS</span>
                 </button>
               )}
             </div>

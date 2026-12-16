@@ -347,6 +347,83 @@ export function buildDayTimeline(
   return items.sort((a, b) => a.startMin - b.startMin);
 }
 
+
+// ── Heute-Karten ─────────────────────────────────────────────────────────────
+
+export type TodayCardState = 'past' | 'now' | 'next' | 'later' | 'loose';
+
+/** Eine Karte auf der Startseite: ein Block des Tages oder alles ohne feste Zeit. */
+export interface TodayCard {
+  key: string;
+  block: WeeklyPlanBlock | null;
+  state: TodayCardState;
+  tasks: TodayTask[];
+}
+
+export interface TodayCards {
+  cards: TodayCard[];
+  /** Die Karte, die beim Öffnen vorne liegt */
+  currentIndex: number;
+  dayOff: boolean;
+  entries: DayEntry[];
+}
+
+/** Gehört die Aufgabe zu diesem Block (Projekt oder Thema)? */
+function belongsToBlock({ project, task }: TodayTask, block: WeeklyPlanBlock): boolean {
+  if (block.projectId) return project.id === block.projectId;
+  return Boolean(block.theme) && sameTheme(task.assemblyGroup, block.theme);
+}
+
+/**
+ * Der Tag als Kartenstapel: je Block eine Karte mit seinen Aufgaben, dazu eine Karte
+ * für Fälliges ohne Block. Jede Aufgabe steht nur auf einer Karte.
+ */
+export function buildTodayCards(
+  projects: Project[],
+  blocks: WeeklyPlanBlock[],
+  changes: WeekChange[],
+  now: Date
+): TodayCards {
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const dayOff = isDayOff(changes, toDateKey(now));
+  const entries = getDayEntries(blocks, changes, now);
+  const activeId = getActiveWeeklyBlock(blocks, now, changes)?.block.id;
+  const nextId = activeId
+    ? undefined
+    : entries.find(({ block }) => (parseTimeToMinutes(block.startTime) ?? 0) > nowMin)?.block.id;
+
+  const shown = new Set<string>();
+  const cards: TodayCard[] = entries.map(({ block }) => {
+    const start = parseTimeToMinutes(block.startTime) ?? 0;
+    const state: TodayCardState =
+      block.id === activeId ? 'now' : block.id === nextId ? 'next' : start > nowMin ? 'later' : 'past';
+    const tasks = pickTodayTasks(projects, block, now).filter(
+      (item) => belongsToBlock(item, block) && !shown.has(item.task.id)
+    );
+    tasks.forEach(({ task }) => shown.add(task.id));
+    return { key: `${block.id}-${block.startTime}`, block, state, tasks };
+  });
+
+  const loose = pickTodayTasks(projects, null, now).filter(
+    ({ task }) => !shown.has(task.id) && (!dayOff || Boolean(task.reminderAt?.trim()))
+  );
+  const hasCurrent = cards.some((c) => c.state === 'now' || c.state === 'next');
+  if (cards.length === 0 || loose.length > 0 || !hasCurrent) {
+    cards.push({ key: 'loose', block: null, state: 'loose', tasks: loose });
+  }
+  // Läuft gerade nichts, liegt Fälliges vor dem nächsten Block
+  const running = cards.findIndex((c) => c.state === 'now');
+  const looseIndex = cards.findIndex((c) => c.state === 'loose' && c.tasks.length > 0);
+  const upcoming = cards.findIndex((c) => c.state === 'next');
+  const current = [running, looseIndex, upcoming].find((i) => i >= 0);
+  return {
+    cards,
+    currentIndex: current ?? cards.length - 1,
+    dayOff,
+    entries
+  };
+}
+
 // ── Anstupser ────────────────────────────────────────────────────────────────
 
 /** So oft meldet sich die App am Tag höchstens von sich aus. Selbst gestellte Erinnerungen zählen nicht. */

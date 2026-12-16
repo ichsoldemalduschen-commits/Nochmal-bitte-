@@ -145,6 +145,8 @@ export interface VoiceModalProps {
   offlineAudioMemos?: OfflineAudioMemo[];
   onUpdateOfflineAudioMemos?: (memos: OfflineAudioMemo[]) => void;
   initialPrefillText?: string;
+  /** Schon angehängt beim Öffnen, etwa ein Foto von der Heute-Karte */
+  initialAttachment?: Attachment | null;
   /** Der vorausgefüllte Text ist dieser Gedanke aus dem Eingang */
   initialThoughtId?: string | null;
   /** IDs der Gedanken, die noch im Eingang liegen */
@@ -401,6 +403,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     offlineAudioMemos: offlineAudioMemosProp,
     onUpdateOfflineAudioMemos,
     initialPrefillText,
+    initialAttachment,
     initialThoughtId,
     openThoughtIds = [],
     onCaptureThought,
@@ -1196,6 +1199,11 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
             : 'Geteilter Inhalt übernommen – kurz prüfen & absenden'
         );
         sessionActiveRef.current = false;
+      } else if (initialAttachment) {
+        setAttachment(initialAttachment);
+        attachmentRef.current = initialAttachment;
+        setShareIntakeNotice('Foto angehängt: sag oder schreib kurz, was es ist.');
+        sessionActiveRef.current = false;
       } else {
         setShareIntakeNotice(null);
         if (initialListenLock) {
@@ -1239,7 +1247,7 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       lastMicToggleRef.current = 0;
       setPhase('IDLE');
     }
-  }, [open, autoStartMic, initialPrefillText, initialListenLock]);
+  }, [open, autoStartMic, initialPrefillText, initialAttachment, initialListenLock]);
 
   useEffect(() => {
     return () => {
