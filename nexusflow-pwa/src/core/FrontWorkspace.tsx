@@ -743,7 +743,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             appDeckState === 'week-round' || appDeckState === 'day-close'
               ? 'Zurück'
               : appDeckOrigin === 'home'
-                ? 'Heute'
+                ? 'Heist'
                 : 'Werkzeuge'
           }
           onSelectApp={(miniId) =>

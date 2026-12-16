@@ -166,7 +166,9 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
     const deck = deckRef.current;
     const card = deck?.children[index] as HTMLElement | undefined;
     if (!deck || !card) return;
-    deck.scrollTo({ left: card.offsetLeft - deck.offsetLeft - 12, behavior: smooth ? 'smooth' : 'auto' });
+    // Karte mittig, die Nachbarn schauen links und rechts gleich weit herein
+    const left = card.offsetLeft - deck.offsetLeft - (deck.clientWidth - card.offsetWidth) / 2;
+    deck.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
     setVisibleIndex(index);
   };
 
@@ -293,7 +295,7 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
         key={card.key}
         data-testid={`today-card-${card.block?.id || 'loose'}`}
         data-current={isCurrent ? 'true' : undefined}
-        className="snap-center shrink-0 w-[88%] rounded-3xl overflow-hidden border flex flex-col"
+        className="snap-center shrink-0 w-full rounded-3xl overflow-hidden border flex flex-col"
         style={{
           borderColor: index === shownIndex ? `${color}99` : DESIGN_TOKENS.borderSubtle,
           background: `linear-gradient(180deg, ${colors?.subgroupBg || 'rgba(59,139,158,0.10)'} 0%, ${DESIGN_TOKENS.surface} 55%)`
@@ -588,7 +590,7 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
           ref={deckRef}
           data-testid="today-deck"
           onScroll={onDeckScroll}
-          className="-mx-3 px-3 flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={`-mx-3 ${cards.length > 1 ? 'px-8 scroll-px-8' : 'px-3 scroll-px-3'} flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
         >
           {cards.map(renderCard)}
         </div>

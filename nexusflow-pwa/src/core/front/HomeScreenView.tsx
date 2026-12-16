@@ -92,7 +92,7 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
         titleClassName={coldStartPulseActive ? 'nf-cold-start-emblem' : ''}
         title={
           <>
-            <span>Heute</span>
+            <span>Heist</span>
             <span className="text-base font-medium text-[#94A3B8] truncate">{formatDayLabel(new Date()).split(',')[0]}</span>
           </>
         }

@@ -45,7 +45,7 @@ test.describe('Heute-Karte', () => {
     test('Band, Wischen, ganzer Tag und Privates nur als „Termin“', async ({ page }) => {
       await start(page, at(14, 9), { weeklyPlanBlocks: day, projects });
       const today = page.locator('[data-testid="today-panel"]');
-      await expect(page.locator('[data-testid="home-title"]')).toContainText('Heute');
+      await expect(page.locator('[data-testid="home-title"]')).toContainText('Heist');
       await expect(today.locator('[data-testid="today-now"]')).toContainText('Jetzt, bis 12:00 Uhr');
       await expect(today.locator('[data-testid="today-band"] button[aria-label*="Termin"]')).toHaveCount(1);
       await expect(today).not.toContainText('Arzt');

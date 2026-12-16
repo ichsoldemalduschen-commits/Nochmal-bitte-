@@ -5,7 +5,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 export type BottomBarTarget = 'today' | 'cart' | 'projects' | 'tools';
 
 const ITEMS: Array<{ id: BottomBarTarget; label: string; icon: React.ElementType }> = [
-  { id: 'today', label: 'Heute', icon: Sun },
+  { id: 'today', label: 'Heist', icon: Sun },
   { id: 'cart', label: 'Einkauf', icon: ShoppingCart },
   { id: 'projects', label: 'Projekte', icon: FolderOpen },
   { id: 'tools', label: 'Werkzeuge', icon: LayoutGrid }
