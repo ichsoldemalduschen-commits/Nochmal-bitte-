@@ -82,6 +82,21 @@ export interface InventoryItem {
   updatedAt: string;
 }
 
+/** Eine Arbeitszeit: Kommen bis Gehen, Pausen werden abgezogen. Ohne Ende läuft sie noch. */
+export interface WorkTimeEntry {
+  id: string;
+  projectId: string;
+  /** ISO-Zeit von Kommen */
+  start: string;
+  /** ISO-Zeit von Gehen; fehlt, solange die Zeit läuft */
+  end?: string;
+  /** Abgeschlossene Pausen in Minuten */
+  pauseMinutes: number;
+  /** Läuft gerade eine Pause, steht hier ihr Beginn */
+  pauseStartedAt?: string;
+  note?: string;
+}
+
 export interface CompanionRule {
   id: string;
   text: string;
@@ -616,6 +631,7 @@ export interface FullBackupV2 {
   smartHomeSwitches?: SmartHomeSwitchItem[];
   appFeedbackLog?: AppFeedbackEntry[];
   inventoryItems?: InventoryItem[];
+  workTimes?: WorkTimeEntry[];
   companionRules?: CompanionRule[];
   weeklyPlanBlocks?: WeeklyPlanBlock[];
   googleCalendarCache?: GoogleCalendarCacheState;

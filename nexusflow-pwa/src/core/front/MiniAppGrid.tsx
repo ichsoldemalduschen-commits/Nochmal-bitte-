@@ -3,6 +3,7 @@ import {
   Bug,
   Calendar,
   Camera,
+  Clock,
   Home,
   Inbox,
   Package,
@@ -24,14 +25,17 @@ import { getActiveWeeklyBlock, publicTitle } from '../../services/weekSchedule';
 import {
   loadSavedDossiers,
   loadScannedReceipts,
-  loadScannedReceiptsAsync
+  loadScannedReceiptsAsync,
+  loadWorkTimes
 } from '../../services/storage';
+import { getRunningEntry } from '../../services/workTime';
 
 export type AppDeckMiniAppId =
   | 'cart'
   | 'projects'
   | 'inventory'
   | 'weekly-plan'
+  | 'worktime'
   | 'receipt'
   | 'research'
   | 'workshop'
@@ -112,6 +116,7 @@ export function buildMiniAppCards(params: {
     prefs.silentThinkerEnabled !== false ||
     prefs.murmurAutopilotEnabled !== false;
   const showSmartHomeCard = prefs.smartHomeEnabled === true;
+  const workRunning = Boolean(getRunningEntry(loadWorkTimes()));
 
   const cards: MiniAppCardDef[] = [
     {
@@ -126,6 +131,18 @@ export function buildMiniAppCards(params: {
           className={`w-[18px] h-[18px] ${
             activeWeeklyMatch ? 'text-[#E5A93C]' : 'text-[#3B8B9E]'
           }`}
+        />
+      )
+    },
+    {
+      id: 'worktime',
+      testId: 'appdeck-tile-worktime',
+      title: 'Arbeitszeit',
+      counter: workRunning ? 'läuft' : '',
+      highlightHoney: workRunning,
+      icon: (
+        <Clock
+          className={`w-[18px] h-[18px] ${workRunning ? 'text-[#E5A93C]' : 'text-[#3B8B9E]'}`}
         />
       )
     },

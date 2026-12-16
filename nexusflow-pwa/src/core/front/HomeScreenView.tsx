@@ -15,6 +15,7 @@ import { formatDayLabel } from '../../services/weekSchedule';
 import { TodayDeck, TodayTool } from './TodayDeck';
 import type { AppDeckMiniAppId } from './MiniAppGrid';
 import { PageHeader } from './PageHeader';
+import { WorkTimeHint } from './WorkTimeHint';
 
 export interface HomeScreenViewProps {
   allProjects: Project[];
@@ -171,6 +172,13 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
           )}
         </section>
       )}
+
+      <WorkTimeHint
+        projects={allProjects}
+        blocks={weeklyPlanBlocks}
+        changes={weekChanges}
+        onOpen={() => onOpenMiniApp('worktime')}
+      />
 
       <TodayDeck
         projects={allProjects}

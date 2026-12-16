@@ -54,6 +54,9 @@ const WeekRoundView = React.lazy(() =>
 const DayCloseView = React.lazy(() =>
   import('./rounds/DayCloseView').then((m) => ({ default: m.DayCloseView }))
 );
+const WorkTimeView = React.lazy(() =>
+  import('./WorkTimeView').then((m) => ({ default: m.WorkTimeView }))
+);
 const WeeklyPlanView = React.lazy(() =>
   import('./WeeklyPlanView').then((m) => ({ default: m.WeeklyPlanView }))
 );
@@ -162,6 +165,7 @@ const APP_TITLES: Record<AppDeckMiniAppId, string> = {
   cart: 'Einkauf',
   inventory: 'Bestandsverwaltung',
   'weekly-plan': 'Woche',
+  worktime: 'Arbeitszeit',
   projects: 'Projekte',
   receipt: 'Beleg- & Rechnungsscanner',
   research: 'Recherche',
@@ -292,6 +296,17 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               items={inventoryItems}
               onUpdateItems={onUpdateInventoryItems || (() => {})}
               onAddCartItems={onAddCartItems}
+              onRegisterUndo={onRegisterUndo}
+              onNotify={onNotify}
+            />
+          </Suspense>
+        )}
+
+        {activeAppId === 'worktime' && (
+          <Suspense fallback={LazyDeckPanelFallback}>
+            <WorkTimeView
+              activeProject={activeProject}
+              allProjects={allProjects}
               onRegisterUndo={onRegisterUndo}
               onNotify={onNotify}
             />

@@ -1,0 +1,477 @@
+import React, { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Pause, Play, Plus, Square } from 'lucide-react';
+import { Project, WorkTimeEntry } from '../../types';
+import {
+  downloadWorkTimesCsv,
+  formatClock,
+  formatHours,
+  getRunningEntry,
+  localDayKey,
+  startWork,
+  stopWork,
+  summarizeMonth,
+  togglePause,
+  useTickingNow,
+  useWorkTimes,
+  workTimesToCsv,
+  workedMinutes
+} from '../../services/workTime';
+
+interface WorkTimeViewProps {
+  activeProject?: Project;
+  allProjects: Project[];
+  onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
+  onNotify: (msg: string) => void;
+}
+
+const CARD = 'p-4 rounded-2xl bg-[#1C2028] border border-white/[0.07]';
+const CHIP =
+  'min-h-[44px] px-3.5 rounded-xl text-sm font-semibold border active:scale-95 transition cursor-pointer';
+const CHIP_ON = 'bg-[#163A44] text-white border-[#3B8B9E]/60';
+const CHIP_OFF = 'bg-[#14171D] text-[#CBD5E1] border-white/10';
+const SECONDARY_BTN =
+  'min-h-[48px] px-4 rounded-xl text-sm font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-40 disabled:cursor-default';
+const FIELD =
+  'w-full min-h-[48px] px-3 rounded-xl bg-[#14171D] border border-white/10 text-[15px] text-[#F1F5F9]';
+
+interface FormState {
+  id: string | null;
+  projectId: string;
+  date: string;
+  from: string;
+  to: string;
+  pause: string;
+  note: string;
+}
+
+function toTimeInput(iso: string): string {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function dayLabel(iso: string): string {
+  return new Date(iso).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+}
+
+/** Eigene Arbeitszeit: Kommen, Pause, Gehen, dazu der Monat auf einen Blick. */
+export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
+  activeProject,
+  allProjects,
+  onRegisterUndo,
+  onNotify
+}) => {
+  const [entries, saveEntries] = useWorkTimes();
+  const running = getRunningEntry(entries);
+  const now = useTickingNow(Boolean(running));
+  const projects = useMemo(() => allProjects.filter((p) => !p.archived), [allProjects]);
+  const nameOf = (id: string) => allProjects.find((p) => p.id === id)?.name || 'Ohne Projekt';
+
+  const lastUsed = [...entries].reverse().find((e) => projects.some((p) => p.id === e.projectId))?.projectId;
+  const [pickedProjectId, setPickedProjectId] = useState<string>(
+    lastUsed || activeProject?.id || projects[0]?.id || ''
+  );
+
+  const today = new Date();
+  const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
+  const isCurrentMonth = cursor.year === today.getFullYear() && cursor.month === today.getMonth();
+  const monthLabel = new Date(cursor.year, cursor.month, 1).toLocaleDateString('de-DE', {
+    month: 'long',
+    year: 'numeric'
+  });
+  const shiftMonth = (delta: number) =>
+    setCursor(({ year, month }) => {
+      const d = new Date(year, month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+
+  const trackedProjectIds = useMemo(
+    () => Array.from(new Set(entries.map((e) => e.projectId))),
+    [entries]
+  );
+  const [filterId, setFilterId] = useState<string | null>(null);
+  const summary = summarizeMonth(entries, cursor.year, cursor.month, filterId, now);
+
+  const [form, setForm] = useState<FormState | null>(null);
+  const [formError, setFormError] = useState('');
+
+  const openNewForm = () => {
+    setFormError('');
+    setForm({
+      id: null,
+      projectId: pickedProjectId,
+      date: localDayKey(new Date().toISOString()),
+      from: '',
+      to: '',
+      pause: '0',
+      note: ''
+    });
+  };
+
+  const openEditForm = (entry: WorkTimeEntry) => {
+    if (!entry.end) return;
+    setFormError('');
+    setForm({
+      id: entry.id,
+      projectId: entry.projectId,
+      date: localDayKey(entry.start),
+      from: toTimeInput(entry.start),
+      to: toTimeInput(entry.end),
+      pause: String(entry.pauseMinutes),
+      note: entry.note || ''
+    });
+  };
+
+  const saveForm = () => {
+    if (!form) return;
+    if (!form.date || !form.from || !form.to) {
+      setFormError('Bitte Tag, Kommen und Gehen ausfüllen.');
+      return;
+    }
+    const start = new Date(`${form.date}T${form.from}`);
+    const end = new Date(`${form.date}T${form.to}`);
+    // Gehen vor Kommen heißt: über Mitternacht gearbeitet
+    if (end <= start) end.setDate(end.getDate() + 1);
+    const pause = Math.max(0, Math.round(Number(form.pause.replace(',', '.')) || 0));
+    if (pause >= (end.getTime() - start.getTime()) / 60_000) {
+      setFormError('Die Pause ist länger als die Arbeitszeit.');
+      return;
+    }
+    const entry: WorkTimeEntry = {
+      id: form.id || `wt-${Date.now()}`,
+      projectId: form.projectId,
+      start: start.toISOString(),
+      end: end.toISOString(),
+      pauseMinutes: pause,
+      ...(form.note.trim() ? { note: form.note.trim() } : {})
+    };
+    saveEntries(form.id ? entries.map((e) => (e.id === form.id ? entry : e)) : [...entries, entry]);
+    setCursor({ year: start.getFullYear(), month: start.getMonth() });
+    setForm(null);
+    onNotify(form.id ? 'Zeit geändert.' : 'Zeit nachgetragen.');
+  };
+
+  const deleteFromForm = () => {
+    if (!form?.id) return;
+    const before = entries;
+    saveEntries(entries.filter((e) => e.id !== form.id));
+    setForm(null);
+    if (onRegisterUndo) {
+      onRegisterUndo({ message: 'Zeit gelöscht.', undo: () => saveEntries(before) });
+    } else {
+      onNotify('Zeit gelöscht.');
+    }
+  };
+
+  const exportMonth = () => {
+    const key = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}`;
+    downloadWorkTimesCsv(workTimesToCsv(summary.entries, allProjects, now), key);
+  };
+
+  return (
+    <div data-testid="worktime-view" className="space-y-4">
+      {/* Jetzt: Kommen oder die laufende Zeit */}
+      <section data-testid="worktime-status" className={CARD}>
+        {running ? (
+          <div className="space-y-3">
+            <div>
+              <p className="text-sm font-semibold text-[#E5A93C]">
+                {running.pauseStartedAt ? 'Pause' : 'Läuft'} · {nameOf(running.projectId)}
+              </p>
+              <p className="text-[15px] text-[#94A3B8]">seit {formatClock(running.start)} Uhr</p>
+              <p data-testid="worktime-running-hours" className="mt-1 text-3xl font-bold text-[#F1F5F9]">
+                {formatHours(workedMinutes(running, now))}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                data-testid="worktime-pause"
+                onClick={() => saveEntries(togglePause(entries))}
+                className={SECONDARY_BTN}
+              >
+                {running.pauseStartedAt ? (
+                  <Play className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Pause className="w-4 h-4" aria-hidden="true" />
+                )}
+                {running.pauseStartedAt ? 'Weiter' : 'Pause'}
+              </button>
+              <button
+                type="button"
+                data-testid="worktime-stop"
+                onClick={() => {
+                  saveEntries(stopWork(entries));
+                  onNotify(`Gehen gespeichert: ${formatHours(workedMinutes(running))}`);
+                }}
+                className="min-h-[48px] px-4 rounded-xl text-sm font-bold text-white bg-[#163A44] border border-[#3B8B9E]/60 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+              >
+                <Square className="w-4 h-4" aria-hidden="true" />
+                Gehen
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {projects.length > 1 && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Projekt">
+                {projects.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-testid={`worktime-project-${p.id}`}
+                    aria-pressed={pickedProjectId === p.id}
+                    onClick={() => setPickedProjectId(p.id)}
+                    className={`${CHIP} ${pickedProjectId === p.id ? CHIP_ON : CHIP_OFF}`}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              data-testid="worktime-start"
+              disabled={!pickedProjectId}
+              onClick={() => saveEntries(startWork(entries, pickedProjectId))}
+              className="w-full min-h-[56px] rounded-2xl text-base font-bold text-white bg-[#163A44] border border-[#3B8B9E]/60 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-40"
+            >
+              <Play className="w-5 h-5" aria-hidden="true" />
+              Kommen{projects.length === 1 ? '' : ` · ${nameOf(pickedProjectId)}`}
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* Monat */}
+      <section data-testid="worktime-month" className={`${CARD} space-y-3`}>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid="worktime-prev"
+            aria-label="Monat davor"
+            onClick={() => shiftMonth(-1)}
+            className="w-11 h-11 rounded-xl text-[#CBD5E1] hover:bg-white/5 flex items-center justify-center cursor-pointer"
+          >
+            <ChevronLeft className="w-6 h-6" aria-hidden="true" />
+          </button>
+          <h3 data-testid="worktime-month-label" className="text-base font-semibold text-[#F1F5F9]">
+            {monthLabel}
+          </h3>
+          <button
+            type="button"
+            data-testid="worktime-next"
+            aria-label="Monat danach"
+            disabled={isCurrentMonth}
+            onClick={() => shiftMonth(1)}
+            className="w-11 h-11 rounded-xl text-[#CBD5E1] hover:bg-white/5 flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+          >
+            <ChevronRight className="w-6 h-6" aria-hidden="true" />
+          </button>
+        </div>
+
+        {trackedProjectIds.length > 1 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Nur ein Projekt zeigen">
+            <button
+              type="button"
+              data-testid="worktime-filter-all"
+              aria-pressed={filterId === null}
+              onClick={() => setFilterId(null)}
+              className={`${CHIP} ${filterId === null ? CHIP_ON : CHIP_OFF}`}
+            >
+              Alle
+            </button>
+            {trackedProjectIds.map((id) => (
+              <button
+                key={id}
+                type="button"
+                data-testid={`worktime-filter-${id}`}
+                aria-pressed={filterId === id}
+                onClick={() => setFilterId(id)}
+                className={`${CHIP} ${filterId === id ? CHIP_ON : CHIP_OFF}`}
+              >
+                {nameOf(id)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-baseline justify-between gap-3 px-1">
+          <span data-testid="worktime-total" className="text-2xl font-bold text-[#F1F5F9]">
+            {formatHours(summary.totalMinutes)}
+          </span>
+          <span data-testid="worktime-days" className="text-sm text-[#94A3B8]">
+            {summary.dayCount === 1 ? 'an 1 Tag' : `an ${summary.dayCount} Tagen`}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" data-testid="worktime-add" onClick={openNewForm} className={SECONDARY_BTN}>
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Nachtragen
+          </button>
+          <button
+            type="button"
+            data-testid="worktime-export"
+            onClick={exportMonth}
+            disabled={summary.entries.length === 0}
+            className={SECONDARY_BTN}
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            Als Tabelle
+          </button>
+        </div>
+
+        {form && (
+          <div data-testid="worktime-form" className="p-3 rounded-2xl bg-[#14171D] border border-white/10 space-y-3">
+            <h4 className="text-[15px] font-semibold text-[#F1F5F9]">
+              {form.id ? 'Zeit ändern' : 'Zeit nachtragen'}
+            </h4>
+            {projects.length > 1 && (
+              <label className="block space-y-1">
+                <span className="text-sm text-[#94A3B8]">Projekt</span>
+                <select
+                  data-testid="worktime-form-project"
+                  value={form.projectId}
+                  onChange={(e) => setForm({ ...form, projectId: e.target.value })}
+                  className={FIELD}
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="block space-y-1">
+              <span className="text-sm text-[#94A3B8]">Tag</span>
+              <input
+                type="date"
+                data-testid="worktime-form-date"
+                value={form.date}
+                onChange={(e) => setForm({ ...form, date: e.target.value })}
+                className={FIELD}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="block space-y-1">
+                <span className="text-sm text-[#94A3B8]">Kommen</span>
+                <input
+                  type="time"
+                  data-testid="worktime-form-from"
+                  value={form.from}
+                  onChange={(e) => setForm({ ...form, from: e.target.value })}
+                  className={FIELD}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-sm text-[#94A3B8]">Gehen</span>
+                <input
+                  type="time"
+                  data-testid="worktime-form-to"
+                  value={form.to}
+                  onChange={(e) => setForm({ ...form, to: e.target.value })}
+                  className={FIELD}
+                />
+              </label>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-sm text-[#94A3B8]">Pause in Minuten</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                data-testid="worktime-form-pause"
+                value={form.pause}
+                onChange={(e) => setForm({ ...form, pause: e.target.value })}
+                className={FIELD}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-sm text-[#94A3B8]">Notiz (freiwillig)</span>
+              <input
+                type="text"
+                data-testid="worktime-form-note"
+                value={form.note}
+                onChange={(e) => setForm({ ...form, note: e.target.value })}
+                className={FIELD}
+              />
+            </label>
+            {formError && (
+              <p role="alert" data-testid="worktime-form-error" className="text-sm text-[#F59E0B]">
+                {formError}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                data-testid="worktime-form-save"
+                onClick={saveForm}
+                className="flex-1 min-h-[48px] px-4 rounded-xl text-sm font-bold text-white bg-[#163A44] border border-[#3B8B9E]/60 active:scale-95 transition cursor-pointer"
+              >
+                Speichern
+              </button>
+              <button
+                type="button"
+                data-testid="worktime-form-cancel"
+                onClick={() => setForm(null)}
+                className={SECONDARY_BTN}
+              >
+                Abbrechen
+              </button>
+              {form.id && (
+                <button
+                  type="button"
+                  data-testid="worktime-form-delete"
+                  onClick={deleteFromForm}
+                  className={SECONDARY_BTN}
+                >
+                  Löschen
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {summary.entries.length === 0 ? (
+          <p data-testid="worktime-empty" className="px-1 text-[15px] text-[#94A3B8]">
+            In diesem Monat noch keine Zeiten.
+          </p>
+        ) : (
+          <ul className="divide-y divide-white/[0.06]">
+            {summary.entries.map((e) => (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  data-testid={`worktime-entry-${e.id}`}
+                  onClick={() => openEditForm(e)}
+                  aria-label={e.end ? `${dayLabel(e.start)} ändern` : `${dayLabel(e.start)}, läuft noch`}
+                  className="w-full min-h-[56px] py-2.5 px-1 flex items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-semibold text-[#F1F5F9]">
+                      {dayLabel(e.start)}
+                      {filterId === null && trackedProjectIds.length > 1 && (
+                        <span className="font-normal text-[#94A3B8]"> · {nameOf(e.projectId)}</span>
+                      )}
+                    </span>
+                    <span className="block text-sm text-[#94A3B8] truncate">
+                      {formatClock(e.start)}–{e.end ? formatClock(e.end) : 'läuft'}
+                      {e.pauseMinutes > 0 ? ` · Pause ${e.pauseMinutes} Min.` : ''}
+                      {e.note ? ` · ${e.note}` : ''}
+                    </span>
+                  </span>
+                  <span
+                    className={`shrink-0 text-[15px] font-semibold ${e.end ? 'text-[#F1F5F9]' : 'text-[#E5A93C]'}`}
+                  >
+                    {formatHours(workedMinutes(e, now))}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+};

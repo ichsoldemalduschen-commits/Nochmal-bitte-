@@ -45,6 +45,7 @@ import {
   HaccpLogEntry,
   SmartHomeSwitchItem,
   InventoryItem,
+  WorkTimeEntry,
   CompanionOperatingMode,
   CompanionRule,
   WeekChange,
@@ -91,6 +92,7 @@ export const STORAGE_KEYS = scopeKeys({
   SMART_HOME_SWITCHES: 'banditos_smart_home_switches_v1',
   APP_FEEDBACK_LOG: 'banditos_app_feedback_log_v1',
   INVENTORY_ITEMS: 'banditos_inventory_items_v1',
+  WORK_TIMES: 'banditos_work_times_v1',
   COMPANION_RULES: 'banditos_companion_rules_v1',
   WEEKLY_PLAN_BLOCKS: 'banditos_weekly_plan_blocks_v1',
   GOOGLE_CALENDAR_CACHE: 'banditos_google_calendar_cache_v1'
@@ -628,6 +630,7 @@ export async function migrateLocalStorageToIndexedDB(): Promise<void> {
     STORAGE_KEYS.SMART_HOME_SWITCHES,
     STORAGE_KEYS.APP_FEEDBACK_LOG,
     STORAGE_KEYS.INVENTORY_ITEMS,
+    STORAGE_KEYS.WORK_TIMES,
     STORAGE_KEYS.COMPANION_RULES,
     STORAGE_KEYS.WEEKLY_PLAN_BLOCKS,
     STORAGE_KEYS.GOOGLE_CALENDAR_CACHE
@@ -1903,6 +1906,49 @@ export function saveInventoryItems(items: InventoryItem[]): Promise<void> {
   return p;
 }
 
+// ── Arbeitszeiten ─────────────────────────────────────────────────────────
+
+function isIsoTime(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value));
+}
+
+export function normalizeWorkTimes(raw: unknown): WorkTimeEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry) => entry && typeof entry === 'object' && isIsoTime((entry as any).start))
+    .map((entry: any, idx: number): WorkTimeEntry => {
+      const pause = Number(entry.pauseMinutes);
+      const end = isIsoTime(entry.end) && Date.parse(entry.end) >= Date.parse(entry.start) ? entry.end : undefined;
+      return {
+        id: String(entry.id || `wt-${Date.parse(entry.start)}-${idx}`),
+        projectId: String(entry.projectId || ''),
+        start: entry.start,
+        ...(end ? { end } : {}),
+        pauseMinutes: Number.isFinite(pause) && pause > 0 ? Math.round(pause) : 0,
+        ...(!end && isIsoTime(entry.pauseStartedAt) ? { pauseStartedAt: entry.pauseStartedAt } : {}),
+        ...(typeof entry.note === 'string' && entry.note.trim() ? { note: entry.note.trim() } : {})
+      };
+    })
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+
+export function loadWorkTimes(): WorkTimeEntry[] {
+  return normalizeWorkTimes(getIdbItemSync<WorkTimeEntry[]>(STORAGE_KEYS.WORK_TIMES, []));
+}
+
+export async function loadWorkTimesAsync(): Promise<WorkTimeEntry[]> {
+  return normalizeWorkTimes(await loadIdbItem<WorkTimeEntry[]>(STORAGE_KEYS.WORK_TIMES, []));
+}
+
+export function saveWorkTimes(entries: WorkTimeEntry[]): Promise<void> {
+  const normalized = normalizeWorkTimes(entries);
+  const p = saveIdbItem(STORAGE_KEYS.WORK_TIMES, normalized);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('banditos:work-times-updated', { detail: normalized }));
+  }
+  return p;
+}
+
 export function normalizeCompanionRules(raw: unknown): CompanionRule[] {
   if (!Array.isArray(raw)) return [];
   const validScopes = new Set(['always', 'workshop', 'feierabend']);
@@ -2302,6 +2348,7 @@ async function buildFullBackupV2(snapshot: AppStateSnapshot): Promise<FullBackup
     smartHomeSwitches,
     appFeedbackLog,
     inventoryItems,
+    workTimes,
     companionRules,
     weeklyPlanBlocks,
     googleCalendarCache,
@@ -2329,6 +2376,7 @@ async function buildFullBackupV2(snapshot: AppStateSnapshot): Promise<FullBackup
     loadIdbItem<SmartHomeSwitchItem[]>(STORAGE_KEYS.SMART_HOME_SWITCHES, []),
     loadAppFeedbackLogAsync(),
     loadInventoryItemsAsync(),
+    loadWorkTimesAsync(),
     loadCompanionRulesAsync(),
     loadWeeklyPlanBlocksAsync(),
     loadGoogleCalendarCacheAsync(),
@@ -2380,6 +2428,7 @@ async function buildFullBackupV2(snapshot: AppStateSnapshot): Promise<FullBackup
     smartHomeSwitches: normalizeSmartHomeSwitches(smartHomeSwitches),
     appFeedbackLog: normalizeAppFeedbackLog(appFeedbackLog),
     inventoryItems: normalizeInventoryItems(inventoryItems),
+    workTimes,
     companionRules: normalizeCompanionRules(companionRules),
     weeklyPlanBlocks: normalizeWeeklyPlanBlocks(weeklyPlanBlocks),
     googleCalendarCache: normalizeGoogleCalendarCache(googleCalendarCache),
@@ -2479,6 +2528,7 @@ function buildNeutralStarterBackupV2(): FullBackupV2 {
     smartHomeSwitches: [],
     appFeedbackLog: [],
     inventoryItems: [],
+    workTimes: [],
     companionRules: [],
     weeklyPlanBlocks: [],
     googleCalendarCache: { events: [] },
@@ -2587,6 +2637,9 @@ export async function importFullBackupV2(
     }
     if (Array.isArray(raw.inventoryItems)) {
       saves.push(saveInventoryItems(raw.inventoryItems));
+    }
+    if (Array.isArray(raw.workTimes)) {
+      saves.push(saveWorkTimes(raw.workTimes));
     }
     if (Array.isArray(raw.companionRules)) {
       saves.push(saveCompanionRules(raw.companionRules));
