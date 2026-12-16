@@ -30,7 +30,7 @@ export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
       subtitle: 'Feuerwehranhänger-Ausbau (6 Baugruppen), 450 °C Kuppelofen & Live-Streetfood',
       icon: 'RaccoonBandit',
       customLogoUrl: null,
-      accentColor: '#3D84A8',
+      accentColor: '#4E9C8A',
       archived: false,
       enabledPlugins: ['pos-tap-clicker', 'event-quantity-calc', 'haccp-protocol'],
       customMeta: {

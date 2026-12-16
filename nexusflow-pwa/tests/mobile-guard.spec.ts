@@ -353,16 +353,16 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // 5. Schnellauswahl-Menü über ⊞ öffnen
     await fanFromStage1Btn.click();
     const fanRegion = page.locator('[data-testid="thumb-wheel"]');
-    await expect(fanRegion.getByRole('button')).toHaveText(['Foto', 'Schubs mich']);
+    await expect(fanRegion.getByRole('button')).toHaveText(['Foto', 'Schieb mich']);
     // Weiterhin genau ein Sechseck
     await expect(page.locator('[data-testid="hex-outer-polygon"]')).toHaveCount(1);
     await assertNoHorizontalOverflow(page, 'Station 6 – Schnellauswahl geöffnet');
 
-    // 6. Schubs mich aus der Schnellauswahl
+    // 6. Schieb mich aus der Schnellauswahl
     await fanRegion.locator('[data-testid="wheel-schubs"]').click();
     const schubsView = page.locator('[data-testid="schubs-view"]');
     await expect(schubsView.locator('[data-testid="schubs-start"]')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 6 – Schubs mich geöffnet');
+    await assertNoHorizontalOverflow(page, 'Station 6 – Schieb mich geöffnet');
     await schubsView.locator('button[aria-label="Schließen"]').click();
     await expect(schubsView).toBeHidden();
 
@@ -2026,7 +2026,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(tasksSection).toContainText('Schwerlastrahmen ausrichten');
     await assertNoHorizontalOverflow(page, 'Station 22 – Neue Aufgaben angelegt');
 
-    // Alte Wege zum Würfel sind weg, „Schubs mich“ hat eigene Prüfungen (schubs.spec.ts)
+    // Alte Wege zum Würfel sind weg, „Schieb mich“ hat eigene Prüfungen (schubs.spec.ts)
     await page.locator('[data-testid="header-more-menu-btn"]').click();
     await expect(page.locator('[data-testid="menu-drive-dice"]')).toHaveCount(0);
   });

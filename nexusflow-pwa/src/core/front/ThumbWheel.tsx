@@ -8,7 +8,7 @@ export type WheelTargetId = 'photo' | 'schubs';
 
 const TARGETS: Array<{ id: WheelTargetId; label: string; icon: React.ElementType }> = [
   { id: 'photo', label: 'Foto', icon: Camera },
-  { id: 'schubs', label: 'Schubs mich', icon: Zap }
+  { id: 'schubs', label: 'Schieb mich', icon: Zap }
 ];
 
 /** So nah muss der Finger beim Loslassen an einem Ziel sein */

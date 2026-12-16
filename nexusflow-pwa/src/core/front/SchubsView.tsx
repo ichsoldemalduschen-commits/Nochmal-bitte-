@@ -23,7 +23,7 @@ const quiet =
   'w-full min-h-[52px] px-4 rounded-2xl text-[15px] font-semibold text-[#F1F5F9] bg-[#1C2028] border border-white/10 flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer';
 const RING = 2 * Math.PI * 54;
 
-/** Schubs mich: eine kleine Sache, zehn Minuten, dann die Frage, wie es lief. */
+/** Schieb mich: eine kleine Sache, zehn Minuten, dann die Frage, wie es lief. */
 export const SchubsView: React.FC<SchubsViewProps> = ({
   projects,
   run,
@@ -83,13 +83,13 @@ export const SchubsView: React.FC<SchubsViewProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Schubs mich"
+      aria-label="Schieb mich"
       data-testid="schubs-view"
       className="fixed inset-0 z-50 bg-[#14171D]/95 backdrop-blur-md overflow-y-auto bandit-overlay bandit-safe"
     >
       <div className="min-h-full w-full max-w-[420px] mx-auto p-5 flex flex-col bandit-panel">
         <div className="flex items-center justify-between">
-          <span className="text-[15px] font-semibold text-[#94A3B8]">Schubs mich</span>
+          <span className="text-[15px] font-semibold text-[#94A3B8]">Schieb mich</span>
           <button
             type="button"
             onClick={onClose}

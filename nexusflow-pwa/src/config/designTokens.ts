@@ -50,6 +50,9 @@ export const DESIGN_TOKENS = {
   // 4. Kuratierte Projekt-Presets (Standard-Auswahl)
   projectPresets: {
     pizzaBandit: '#3D84A8',
+    /** Montana BLACK „Patina“ (BLK 6330): kräftig für Knöpfe, hell als Akzent */
+    patina: '#4E9C8A',
+    patinaMint: '#BFE0D7',
     backstube: '#D96B43',
     privat: '#8B7EC8',
     olive: '#7C9062',

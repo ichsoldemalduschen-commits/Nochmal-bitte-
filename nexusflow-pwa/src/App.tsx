@@ -211,6 +211,9 @@ import type { BlueprintTemplate } from './core/backoffice/SystemAndBackupSection
 import type { CartReconcileMatch } from './services/receiptForeman';
 import type { SavedScannedReceipt } from './services/storage';
 
+/** Merkt sich, dass Pizza Bandit einmal auf Patina umgestellt wurde */
+const PATINA_MIGRATION_KEY = 'bandit.patina-farbe.v1';
+
 const BackofficeWorkspace = React.lazy(() =>
   import('./core/BackofficeWorkspace').then((m) => ({ default: m.BackofficeWorkspace }))
 );
@@ -1329,14 +1332,24 @@ export default function App() {
       if (cancelled) return;
 
       const seedProjectNames = new Map(INITIAL_APP_SNAPSHOT.projects.map((p) => [p.id, p.name]));
+      // Einmalig: Pizza Bandit bekommt Patina, danach gilt wieder die eigene Wahl
+      let patinaDone = true;
+      try {
+        patinaDone = localStorage.getItem(PATINA_MIGRATION_KEY) === '1';
+        if (!patinaDone) localStorage.setItem(PATINA_MIGRATION_KEY, '1');
+      } catch {
+        patinaDone = true;
+      }
       const normalizedProjects = (loaded.projects || baseSnapshot.projects).map((p) => {
         const brandProj = (BRAND_CONFIG.projects as Record<string, any>)[p.id];
+        const toPatina =
+          !patinaDone && !p.archived && (p.id === 'proj-foodtruck' || /pizza\s*bandit/i.test(p.name || ''));
         return {
           ...p,
           // Nur der unveränderte Startname wird durch den Markennamen ersetzt, eigene Namen bleiben
           name: (seedProjectNames.get(p.id) === p.name && brandProj?.name) || p.name,
           subtitle: p.subtitle || brandProj?.subtitle,
-          accentColor: p.accentColor || brandProj?.accentColor,
+          accentColor: (toPatina && DESIGN_TOKENS.projectPresets.patina) || p.accentColor || brandProj?.accentColor,
           customLogoUrl: p.customLogoUrl || (p.id === BRAND_CONFIG.defaultProjectId ? './raccoon-logo.png' : null),
           enabledPlugins: Array.isArray(p.enabledPlugins) ? p.enabledPlugins : [],
           enabledTabs: (Array.isArray(p.enabledTabs) && p.enabledTabs.length > 0
@@ -2966,7 +2979,7 @@ export default function App() {
         : appDeckState === 'cart'
           ? 'Einkauf'
           : schubsOpen
-            ? 'Schubs mich'
+            ? 'Schieb mich'
             : deepResearchModalOpen
               ? 'Recherche / Scanner'
               : `Front: ${activeProjectTab}`;

@@ -22,7 +22,7 @@ import {
 } from './weekSchedule';
 
 /**
- * „Schubs mich“: eine kleine Sache, zehn Minuten, danach die Frage, wie es lief.
+ * „Schieb mich“: eine kleine Sache, zehn Minuten, danach die Frage, wie es lief.
  * Wählt aus, was wirklich daliegt, und dazu Kleinkram, der in keiner Liste steht.
  */
 
@@ -237,9 +237,9 @@ export function parseOutcome(text: string): SchubsOutcome | null {
   return null;
 }
 
-/** „Schubs mich“, „motivier mich“, „gib mir Antrieb“ … */
+/** „Schieb mich“, „motivier mich“, „gib mir Antrieb“ … */
 export const SCHUBS_WISH_REGEX =
-  /^(?:(?:hey|bitte|komm|los|kannst du|mal) )*(?:schubs(?:e)?(?: mich)?(?: mal)?(?: an)?|gib mir (?:einen )?(?:schubs|antrieb|anschub)|motivier(?:e)? mich(?: mal)?|ich brauch(?:e)? (?:einen )?(?:schubs|antrieb|anschub|motivation)|ich (?:hab|habe) (?:gerade )?(?:keinen antrieb|keine motivation)|antriebs?[-\s]?modus)(?: bitte)?[.!?]*$/i;
+  /^(?:(?:hey|bitte|komm|los|kannst du|mal) )*(?:schubs(?:e)?(?: mich)?(?: mal)?(?: an)?|schieb(?:e)? mich(?: mal)?(?: an)?|gib mir (?:einen )?(?:schubs|antrieb|anschub)|motivier(?:e)? mich(?: mal)?|ich brauch(?:e)? (?:einen )?(?:schubs|antrieb|anschub|motivation)|ich (?:hab|habe) (?:gerade )?(?:keinen antrieb|keine motivation)|antriebs?[-\s]?modus)(?: bitte)?[.!?]*$/i;
 
 const OUTCOME_LABELS: Record<SchubsOutcome, string> = {
   done: 'geschafft',

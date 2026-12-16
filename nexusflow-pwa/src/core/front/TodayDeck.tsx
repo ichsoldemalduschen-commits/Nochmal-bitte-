@@ -632,7 +632,7 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
         >
           <Zap className="w-5 h-5 text-[#E5A93C] shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[#F1F5F9]">
-            {schubsRun ? schubsRun.title : 'Schubs mich'}
+            {schubsRun ? schubsRun.title : 'Schieb mich'}
           </span>
           {schubsRun && (
             <span className="shrink-0 text-sm text-[#E5A93C]">{runLeft > 0 ? `noch ${runLeft} Min.` : 'Wie lief’s?'}</span>

@@ -14,7 +14,7 @@ import {
 } from '../src/services/schubs';
 import { at, block, MONDAY, noOverflow, PREFS_KEY, project, start, STATE_KEY, store, task, WEEK_KEY } from './helpers';
 
-/** Umbau Paket 6: Schubs mich und das Daumenrad. */
+/** Umbau Paket 6: Schieb mich und das Daumenrad. */
 const work = block('b-mo', 'mon', '09:00', '17:00', 'Werkstatt', { projectId: 'proj-a', theme: 'Elektrik' });
 
 test.describe('Schubs-Logik', () => {
@@ -125,7 +125,7 @@ test.describe('Schubs-Logik', () => {
     expect(parseOutcome('nee, nicht geschafft')).toBe('nope');
     for (const text of ['Das Kabel ist fertig', 'fertig machen Regal', 'Mehl kaufen']) expect(parseOutcome(text), text).toBeNull();
 
-    for (const text of ['Schubs mich', 'motivier mich mal', 'gib mir Antrieb', 'ich hab gerade keinen Antrieb.'])
+    for (const text of ['Schieb mich', 'Schubs mich', 'motivier mich mal', 'gib mir Antrieb', 'ich hab gerade keinen Antrieb.'])
       expect(SCHUBS_WISH_REGEX.test(text), text).toBe(true);
     for (const text of ['Antrieb am Anhänger prüfen', 'Schubskarre kaufen']) expect(SCHUBS_WISH_REGEX.test(text), text).toBe(false);
   });

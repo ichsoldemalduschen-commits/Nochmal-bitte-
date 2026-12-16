@@ -290,7 +290,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         )}
 
         <ZentraleToggleRow
-          title="Schubs von selbst"
+          title="Schieb mich von selbst"
           description="Höchstens einmal am Tag eine kleine Sache. Nie während der Arbeit oder an freien Tagen, und erst wenn deine Grundwoche steht."
           checked={prefs.schubsEnabled !== false}
           onToggle={() => onUpdatePrefs({ schubsEnabled: prefs.schubsEnabled === false })}

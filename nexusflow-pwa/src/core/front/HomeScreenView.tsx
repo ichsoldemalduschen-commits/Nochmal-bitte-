@@ -93,7 +93,10 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
         title={
           <>
             <span>Heist</span>
-            <span className="text-base font-medium text-[#94A3B8] truncate">{formatDayLabel(new Date()).split(',')[0]}</span>
+            <span data-testid="home-date" className="text-base font-medium text-[#94A3B8] truncate">
+              {formatDayLabel(new Date()).split(',')[0]},{' '}
+              {new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}
+            </span>
           </>
         }
         actions={

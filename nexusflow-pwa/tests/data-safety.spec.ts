@@ -480,11 +480,31 @@ test.describe('Datensicherheit', () => {
     await expect.poll(async () => (await stored()).clarityMigrated).toBe(true);
     const [truck, own] = (await stored()).projects;
     expect(truck.tasks.map((t: any) => t.estimatedMinutes)).toEqual([0, 25, 40]);
-    expect(truck.accentColor).toBe('#3D84A8');
+    expect(truck.accentColor).toBe('#4E9C8A');
     expect(own.accentColor).toBe('#14B8A6');
     await expect(page.locator('#item-card-t1')).not.toContainText('Min.');
     await page.locator('#item-card-t3').getByText('Andere Dauer').click();
     await expect(page.locator('#item-card-t3')).toContainText('40 Min.');
+  });
+
+  test('Pizza Bandit bekommt einmalig Patina, danach bleibt die eigene Farbe', async ({ page }) => {
+    await startWithTwoProjects(page);
+    const state = await readStore(page, STATE_KEY);
+    state.projects[0] = { ...state.projects[0], name: 'Pizza Bandit', accentColor: '#8B7EC8' };
+    state.projects[1] = { ...state.projects[1], accentColor: '#8B7EC8' };
+    await writeStore(page, STATE_KEY, state);
+    await page.evaluate(() => localStorage.removeItem('bandit.patina-farbe.v1'));
+    await page.goto('./');
+    const colors = async () => (await readStore(page, STATE_KEY)).projects.map((p: any) => p.accentColor);
+    await expect.poll(colors).toEqual(['#4E9C8A', '#8B7EC8']);
+
+    const again = await readStore(page, STATE_KEY);
+    again.projects[0].accentColor = '#8B7EC8';
+    await writeStore(page, STATE_KEY, again);
+    await page.goto('./');
+    await expect(page.locator('[data-testid="home-screen-view"]')).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(await colors()).toEqual(['#8B7EC8', '#8B7EC8']);
   });
 
   test('Beispieldaten laden legt vorher eine Kopie ab', async ({ page }) => {

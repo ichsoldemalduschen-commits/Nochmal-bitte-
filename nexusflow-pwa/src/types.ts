@@ -110,7 +110,7 @@ export interface BanditUserPreferences {
   adhdMasterEnabled: boolean;
   adhdFocusAnchor: boolean;
   adhdTwoMinuteStarter: boolean;
-  /** „Schubs mich“ darf sich einmal am Tag von selbst melden */
+  /** „Schieb mich“ darf sich einmal am Tag von selbst melden */
   schubsEnabled?: boolean;
   schubsFrom?: string;
   schubsUntil?: string;
@@ -509,7 +509,7 @@ export interface RoundsState {
   feierabendSince?: string;
 }
 
-/** Eine kleine Sache, ausgesucht von „Schubs mich“ */
+/** Eine kleine Sache, ausgesucht von „Schieb mich“ */
 export interface SchubsIdea {
   key: string;
   title: string;

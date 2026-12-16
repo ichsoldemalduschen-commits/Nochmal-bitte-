@@ -4,6 +4,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { deriveProjectColorVariants } from '../../config/brandConfig';
 
 export const CURATED_PROJECT_COLOR_PRESETS: Array<{ hex: string; label: string }> = [
+  { hex: DESIGN_TOKENS.projectPresets.patina, label: 'Patina' },
   { hex: DESIGN_TOKENS.projectPresets.pizzaBandit, label: 'Neptune-Blau' },
   { hex: '#0891B2', label: 'Ozean-Cyan' },
   { hex: '#2563EB', label: 'Kobalt-Blau' },

@@ -102,8 +102,8 @@ export const BRAND_CONFIG: BrandConfig = {
       domain: 'business',
       lifecycle: 'permanent',
       businessDomain: 'business',
-      accentColor: DESIGN_TOKENS.projectPresets.pizzaBandit,
-      highlightColor: '#6BAFCB',
+      accentColor: DESIGN_TOKENS.projectPresets.patina,
+      highlightColor: DESIGN_TOKENS.projectPresets.patinaMint,
       domainLabel: 'ARBEIT / BETRIEB',
       customLogoUrl: './raccoon-logo.png',
       routingKeywords:
