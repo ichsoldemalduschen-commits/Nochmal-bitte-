@@ -22,8 +22,21 @@ export async function openProject(page: Page, id?: string) {
   await expect(page.locator('[data-testid="header-project-logo"]')).toBeVisible();
 }
 
-/** Einstellungen: über „Heute“ in der Leiste und dort das Zahnrad. */
+/**
+ * Einstellungen öffnen, ohne den Ort zu verlieren: im Projekt über das Projektmenü
+ * (Zurück führt dann ins Projekt), sonst über „Heute“ und das Zahnrad.
+ */
 export async function openSettings(page: Page) {
+  const projectMenu = page.locator('[data-testid="header-more-menu-btn"]');
+  if (await projectMenu.isVisible()) {
+    await projectMenu.click();
+    await page.locator('[data-testid="header-menu-task-settings"]').click();
+    const focus = page.locator('[data-testid="settings-focus"]');
+    // Kann fehlen, etwa wenn der Programmteil der Einstellungen nicht lädt
+    const expanded = await focus.getAttribute('aria-expanded', { timeout: 3000 }).catch(() => null);
+    if (expanded === 'true') await focus.click();
+    return;
+  }
   await page.getByTestId('bar-today').click();
   await page.getByTestId('home-zentrale-btn').click();
 }

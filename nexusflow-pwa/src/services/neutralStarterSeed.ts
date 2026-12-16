@@ -187,7 +187,6 @@ export function createNeutralStarterSnapshot(): AppStateSnapshot {
     selfChecks: [],
     eventSalesLogs: [],
     userApiKey: '',
-    realityCheckEnabled: true,
     haWebhookUrl: '',
     haEmbedUrl: '',
     thumbHubEnabled: true,

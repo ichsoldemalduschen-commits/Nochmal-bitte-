@@ -160,7 +160,7 @@ export const WeekBlockForm: React.FC<WeekBlockFormProps> = ({
           type="text"
           value={draft.title}
           onChange={(e) => set({ title: e.target.value })}
-          placeholder="z. B. Werkstatt, Büro, Sport"
+          placeholder="z. B. Arbeit, Büro, Sport"
           className={inputClass}
         />
       </Field>

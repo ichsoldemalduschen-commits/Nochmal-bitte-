@@ -138,8 +138,8 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
         </div>
 
         <ZentraleToggleRow
-          title="Auto-Sync bei Änderungen (5s Debounce)"
-          description="Lädt geänderte Projekte automatisch hoch, sobald Cloud-Sync & URL aktiv sind"
+          title="Änderungen von selbst hochladen"
+          description="Lädt geänderte Projekte kurz nach jeder Änderung hoch, wenn die Cloud eingerichtet ist."
           checked={cloudCfg.autoSyncOnChange}
           onToggle={() => {
             const next = { ...cloudCfg, autoSyncOnChange: !cloudCfg.autoSyncOnChange };

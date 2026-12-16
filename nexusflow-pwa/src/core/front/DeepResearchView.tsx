@@ -174,7 +174,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
 
       setSearchTopic('');
       setIsResearching(false);
-      onNotify(`Dossier zu "${topic.slice(0, 28)}" erstellt & abgelegt!`);
+      onNotify(`Bericht zu „${topic.slice(0, 28)}“ ist fertig.`);
     } catch (err: any) {
       setIsResearching(false);
       onNotify(`Fehler bei der Recherche: ${err?.message || 'Unbekannt'}`);
@@ -186,7 +186,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
     const updated = dossiers.filter((d) => d.id !== dossierId);
     setDossiers(updated);
     saveSavedDossiers(updated);
-    onNotify('Dossier entfernt.');
+    onNotify('Bericht gelöscht.');
   };
 
   const handleAdoptTodo = (dossier: SavedDossierItem, todo: string, idx: number) => {
@@ -292,12 +292,12 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
               Recherche
             </h3>
             <p className="text-xs text-[#94A3B8]">
-              Rechts-, Normen-, Bau- &amp; Hygiene-Dossiers mit Belegen
+              Vorschriften, Normen und Bau, mit Quellen
             </p>
           </div>
         </div>
         <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#1C2028] border border-white/5 font-mono shrink-0">
-          {dossiers.length} Dossiers
+          {dossiers.length} {dossiers.length === 1 ? 'Bericht' : 'Berichte'}
         </span>
       </div>
 
@@ -372,7 +372,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
               onChange={(e) => setResearchDepth(e.target.value as any)}
               className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 cursor-pointer"
             >
-              <option value="full_dossier">Voll-Dossier (Gesetze, Zitate &amp; Aufgaben)</option>
+              <option value="full_dossier">Ausführlicher Bericht (Gesetze, Zitate und Aufgaben)</option>
               <option value="quick">Kompakter Schnell-Beleg</option>
             </select>
           </div>
@@ -486,10 +486,10 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
           }}
         >
           <Scale className="w-8 h-8 text-[#94A3B8] mx-auto opacity-50" />
-          <div className="text-sm font-bold text-[#F1F5F9]">Noch keine Recherche-Dossiers</div>
+          <div className="text-sm font-bold text-[#F1F5F9]">Noch keine Berichte</div>
           <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">
-            Gib eine Prüffrage zu Vorschriften, Baugruppen oder Abnahmen ein. Die KI erstellt ein
-            gerichtsfestes Dossier mit Gesetzeszitaten und Aufgaben für die Behördenabnahme.
+            Stell eine Frage zu Vorschriften, Bauteilen oder Abnahmen. Die KI schreibt einen
+            Bericht mit Gesetzesstellen und Aufgaben für die Abnahme.
           </p>
         </div>
       ) : (
@@ -664,7 +664,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                         type="button"
                         onClick={() => handleDeleteDossier(dos.id)}
                         className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
-                        title="Dossier löschen"
+                        title="Bericht löschen"
                       >
                         <Trash2 className="w-4 h-4 shrink-0" />
                         <span>Löschen</span>

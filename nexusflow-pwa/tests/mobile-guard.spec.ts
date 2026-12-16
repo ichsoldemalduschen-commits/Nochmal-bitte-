@@ -405,7 +405,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // Standardmäßig alle 5 ZUGEKLAPPT (Inhalte verborgen)
     await expect(page.locator('text=Bereiche in diesem Projekt')).toBeHidden();
-    await expect(page.locator('text=ADHS- & Fokus-Unterstützung')).toBeHidden();
+    await expect(page.locator('text=ADHS-Hilfen')).toBeHidden();
     await expect(page.locator('input[placeholder*="Gemini API-Key"]')).toBeHidden();
     await expect(page.locator('[data-testid="toggle-reminders-enabled"]')).toBeHidden();
     await expect(page.locator('text=Vorlagen-Tresor (Blueprints)')).toBeHidden();
@@ -447,9 +447,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await openSettingsSection(page, 'focus');
     await assertNoHorizontalOverflow(page, 'Station 7 – Bereich 2 geöffnet');
 
-    // Sechskant-Daumenmodul & Parkplatz
-    await expect(page.locator('text=Sechseck unten')).toBeVisible();
-    await expect(page.locator('text=Parkplatz für Einhand-Bedienung:')).toBeVisible();
+    // Platz für das Sechseck (kein Ausschalter mehr, die Leiste braucht es)
+    await expect(page.locator('[data-testid="settings-hex-position"]')).toBeVisible();
+    await expect(page.locator('button[aria-label="Sechskant-Daumenmodul umschalten"]')).toHaveCount(0);
 
     // 3-Stufen Hintergrundbeleuchtung
     await expect(page.locator('text=Licht im Hintergrund')).toBeVisible();
@@ -461,15 +461,15 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(ambientShimmerBtn).toBeVisible();
 
     // ADHS & Fokus
-    await expect(page.locator('text=ADHS- & Fokus-Unterstützung')).toBeVisible();
+    await expect(page.locator('text=ADHS-Hilfen')).toBeVisible();
     await expect(page.locator('text=ADHS-Unterstützung insgesamt')).toBeVisible();
 
-    // Kacheln auf der Startseite
-    await expect(page.locator('[data-testid="settings-home-tools"]')).toBeVisible();
+    // Keine Startkacheln mehr zum Ein- und Ausschalten
+    await expect(page.locator('[data-testid="settings-home-tools"]')).toHaveCount(0);
 
-    // Cover-Display
-    await expect(page.locator('text=Flip-7-Cover-Display & Selbst-Checks')).toBeVisible();
-    await expect(page.locator('button:has-text("Frontdisplay-Kompaktansicht öffnen")')).toBeVisible();
+    // Handy & Selbst-Check
+    await expect(page.locator('text=Handy & Selbst-Check')).toBeVisible();
+    await expect(page.locator('button:has-text("Ansicht fürs Außendisplay öffnen")')).toBeVisible();
 
     // ── Bereich 3 aufklappen: KI & Stimme ──
     await section3Btn.click();
@@ -565,7 +565,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(zentraleTitle).toBeVisible();
 
     // Bereich „Fokus, Bedienung & Optik“ ist direkt gezielt aufgeklappt
-    await expect(page.locator('text=ADHS- & Fokus-Unterstützung')).toBeVisible();
+    await expect(page.locator('text=ADHS-Hilfen')).toBeVisible();
     await expect(page.locator('text=ADHS-Unterstützung insgesamt')).toBeVisible();
 
     // Kein Überlauf
@@ -882,8 +882,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await openSettingsSection(page, 'ai');
     await assertNoHorizontalOverflow(page, 'Station 13 – Einstellungen Sektion 3 geöffnet');
 
-    const continuousToggle = page.locator('button[aria-label="Durchgehendes Gespräch umschalten"]');
-    const autoModeToggle = page.locator('button[aria-label="Automatische Gesprächsmodus-Erkennung umschalten"]');
+    const continuousToggle = page.locator('button[aria-label="Nach der Antwort weiter zuhören"]');
+    const autoModeToggle = page.locator('button[aria-label="Denkpause von selbst anpassen"]');
 
     await expect(continuousToggle).toBeVisible();
     await expect(autoModeToggle).toBeVisible();
@@ -1132,12 +1132,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 3. Neue Toggles prüfen, umschalten & Reload-Persistenz in IndexedDB verifizieren
     const organicMotionToggle = page.locator('[data-testid="toggle-organic-motion"]');
-    const realityCheckToggle = page.locator('[data-testid="toggle-reality-check"]');
     const flipAutoDetectToggle = page.locator('[data-testid="toggle-flip-cover-auto-detect"]');
     const hapticsToggle = page.locator('[data-testid="toggle-haptics-enabled"]');
 
     await expect(organicMotionToggle).toContainText('An');
-    await expect(realityCheckToggle).toContainText('An');
     await expect(flipAutoDetectToggle).toContainText('An');
     await expect(hapticsToggle).toContainText('An');
 
@@ -1151,12 +1149,25 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await selfCheckHistoryBtn.click();
     await expect(selfCheckHistoryBtn).toHaveAttribute('aria-expanded', 'false');
 
+    // Ein Selbst-Check für alles: ohne Energie-Fragen, mit drei Prüffragen zum Abhaken
+    await expect(page.locator('[data-testid="toggle-reality-check"]')).toHaveCount(0);
+    const before = Number(((await selfCheckHistoryBtn.textContent()) || '').match(/(\d+)\s+Eintr/)?.[1] ?? 0);
+    await page.locator('[data-testid="open-self-check"]').click();
+    const selfCheck = page.locator('[data-testid="self-check-modal"]');
+    await expect(selfCheck).toBeVisible();
+    await expect(selfCheck).not.toContainText(/Energie/i);
+    await expect(selfCheck.getByRole('checkbox')).toHaveCount(3);
+    await selfCheck.getByRole('checkbox').first().click();
+    await expect(selfCheck.getByRole('checkbox').first()).toHaveAttribute('aria-checked', 'true');
+    await assertNoHorizontalOverflow(page, 'Station 16 – Selbst-Check offen');
+    await page.locator('[data-testid="self-check-save"]').click();
+    await expect(selfCheck).toHaveCount(0);
+    await expect(selfCheckHistoryBtn).toContainText(`${before + 1} ${before + 1 === 1 ? 'Eintrag' : 'Einträge'}`);
+
     await organicMotionToggle.click();
-    await realityCheckToggle.click();
     await flipAutoDetectToggle.click();
 
     await expect(organicMotionToggle).toContainText('Aus');
-    await expect(realityCheckToggle).toContainText('Aus');
     await expect(flipAutoDetectToggle).toContainText('Aus');
     await assertNoHorizontalOverflow(page, 'Station 16 – Toggles umgeschaltet');
 
@@ -1169,12 +1180,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await openSettingsSection(page, 'focus');
 
     await expect(page.locator('[data-testid="toggle-organic-motion"]')).toContainText('Aus');
-    await expect(page.locator('[data-testid="toggle-reality-check"]')).toContainText('Aus');
     await expect(page.locator('[data-testid="toggle-flip-cover-auto-detect"]')).toContainText('Aus');
 
     // Sauber zurück auf An schalten
     await page.locator('[data-testid="toggle-organic-motion"]').click();
-    await page.locator('[data-testid="toggle-reality-check"]').click();
     await page.locator('[data-testid="toggle-flip-cover-auto-detect"]').click();
 
     // 4. Bereich 4 (Erinnerungen, Vorarbeiter & Smart Home) öffnen -> Prinzip der geschlossenen Schublade
@@ -2819,7 +2828,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(cartSection.locator('div[id^="item-card-"]:has-text("P3 Offener Testartikel")')).toHaveCount(0);
 
     // ── 2. Bestandsverwaltung & Excel-CSV-Roundtrip ───────────────────────────
-    await page.locator('[data-testid="app-deck-back-btn"]').click();
+    await page.getByTestId('bar-tools').click();
     const invTile = page.locator('[data-testid="appdeck-tile-inventory"]');
     await expect(invTile).toBeVisible();
     await invTile.click();
@@ -3500,13 +3509,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(sheet).toHaveCount(0);
     await expect(knowledgeHeading).toBeVisible();
 
-    // 4. Android-Zurück beim offenen Seitenmenü (NavigationDrawer) & beim offenen Begleiter (VoiceModal)
+    // 4. Android-Zurück beim offenen Begleiter (VoiceModal)
     const appBaseUrl = page.url();
-    const drawerAppsBtn = page.locator('[data-testid="bar-tools"]');
-    await expect(drawerAppsBtn).toBeInViewport();
-    await page.goBack();
-    await expect(drawerAppsBtn).not.toBeInViewport();
-    expect(page.url()).toContain(appBaseUrl.split('?')[0]);
 
     await page.locator('button[aria-label="Daumen-Steuerung"]').click();
     const closeCompanionBtn = page.locator('button[aria-label="Chat schließen"]');
@@ -3584,11 +3588,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // 2. Zentrale: Neptune-System-Header unabhängig von Projektfarbe, lesbare Kachel-Titel & einheitliches Salbei-Grün bei Schaltern
     await openSettings(page);
 
+    // Ruhige Kopfzeile wie überall: Pfeil ohne Kasten, kein großer Zurück-Knopf
     const backFromZentraleBtn = page.getByRole('button', { name: 'Zurück', exact: true });
     await expect(backFromZentraleBtn).toBeVisible();
-    expect(
-      await backFromZentraleBtn.evaluate((el) => getComputedStyle(el).backgroundColor)
-    ).toBe('rgb(1, 60, 74)');
+    await expect(backFromZentraleBtn).toHaveText('');
+    await expect(page.locator('[data-testid="settings-title"]')).toHaveText('Einstellungen');
 
     const focusAccordionBtn = page.locator('[data-testid="settings-focus"]');
     const titleMetrics = await focusAccordionBtn.evaluate((el) => {
@@ -3692,17 +3696,21 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(page.locator('button[aria-label="Daumen-Steuerung"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 35 – Homescreen Start');
 
-    // Mini-App direkt vom Homescreen öffnen -> Android-Zurück führt zurück auf den Homescreen
+    // Werkzeug öffnen -> Android-Zurück führt erst zu den Werkzeugen, dann auf Heute
     await page.getByTestId('bar-tools').click();
     await page.locator('[data-testid="appdeck-tile-weekly-plan"]').click();
     await expect(page.locator('[data-testid="weekly-plan-view"]')).toBeVisible({ timeout: 10000 });
     await page.goBack();
+    await expect(page.locator('[data-testid="app-deck-view"]')).toBeVisible({ timeout: 5000 });
+    await page.goBack();
     await expect(homeView).toBeVisible({ timeout: 5000 });
 
-    // Projekt-Kachel antippen -> Projekt-Bühne -> Android-Zurück führt sauber zurück auf den Homescreen
+    // Projekt aus der Liste -> Android-Zurück führt in die Liste, dann auf Heute
     await enterFirstProjectFromHome(page);
     await expect(homeView).toHaveCount(0);
     await expect(page.locator('h1')).toContainText('Pizza Bandit');
+    await page.goBack();
+    await expect(page.locator('[data-testid="projects-view"]')).toBeVisible({ timeout: 5000 });
     await page.goBack();
     await expect(homeView).toBeVisible({ timeout: 5000 });
 

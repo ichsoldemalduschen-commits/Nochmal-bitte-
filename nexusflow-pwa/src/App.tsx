@@ -76,7 +76,6 @@ import {
   migrateLocalStorageToIDB,
   loadIdbItem,
   saveIdbItem,
-  saveThumbHubEnabled,
   saveThumbHubPosition,
   loadAmbientLightMode,
   saveAmbientLightMode,
@@ -155,7 +154,8 @@ import {
   syncWeeklyPlanToGoogleCalendar
 } from './services/googleCalendarBridge';
 import { buildProcurementCheck } from './plugins/procurementCheck';
-import { RealityCheckModal, SelfCheckModal } from './plugins/mindfulChecks';
+import { SelfCheckModal } from './plugins/mindfulChecks';
+import { setSpeechSpeed } from './services/azureSpeech';
 import { VoiceModal, VoiceModalProps } from './core/VoiceModal';
 import { FrontWorkspace } from './core/FrontWorkspace';
 import { HexThumbHub } from './core/front/HexThumbHub';
@@ -469,6 +469,8 @@ export default function App() {
   const [isHomeScreen, setIsHomeScreen] = useState(true);
   const [appDeckState, setAppDeckState] = useState<'closed' | 'home' | AppDeckMiniAppId>('closed');
   const [appDeckOrigin, setAppDeckOrigin] = useState<'home' | 'deck'>('deck');
+  /** Projekt kam aus der Projektliste: Zurück öffnet wieder die Liste */
+  const [projectFromList, setProjectFromList] = useState(false);
   const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const [foremanSheetOpen, setForemanSheetOpen] = useState(false);
   const [coldStartPulseActive, setColdStartPulseActive] = useState(false);
@@ -496,7 +498,6 @@ export default function App() {
   const [voiceLatchOnOpen, setVoiceLatchOnOpen] = useState(false);
   const [voicePrefillText, setVoicePrefillText] = useState('');
   const urlIntakeHandledRef = useRef(false);
-  const [realityModalOpen, setRealityModalOpen] = useState(false);
   const [selfCheckModalOpen, setSelfCheckModalOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
   const [newProjDomain, setNewProjDomain] = useState<DomainType>('business');
@@ -848,11 +849,6 @@ export default function App() {
     notify('Neutrale Starter-JSON (focus-os-neutral-starter.json) exportiert.');
   };
 
-  const handleToggleThumbHub = (enabled: boolean) => {
-    setState((prev) => ({ ...prev, thumbHubEnabled: enabled }));
-    saveThumbHubEnabled(enabled);
-    notify(enabled ? 'Sechskant-Daumenmodul aktiviert.' : 'Klassische untere Leiste aktiviert.');
-  };
 
   const handleChangeThumbHubPosition = (pos: 'left' | 'center' | 'right') => {
     setState((prev) => ({ ...prev, thumbHubPosition: pos }));
@@ -1164,6 +1160,10 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.density = prefs.uiDensity || 'standard';
   }, [prefs.uiDensity]);
+
+  useEffect(() => {
+    setSpeechSpeed(prefs.voiceSpeed);
+  }, [prefs.voiceSpeed]);
 
   useEffect(() => {
     document.documentElement.dataset.organicMotion =
@@ -1625,7 +1625,17 @@ export default function App() {
     if (flip7CoverMode) return [];
     const layers: AndroidBackLayer[] = [];
     if (!isHomeScreen) {
-      layers.push({ id: 'project-stage', onClose: () => setIsHomeScreen(true) });
+      layers.push({
+        id: 'project-stage',
+        onClose: () => {
+          setIsHomeScreen(true);
+          if (projectFromList) {
+            setProjectFromList(false);
+            setAppDeckOrigin('home');
+            setAppDeckState('projects');
+          }
+        }
+      });
       if (activeProjectTab !== 'tasks') {
         layers.push({ id: 'project-section', onClose: () => setActiveProjectTab('tasks') });
       }
@@ -1685,9 +1695,6 @@ export default function App() {
     if (deepResearchModalOpen) {
       layers.push({ id: 'deep-research', onClose: () => setDeepResearchModalOpen(false) });
     }
-    if (realityModalOpen) {
-      layers.push({ id: 'reality-check', onClose: () => setRealityModalOpen(false) });
-    }
     if (selfCheckModalOpen) {
       layers.push({ id: 'self-check', onClose: () => setSelfCheckModalOpen(false) });
     }
@@ -1707,6 +1714,7 @@ export default function App() {
   }, [
     flip7CoverMode,
     isHomeScreen,
+    projectFromList,
     activeProjectTab,
     appDeckState,
     appDeckOrigin,
@@ -1718,7 +1726,6 @@ export default function App() {
     schubsOpen,
     audioGuideOpen,
     deepResearchModalOpen,
-    realityModalOpen,
     selfCheckModalOpen,
     onboardingOpen,
     newProjectModalOpen,
@@ -2193,7 +2200,7 @@ export default function App() {
     updateProject(projectId, (p) => {
       const newK: KnowledgeItem = {
         id: `k-dossier-${Date.now()}`,
-        title: enforceMaxSixWords(title, 'Rechts-Dossier'),
+        title: enforceMaxSixWords(title, 'Recherche-Bericht'),
         kind: 'reference',
         content: markdownContent,
         attachments: [],
@@ -2231,7 +2238,7 @@ export default function App() {
         tasks: [...newTasks, ...p.tasks]
       };
     });
-    notify('Rechts-Dossier und Aufgaben im Projekt gespeichert.');
+    notify('Bericht und Aufgaben im Projekt gespeichert.');
   };
 
   const handleReconcileReceiptWithCart = (
@@ -4925,6 +4932,7 @@ export default function App() {
 
   /** Leiste unten: jeder Bereich an einem festen Platz */
   const handleBarTarget = (target: BottomBarTarget) => {
+    setProjectFromList(false);
     setIsBackoffice(false);
     setQuickFanOpen(false);
     if (target === 'today') {
@@ -5803,6 +5811,7 @@ export default function App() {
               }}
               isHomeScreen={isHomeScreen}
               onChangeIsHomeScreen={setIsHomeScreen}
+              onOpenedProjectFromList={setProjectFromList}
               coldStartPulseActive={coldStartPulseActive}
               ambientLightMode={state.ambientLightMode || 'shimmer'}
               onSaveDossierToProject={handleSaveDossierToProject}
@@ -5876,7 +5885,6 @@ export default function App() {
               selfChecks={state.selfChecks}
               eventSalesLogs={state.eventSalesLogs}
               userApiKey={state.userApiKey}
-              realityCheckEnabled={state.realityCheckEnabled}
               haWebhookUrl={state.haWebhookUrl}
               haEmbedUrl={state.haEmbedUrl}
               initialSection={zentraleSection}
@@ -5908,13 +5916,9 @@ export default function App() {
               }}
               onApplyBlueprint={handleApplyBlueprint}
               onChangeApiKey={(key) => setState((prev) => ({ ...prev, userApiKey: key }))}
-              onToggleRealityCheck={() =>
-                setState((prev) => ({ ...prev, realityCheckEnabled: !prev.realityCheckEnabled }))
-              }
               onChangeHaWebhook={(url) => setState((prev) => ({ ...prev, haWebhookUrl: url }))}
               onChangeHaEmbed={(url) => setState((prev) => ({ ...prev, haEmbedUrl: url }))}
               onOpenFlip7Cover={() => toggleCoverMode(true)}
-              onOpenRealityModal={() => setRealityModalOpen(true)}
               onOpenSelfCheckModal={() => setSelfCheckModalOpen(true)}
               onCreateProject={handleCreateProject}
               onResetProjectStructure={async () => {
@@ -6001,9 +6005,7 @@ export default function App() {
               onConnectGoogleCalendar={handleConnectGoogleCalendar}
               onSyncGoogleCalendar={handleSyncGoogleCalendar}
               onDisconnectGoogleCalendar={handleDisconnectGoogleCalendar}
-              thumbHubEnabled={state.thumbHubEnabled !== false}
               thumbHubPosition={state.thumbHubPosition || 'center'}
-              onToggleThumbHub={handleToggleThumbHub}
               onChangeThumbHubPosition={handleChangeThumbHubPosition}
               remindersEnabled={state.remindersEnabled !== false}
               onToggleRemindersEnabled={(enabled) => {
@@ -6164,8 +6166,6 @@ export default function App() {
             />
           </Suspense>
         </ModalPresence>
-
-        <RealityCheckModal open={realityModalOpen} onClose={() => setRealityModalOpen(false)} />
 
         <SelfCheckModal
           open={selfCheckModalOpen}

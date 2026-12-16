@@ -106,6 +106,8 @@ export interface BanditUserPreferences {
   shoulderTapTone?: ShoulderTapTone;
   // Personalisierung & Zentrale v2 Toggles
   uiDensity: UiDensityMode;
+  /** Wie schnell die Stimme spricht */
+  voiceSpeed?: 'slow' | 'normal' | 'fast';
   aiTone: 'short' | 'partner' | 'coach';
   organicMotion: boolean;
   hapticsEnabled?: boolean;
@@ -148,8 +150,6 @@ export interface BanditUserPreferences {
   googleCalendarSyncEnabled?: boolean;
   googleCalendarClientId?: string;
   googleCalendarId?: string;
-  /** Werkzeuge, die nicht auf der Startseite stehen */
-  hiddenTools?: string[];
   quickCommands: string[];
   activeFocusTaskId: string | null;
   activeFocusTaskTitle: string | null;
@@ -397,7 +397,8 @@ export interface AiLogEntry {
 export interface SelfCheckEntry {
   id: string;
   timestamp: string;
-  energy: string;
+  /** Nur in alten Einträgen, wird nicht mehr abgefragt */
+  energy?: string;
   focus: string;
   moodTags: string[];
   note: string;
@@ -539,7 +540,6 @@ export interface AppStateSnapshot {
   selfChecks: SelfCheckEntry[];
   eventSalesLogs: EventSalesLog[];
   userApiKey: string;
-  realityCheckEnabled: boolean;
   haWebhookUrl: string;
   haEmbedUrl: string;
   thumbHubEnabled?: boolean;

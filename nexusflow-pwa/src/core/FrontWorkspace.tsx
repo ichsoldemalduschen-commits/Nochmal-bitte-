@@ -195,6 +195,8 @@ interface FrontWorkspaceProps {
   onTriggerSmartHomeSwitch?: (switchId: string, triggeredAt: string) => void;
   isHomeScreen?: boolean;
   onChangeIsHomeScreen?: (home: boolean) => void;
+  /** Projekt aus der Projektliste geöffnet: Zurück führt wieder dorthin */
+  onOpenedProjectFromList?: (fromList: boolean) => void;
   coldStartPulseActive?: boolean;
   appDeckState?: 'closed' | 'home' | AppDeckMiniAppId;
   appDeckOrigin?: 'home' | 'deck';
@@ -300,6 +302,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onTriggerSmartHomeSwitch,
   isHomeScreen = false,
   onChangeIsHomeScreen,
+  onOpenedProjectFromList,
   coldStartPulseActive = false,
   ambientLightMode = 'shimmer',
   onSaveDossierToProject,
@@ -452,6 +455,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   }, [activeProject, activeTab, onChangeTab]);
 
   const selectProjectAndSection = (proj: Project, tab: ProjectTabId) => {
+    onOpenedProjectFromList?.(appDeckState === 'projects');
     setAppDeckState('closed');
     onChangeIsHomeScreen?.(false);
     if (proj.domain !== activeDomain) onSwitchDomain(proj.domain);
@@ -560,12 +564,14 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
     }
   }, [foremanSheetOpen, visibleForemanProposals.length]);
 
-  // Startseite → Projekt → App-Deck → einzelne App: je tiefer, desto größer
+  // Die Bereiche der Leiste (Heute, Einkauf, Projekte, Werkzeuge) liegen gleich tief,
+  // Projekt und einzelnes Werkzeug eine Stufe darunter, ein Projektbereich noch eine
   const projectView = `project:${activeProject?.id}:${activeTab}`;
   const isDeckOpen = appDeckState !== 'closed';
+  const isBarArea = appDeckState === 'home' || appDeckState === 'cart' || appDeckState === 'projects';
   useViewScroll(
     isDeckOpen ? `deck:${appDeckState}` : isHomeScreen ? 'home' : projectView,
-    isDeckOpen ? (appDeckState === 'home' ? 3 : 4) : isHomeScreen ? 0 : isProjectStart ? 1 : 2
+    isDeckOpen ? (isBarArea ? 0 : 1) : isHomeScreen ? 0 : isProjectStart ? 1 : 2
   );
 
   const ambientStageColor =

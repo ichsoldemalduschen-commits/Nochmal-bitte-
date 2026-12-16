@@ -573,8 +573,6 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
     selfChecks: Array.isArray(src.selfChecks) ? src.selfChecks : [],
     eventSalesLogs: Array.isArray(src.eventSalesLogs) ? src.eventSalesLogs : [],
     userApiKey: typeof src.userApiKey === 'string' ? src.userApiKey : '',
-    realityCheckEnabled:
-      typeof src.realityCheckEnabled === 'boolean' ? src.realityCheckEnabled : true,
     remindersEnabled:
       typeof src.remindersEnabled === 'boolean' ? src.remindersEnabled : true,
     aiVoiceSettings:
@@ -1128,6 +1126,7 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   shoulderTapQuietEnd: '08:00',
   shoulderTapTone: 'calm',
   uiDensity: 'standard',
+  voiceSpeed: 'normal',
   aiTone: 'partner',
   organicMotion: true,
   hapticsEnabled: true,
@@ -1162,7 +1161,6 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   googleCalendarSyncEnabled: false,
   googleCalendarClientId: '',
   googleCalendarId: 'primary',
-  hiddenTools: ['inventory'],
   quickCommands: [
     'Gib mir ein kurzes 3-Punkte-Briefing für dieses Projekt',
     'Welche Materialien fehlen noch auf der Einkaufsliste?',
@@ -1246,6 +1244,7 @@ export function normalizeUserPrefs(
         : DEFAULT_USER_PREFS.shoulderTapQuietEnd,
     shoulderTapTone: src.shoulderTapTone === 'direct' ? 'direct' : 'calm',
     uiDensity,
+    voiceSpeed: src.voiceSpeed === 'slow' || src.voiceSpeed === 'fast' ? src.voiceSpeed : 'normal',
     aiTone,
     organicMotion:
       typeof src.organicMotion === 'boolean' ? src.organicMotion : DEFAULT_USER_PREFS.organicMotion,
@@ -1347,9 +1346,6 @@ export function normalizeUserPrefs(
     googleCalendarSyncEnabled,
     googleCalendarClientId,
     googleCalendarId,
-    hiddenTools: Array.isArray(src.hiddenTools)
-      ? src.hiddenTools.filter((id: unknown) => typeof id === 'string')
-      : DEFAULT_USER_PREFS.hiddenTools,
     quickCommands: Array.isArray(src.quickCommands)
       ? src.quickCommands
       : DEFAULT_USER_PREFS.quickCommands,
@@ -1480,7 +1476,7 @@ export function normalizeSavedDossiers(raw: unknown): SavedDossierItem[] {
       id: String(d.id || `dossier-${Date.now()}-${idx}`),
       projectId: typeof d.projectId === 'string' ? d.projectId : '',
       projectName: typeof d.projectName === 'string' ? d.projectName : '',
-      title: String(d.title || 'Recherche-Dossier').trim() || 'Recherche-Dossier',
+      title: String(d.title || 'Recherche-Bericht').trim() || 'Recherche-Bericht',
       markdownContent: typeof d.markdownContent === 'string' ? d.markdownContent : '',
       sources: Array.isArray(d.sources)
         ? d.sources

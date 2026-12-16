@@ -13,7 +13,7 @@ import {
   SelfCheckEntry,
   SmartHomeSwitchItem
 } from '../types';
-import { DESIGN_TOKENS } from '../config/designTokens';
+import { PageHeader } from './front/PageHeader';
 import {
   loadAmbientLightMode,
   loadUserPrefs,
@@ -39,7 +39,6 @@ interface BackofficeWorkspaceProps {
   selfChecks: SelfCheckEntry[];
   eventSalesLogs: EventSalesLog[];
   userApiKey: string;
-  realityCheckEnabled: boolean;
   haWebhookUrl: string;
   haEmbedUrl: string;
   initialSection?: ZentraleSectionId | null;
@@ -50,21 +49,17 @@ interface BackofficeWorkspaceProps {
   onSaveScratchpadToProject: (projectId: string, title: string, content: string) => void;
   onApplyBlueprint?: (projectId: string, blueprint: BlueprintTemplate) => void;
   onChangeApiKey: (key: string) => void;
-  onToggleRealityCheck: () => void;
   onChangeHaWebhook: (url: string) => void;
   onChangeHaEmbed?: (url: string) => void;
   onOpenFlip7Cover: () => void;
-  onOpenRealityModal?: () => void;
   onOpenSelfCheckModal?: () => void;
   onCreateProject?: (input: { name: string; subtitle?: string; domain: DomainType }) => void;
   onResetProjectStructure?: () => void;
   onExportFullBackup: () => void;
   onImportFullBackup: (snapshot: AppStateSnapshot) => void;
-  thumbHubEnabled?: boolean;
   thumbHubPosition?: 'left' | 'center' | 'right';
   remindersEnabled?: boolean;
   onToggleRemindersEnabled?: (enabled: boolean) => void;
-  onToggleThumbHub?: (enabled: boolean) => void;
   onChangeThumbHubPosition?: (pos: 'left' | 'center' | 'right') => void;
   ambientLightMode?: AmbientLightMode;
   onChangeAmbientLightMode?: (mode: AmbientLightMode) => void;
@@ -98,7 +93,6 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   selfChecks,
   eventSalesLogs,
   userApiKey,
-  realityCheckEnabled,
   haWebhookUrl,
   haEmbedUrl,
   initialSection,
@@ -109,20 +103,16 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onSaveScratchpadToProject,
   onApplyBlueprint,
   onChangeApiKey,
-  onToggleRealityCheck,
   onChangeHaWebhook,
   onChangeHaEmbed,
   onOpenFlip7Cover,
-  onOpenRealityModal,
   onOpenSelfCheckModal,
   onCreateProject,
   onResetProjectStructure,
   onImportFullBackup,
-  thumbHubEnabled = true,
   thumbHubPosition = 'center',
   remindersEnabled = true,
   onToggleRemindersEnabled,
-  onToggleThumbHub,
   onChangeThumbHubPosition,
   ambientLightMode: ambientLightModeProp = 'shimmer',
   onChangeAmbientLightMode,
@@ -188,29 +178,21 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
 
   return (
     <div ref={sectionsRef} className="max-w-lg mx-auto space-y-3.5 pb-24">
-      {/* ════════ KOPFZEILE: ZENTRALE ════════ */}
-      <div
-        className="p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-lg"
-        style={{
-          backgroundColor: DESIGN_TOKENS.surface,
-          borderColor: DESIGN_TOKENS.borderSubtle
-        }}
-      >
-        <div className="min-w-0 flex-1">
-          <h2 data-testid="settings-title" className="text-[15px] font-extrabold uppercase tracking-wider text-[#3B8B9E]">
-            Einstellungen
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={onCloseBackoffice}
-          className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center gap-2 active:scale-95 transition shadow-sm shrink-0 cursor-pointer"
-          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Zurück</span>
-        </button>
-      </div>
+      <PageHeader
+        title="Einstellungen"
+        titleTestId="settings-title"
+        leading={
+          <button
+            type="button"
+            data-testid="settings-back-btn"
+            aria-label="Zurück"
+            onClick={onCloseBackoffice}
+            className="w-11 h-11 -ml-2 rounded-2xl flex items-center justify-center text-[#CBD5E1] hover:bg-white/5 active:scale-95 transition shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="w-6 h-6" />
+          </button>
+        }
+      />
 
       <ProjectsSection
         isOpen={openSection === 'projects'}
@@ -265,14 +247,9 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onUpdatePrefs={updatePrefs}
         ambientLightMode={ambientLightMode}
         onChangeAmbientLightMode={handleAmbientModeChange}
-        thumbHubEnabled={thumbHubEnabled}
         thumbHubPosition={thumbHubPosition}
-        onToggleThumbHub={onToggleThumbHub}
         onChangeThumbHubPosition={onChangeThumbHubPosition}
-        realityCheckEnabled={realityCheckEnabled}
-        onToggleRealityCheck={onToggleRealityCheck}
         onOpenFlip7Cover={onOpenFlip7Cover}
-        onOpenRealityModal={onOpenRealityModal}
         onOpenSelfCheckModal={onOpenSelfCheckModal}
       />
 

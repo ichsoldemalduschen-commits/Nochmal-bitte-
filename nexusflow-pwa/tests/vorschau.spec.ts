@@ -103,6 +103,7 @@ test.describe('Vorschau-App', () => {
     await fillRealApp(page);
     await page.goto('about:blank');
     await openApp(page, ECHT);
+    await page.getByTestId('bar-projects').click();
     await expect(page.getByText('Testprojekt Ahorn').first()).toBeVisible();
     await page.waitForTimeout(1500);
     const before = await readAll(page);

@@ -95,7 +95,7 @@ export const DeepResearchAndAuditModal: React.FC<DeepResearchAndAuditModalProps>
               {getActiveBrandMeta(starterProfile ?? loadUserPrefs().starterProfile).researchTitle}
             </div>
             <div className="text-xs text-[#94A3B8] truncate">
-              Rechts-Dossiers, Kassenbon-Scanner &amp; Echtzeit-Sync
+              Berichte zu Vorschriften und Kassenbons scannen
             </div>
           </div>
           <button

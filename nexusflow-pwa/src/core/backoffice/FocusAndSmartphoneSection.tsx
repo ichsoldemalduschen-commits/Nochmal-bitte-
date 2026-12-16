@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Brain, ChevronDown, ChevronUp, Compass, HeartHandshake } from 'lucide-react';
+import { Brain, ChevronDown, ChevronUp, HeartHandshake } from 'lucide-react';
 import { AmbientLightMode, BanditUserPreferences, SelfCheckEntry } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
@@ -14,28 +14,14 @@ interface FocusAndSmartphoneSectionProps {
   onUpdatePrefs: (patch: Partial<BanditUserPreferences>) => void;
   ambientLightMode: AmbientLightMode;
   onChangeAmbientLightMode: (mode: AmbientLightMode) => void;
-  thumbHubEnabled: boolean;
   thumbHubPosition: 'left' | 'center' | 'right';
-  onToggleThumbHub?: (enabled: boolean) => void;
   onChangeThumbHubPosition?: (pos: 'left' | 'center' | 'right') => void;
-  realityCheckEnabled?: boolean;
-  onToggleRealityCheck?: () => void;
   onOpenFlip7Cover: () => void;
-  onOpenRealityModal?: () => void;
   onOpenSelfCheckModal?: () => void;
 }
 
-/** Einkauf, Projekte und Woche stehen immer auf der Startseite. */
-const HOME_TOOLS = [
-  { id: 'receipt', title: 'Belege' },
-  { id: 'research', title: 'Recherche' },
-  { id: 'inventory', title: 'Bestand' },
-  { id: 'workshop', title: 'Fehler & Ideen' },
-  { id: 'foreman', title: 'Vorschläge' }
-];
-
 /**
- * Bereich 2 der Zentrale: ADHS-Helfer, Optik, Daumen-Steuerung & Cover-Display.
+ * Bereich der Einstellungen: Aussehen, Bedienung, ADHS-Hilfen und Handy.
  */
 export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps> = ({
   isOpen,
@@ -45,14 +31,9 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
   onUpdatePrefs,
   ambientLightMode,
   onChangeAmbientLightMode,
-  thumbHubEnabled,
   thumbHubPosition,
-  onToggleThumbHub,
   onChangeThumbHubPosition,
-  realityCheckEnabled = true,
-  onToggleRealityCheck,
   onOpenFlip7Cover,
-  onOpenRealityModal,
   onOpenSelfCheckModal
 }) => {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -68,7 +49,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
     >
       {/* ── Optik & Darstellung ── */}
       <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
+        <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
           Aussehen
         </div>
 
@@ -155,54 +136,44 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         </div>
       </div>
 
-      {/* ── Einhand-Bedienung & Daumen-Steuerung ── */}
+      {/* ── Bedienung ── */}
       <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          Einhand-Bedienung &amp; Daumen-Steuerung
+        <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
+          Bedienung
+        </div>
+
+        <div data-testid="settings-hex-position" className="space-y-1.5 p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07]">
+          <label className="text-sm text-[#F1F5F9] block font-semibold">
+            Platz für das Sechseck unten
+          </label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { id: 'left', label: 'Links' },
+              { id: 'center', label: 'Mitte' },
+              { id: 'right', label: 'Rechts' }
+            ].map((pos) => (
+              <button
+                type="button"
+                key={pos.id}
+                data-testid={`hex-position-${pos.id}`}
+                aria-pressed={thumbHubPosition === pos.id}
+                onClick={() =>
+                  onChangeThumbHubPosition?.(pos.id as 'left' | 'center' | 'right')
+                }
+                className={`min-h-[44px] py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
+                  thumbHubPosition === pos.id
+                    ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                    : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
+                }`}
+              >
+                {pos.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <ZentraleToggleRow
-          title="Sechseck unten"
-          description="Tippen zum Sprechen, nach oben wischen für mehr"
-          checked={thumbHubEnabled}
-          onToggle={() => onToggleThumbHub?.(!thumbHubEnabled)}
-          onLabel="Eingeschaltet"
-          offLabel="Ausgeschaltet"
-          ariaLabel="Sechskant-Daumenmodul umschalten"
-        />
-
-        {thumbHubEnabled && (
-          <div className="space-y-1.5 p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07]">
-            <label className="text-xs text-[#94A3B8] block font-medium">
-              Parkplatz für Einhand-Bedienung:
-            </label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {[
-                { id: 'left', label: 'Links' },
-                { id: 'center', label: 'Mitte' },
-                { id: 'right', label: 'Rechts' }
-              ].map((pos) => (
-                <button
-                  type="button"
-                  key={pos.id}
-                  onClick={() =>
-                    onChangeThumbHubPosition?.(pos.id as 'left' | 'center' | 'right')
-                  }
-                  className={`min-h-[44px] py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
-                    thumbHubPosition === pos.id
-                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
-                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
-                  }`}
-                >
-                  {pos.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <ZentraleToggleRow
-          title="Haptik / Vibration"
+          title="Vibration"
           description="Kurze Vibration bei Aktionen"
           checked={prefs.hapticsEnabled !== false}
           onToggle={() => onUpdatePrefs({ hapticsEnabled: !(prefs.hapticsEnabled !== false) })}
@@ -215,8 +186,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
 
       {/* ── ADHS & Fokus ── */}
       <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          ADHS- &amp; Fokus-Unterstützung
+        <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
+          ADHS-Hilfen
         </div>
 
         <ZentraleToggleRow
@@ -233,7 +204,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
       <div className="space-y-3">
         <ZentraleToggleRow
           title="Sanfte Bewegung am Sechseck"
-          description="Puls-Ringe & sanfte Bewegung beim Zuhören und Öffnen"
+          description="Leichtes Pulsieren beim Zuhören und Öffnen"
           checked={prefs.organicMotion !== false}
           onToggle={() => onUpdatePrefs({ organicMotion: !(prefs.organicMotion !== false) })}
           onLabel="An"
@@ -270,8 +241,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         )}
 
         <ZentraleToggleRow
-          title="Mehr Felder bei Aufgaben (Priorität, Dauer & Tagesblock)"
-          description="Zeigt beim Bearbeiten und Anlegen von Aufgaben Chips für Priorität, Minuten und Tagesblock."
+          title="Mehr Felder bei Aufgaben"
+          description="Beim Anlegen und Bearbeiten: Wichtigkeit, Dauer in Minuten und Tageszeit."
           checked={prefs.taskExtendedMetaEnabled !== false}
           onToggle={() =>
             onUpdatePrefs({
@@ -284,8 +255,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         />
 
         <ZentraleToggleRow
-          title="„Jetzt-Vorbühne“ (A+C-Modus über Aufgabenliste)"
-          description="Zeigt oben eine einzelne Fokus-Aufgabe zum Durchblättern und klappt die restliche Liste darunter ruhig ein."
+          title="Eine Aufgabe groß oben zeigen"
+          description="Im Projekt steht oben nur die nächste Aufgabe. Der Rest der Liste ist eingeklappt."
           checked={prefs.nowStageEnabled === true}
           onToggle={() =>
             onUpdatePrefs({
@@ -298,39 +269,10 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         />
       </div>
 
-      {/* ── Startseite ── */}
-      <div className="space-y-3" data-testid="settings-home-tools">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          Kacheln auf der Startseite
-        </div>
-        {HOME_TOOLS.map(({ id, title }) => {
-          const hidden = prefs.hiddenTools ?? [];
-          const isShown = !hidden.includes(id);
-          return (
-            <ZentraleToggleRow
-              key={id}
-              title={title}
-              checked={isShown}
-              onToggle={() =>
-                onUpdatePrefs({
-                  hiddenTools: isShown ? [...hidden, id] : hidden.filter((tool) => tool !== id)
-                })
-              }
-              onLabel="An"
-              offLabel="Aus"
-              testId={`toggle-home-tool-${id}`}
-            />
-          );
-        })}
-        <p className="text-sm text-[#94A3B8] px-1">
-          Ausgeblendetes bleibt erhalten. Im Seitenmenü unter „Werkzeuge“ findest du immer alles.
-        </p>
-      </div>
-
-      {/* ── Frontdisplay & Checks ── */}
+      {/* ── Handy & Selbst-Check ── */}
       <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-          Flip-7-Cover-Display &amp; Selbst-Checks
+        <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
+          Handy &amp; Selbst-Check
         </div>
         <button
           type="button"
@@ -338,12 +280,12 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           className="w-full min-h-[44px] py-2.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 active:scale-95 transition cursor-pointer"
           style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
         >
-          Frontdisplay-Kompaktansicht öffnen
+          Ansicht fürs Außendisplay öffnen
         </button>
 
         <ZentraleToggleRow
-          title="Flip-7 Auto-Erkennung"
-          description="Erkennt schmales Cover-Display automatisch beim Zuklappen (?mode=cover bleibt immer aktiv)"
+          title="Außendisplay von selbst erkennen"
+          description="Beim Zuklappen zeigt die App auf dem kleinen Display die kurze Ansicht."
           checked={prefs.flipCoverAutoDetect !== false}
           onToggle={() =>
             onUpdatePrefs({ flipCoverAutoDetect: !(prefs.flipCoverAutoDetect !== false) })
@@ -354,8 +296,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         />
 
         <ZentraleToggleRow
-          title="Werkstatt-Wachbleib-Modus (Screen Wake Lock)"
-          description="Hält das Smartphone-Display beim aktiven Sprechen und Zuhören automatisch wach"
+          title="Bildschirm wach halten"
+          description="Beim Sprechen und Zuhören geht das Display nicht aus."
           checked={prefs.wakeLockEnabled !== false}
           onToggle={() =>
             onUpdatePrefs({ wakeLockEnabled: !(prefs.wakeLockEnabled !== false) })
@@ -367,7 +309,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
 
         <ZentraleToggleRow
           title={`Geteilte Inhalte annehmen (Teilen → ${getActiveBrandMeta(prefs.starterProfile).appName})`}
-          description="Übernimmt geteilte Texte oder Links aus anderen Apps direkt in das Eingabefeld"
+          description="Texte oder Links, die du aus anderen Apps teilst, landen direkt im Eingabefeld."
           checked={prefs.shareTargetEnabled !== false}
           onToggle={() =>
             onUpdatePrefs({ shareTargetEnabled: !(prefs.shareTargetEnabled !== false) })
@@ -378,8 +320,8 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
         />
 
         <ZentraleToggleRow
-          title="Homescreen-Schnellstarts (?action=…)"
-          description="Aktiviert Direktstarts über das App-Icon für Sprechen, Beleg-Scan und Einkauf"
+          title="Schnellstarts am App-Symbol"
+          description="Lange auf das App-Symbol drücken: Sprechen, Beleg oder Einkauf direkt öffnen."
           checked={prefs.appShortcutsEnabled !== false}
           onToggle={() =>
             onUpdatePrefs({ appShortcutsEnabled: !(prefs.appShortcutsEnabled !== false) })
@@ -389,41 +331,17 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           testId="toggle-app-shortcuts"
         />
 
-        {onToggleRealityCheck && (
-          <ZentraleToggleRow
-            title="Reality-Check aktivieren"
-            description="3-Fragen-Fokus-Impuls im Alltag griffbereit halten"
-            checked={realityCheckEnabled}
-            onToggle={onToggleRealityCheck}
-            onLabel="An"
-            offLabel="Aus"
-            testId="toggle-reality-check"
-          />
+        {onOpenSelfCheckModal && (
+          <button
+            type="button"
+            data-testid="open-self-check"
+            onClick={onOpenSelfCheckModal}
+            className="w-full min-h-[44px] p-2.5 rounded-xl bg-[#252A34] border border-white/[0.07] text-sm font-semibold text-[#F1F5F9] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+          >
+            <HeartHandshake className="w-4 h-4 text-[#3B8B9E] shrink-0" />
+            <span>Selbst-Check machen</span>
+          </button>
         )}
-
-        <div className="grid grid-cols-2 gap-2">
-          {onOpenRealityModal && (
-            <button
-              type="button"
-              disabled={!realityCheckEnabled}
-              onClick={onOpenRealityModal}
-              className="min-h-[44px] p-2.5 rounded-xl bg-[#252A34] border border-white/[0.07] text-xs font-bold text-[#F1F5F9] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-            >
-              <Compass className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-              <span>Reality-Check</span>
-            </button>
-          )}
-          {onOpenSelfCheckModal && (
-            <button
-              type="button"
-              onClick={onOpenSelfCheckModal}
-              className="min-h-[44px] p-2.5 rounded-xl bg-[#252A34] border border-white/[0.07] text-xs font-bold text-[#F1F5F9] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-            >
-              <HeartHandshake className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-              <span>Selbst-Check</span>
-            </button>
-          )}
-        </div>
 
         {/* Standardmäßig zugeklappte Unterkarte für Selbst-Check-Verlauf */}
         <div className="rounded-2xl bg-[#252A34] border border-white/[0.07] overflow-hidden">

@@ -20,7 +20,6 @@ const createBlueprintSvg = (title: string, subtitle: string): string => {
 export const INITIAL_APP_SNAPSHOT: AppStateSnapshot = {
   schemaVersion: 2,
   userApiKey: '',
-  realityCheckEnabled: true,
   haWebhookUrl: 'http://homeassistant.local:8123/api/webhook/nexusflow_tsa_shelly',
   haEmbedUrl: 'http://localhost:5173/?mode=cover',
   projects: [

@@ -505,6 +505,35 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           </div>
         </div>
 
+        <div className="space-y-1.5" data-testid="voice-speed">
+          <div className="text-xs text-[#94A3B8] font-medium">Sprechtempo</div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { id: 'slow' as const, label: 'Langsamer' },
+              { id: 'normal' as const, label: 'Normal' },
+              { id: 'fast' as const, label: 'Schneller' }
+            ].map((opt) => {
+              const isSelected = (prefs.voiceSpeed || 'normal') === opt.id;
+              return (
+                <button
+                  type="button"
+                  key={opt.id}
+                  data-testid={`voice-speed-${opt.id}`}
+                  aria-pressed={isSelected}
+                  onClick={() => onUpdatePrefs({ voiceSpeed: opt.id })}
+                  className={`min-h-[44px] px-2 py-2 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="space-y-2">
           <input
             type="password"
@@ -604,8 +633,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 
         <div className="pt-2 border-t border-white/5">
           <ZentraleToggleRow
-            title="Wochenplan steuert Betriebs-Modus & Ruhezeit"
-            description="Aktiviert hinterlegte Blöcke (Arbeit, Feierabend & Ruhezeit) automatisch zum passenden Zeitfenster."
+            title="Woche schaltet Feierabend und Ruhe"
+            description="Blöcke für Arbeit, Feierabend und Ruhe in deiner Woche schalten sich zur passenden Zeit von selbst."
             checked={prefs.weeklyPlanAutoModeEnabled === true}
             onToggle={() => {
               const next = !(prefs.weeklyPlanAutoModeEnabled === true);
@@ -844,7 +873,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         {/* Durchgehendes Gespräch */}
         <div >
           <ZentraleToggleRow
-            title="Durchgehendes Gespräch (Auto-Re-Listen)"
+            title="Nach der Antwort weiter zuhören"
             description={`Hört nach ${companionGenitive} Antwort automatisch wieder zu (Stopp per „Danke, reicht“)`}
             checked={!!currentAiSettings.continuousListening}
             onToggle={() => {
@@ -858,7 +887,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             }}
             onLabel="Aktiv"
             offLabel="Aus"
-            ariaLabel="Durchgehendes Gespräch umschalten"
             containerClassName="py-1"
           />
         </div>
@@ -866,8 +894,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         {/* Automatische Gesprächsmodus-Erkennung */}
         <div className="pt-2 border-t border-white/5">
           <ZentraleToggleRow
-            title="Automatische Gesprächsmodus-Erkennung (Quick / Sammel / Dialog)"
-            description="Passt Denkpause (2,0s / 3,5s / 5,5s) und Nachhören unsichtbar an"
+            title="Denkpause von selbst anpassen"
+            description={`Wartet bei kurzen Befehlen kürzer und beim Erzählen länger, bevor ${companionName} antwortet.`}
             checked={currentAiSettings.autoModeDetection !== false}
             onToggle={() => {
               const next = !(currentAiSettings.autoModeDetection !== false);
@@ -880,7 +908,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             }}
             onLabel="Aktiv"
             offLabel="Aus"
-            ariaLabel="Automatische Gesprächsmodus-Erkennung umschalten"
             testId="toggle-auto-mode-detection"
             containerClassName="py-1"
           />
@@ -889,7 +916,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         {/* Einzelpunkt-Vorlesen bei Wissen & Abläufen */}
         <div className="pt-2 border-t border-white/5">
           <ZentraleToggleRow
-            title="Einzelpunkt-Vorlesen bei Wissen & Abläufen"
+            title="Einzelne Punkte vorlesen"
             description="Zeigt bei mehrteiligen Wissens- und Ablauf-Einträgen für jeden Punkt einen Vorlesen-Knopf."
             checked={prefs.knowledgeStepReadAloudEnabled !== false}
             onToggle={() => {
@@ -903,7 +930,6 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             }}
             onLabel="An"
             offLabel="Aus"
-            ariaLabel="Einzelpunkt-Vorlesen bei Wissen & Abläufen umschalten"
             testId="toggle-knowledge-step-read"
             containerClassName="py-1"
           />
@@ -915,8 +941,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
         <div className="text-sm font-semibold text-[#F1F5F9]">Chat-Fenster</div>
 
         <ZentraleToggleRow
-          title="Nachrichten-Werkzeuge (Kopieren, Neu verarbeiten & Export)"
-          description="Zeigt Kopieren, Bearbeiten, Neu verarbeiten, Pro-Neulauf und Chat-Export (.md/.txt/Wissen)."
+          title="Knöpfe unter Nachrichten"
+          description="Kopieren, Bearbeiten, neu beantworten lassen und das Gespräch sichern."
           checked={prefs.companionMessageToolsEnabled !== false}
           onToggle={() => {
             const next = !(prefs.companionMessageToolsEnabled !== false);
@@ -935,8 +961,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 
         <div className="pt-2 border-t border-white/5">
           <ZentraleToggleRow
-            title="Quick-Command-Chips im leeren Chat"
-            description="Zeigt Schnellbefehle solange noch keine Nachricht im aktuellen Chat steht."
+            title="Vorschläge im leeren Chat"
+            description="Zeigt ein paar Ideen zum Antippen, solange noch nichts im Chat steht."
             checked={prefs.companionQuickChipsEnabled !== false}
             onToggle={() => {
               const next = !(prefs.companionQuickChipsEnabled !== false);

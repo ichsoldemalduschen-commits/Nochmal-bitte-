@@ -219,12 +219,10 @@ test.describe('Schubs und Daumenrad in der App', () => {
       await expect(wheel).toHaveCount(0);
     };
 
-    await drag('cart');
-    await expect(page.locator('[data-testid="cart-view"]')).toBeVisible();
-    await drag('projects');
-    await expect(page.locator('[data-testid="projects-view"]')).toBeVisible();
-    await drag('today');
-    await expect(page.locator('[data-testid="today-panel"]')).toBeVisible();
+    // Foto öffnet die Kamera bzw. Dateiauswahl, danach geht das Bild an den Begleiter
+    const chooser = page.waitForEvent('filechooser');
+    await drag('photo');
+    await chooser;
     await drag('schubs');
     await expect(view(page)).toBeVisible();
     await view(page).locator('button[aria-label="Schließen"]').click();

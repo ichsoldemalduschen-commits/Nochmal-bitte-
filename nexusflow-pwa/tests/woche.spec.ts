@@ -211,7 +211,7 @@ test.describe('Heute und Woche', () => {
 
     await page.locator('[data-testid="week-day-free-2026-12-14"]').click();
     await expect(monday).toContainText('Frei');
-    await page.goBack();
+    await page.getByTestId('bar-today').click();
     await expect(page.locator('[data-testid="today-now"]')).toContainText('Heute ist frei');
     await expect(page.locator('[data-testid^="today-task-"]')).toHaveCount(0);
 

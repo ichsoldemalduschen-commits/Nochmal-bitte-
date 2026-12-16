@@ -362,7 +362,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
       {/* Google Kalender (2-Wege-Sync, geschlossene Schublade) */}
       <div className="space-y-2.5">
         <ZentraleToggleRow
-          title="Google Kalender 2-Wege-Anbindung"
+          title="Google Kalender verbinden"
           description={
             prefs.googleCalendarSyncEnabled === true
               ? `Browser-OAuth2 aktiv: ${getActiveBrandMeta(prefs.starterProfile).companionName} liest Termine & Wochenplan kann zurückschreiben`
@@ -381,7 +381,6 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           onLabel="An"
           offLabel="Aus"
           icon={<Calendar className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-          ariaLabel="Google Kalender 2-Wege-Anbindung umschalten"
           testId="toggle-google-calendar-sync"
         />
 
@@ -733,7 +732,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
       <ZentraleAdvanced id="automation">
       {/* System-Push zusätzlich zum In-App-Banner */}
       <ZentraleToggleRow
-        title="System-Benachrichtigungen (Push) zusätzlich zum In-App-Banner"
+        title="Auch als Handy-Mitteilung"
         description={
           prefs.reminderSystemPushEnabled !== false
             ? 'Sendet bei Fälligkeit zusätzlich eine System-Notification'
@@ -754,19 +753,19 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         testId="toggle-reminder-system-push"
       />
 
-      {/* 4-Stufen-„Festnagel-Schultertipp“ (Geschlossene Schublade, Default Aus) */}
+      {/* Hartnäckig erinnern (Standard aus) */}
       <div className="space-y-2.5">
         <ZentraleToggleRow
-          title="4-Stufen-„Festnagel-Schultertipp“"
-          description="Eskaliert fällige Erinnerungen schuldfrei in bis zu 4 Stufen – respektiert feste Ruhezeiten."
+          title="Hartnäckig erinnern"
+          description="Fällige Erinnerungen kommen bis zu viermal wieder. Nie in deiner Ruhezeit."
           checked={prefs.shoulderTapEnabled === true}
           onToggle={() => {
             const next = !(prefs.shoulderTapEnabled === true);
             onUpdatePrefs({ shoulderTapEnabled: next });
             onNotify(
               next
-                ? '4-Stufen-Schultertipp aktiviert.'
-                : '4-Stufen-Schultertipp pausiert.'
+                ? 'Hartnäckig erinnern ist an.'
+                : 'Hartnäckig erinnern ist aus.'
             );
           }}
           onLabel="An"
@@ -884,70 +883,66 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
         onLabel="An"
         offLabel="Aus"
         icon={<Receipt className="w-4 h-4 text-[#3B8B9E] shrink-0" />}
-        ariaLabel="Belege automatisch prüfen umschalten"
         testId="toggle-receipt-foreman"
       />
 
-      {/* Stiller Mitdenker */}
+      {/* Auf Widersprüche achten */}
       <ZentraleToggleRow
-        title="Stiller Mitdenker (Widerspruchs-Wächter)"
-        description="Erkennt im Hintergrund doppelte offene Einkäufe, Maß-/Technik-Widersprüche zwischen Aufgaben & Wissen sowie offene Einkäufe zu erledigten Aufgaben."
+        title="Auf Widersprüche achten"
+        description="Meldet doppelte Einkäufe, Maße, die nicht zusammenpassen, und Einkäufe zu Aufgaben, die schon erledigt sind."
         checked={prefs.silentThinkerEnabled !== false}
         onToggle={() => {
           const next = !(prefs.silentThinkerEnabled !== false);
           onUpdatePrefs({ silentThinkerEnabled: next });
           onNotify(
             next
-              ? 'Stiller Mitdenker aktiviert.'
-              : 'Stiller Mitdenker ausgeblendet.'
+              ? 'Widerspruchs-Hinweise sind an.'
+              : 'Widerspruchs-Hinweise sind aus.'
           );
         }}
         onLabel="An"
         offLabel="Aus"
         icon={<BrainCircuit className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-        ariaLabel="Stillen Mitdenker umschalten"
         testId="toggle-silent-thinker"
       />
 
-      {/* Nebenbei-Murmel-Autopilot */}
+      {/* Recherche im Hintergrund */}
       <ZentraleToggleRow
-        title="„Nebenbei-Murmel“-Autopilot (Hintergrund-Recherche)"
-        description="Ermöglicht bei der Recherche das asynchrone Prüfen im Hintergrund und legt Ergebnisse als ruhige Ja/Nein/Später-Freigabekarte ab."
+        title="Recherche im Hintergrund"
+        description={`${getActiveBrandMeta(prefs.starterProfile).companionName} prüft Fragen nebenbei und legt dir das Ergebnis als Karte mit Ja, Nein oder Später hin.`}
         checked={prefs.murmurAutopilotEnabled !== false}
         onToggle={() => {
           const next = !(prefs.murmurAutopilotEnabled !== false);
           onUpdatePrefs({ murmurAutopilotEnabled: next });
           onNotify(
             next
-              ? '„Nebenbei-Murmel“-Autopilot aktiviert.'
-              : '„Nebenbei-Murmel“-Autopilot ausgeblendet.'
+              ? 'Recherche im Hintergrund ist an.'
+              : 'Recherche im Hintergrund ist aus.'
           );
         }}
         onLabel="An"
         offLabel="Aus"
         icon={<Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-        ariaLabel="Nebenbei-Murmel-Autopilot umschalten"
         testId="toggle-murmur-autopilot"
       />
 
-      {/* Gastro-Einkaufs-Brücke (POS & Teigrechner) */}
+      {/* Verbrauch auf die Einkaufsliste (Foodtruck) */}
       <ZentraleToggleRow
-        title="Gastro-Einkaufs-Brücke (POS & Teigrechner)"
-        description="Ermöglicht 1-Tipp-Verbrauchs- und Zutaten-Abgleich direkt auf die Einkaufsliste."
+        title="Verbrauch auf die Einkaufsliste"
+        description="Beim Foodtruck: Verkauftes und Zutaten aus dem Teigrechner mit einem Tipp auf die Einkaufsliste."
         checked={prefs.gastroCartBridgeEnabled !== false}
         onToggle={() => {
           const next = !(prefs.gastroCartBridgeEnabled !== false);
           onUpdatePrefs({ gastroCartBridgeEnabled: next });
           onNotify(
             next
-              ? 'Gastro-Einkaufs-Brücke aktiviert.'
-              : 'Gastro-Einkaufs-Brücke ausgeblendet.'
+              ? 'Verbrauch auf die Einkaufsliste ist an.'
+              : 'Verbrauch auf die Einkaufsliste ist aus.'
           );
         }}
         onLabel="An"
         offLabel="Aus"
         icon={<ShoppingCart className="w-4 h-4 text-[#E5A93C] shrink-0" />}
-        ariaLabel="Gastro-Einkaufs-Brücke umschalten"
         testId="toggle-gastro-cart-bridge"
       />
       </ZentraleAdvanced>

@@ -130,6 +130,33 @@ test.describe('Heute-Karte', () => {
       await expect(page.locator('[data-testid^="home-app-tile-"]')).toHaveCount(0);
     });
 
+    test('Sechseck links: die Leiste lässt dort Platz', async ({ page }) => {
+      await start(page, at(14, 9), { weeklyPlanBlocks: day, projects });
+      await page.locator('[data-testid="home-zentrale-btn"]').click();
+      await page.locator('[data-testid="settings-focus"]').click();
+      await page.locator('[data-testid="hex-position-left"]').click();
+      await expect(page.locator('[data-testid="hex-position-left"]')).toHaveAttribute('aria-pressed', 'true');
+      await page.locator('[data-testid="settings-back-btn"]').click();
+      const hex = (await page.locator('button[aria-label="Daumen-Steuerung"]').boundingBox())!;
+      const today = (await page.locator('[data-testid="bar-today"]').boundingBox())!;
+      expect(hex.x + hex.width).toBeLessThanOrEqual(today.x + 4);
+      await noOverflow(page);
+    });
+
+    test('Sprechtempo lässt sich einstellen und bleibt', async ({ page }) => {
+      await start(page, at(14, 9), { weeklyPlanBlocks: day, projects });
+      await page.locator('[data-testid="home-zentrale-btn"]').click();
+      await page.locator('[data-testid="settings-ai"]').click();
+      await expect(page.locator('[data-testid="voice-speed-normal"]')).toHaveAttribute('aria-pressed', 'true');
+      await page.locator('[data-testid="voice-speed-slow"]').click();
+      await expect(page.locator('[data-testid="voice-speed-slow"]')).toHaveAttribute('aria-pressed', 'true');
+      await page.waitForTimeout(300);
+      await page.reload();
+      await page.locator('[data-testid="home-zentrale-btn"]').click();
+      await page.locator('[data-testid="settings-ai"]').click();
+      await expect(page.locator('[data-testid="voice-speed-slow"]')).toHaveAttribute('aria-pressed', 'true');
+    });
+
     test('Feierabend und Ruhe lassen sich auf Heute beenden', async ({ page }) => {
       await start(page, at(14, 20), { weeklyPlanBlocks: day, projects, prefs: { companionMode: 'feierabend' } });
       const box = page.locator('[data-testid="quiet-controls"]');

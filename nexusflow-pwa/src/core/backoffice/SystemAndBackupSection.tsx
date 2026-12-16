@@ -310,7 +310,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
     >
       {/* ── Backup, Export & Import ── */}
       <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
+        <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
           Backup, Export &amp; Import
         </div>
         <div className="flex flex-wrap gap-2">
@@ -510,7 +510,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
       <ZentraleAdvanced id="system">
       {/* ── Cloud-Synchronisation & Benachrichtigungen (gemeinsame Komponente) ── */}
       <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
+        <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
           Cloud-Synchronisation &amp; Benachrichtigungen
         </div>
         <CloudSyncPanel
@@ -522,7 +522,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
 
       {/* ── Vorlagen-Tresor (Blueprints) ── */}
       <div className="space-y-3">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
+        <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
           Vorlagen-Tresor (Blueprints)
         </div>
         <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
@@ -608,13 +608,13 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
       {/* ── Chronologie & KI-Protokoll ── */}
       {prefs && onUpdatePrefs && (
         <div className="space-y-3">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
+          <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
             Chronologie &amp; KI-Protokoll
           </div>
 
           <ZentraleToggleRow
-            title="Änderungs-Chronologie in Einträgen anzeigen"
-            description="Zeigt eine zugeklappte Änderungs-Chronologie (Du / KI) in bearbeiteten Aufgaben und Wissenseinträgen."
+            title="Verlauf in Einträgen zeigen"
+            description="Zeigt zugeklappt, wer eine Aufgabe oder einen Wissenseintrag wann geändert hat: du oder die KI."
             checked={prefs.changeHistoryEnabled !== false}
             onToggle={() => {
               const next = !(prefs.changeHistoryEnabled !== false);
@@ -631,8 +631,8 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
           />
 
           <ZentraleToggleRow
-            title="KI-Protokoll (aiLogs) in den Einstellungen einsehbar"
-            description="Schaltet eine zugeklappte Einsicht in die lokal protokollierten KI-Aktionen frei."
+            title="Protokoll der KI-Aktionen zeigen"
+            description="Zeigt hier zugeklappt, was die KI auf diesem Handy alles geändert hat."
             checked={prefs.aiLogsViewerEnabled === true}
             onToggle={() => {
               const next = !(prefs.aiLogsViewerEnabled === true);
@@ -769,13 +769,13 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
       {/* ── BYOK & Open-Source-Starter ── */}
       {prefs && onUpdatePrefs && (
         <div className="space-y-3">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8] px-1 pt-1">
-            BYOK &amp; Open-Source-Starter
+          <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
+            Für andere Nutzer
           </div>
 
           <ZentraleToggleRow
-            title="BYOK-Starter & Erststart-Assistent anzeigen"
-            description="Blendet den 3-Schritte-Assistenten, den neutralen Starter-Export und den Profil-Wechsel ein."
+            title="Einrichtungshilfe zeigen"
+            description="Zeigt die Hilfe für den ersten Start und das Weitergeben einer leeren App."
             checked={prefs.byokStarterToolsEnabled !== false}
             onToggle={() => {
               const next = !(prefs.byokStarterToolsEnabled !== false);

@@ -48,6 +48,21 @@ function computePlaybackWatchdogMs(text: string): number {
  * Spielt im direkten User-Tap eine winzige stille Data-URI auf dem wiederverwendbaren
  * `sharedAudioElement` an und weckt bei Bedarf `window.speechSynthesis` still auf.
  */
+/** Sprechtempo für beide Stimmen: 1 = normal */
+let speechRateFactor = 1;
+const SPEED_FACTORS = { slow: 0.88, normal: 1, fast: 1.15 } as const;
+
+export function setSpeechSpeed(speed: keyof typeof SPEED_FACTORS | undefined): void {
+  speechRateFactor = SPEED_FACTORS[speed || 'normal'] ?? 1;
+}
+
+/** Text für Azure, mit Tempo, wenn es nicht normal ist */
+function buildSsml(text: string): string {
+  const percent = Math.round((speechRateFactor - 1) * 100);
+  const body = percent === 0 ? escapeXml(text) : `<prosody rate='${percent > 0 ? '+' : ''}${percent}%'>${escapeXml(text)}</prosody>`;
+  return `<speak version='1.0' xml:lang='de-DE'><voice xml:lang='de-DE' name='de-DE-GiselaNeural'>${body}</voice></speak>`;
+}
+
 export function unlockAudioPlayback(): void {
   const audio = getSharedAudioElement();
   const unlockGen = activeSpeechGeneration;
@@ -199,7 +214,7 @@ function speakBrowserSynthesis(
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(cleanText);
     utter.lang = 'de-DE';
-    utter.rate = 1.05;
+    utter.rate = 1.05 * speechRateFactor;
 
     const voices = window.speechSynthesis.getVoices?.() || [];
     const germanVoice =
@@ -319,9 +334,7 @@ export function speakText(
       return;
     }
 
-    const ssml = `<speak version='1.0' xml:lang='de-DE'><voice xml:lang='de-DE' name='de-DE-GiselaNeural'>${escapeXml(
-      clean
-    )}</voice></speak>`;
+    const ssml = buildSsml(clean);
 
     const controller = new AbortController();
     activeAbortController = controller;
@@ -457,9 +470,7 @@ export async function testGiselaVoice(
     };
   }
 
-  const ssml = `<speak version='1.0' xml:lang='de-DE'><voice xml:lang='de-DE' name='de-DE-GiselaNeural'>${escapeXml(
-    testPhrase
-  )}</voice></speak>`;
+  const ssml = buildSsml(testPhrase);
 
   const controller = new AbortController();
   activeAbortController = controller;

@@ -328,9 +328,10 @@ test.describe('Begleiter und Meldungen', () => {
     await expect(page.locator('[data-testid="feierabend-quick-chip"]')).toHaveCount(0);
 
     await stage1(page).locator('button[aria-label="Chat schließen"]').click();
-    await page.goBack();
-    await page.locator('[data-testid="project-tile-extras"]').click();
-    await expect(page.locator('[data-testid="extras-empty"]')).toContainText('keine Extras');
+    await page.locator('[data-testid="project-back-btn"]').click();
+    // Ohne Erweiterungen gibt es keine leere Extras-Kachel
+    await expect(page.locator('[data-testid="project-tile-knowledge"]')).toBeVisible();
+    await expect(page.locator('[data-testid="project-tile-extras"]')).toHaveCount(0);
   });
 
   test('Befehle, Maße, Meldungen und Mehrzahl werden richtig erkannt', () => {
