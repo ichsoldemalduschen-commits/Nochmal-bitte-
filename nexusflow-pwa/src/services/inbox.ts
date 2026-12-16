@@ -59,9 +59,19 @@ export interface ThoughtPlan {
   actions?: Array<{ actionType?: unknown }>;
 }
 
+/** „Liegt im Eingang“, „lege ich in den Eingang“ – nicht aber „Im Eingang liegen drei Gedanken“ */
+const KEPT_IN_INBOX =
+  /\b(?:liegt|lege|legt|abgelegt|gespeichert|landet|parke|geparkt|kommt)\b[^.!?]{0,30}\beingang\b|\beingang\b[^.!?]{0,20}\b(?:gespeichert|abgelegt|geparkt)\b|\bin\s+den\s+eingang\b/i;
+
 /** Im Zweifel bleibt ein Gedanke im Eingang: ein Eintrag zu viel ist besser als ein verlorener. */
-export function decideThoughtOutcome(plan: ThoughtPlan, executedCount: number): ThoughtOutcome {
+export function decideThoughtOutcome(
+  plan: ThoughtPlan,
+  executedCount: number,
+  answerText = ''
+): ThoughtOutcome {
   if (plan.isErrorFallback) return 'waiting';
+  // Sagt Gisela „liegt im Eingang“, muss er dort auch liegen
+  if (executedCount === 0 && KEPT_IN_INBOX.test(answerText)) return 'unclear';
   const actions = plan.actions || [];
   const onlyCommands =
     actions.length > 0 &&

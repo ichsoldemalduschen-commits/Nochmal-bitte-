@@ -3,6 +3,7 @@ import { compressImageFile, parseGeminiJsonResponse } from './aiRouter';
 import { BRAND_CONFIG } from '../config/brandConfig';
 import { API_TIMEOUT_PRO_MS } from '../config/runtimeConfig';
 import { STORAGE_KEYS, getIdbItemSync, saveIdbItem } from './storage';
+import { MODEL_DEEP, MODEL_FLASH, MODEL_LITE } from './geminiModels';
 
 export type { ScannedReceiptItem };
 
@@ -144,7 +145,7 @@ export async function runDeepResearchWithCitations(
     };
   }
 
-  const candidateModels = ['gemini-2.5-pro', 'gemini-2.5-flash'];
+  const candidateModels = [MODEL_DEEP, MODEL_FLASH];
   const timeoutMs = Math.max(API_TIMEOUT_PRO_MS, 45_000);
 
   const prompt = `Du bist ein juristisch und ingenieurtechnisch präziser Deep-Research-Prüfer für das deutsche Handwerks-, Bau-, Gastronomie- und Fahrzeugrecht.
@@ -351,7 +352,7 @@ export async function scanReceiptImageWithGemini(
           ? 'application/pdf'
           : file.type || 'image/jpeg';
 
-    const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-pro'];
+    const candidateModels = [MODEL_FLASH, MODEL_LITE];
     const timeoutMs = Math.max(API_TIMEOUT_PRO_MS, 45_000);
     let lastError = 'Vision-API derzeit nicht erreichbar.';
 

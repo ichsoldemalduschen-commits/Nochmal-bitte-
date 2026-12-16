@@ -4319,7 +4319,11 @@ export default function App() {
       autoUpscaledToPro,
       isErrorFallback: plan.isErrorFallback,
       errorReason: plan.errorReason,
-      thoughtOutcome: decideThoughtOutcome(plan, executedActions.length) as ThoughtOutcome
+      thoughtOutcome: decideThoughtOutcome(
+        plan,
+        executedActions.length,
+        `${overrideSpokenText || plan.spokenFeedback || ''} ${overrideReplyText || plan.directAnswer || ''}`
+      ) as ThoughtOutcome
     };
   };
 

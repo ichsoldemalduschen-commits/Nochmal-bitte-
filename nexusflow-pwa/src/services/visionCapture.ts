@@ -1,6 +1,7 @@
 import { Attachment, Project } from '../types';
 import { API_TIMEOUT_PRO_MS } from '../config/runtimeConfig';
 import { parseGeminiJsonResponse } from './aiRouter';
+import { MODEL_FLASH, MODEL_LITE } from './geminiModels';
 
 export type ChatPhotoAutoCategory =
   | 'receipt'
@@ -232,7 +233,7 @@ export async function analyzeChatPhotoAutoWithGemini(
     .filter(Boolean)
     .join('\n');
 
-  const candidateModels = ['gemini-2.5-flash', 'gemini-2.5-pro'];
+  const candidateModels = [MODEL_FLASH, MODEL_LITE];
   const timeoutMs = Math.max(API_TIMEOUT_PRO_MS, 45_000);
   let lastError = 'Vision-API derzeit nicht erreichbar.';
 

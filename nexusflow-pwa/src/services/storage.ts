@@ -3,6 +3,7 @@ import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
 import { scopedKey, scopeKeys } from '../config/previewScope';
 import { normalizeInbox } from './inbox';
+import { isOutdatedDirectModel } from './geminiModels';
 import { normalizeRounds } from './rounds';
 import { normalizeSchubs } from './schubs';
 import { parseDateKey, toDateKey } from './weekSchedule';
@@ -1039,6 +1040,10 @@ export async function loadAiVoiceSettings(
     )
   ]);
 
+  if (typeof preferredModelMode === 'string' && isOutdatedDirectModel(preferredModelMode)) {
+    void saveIdbItem(STORAGE_KEYS.PREFERRED_MODEL, 'SMART_PRO');
+  }
+
   return {
     ttsEnabled: typeof ttsEnabled === 'boolean' ? ttsEnabled : true,
     voiceProvider: rawProvider === 'browser' ? 'browser' : 'azure-gisela',
@@ -1047,8 +1052,9 @@ export async function loadAiVoiceSettings(
       typeof azureSpeechRegion === 'string' && azureSpeechRegion.trim()
         ? azureSpeechRegion
         : 'germanywestcentral',
+    // Ausgemusterte oder teure Direktwahl (z. B. Argon) gilt nicht mehr (wird unten auch gespeichert)
     preferredModelMode:
-      typeof preferredModelMode === 'string' && preferredModelMode.trim()
+      typeof preferredModelMode === 'string' && preferredModelMode.trim() && !isOutdatedDirectModel(preferredModelMode)
         ? preferredModelMode
         : 'SMART_PRO',
     activeAiMode: rawActiveAiMode === 'research' ? 'research' : 'flash',

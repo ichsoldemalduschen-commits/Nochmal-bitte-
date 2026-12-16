@@ -64,6 +64,17 @@ import { toLocalDateTimeInputValue } from './reminderTime';
 import { describeKeptThought, isLateActionAllowed } from './inbox';
 import { mentionsWeekList, parseOfflineNumberToken, splitOfflineCartItem } from './offlineQuantity';
 import { isShortClearCommand } from './shortCommand';
+import {
+  MODEL_DEEP,
+  MODEL_FLASH,
+  MODEL_LITE,
+  MODEL_LITE_FALLBACK,
+  costRank,
+  isExpensiveModel,
+  isOutdatedDirectModel,
+  isRetiredModel,
+  thinkingConfigFor
+} from './geminiModels';
 
 export {
   speakText,
@@ -206,8 +217,15 @@ export async function compressImageFile(file: File): Promise<{ dataUrl: string; 
 }
 
 export function getPreferredModelMode(): string {
-  return getIdbItemSync<string>(STORAGE_KEYS.PREFERRED_MODEL, 'SMART_PRO');
+  const stored = getIdbItemSync<string>(STORAGE_KEYS.PREFERRED_MODEL, 'SMART_PRO');
+  // Eine fest gewählte ausgemusterte oder teure Direktwahl (z. B. Argon) frisst Tokens: zurück auf Smart-Mix
+  if (isOutdatedDirectModel(stored)) {
+    saveIdbItem(STORAGE_KEYS.PREFERRED_MODEL, 'SMART_PRO');
+    return 'SMART_PRO';
+  }
+  return stored;
 }
+
 
 export function setPreferredModelMode(mode: string): void {
   saveIdbItem(STORAGE_KEYS.PREFERRED_MODEL, mode);
@@ -329,11 +347,13 @@ export async function fetchAvailableGeminiModels(
           !lowerName.includes('vision-only')
         );
       })
-      .map((m: any) => String(m.name).replace(/^models\//i, ''));
+      .map((m: any) => String(m.name).replace(/^models\//i, ''))
+      // Ausgemusterte Modelle (z. B. Argon) werden nur noch umgeleitet: nicht mehr anbieten
+      .filter((name: string) => !isRetiredModel(name));
 
     const modelTierRank = (name: string): number => {
       const lower = name.toLowerCase();
-      if (lower.includes('argon') || lower.includes('ultra') || lower.includes('pro')) return 3;
+      if (lower.includes('carbon') || lower.includes('ultra') || lower.includes('pro')) return 3;
       if (lower.includes('neon') || lower.includes('plus')) return 2;
       if (lower.includes('hydrogen') || (lower.includes('flash') && !lower.includes('lite'))) {
         return 1;
@@ -423,7 +443,6 @@ export function resolveEffectiveThinkingDepth(
   }
 
   const currentMode = requestedMode || settings?.activeAiMode || getActiveAiMode() || 'flash';
-  const hasPhoto = Boolean(attachment && attachment.dataUrl && attachment.dataUrl.startsWith('data:image/'));
   const isDeepAnalysisQuery = DEEP_ANALYSIS_REGEX.test(rawText);
   // Kurze, eindeutige Befehle laufen über Blitz – außer ein Modell ist ausdrücklich festgelegt
   const hasPinnedModel = !['', 'SMART_PRO', 'ALWAYS_FLASH'].includes(preferredModelMode.trim());
@@ -437,7 +456,8 @@ export function resolveEffectiveThinkingDepth(
   }
   const autoUpscaledToPro =
     (hasExplicitStandardDepth || preferredModelMode === 'SMART_PRO' || currentMode === 'flash') &&
-    (hasPhoto || isDeepAnalysisQuery);
+    // Fotos schafft das schnelle Modell; das teure Denkmodell nur bei ausdrücklicher Tiefenanalyse
+    isDeepAnalysisQuery;
   const resolvedDepth: ThinkingDepth =
     autoUpscaledToPro || (!hasExplicitStandardDepth && currentMode === 'research')
       ? 'deep'
@@ -458,45 +478,37 @@ async function buildModelCandidateList(
   preferredModelModeOverride?: string,
   thinkingDepth?: ThinkingDepth
 ): Promise<string[]> {
-  const mode = (preferredModelModeOverride || getPreferredModelMode() || 'SMART_PRO').trim();
+  const rawMode = (preferredModelModeOverride || getPreferredModelMode() || 'SMART_PRO').trim();
+  // Ausgemusterte Direktwahl (z. B. Argon) zählt nicht mehr
+  const mode = isRetiredModel(rawMode) ? 'SMART_PRO' : rawMode;
   const isCustomDirectModel =
     mode !== '' && mode !== 'SMART_PRO' && mode !== 'ALWAYS_PRO' && mode !== 'ALWAYS_FLASH';
+  // Ein teures Denkmodell kommt nur bei „Tief“ zum Zug, nie bei kurzen Befehlen oder im Alltag
+  const directForEveryday = isCustomDirectModel && !isExpensiveModel(mode);
 
   if (thinkingDepth === 'blitz') {
-    const list = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
-    if (
-      isCustomDirectModel &&
-      (mode.includes('flash') ||
-        mode.includes('hydrogen') ||
-        mode.includes('neon') ||
-        !mode.includes('pro'))
-    ) {
-      return Array.from(new Set([mode, ...list]));
-    }
-    return list;
+    const list = [MODEL_LITE, MODEL_LITE_FALLBACK, MODEL_FLASH];
+    return directForEveryday ? Array.from(new Set([mode, ...list])) : list;
   }
 
   if (thinkingDepth === 'standard') {
-    const list = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
-    if (isCustomDirectModel) {
-      return Array.from(new Set([mode, ...list]));
-    }
-    return list;
+    const list = [MODEL_FLASH, MODEL_LITE, MODEL_LITE_FALLBACK];
+    return directForEveryday ? Array.from(new Set([mode, ...list])) : list;
   }
 
   if (thinkingDepth === 'deep') {
-    const list = ['gemini-2.5-pro', 'gemini-2.5-flash'];
+    const list = [MODEL_DEEP, MODEL_FLASH];
     if (isCustomDirectModel) {
       return Array.from(new Set([mode, ...list]));
     }
     return list;
   }
 
-  const defaultsProFirst = ['gemini-2.5-pro', 'gemini-2.5-flash'];
-  const defaultsFlashFirst = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  const defaultsProFirst = [MODEL_DEEP, MODEL_FLASH];
+  const defaultsFlashFirst = [MODEL_FLASH, MODEL_LITE, MODEL_LITE_FALLBACK];
 
   let baseList: string[] = [];
-  if (isCustomDirectModel) {
+  if (isCustomDirectModel && (effectiveMode === 'research' || !isExpensiveModel(mode))) {
     baseList = [mode, ...(effectiveMode === 'research' ? defaultsProFirst : defaultsFlashFirst)];
   } else if (mode === 'ALWAYS_PRO') {
     baseList = defaultsProFirst;
@@ -517,22 +529,15 @@ function withFlashThinkingDisabled(
   effectiveMode?: 'flash' | 'research',
   thinkingDepth?: ThinkingDepth
 ): { bodyPayload: Record<string, unknown>; usedThinkingConfig: boolean } {
-  const isFlash25 = modelName.includes('2.5-flash');
-  if (!isFlash25 || modelsRejectingThinkingConfig.has(modelName) || !payload.generationConfig) {
+  if (modelsRejectingThinkingConfig.has(modelName)) {
     return { bodyPayload: payload, usedThinkingConfig: false };
   }
 
   const resolvedDepth: ThinkingDepth =
     thinkingDepth || (effectiveMode === 'research' ? 'deep' : 'blitz');
+  const thinkingConfig = thinkingConfigFor(modelName, resolvedDepth);
 
-  let budget: number | null = null;
-  if (resolvedDepth === 'blitz') {
-    budget = 0;
-  } else if (resolvedDepth === 'standard' && !modelName.includes('lite')) {
-    budget = 512;
-  }
-
-  if (budget === null) {
+  if (!thinkingConfig) {
     return { bodyPayload: payload, usedThinkingConfig: false };
   }
 
@@ -540,8 +545,8 @@ function withFlashThinkingDisabled(
     bodyPayload: {
       ...payload,
       generationConfig: {
-        ...(payload.generationConfig as Record<string, unknown>),
-        thinkingConfig: { thinkingBudget: budget }
+        ...((payload.generationConfig as Record<string, unknown>) || {}),
+        thinkingConfig
       }
     },
     usedThinkingConfig: true
@@ -647,7 +652,10 @@ export async function callGeminiWithAutoFallback(
     };
   }
 
-  const liveModels = await fetchAvailableGeminiModels(cleanKey, signal);
+  // Notfall: das günstigste verfügbare Modell nehmen, nie automatisch ein teures Denkmodell
+  const liveModels = (await fetchAvailableGeminiModels(cleanKey, signal))
+    .filter((name) => !isExpensiveModel(name))
+    .sort((a, b) => costRank(a) - costRank(b));
   for (const liveModel of liveModels.slice(0, 3)) {
     if (signal?.aborted) {
       return { ok: false, usedModel: liveModel, errorMessage: 'Abgebrochen', aborted: true };

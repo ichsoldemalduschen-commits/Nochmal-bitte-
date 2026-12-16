@@ -284,7 +284,7 @@ test.describe('Begleiter und Meldungen', () => {
     const budgets = () =>
       bodies
         .filter((b) => b.url.includes(':generateContent'))
-        .map((b) => b.body?.generationConfig?.thinkingConfig?.thinkingBudget);
+        .map((b) => b.body?.generationConfig?.thinkingConfig?.thinkingLevel);
 
     await openCompanion(page);
     await sendInStage1(page, 'Notiere Aufgabe Windfang ausmessen');
@@ -292,13 +292,16 @@ test.describe('Begleiter und Meldungen', () => {
     await expect(tile(page)).not.toContainText('Maße Windfang');
     await expect(tile(page)).toContainText('Tiefe 66,5 cm');
     await expect(tile(page)).toContainText('Fehlt für den Zuschnitt');
-    expect(budgets()).toEqual([0]);
+    // Kurzer Befehl: günstiges Modell, fast ohne Nachdenken
+    expect(budgets()).toEqual(['minimal']);
+    expect(bodies[0].url).toContain('gemini-3.5-flash-lite');
     expect(JSON.stringify(bodies[0].body)).toContain('MASSE & ZUSCHNITT');
 
     // Länger und mit Zusammenhang: bleibt bei Standard
     await sendInStage1(page, 'Was sollte ich als Nächstes am Anhänger machen?');
     await expect.poll(() => budgets().length).toBe(2);
-    expect(budgets()[1]).toBe(512);
+    expect(budgets()[1]).toBe('low');
+    expect(bodies[bodies.length - 1].url).toContain('gemini-3.8-flash');
 
     // Ausdrücklich „Nachdenken“ gewählt: kein Blitz
     await expect(stage1(page).locator('[data-testid="depth-toggle-btn"]')).toBeEnabled();
@@ -306,7 +309,7 @@ test.describe('Begleiter und Meldungen', () => {
     await stage1(page).locator('[data-testid="thinking-depth-option-deep"]').click();
     await sendInStage1(page, 'Notiere Aufgabe Windfang ausmessen');
     await expect.poll(() => budgets().length).toBe(3);
-    expect(bodies[bodies.length - 1].url).toContain('pro');
+    expect(bodies[bodies.length - 1].url).toContain('gemini-4-neon');
   });
 
   test('Leere Bereiche erklären sich, Einkaufszähler liegt frei, alte Schalter stören nicht', async ({ page }) => {

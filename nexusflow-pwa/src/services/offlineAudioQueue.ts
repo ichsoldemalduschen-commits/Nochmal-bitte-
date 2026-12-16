@@ -1,4 +1,5 @@
 import { OfflineAudioMemo } from '../types';
+import { MODEL_LITE } from './geminiModels';
 
 export const OFFLINE_AUDIO_MAX_BYTES = 1_500_000;
 export const OFFLINE_AUDIO_MAX_DURATION_SEC = 60;
@@ -248,7 +249,7 @@ export async function processOfflineAudioMemo(
 
     try {
       const endpoint =
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' +
+        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_LITE}:generateContent?key=` +
         encodeURIComponent(cleanKey);
 
       const res = await fetch(endpoint, {

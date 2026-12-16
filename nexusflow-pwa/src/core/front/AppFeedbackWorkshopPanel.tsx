@@ -217,7 +217,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
           Noch keine Einträge. Per Sprache z. B. „App-Bug: …“ einsprechen.
         </p>
       ) : (
-        <div className="space-y-2.5 max-h-80 overflow-y-auto">
+        <div data-testid="app-feedback-list" className="space-y-2.5">
           {openEntries.length > 0 && (
             <div data-testid="app-feedback-open-list" className="space-y-2">
               {openEntries.map(renderEntryRow)}

@@ -50,6 +50,7 @@ import {
   saveVoiceProvider
 } from '../../services/storage';
 import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
+import { isOutdatedDirectModel } from '../../services/geminiModels';
 
 interface AiAndVoiceSectionProps {
   isOpen: boolean;
@@ -162,7 +163,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
   const handleTestKey = async () => {
     setApiTestStatus({ loading: true });
     const res = await testGeminiApiKey(userApiKey);
-    if (res.availableModels) setAvailableModels(res.availableModels);
+    // Teure Denkmodelle stehen nicht zur Direktwahl: dafür gibt es die Denktiefe „Tief“
+    if (res.availableModels) setAvailableModels(res.availableModels.filter((m) => !isOutdatedDirectModel(m)));
     setApiTestStatus({ loading: false, ok: res.ok, text: res.message });
   };
 
@@ -310,10 +312,10 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
                 className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs bg-[#252A34] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               >
                 <option value="SMART_PRO">
-                  Smart-Mix (Flash für Sortierung + Höchstes Pro-Modell für Fragen/Fotos)
+                  Smart-Mix (schnelle Modelle im Alltag, Tief nur auf Wunsch)
                 </option>
                 <option value="ALWAYS_PRO">
-                  Immer höchstes Pro-Modell nutzen (Maximale Intelligenz)
+                  Immer das Tief-Modell nutzen (langsam und teuer)
                 </option>
                 <option value="ALWAYS_FLASH">
                   Immer Flash nutzen (Maximale Geschwindigkeit)
