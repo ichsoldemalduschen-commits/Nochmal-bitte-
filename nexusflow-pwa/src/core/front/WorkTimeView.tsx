@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Pause, Play, Plus, Square } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pause, Play, Plus, Settings2, Square } from 'lucide-react';
 import { Project, WorkTimeEntry } from '../../types';
 import {
   downloadWorkTimesCsv,
+  estimateEarnings,
   formatClock,
+  formatEuro,
   formatHours,
+  formatTimer,
   getRunningEntry,
   localDayKey,
   startWork,
@@ -13,6 +16,7 @@ import {
   togglePause,
   useTickingNow,
   useWorkTimes,
+  workTimeProjects,
   workTimesToCsv,
   workedMinutes
 } from '../../services/workTime';
@@ -22,6 +26,7 @@ interface WorkTimeViewProps {
   allProjects: Project[];
   onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
   onNotify: (msg: string) => void;
+  onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
 }
 
 const CARD = 'p-4 rounded-2xl bg-[#1C2028] border border-white/[0.07]';
@@ -49,6 +54,35 @@ function toTimeInput(iso: string): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** Stundenlohn-Feld: Komma erlaubt, leer heißt kein Lohn. */
+const RateField: React.FC<{ project: Project; onChange: (rate: number | undefined) => void }> = ({
+  project,
+  onChange
+}) => {
+  const [text, setText] = useState(
+    project.workTimeHourlyRate ? project.workTimeHourlyRate.toFixed(2).replace('.', ',') : ''
+  );
+  return (
+    <label className="flex items-center gap-2">
+      <span className="text-sm text-[#94A3B8] shrink-0">Stundenlohn</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        data-testid={`worktime-rate-${project.id}`}
+        value={text}
+        placeholder="z. B. 15,50"
+        onChange={(e) => {
+          setText(e.target.value);
+          const n = Number(e.target.value.replace(',', '.'));
+          onChange(e.target.value.trim() && Number.isFinite(n) && n > 0 ? n : undefined);
+        }}
+        className="w-28 min-h-[44px] px-3 rounded-xl bg-[#14171D] border border-white/10 text-[15px] text-[#F1F5F9]"
+      />
+      <span className="text-sm text-[#94A3B8]">€</span>
+    </label>
+  );
+};
+
 function dayLabel(iso: string): string {
   return new Date(iso).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
 }
@@ -58,18 +92,28 @@ export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
   activeProject,
   allProjects,
   onRegisterUndo,
-  onNotify
+  onNotify,
+  onUpdateProject
 }) => {
   const [entries, saveEntries] = useWorkTimes();
   const running = getRunningEntry(entries);
-  const now = useTickingNow(Boolean(running));
-  const projects = useMemo(() => allProjects.filter((p) => !p.archived), [allProjects]);
+  // Die Uhr läuft sekundengenau, solange gearbeitet wird
+  const now = useTickingNow(Boolean(running), 1000);
+  const openProjects = useMemo(() => allProjects.filter((p) => !p.archived), [allProjects]);
+  const projects = useMemo(() => workTimeProjects(allProjects), [allProjects]);
   const nameOf = (id: string) => allProjects.find((p) => p.id === id)?.name || 'Ohne Projekt';
+  const [showSettings, setShowSettings] = useState(false);
 
   const lastUsed = [...entries].reverse().find((e) => projects.some((p) => p.id === e.projectId))?.projectId;
-  const [pickedProjectId, setPickedProjectId] = useState<string>(
-    lastUsed || activeProject?.id || projects[0]?.id || ''
+  const [pickedRaw, setPickedProjectId] = useState<string>(
+    lastUsed || (activeProject?.workTimeEnabled ? activeProject.id : '') || projects[0]?.id || ''
   );
+  const pickedProjectId = projects.some((p) => p.id === pickedRaw) ? pickedRaw : projects[0]?.id || '';
+  const todayKey = localDayKey(new Date().toISOString());
+  const lastToday = running
+    ? null
+    : [...entries].reverse().find((e) => e.end && localDayKey(e.start) === todayKey) || null;
+  const shown = running || lastToday;
 
   const today = new Date();
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
@@ -90,9 +134,13 @@ export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
   );
   const [filterId, setFilterId] = useState<string | null>(null);
   const summary = summarizeMonth(entries, cursor.year, cursor.month, filterId, now);
+  const earnings = estimateEarnings(summary.entries, allProjects, now);
 
   const [form, setForm] = useState<FormState | null>(null);
   const [formError, setFormError] = useState('');
+
+  const formProjects = (current: string) =>
+    openProjects.filter((p) => p.workTimeEnabled || p.id === current);
 
   const openNewForm = () => {
     setFormError('');
@@ -169,76 +217,169 @@ export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
 
   return (
     <div data-testid="worktime-view" className="space-y-4">
-      {/* Jetzt: Kommen oder die laufende Zeit */}
-      <section data-testid="worktime-status" className={CARD}>
-        {running ? (
-          <div className="space-y-3">
-            <div>
-              <p className="text-sm font-semibold text-[#E5A93C]">
-                {running.pauseStartedAt ? 'Pause' : 'Läuft'} · {nameOf(running.projectId)}
-              </p>
-              <p className="text-[15px] text-[#94A3B8]">seit {formatClock(running.start)} Uhr</p>
-              <p data-testid="worktime-running-hours" className="mt-1 text-3xl font-bold text-[#F1F5F9]">
-                {formatHours(workedMinutes(running, now))}
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                data-testid="worktime-pause"
-                onClick={() => saveEntries(togglePause(entries))}
-                className={SECONDARY_BTN}
-              >
-                {running.pauseStartedAt ? (
-                  <Play className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Pause className="w-4 h-4" aria-hidden="true" />
-                )}
-                {running.pauseStartedAt ? 'Weiter' : 'Pause'}
-              </button>
-              <button
-                type="button"
-                data-testid="worktime-stop"
-                onClick={() => {
-                  saveEntries(stopWork(entries));
-                  onNotify(`Gehen gespeichert: ${formatHours(workedMinutes(running))}`);
-                }}
-                className="min-h-[48px] px-4 rounded-xl text-sm font-bold text-white bg-[#163A44] border border-[#3B8B9E]/60 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-              >
-                <Square className="w-4 h-4" aria-hidden="true" />
-                Gehen
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {projects.length > 1 && (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Projekt">
-                {projects.map((p) => (
+      {/* Jetzt: große Uhr mit Beginn und Ende, darunter Kommen oder Pause/Gehen */}
+      <section data-testid="worktime-status" className={`${CARD} space-y-4`}>
+        <div className="flex items-center justify-between gap-3">
+          <p
+            data-testid="worktime-state"
+            className={`min-w-0 truncate text-sm font-semibold ${running ? 'text-[#E5A93C]' : 'text-[#94A3B8]'}`}
+          >
+            {running
+              ? `${running.pauseStartedAt ? 'Pause' : 'Läuft'} · ${nameOf(running.projectId)}`
+              : lastToday
+                ? `Heute · ${nameOf(lastToday.projectId)}`
+                : projects.length === 1
+                  ? projects[0].name
+                  : 'Nicht gestartet'}
+          </p>
+          <button
+            type="button"
+            data-testid="worktime-settings-toggle"
+            aria-label="Einstellungen Arbeitszeit"
+            aria-expanded={showSettings}
+            onClick={() => setShowSettings((v) => !v)}
+            className="w-11 h-11 -mr-2 rounded-xl text-[#94A3B8] hover:bg-white/5 flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <Settings2 className="w-5 h-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {showSettings && (
+          <div data-testid="worktime-settings" className="p-3 rounded-2xl bg-[#14171D] border border-white/10 space-y-3">
+            <p className="text-sm text-[#94A3B8]">Für welche Projekte erfasst du Arbeitszeit?</p>
+            <ul className="space-y-2.5">
+              {openProjects.map((p) => (
+                <li key={p.id} className="space-y-2">
                   <button
-                    key={p.id}
                     type="button"
-                    data-testid={`worktime-project-${p.id}`}
-                    aria-pressed={pickedProjectId === p.id}
-                    onClick={() => setPickedProjectId(p.id)}
-                    className={`${CHIP} ${pickedProjectId === p.id ? CHIP_ON : CHIP_OFF}`}
+                    data-testid={`worktime-settings-enable-${p.id}`}
+                    aria-pressed={Boolean(p.workTimeEnabled)}
+                    onClick={() => onUpdateProject?.(p.id, { workTimeEnabled: !p.workTimeEnabled })}
+                    className={`${CHIP} w-full text-left ${p.workTimeEnabled ? CHIP_ON : CHIP_OFF}`}
                   >
                     {p.name}
                   </button>
-                ))}
+                  {p.workTimeEnabled && (
+                    <RateField
+                      project={p}
+                      onChange={(rate) => onUpdateProject?.(p.id, { workTimeHourlyRate: rate })}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-[#94A3B8]">
+              Der Betrag ist nur grob gerechnet: Stunden mal Stundenlohn, ohne Steuern und Abzüge.
+            </p>
+          </div>
+        )}
+
+        {projects.length === 0 && !running ? (
+          <div data-testid="worktime-setup" className="space-y-3">
+            <p className="text-[15px] text-[#F1F5F9]">Für welches Projekt erfasst du Arbeitszeit?</p>
+            <div className="flex flex-wrap gap-2">
+              {openProjects.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  data-testid={`worktime-enable-${p.id}`}
+                  onClick={() => {
+                    onUpdateProject?.(p.id, { workTimeEnabled: true });
+                    setPickedProjectId(p.id);
+                  }}
+                  className={`${CHIP} ${CHIP_OFF}`}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm text-[#94A3B8]">Später änderst du das über das Zahnrad oder im Projekt.</p>
+          </div>
+        ) : (
+          <>
+            <div className="text-center">
+              <p
+                data-testid="worktime-clock"
+                aria-live="off"
+                className={`text-5xl font-bold tabular-nums tracking-tight ${shown ? 'text-[#F1F5F9]' : 'text-[#475569]'}`}
+              >
+                {shown ? formatTimer(shown, now) : '0:00:00'}
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <div className="py-2 rounded-xl bg-[#14171D] border border-white/[0.06]">
+                  <span className="block text-xs text-[#94A3B8]">Beginn</span>
+                  <span data-testid="worktime-begin" className="block text-lg font-semibold text-[#F1F5F9] tabular-nums">
+                    {shown ? formatClock(shown.start) : '–'}
+                  </span>
+                </div>
+                <div className="py-2 rounded-xl bg-[#14171D] border border-white/[0.06]">
+                  <span className="block text-xs text-[#94A3B8]">Ende</span>
+                  <span data-testid="worktime-end" className="block text-lg font-semibold text-[#F1F5F9] tabular-nums">
+                    {shown?.end ? formatClock(shown.end) : '–'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {running ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  data-testid="worktime-pause"
+                  onClick={() => saveEntries(togglePause(entries))}
+                  className={SECONDARY_BTN}
+                >
+                  {running.pauseStartedAt ? (
+                    <Play className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Pause className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  {running.pauseStartedAt ? 'Weiter' : 'Pause'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="worktime-stop"
+                  onClick={() => {
+                    saveEntries(stopWork(entries));
+                    onNotify(`Gehen gespeichert: ${formatHours(workedMinutes(running))}`);
+                  }}
+                  className="min-h-[48px] px-4 rounded-xl text-sm font-bold text-white bg-[#163A44] border border-[#3B8B9E]/60 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
+                >
+                  <Square className="w-4 h-4" aria-hidden="true" />
+                  Gehen
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {projects.length > 1 && (
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Projekt">
+                    {projects.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        data-testid={`worktime-project-${p.id}`}
+                        aria-pressed={pickedProjectId === p.id}
+                        onClick={() => setPickedProjectId(p.id)}
+                        className={`${CHIP} ${pickedProjectId === p.id ? CHIP_ON : CHIP_OFF}`}
+                      >
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  data-testid="worktime-start"
+                  disabled={!pickedProjectId}
+                  onClick={() => saveEntries(startWork(entries, pickedProjectId))}
+                  className="w-full min-h-[56px] rounded-2xl text-base font-bold text-white bg-[#163A44] border border-[#3B8B9E]/60 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-40"
+                >
+                  <Play className="w-5 h-5" aria-hidden="true" />
+                  Kommen
+                </button>
               </div>
             )}
-            <button
-              type="button"
-              data-testid="worktime-start"
-              disabled={!pickedProjectId}
-              onClick={() => saveEntries(startWork(entries, pickedProjectId))}
-              className="w-full min-h-[56px] rounded-2xl text-base font-bold text-white bg-[#163A44] border border-[#3B8B9E]/60 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-40"
-            >
-              <Play className="w-5 h-5" aria-hidden="true" />
-              Kommen{projects.length === 1 ? '' : ` · ${nameOf(pickedProjectId)}`}
-            </button>
-          </div>
+          </>
         )}
       </section>
 
@@ -296,13 +437,18 @@ export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
         )}
 
         <div className="flex items-baseline justify-between gap-3 px-1">
-          <span data-testid="worktime-total" className="text-2xl font-bold text-[#F1F5F9]">
+          <span data-testid="worktime-total" className="text-xl font-bold text-[#F1F5F9]">
             {formatHours(summary.totalMinutes)}
           </span>
           <span data-testid="worktime-days" className="text-sm text-[#94A3B8]">
             {summary.dayCount === 1 ? 'an 1 Tag' : `an ${summary.dayCount} Tagen`}
           </span>
         </div>
+        {earnings !== null && (
+          <p data-testid="worktime-earnings" className="px-1 -mt-1 text-[15px] text-[#CBD5E1]">
+            etwa {formatEuro(earnings)}
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-2.5">
           <button type="button" data-testid="worktime-add" onClick={openNewForm} className={SECONDARY_BTN}>
@@ -326,7 +472,7 @@ export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
             <h4 className="text-[15px] font-semibold text-[#F1F5F9]">
               {form.id ? 'Zeit ändern' : 'Zeit nachtragen'}
             </h4>
-            {projects.length > 1 && (
+            {formProjects(form.projectId).length > 1 && (
               <label className="block space-y-1">
                 <span className="text-sm text-[#94A3B8]">Projekt</span>
                 <select
@@ -335,7 +481,7 @@ export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
                   onChange={(e) => setForm({ ...form, projectId: e.target.value })}
                   className={FIELD}
                 >
-                  {projects.map((p) => (
+                  {formProjects(form.projectId).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>

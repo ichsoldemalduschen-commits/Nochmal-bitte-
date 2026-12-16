@@ -286,6 +286,19 @@ const ProjectSettingsFields: React.FC<ProjectSettingsFieldsProps> = ({
               </button>
             );
           })}
+          <button
+            type="button"
+            data-testid="project-module-toggle-worktime"
+            aria-pressed={Boolean(project.workTimeEnabled)}
+            onClick={() => onUpdateProject?.(project.id, { workTimeEnabled: !project.workTimeEnabled })}
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              project.workTimeEnabled
+                ? 'bg-[#2E9E6B] text-white border-[#34D399]/60'
+                : 'bg-[#2C3340] text-[#94A3B8] border-white/10 hover:text-white'
+            }`}
+          >
+            Arbeitszeit
+          </button>
         </div>
       </div>
 

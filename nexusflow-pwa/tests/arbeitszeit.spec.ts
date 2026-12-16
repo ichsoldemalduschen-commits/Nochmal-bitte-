@@ -16,15 +16,23 @@ test.describe('Arbeitszeit', () => {
     await start(page, MONDAY);
     await openWorkTime(page);
     await expect(page.getByTestId('worktime-empty')).toBeVisible();
+    // Noch kein Projekt mit Arbeitszeit: erst eins auswählen
+    await expect(page.getByTestId('worktime-setup')).toBeVisible();
     await noOverflow(page);
+    await page.getByTestId('worktime-enable-proj-a').click();
+    await expect(page.getByTestId('worktime-setup')).toHaveCount(0);
+    // Nur ein Projekt: keine Auswahl
+    await expect(page.locator('[data-testid^="worktime-project-"]')).toHaveCount(0);
+    await expect(page.getByTestId('worktime-clock')).toHaveText('0:00:00');
 
-    await page.getByTestId('worktime-project-proj-a').click();
     await page.getByTestId('worktime-start').click();
     const status = page.getByTestId('worktime-status');
-    await expect(status).toContainText('Läuft · Anhänger');
-    await expect(status).toContainText('seit 10:00 Uhr');
+    await expect(page.getByTestId('worktime-state')).toHaveText('Läuft · Anhänger');
+    await expect(page.getByTestId('worktime-begin')).toHaveText('10:00');
+    await expect(page.getByTestId('worktime-end')).toHaveText('–');
 
     await page.clock.fastForward('02:00:00');
+    await expect(page.getByTestId('worktime-clock')).toHaveText(/^2:00:0\d$/);
     await page.getByTestId('worktime-pause').click();
     await expect(status).toContainText('Pause · Anhänger');
     await page.clock.fastForward('00:30:00');
@@ -36,6 +44,19 @@ test.describe('Arbeitszeit', () => {
     await expect(page.getByTestId('worktime-total')).toHaveText('3:30 Std.');
     await expect(page.getByTestId('worktime-days')).toHaveText('an 1 Tag');
     await expect(page.getByTestId('worktime-month')).toContainText('10:00–14:00 · Pause 30 Min.');
+    await expect(page.getByTestId('worktime-state')).toHaveText('Heute · Anhänger');
+    await expect(page.getByTestId('worktime-clock')).toHaveText(/^3:30:0\d$/);
+    await expect(page.getByTestId('worktime-end')).toHaveText('14:00');
+    await expect(page.getByTestId('worktime-earnings')).toHaveCount(0);
+
+    // Zahnrad: Stundenlohn und ein zweites Projekt
+    await page.getByTestId('worktime-settings-toggle').click();
+    await page.getByTestId('worktime-rate-proj-a').fill('15,50');
+    await expect(page.getByTestId('worktime-earnings')).toHaveText('etwa 54,25 €');
+    await page.getByTestId('worktime-settings-enable-proj-b').click();
+    await page.getByTestId('worktime-settings-toggle').click();
+    await expect(page.getByTestId('worktime-project-proj-b')).toBeVisible();
+    await noOverflow(page);
 
     await expect
       .poll(async () => {
@@ -48,6 +69,10 @@ test.describe('Arbeitszeit', () => {
   test('Nachtragen über Mitternacht, ändern, blättern und als Tabelle speichern', async ({ page }) => {
     await start(page, MONDAY);
     await openWorkTime(page);
+    await page.getByTestId('worktime-enable-proj-a').click();
+    await page.getByTestId('worktime-settings-toggle').click();
+    await page.getByTestId('worktime-settings-enable-proj-b').click();
+    await page.getByTestId('worktime-settings-toggle').click();
 
     await page.getByTestId('worktime-add').click();
     const form = page.getByTestId('worktime-form');
@@ -92,24 +117,19 @@ test.describe('Arbeitszeit', () => {
     await expect(page.getByTestId('worktime-empty')).toBeVisible();
   });
 
-  test('Heute bietet Kommen an, wenn laut Woche ein erfasstes Projekt dran ist', async ({ page }) => {
-    const weeklyPlanBlocks = [block('b-1', 'mon', '08:00', '12:00', 'Anhänger', { projectId: 'proj-a' })];
+  test('Heute hat Kommen und Gehen, sobald ein Projekt Arbeitszeit hat', async ({ page }) => {
+    const weeklyPlanBlocks = [block('b-1', 'mon', '08:00', '12:00', 'Zuhause', { projectId: 'proj-b' })];
     await start(page, MONDAY, { weeklyPlanBlocks });
-    // Noch nie Zeit erfasst: kein Hinweis
+    // Kein Projekt mit Arbeitszeit: kein Knopf
     await expect(page.getByTestId('home-worktime')).toHaveCount(0);
 
-    await store(page, WORK_KEY, [
-      {
-        id: 'wt-alt',
-        projectId: 'proj-a',
-        start: new Date(2026, 11, 10, 9, 0).toISOString(),
-        end: new Date(2026, 11, 10, 12, 0).toISOString(),
-        pauseMinutes: 0
-      }
-    ]);
-    await page.reload();
+    await openWorkTime(page);
+    await page.getByTestId('worktime-enable-proj-a').click();
+    await page.getByTestId('bar-today').click();
     const hint = page.getByTestId('home-worktime');
-    await expect(hint).toContainText('Anhänger laut Woche');
+    // Laut Woche ist Zuhause dran, hat aber keine Arbeitszeit: Anhänger
+    await expect(hint).toContainText('Arbeitszeit · Anhänger');
+    await expect(page.getByTestId('home-worktime-label')).toHaveText('Noch nicht gestartet');
     await page.getByTestId('home-worktime-start').click();
     await expect(page.getByTestId('home-worktime-label')).toContainText('seit 10:00');
 
@@ -120,7 +140,8 @@ test.describe('Arbeitszeit', () => {
 
     await page.clock.fastForward('01:00:00');
     await page.getByTestId('home-worktime-stop').click();
-    // Heute schon erfasst: der Hinweis verschwindet
-    await expect(hint).toHaveCount(0);
+    // Knopf bleibt für die nächste Schicht
+    await expect(page.getByTestId('home-worktime-label')).toHaveText('Heute schon 1:00 Std.');
+    await expect(page.getByTestId('home-worktime-start')).toBeVisible();
   });
 });

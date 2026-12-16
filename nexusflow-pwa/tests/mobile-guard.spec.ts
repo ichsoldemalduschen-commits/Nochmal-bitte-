@@ -3487,7 +3487,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const moduleToggles = sheet.locator('[data-testid^="project-module-toggle-"]');
     // Einkauf ist je Projekt abschaltbar (nicht jedes Projekt braucht einen Einkauf)
-    await expect(moduleToggles).toHaveCount(4);
+    // Aufgaben, Einkauf, Wissen, Extras und Arbeitszeit
+    await expect(moduleToggles).toHaveCount(5);
+    await expect(sheet.locator('[data-testid="project-module-toggle-worktime"]')).toHaveAttribute('aria-pressed', 'false');
     await expect(sheet.locator('[data-testid="project-module-toggle-cart"]')).toHaveAttribute('aria-pressed', 'true');
 
     // Wissen abschalten -> Wissen-Sektion verschwindet reaktiv von der Bühne; wieder anschalten stellt sie her

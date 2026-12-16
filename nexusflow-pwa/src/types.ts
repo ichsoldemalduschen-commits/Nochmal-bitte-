@@ -325,6 +325,10 @@ export interface Project {
   customMeta: CustomMeta;
   enabledPlugins: string[];
   enabledTabs?: ('tasks' | 'cart' | 'knowledge' | 'extras')[];
+  /** Für dieses Projekt wird Arbeitszeit erfasst (Kommen/Gehen) */
+  workTimeEnabled?: boolean;
+  /** Stundenlohn in Euro, nur für die grobe Monatssumme */
+  workTimeHourlyRate?: number;
   tasks: TaskItem[];
   knowledge: KnowledgeItem[];
   cart: CartItem[];

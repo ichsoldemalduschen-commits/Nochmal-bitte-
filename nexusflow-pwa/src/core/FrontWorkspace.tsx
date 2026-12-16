@@ -738,6 +738,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
       {appDeckState !== 'closed' && activeProject ? (
         <AppDeckView
           activeAppId={appDeckState === 'home' ? null : appDeckState}
+          onUpdateProject={onUpdateProject}
           backButtonLabel={
             appDeckState === 'week-round' || appDeckState === 'day-close'
               ? 'Zurück'

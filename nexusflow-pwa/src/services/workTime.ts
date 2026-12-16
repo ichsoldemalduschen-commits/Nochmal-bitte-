@@ -30,6 +30,40 @@ function decimalHours(minutes: number): string {
   return (Math.round((minutes / 60) * 100) / 100).toFixed(2).replace('.', ',');
 }
 
+/** Laufende Uhr: gearbeitete Zeit sekundengenau, „2:05:09“ */
+export function formatTimer(entry: WorkTimeEntry, now: Date = new Date()): string {
+  const end = entry.end ? Date.parse(entry.end) : now.getTime();
+  const openPause = !entry.end && entry.pauseStartedAt ? now.getTime() - Date.parse(entry.pauseStartedAt) : 0;
+  const ms = end - Date.parse(entry.start) - entry.pauseMinutes * MINUTE - Math.max(0, openPause);
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/** Projekte, für die Arbeitszeit eingeschaltet ist (ohne archivierte). */
+export function workTimeProjects(projects: Project[]): Project[] {
+  return projects.filter((p) => p.workTimeEnabled && !p.archived);
+}
+
+/** Grober Betrag: Stunden mal Stundenlohn des jeweiligen Projekts. null, wenn kein Lohn hinterlegt ist. */
+export function estimateEarnings(entries: WorkTimeEntry[], projects: Project[], now: Date = new Date()): number | null {
+  let sum = 0;
+  let anyRate = false;
+  for (const e of entries) {
+    const rate = projects.find((p) => p.id === e.projectId)?.workTimeHourlyRate;
+    if (!rate) continue;
+    anyRate = true;
+    sum += (workedMinutes(e, now) / 60) * rate;
+  }
+  return anyRate ? Math.round(sum * 100) / 100 : null;
+}
+
+export function formatEuro(amount: number): string {
+  return `${amount.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+}
+
 export function formatClock(iso: string): string {
   return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 }

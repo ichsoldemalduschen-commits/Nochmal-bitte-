@@ -72,6 +72,7 @@ const TOP_LEVEL_APPS: AppDeckMiniAppId[] = ['cart', 'projects'];
 
 interface AppDeckViewProps {
   activeAppId: AppDeckMiniAppId | null;
+  onUpdateProject?: (projectId: string, patch: Partial<Project>) => void;
   backButtonLabel?: string;
   onSelectApp: (appId: AppDeckMiniAppId | null) => void;
   activeProject: Project;
@@ -182,6 +183,7 @@ const APP_TITLES: Record<AppDeckMiniAppId, string> = {
  */
 export const AppDeckView: React.FC<AppDeckViewProps> = ({
   activeAppId,
+  onUpdateProject,
   backButtonLabel = 'Werkzeuge',
   onSelectApp,
   activeProject,
@@ -309,6 +311,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
               allProjects={allProjects}
               onRegisterUndo={onRegisterUndo}
               onNotify={onNotify}
+              onUpdateProject={onUpdateProject}
             />
           </Suspense>
         )}

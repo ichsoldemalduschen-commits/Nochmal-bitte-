@@ -5,13 +5,15 @@ import { getActiveWeeklyBlock } from '../../services/weekSchedule';
 import {
   formatClock,
   formatHours,
+  formatTimer,
   getRunningEntry,
   localDayKey,
   startWork,
   stopWork,
   useTickingNow,
   useWorkTimes,
-  workedMinutes
+  workedMinutes,
+  workTimeProjects
 } from '../../services/workTime';
 
 interface WorkTimeHintProps {
@@ -26,28 +28,29 @@ const ACTION_BTN =
   'min-h-[44px] px-3.5 rounded-xl text-sm font-bold text-white border border-[#3B8B9E]/50 bg-[#163A44] active:scale-95 transition cursor-pointer shrink-0';
 
 /**
- * Kleiner Hinweis auf Heute: zeigt eine laufende Arbeitszeit mit „Gehen“.
- * Läuft keine, aber laut Woche gerade ein Projekt, für das schon Zeiten erfasst wurden,
- * bietet er „Kommen“ an. Sonst bleibt er weg.
+ * Schneller Knopf auf Heute: „Kommen“ und „Gehen“, sobald ein Projekt Arbeitszeit eingeschaltet hat.
+ * Welches Projekt: das laut Woche gerade dran ist, sonst das zuletzt benutzte, sonst das erste.
  */
 export const WorkTimeHint: React.FC<WorkTimeHintProps> = ({ projects, blocks, changes, onOpen, onNotify }) => {
   const [entries, saveEntries] = useWorkTimes();
   const running = getRunningEntry(entries);
-  const now = useTickingNow(Boolean(running));
+  const now = useTickingNow(Boolean(running), 1000);
   const nameOf = (id: string) => projects.find((p) => p.id === id)?.name || 'Arbeit';
+  const enabled = workTimeProjects(projects);
+  const isEnabled = (id?: string | null) => Boolean(id && enabled.some((p) => p.id === id));
 
   let suggestProjectId: string | null = null;
   if (!running) {
-    const projectId = getActiveWeeklyBlock(blocks, new Date(), changes)?.block.projectId;
-    const today = localDayKey(new Date().toISOString());
-    const trackedBefore = projectId ? entries.some((e) => e.projectId === projectId) : false;
-    const doneToday = entries.some((e) => e.projectId === projectId && localDayKey(e.start) === today);
-    if (projectId && trackedBefore && !doneToday && projects.some((p) => p.id === projectId && !p.archived)) {
-      suggestProjectId = projectId;
-    }
+    const weekProjectId = getActiveWeeklyBlock(blocks, new Date(), changes)?.block.projectId;
+    const lastUsed = [...entries].reverse().find((e) => isEnabled(e.projectId))?.projectId;
+    suggestProjectId = isEnabled(weekProjectId) ? weekProjectId! : lastUsed || enabled[0]?.id || null;
   }
 
   if (!running && !suggestProjectId) return null;
+  const todayKey = localDayKey(new Date().toISOString());
+  const todayMinutes = entries
+    .filter((e) => e.end && localDayKey(e.start) === todayKey)
+    .reduce((sum, e) => sum + workedMinutes(e), 0);
 
   return (
     <section
@@ -63,12 +66,14 @@ export const WorkTimeHint: React.FC<WorkTimeHintProps> = ({ projects, blocks, ch
         <Clock className={`w-4 h-4 shrink-0 ${running ? 'text-[#E5A93C]' : 'text-[#3B8B9E]'}`} aria-hidden="true" />
         <span className="min-w-0">
           <span className="block text-[15px] font-semibold text-[#F1F5F9] truncate">
-            {running ? nameOf(running.projectId) : `${nameOf(suggestProjectId!)} laut Woche`}
+            {running ? nameOf(running.projectId) : `Arbeitszeit · ${nameOf(suggestProjectId!)}`}
           </span>
           <span data-testid="home-worktime-label" className="block text-sm text-[#94A3B8] truncate">
             {running
-              ? `${running.pauseStartedAt ? 'Pause' : 'seit'} ${formatClock(running.start)} · ${formatHours(workedMinutes(running, now))}`
-              : 'Zeit noch nicht gestartet'}
+              ? `${running.pauseStartedAt ? 'Pause' : 'seit'} ${formatClock(running.start)} · ${formatTimer(running, now)}`
+              : todayMinutes > 0
+                ? `Heute schon ${formatHours(todayMinutes)}`
+                : 'Noch nicht gestartet'}
           </span>
         </span>
       </button>

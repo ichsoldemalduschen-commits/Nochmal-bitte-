@@ -490,6 +490,11 @@ function migrateProjectInternal(rawProject: any): { project: Project; migrated: 
     customMeta,
     enabledPlugins,
     enabledTabs,
+    workTimeEnabled: src.workTimeEnabled === true ? true : undefined,
+    workTimeHourlyRate:
+      typeof src.workTimeHourlyRate === 'number' && Number.isFinite(src.workTimeHourlyRate) && src.workTimeHourlyRate > 0
+        ? Math.round(src.workTimeHourlyRate * 100) / 100
+        : undefined,
     tasks,
     knowledge,
     cart
