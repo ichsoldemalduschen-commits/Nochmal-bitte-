@@ -710,7 +710,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
                 <Crosshair className="w-[18px] h-[18px] text-[#3B8B9E] animate-pulse" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#94A3B8]">
+                <div className="text-xs font-extrabold text-[#94A3B8]">
                   Aktiver Fokus-Anker (Gerade dran)
                 </div>
                 <div className="text-[15px] font-semibold text-[#F1F5F9] truncate">
@@ -831,19 +831,6 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             onHighlightItem?.(task.id);
           }}
           onOpenProject={(proj) => selectProjectAndSection(proj, 'tasks')}
-          onTodayTool={(tool, proj, photo) => {
-            if (tool === 'photo' || tool === 'note') {
-              onOpenCompanionFor?.(proj, photo);
-              return;
-            }
-            if (tool === 'shopping' && proj && isTabEnabled(proj, 'cart')) {
-              selectProjectAndSection(proj, 'cart');
-              return;
-            }
-            const miniAppId = tool === 'shopping' ? 'cart' : 'receipt';
-            if (onOpenMiniAppFromHome) onOpenMiniAppFromHome(miniAppId);
-            else setAppDeckState(miniAppId);
-          }}
           onRegisterUndo={handleRegisterUndo}
           onOpenMiniApp={(miniAppId) => {
             if (onOpenMiniAppFromHome) {
@@ -1098,7 +1085,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           role="dialog"
           aria-label="Vorschläge"
           data-testid="foreman-overlay-sheet"
-          className="fixed inset-0 z-[46] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs bandit-overlay bandit-safe"
+          className="fixed inset-0 z-[46] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-[3px] bandit-overlay bandit-safe"
         >
           <div
             className="absolute inset-0 cursor-pointer"
@@ -1106,7 +1093,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
             aria-hidden="true"
           />
           <div
-            className="relative w-full max-w-[440px] max-h-[min(82vh,100%)] rounded-2xl bg-[#1C2028] border shadow-2xl flex flex-col overflow-hidden bandit-panel"
+            className="relative w-full max-w-[440px] max-h-[min(82vh,100%)] rounded-3xl bg-[#1C2028] border shadow-2xl flex flex-col overflow-hidden bandit-float"
             style={{ borderColor: 'rgba(45, 212, 191, 0.35)' }}
           >
             <div className="p-3.5 border-b border-white/[0.07] bg-[#14171D]/85 flex items-center justify-between gap-2 shrink-0">

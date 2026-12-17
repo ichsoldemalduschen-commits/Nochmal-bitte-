@@ -296,7 +296,7 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
             </p>
           </div>
         </div>
-        <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#1C2028] border border-white/5 font-mono shrink-0">
+        <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#1C2028] border border-white/5 tabular-nums shrink-0">
           {dossiers.length} {dossiers.length === 1 ? 'Bericht' : 'Berichte'}
         </span>
       </div>
@@ -529,11 +529,11 @@ export const DeepResearchView: React.FC<DeepResearchViewProps> = ({
                       <span className="text-xs px-2 py-0.5 rounded-md bg-white/5 text-[#94A3B8] font-medium">
                         {dos.projectName}
                       </span>
-                      <span className="font-mono text-xs text-[#94A3B8]">
+                      <span className="tabular-nums text-xs text-[#94A3B8]">
                         {dos.createdAt}
                       </span>
                       {dos.sources && dos.sources.length > 0 && (
-                        <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-white/5 text-[#3B8B9E] font-semibold">
+                        <span className="tabular-nums text-xs px-2 py-0.5 rounded-full bg-white/5 text-[#3B8B9E] font-semibold">
                           {dos.sources.length} {dos.sources.length === 1 ? 'Quelle' : 'Quellen'}
                         </span>
                       )}

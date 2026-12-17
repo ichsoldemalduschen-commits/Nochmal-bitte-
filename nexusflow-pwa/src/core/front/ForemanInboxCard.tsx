@@ -67,7 +67,7 @@ export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
             ·
           </span>
           <span
-            className="text-xs font-mono font-bold text-[#E5A93C]"
+            className="text-xs tabular-nums font-bold text-[#E5A93C]"
             data-testid="foreman-inbox-count"
           >
             {count}
@@ -115,7 +115,7 @@ export const ForemanInboxCard: React.FC<ForemanInboxCardProps> = ({
                     >
                       {kindLabel}
                     </span>
-                    <span className="text-xs font-mono text-[#94A3B8]">{proposal.createdAt}</span>
+                    <span className="text-xs tabular-nums text-[#94A3B8]">{proposal.createdAt}</span>
                   </div>
 
                   <h4 className="text-base font-bold text-[#F1F5F9] leading-snug break-words">

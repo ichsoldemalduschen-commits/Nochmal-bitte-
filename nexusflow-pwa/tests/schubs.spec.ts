@@ -233,7 +233,7 @@ test.describe('Schubs und Daumenrad in der App', () => {
     await page.mouse.down();
     await page.mouse.move(box.x + 36, box.y - 14, { steps: 4 });
     await page.mouse.up();
-    await expect(wheel.getByRole('button')).toHaveCount(2);
+    await expect(wheel.getByRole('button')).toHaveCount(5);
     await expect(page.locator('[data-testid="hex-outer-polygon"]')).toHaveCount(1);
     for (const button of await wheel.getByRole('button').all()) {
       const b = (await button.boundingBox())!;

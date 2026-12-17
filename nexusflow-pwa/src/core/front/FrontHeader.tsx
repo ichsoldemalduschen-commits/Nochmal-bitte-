@@ -133,7 +133,7 @@ export const FrontHeader: React.FC<FrontHeaderProps> = ({
                   />
                   <span
                     data-testid="header-foreman-count"
-                    className="text-xs font-mono font-bold text-[#F1F5F9]"
+                    className="text-xs tabular-nums font-bold text-[#F1F5F9]"
                   >
                     {foremanCount}
                   </span>

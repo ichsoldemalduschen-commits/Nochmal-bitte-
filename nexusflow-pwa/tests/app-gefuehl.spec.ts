@@ -168,7 +168,7 @@ test.describe('App-Gefühl', () => {
 
     await openSettings();
     await expect(sheet).toBeVisible();
-    expect(await panelMotion(page, panel)).toBe('bandit-panel-in 0.24s');
+    expect(await panelMotion(page, panel)).toBe('bandit-float-in 0.28s');
 
     // Zurück-Taste schließt mit derselben Bewegung, das Projekt bleibt offen
     const closing = await page.evaluate(async (sel) => {
@@ -177,7 +177,7 @@ test.describe('App-Gefühl', () => {
       const el = document.querySelector(sel);
       return el ? getComputedStyle(el).animationName : 'nicht da';
     }, panel);
-    expect(closing).toBe('bandit-panel-out');
+    expect(closing).toBe('bandit-float-out');
     await expect(sheet).toHaveCount(0);
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
 

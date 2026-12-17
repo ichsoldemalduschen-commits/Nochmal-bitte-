@@ -335,7 +335,7 @@ const Infoboard: React.FC<InfoboardProps> = ({ teil, tasks, nachbarn, nachbarTex
       <dl className="text-sm space-y-1">
         <div className="flex gap-2">
           <dt className="text-[#94A3B8] w-16 shrink-0">Maße</dt>
-          <dd className="text-[#F1F5F9] font-mono min-w-0">{formatMasse(teil)}</dd>
+          <dd className="text-[#F1F5F9] tabular-nums min-w-0">{formatMasse(teil)}</dd>
         </div>
         {platz.length > 0 && (
           <div className="flex gap-2">

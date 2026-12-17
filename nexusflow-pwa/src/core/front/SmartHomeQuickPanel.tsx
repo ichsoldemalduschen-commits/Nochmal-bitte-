@@ -67,7 +67,7 @@ export const SmartHomeQuickPanel: React.FC<SmartHomeQuickPanelProps> = ({
                 <div className="text-sm font-semibold text-[#F1F5F9] break-words leading-snug">
                   {sw.label}
                 </div>
-                <div className="text-xs font-mono text-[#94A3B8] truncate">
+                <div className="text-xs tabular-nums text-[#94A3B8] truncate">
                   {sw.lastTriggeredAt ? sw.lastTriggeredAt : sw.method}
                 </div>
               </div>

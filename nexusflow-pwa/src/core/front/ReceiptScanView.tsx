@@ -470,23 +470,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
     : 0;
 
   return (
-    <section className="space-y-4">
-      {/* KLARE SEKTIONS-KOPFZEILE */}
-      <div className="flex items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Receipt className="w-5 h-5 shrink-0" style={{ color: themeColors.highlight }} />
-          <div className="min-w-0">
-            <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">Beleg-Scan</h3>
-            <p className="text-xs text-[#94A3B8]">
-              Kassenbons, Großhandel &amp; Rechnungs-PDFs
-            </p>
-          </div>
-        </div>
-        <span className="text-xs font-semibold text-[#94A3B8] px-2.5 py-1 rounded-full bg-[#1C2028] border border-white/5 font-mono shrink-0">
-          {receipts.length} erfasst
-        </span>
-      </div>
-
+    <section data-testid="receipt-view" className="space-y-4">
       {/* PROMINENTER HAUPT-SCAN OBEN */}
       <div
         className="p-4 rounded-3xl border space-y-3.5 shadow-md"
@@ -496,9 +480,9 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
         }}
       >
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <label className="text-xs font-semibold text-[#94A3B8]">Ziel-Projekt für Beleg:</label>
+          <label className="text-sm font-semibold text-[#94A3B8]">Für welches Projekt?</label>
           <select
-            aria-label="Ziel-Projekt für Abrechnung"
+            aria-label="Projekt für den Beleg"
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
             className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-white/20 cursor-pointer"
@@ -522,12 +506,12 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           {isScanning ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin text-[#3B8B9E] shrink-0" />
-              <span>Beleg wird durch KI analysiert...</span>
+              <span>Beleg wird gelesen …</span>
             </>
           ) : (
             <>
               <Camera className="w-5 h-5 shrink-0" />
-              <span>Beleg fotografieren / Datei wählen</span>
+              <span>Beleg fotografieren</span>
             </>
           )}
           <input
@@ -568,7 +552,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0" />
             <span className="text-[#F1F5F9]">
-              Kein aktiver Gemini API-Key hinterlegt. Zum automatischen Scannen bitte eintragen.
+              Zum Lesen der Belege fehlt noch der KI-Schlüssel.
             </span>
           </div>
           <button
@@ -577,7 +561,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             className="min-h-[44px] px-3.5 rounded-xl font-bold text-[#14171D] shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
             style={{ backgroundColor: '#E5A93C' }}
           >
-            Einstellungen
+            Eintragen
           </button>
         </div>
       )}
@@ -662,7 +646,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                   };
                 });
               }}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10"
             >
               <option value="19">19 % MwSt</option>
               <option value="7">7 % MwSt</option>
@@ -706,23 +690,23 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                <div className="text-xs font-semibold text-[#94A3B8]">
                   Letzter Beleg
                 </div>
                 <div className="text-base font-bold text-[#F1F5F9] break-words mt-0.5">
                   {latestReceipt.storeName || 'Ohne Händler'}
                 </div>
-                <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
+                <div className="text-xs text-[#94A3B8] tabular-nums mt-0.5">
                   {latestReceipt.purchaseDate} · {targetProj.name} ·{' '}
                   {latestReceipt.items.length} Positionen
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <div className="text-base font-mono font-bold text-[#3B8B9E]">
+                <div className="text-base tabular-nums font-bold text-[#3B8B9E]">
                   {check ? formatEuroDe(check.grossAmount) : latestReceipt.totalAmount} €
                 </div>
                 {check && (
-                  <div className="text-xs font-mono text-[#94A3B8]">
+                  <div className="text-xs tabular-nums text-[#94A3B8]">
                     MwSt {check.vatRate}% ({formatEuroDe(check.vatAmount)} €)
                   </div>
                 )}
@@ -782,7 +766,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
               <div className="text-base font-bold text-[#F1F5F9] break-words">
                 {activeReconcileCandidate.matches.length} offene Artikel auf der Einkaufsliste gefunden
               </div>
-              <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
+              <div className="text-xs text-[#94A3B8] tabular-nums mt-0.5">
                 Beleg: {activeReconcileCandidate.receipt.storeName || 'Händler'} ·{' '}
                 {activeReconcileCandidate.receipt.purchaseDate}
               </div>
@@ -827,7 +811,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {match.receiptPrice && (
-                      <span className="text-xs font-mono text-[#3B8B9E]">
+                      <span className="text-xs tabular-nums text-[#3B8B9E]">
                         {match.receiptPrice} €
                       </span>
                     )}
@@ -882,15 +866,15 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
             <FileSpreadsheet className="w-5 h-5 text-[#3B8B9E] shrink-0" />
             <div className="min-w-0">
               <div className="text-sm font-bold text-[#F1F5F9] break-words">
-                Steuerberater-Monatspaket (CSV) &amp; Belege
+                Für den Steuerberater
               </div>
               <div className="text-xs text-[#94A3B8]">
-                DATEV-CSV, Monatsfilter &amp; Historie ({receipts.length})
+                Tabelle je Monat und alle Belege ({receipts.length})
               </div>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-mono text-[#3B8B9E]">
+            <span className="text-xs tabular-nums text-[#3B8B9E]">
               {formatEuroDe(taxSummary.totalGross)} €
             </span>
             {taxPackageOpen ? (
@@ -943,7 +927,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                     <div className="text-xs text-[#94A3B8]">Belege</div>
                     <div
                       data-testid="tax-summary-count"
-                      className="text-sm font-mono font-bold text-[#F1F5F9]"
+                      className="text-sm tabular-nums font-bold text-[#F1F5F9]"
                     >
                       {taxSummary.count}
                     </div>
@@ -952,7 +936,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                     <div className="text-xs text-[#94A3B8]">Netto</div>
                     <div
                       data-testid="tax-summary-net"
-                      className="text-sm font-mono font-bold text-[#F1F5F9]"
+                      className="text-sm tabular-nums font-bold text-[#F1F5F9]"
                     >
                       {formatEuroDe(taxSummary.totalNet)} €
                     </div>
@@ -961,7 +945,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                     <div className="text-xs text-[#94A3B8]">MwSt</div>
                     <div
                       data-testid="tax-summary-vat"
-                      className="text-sm font-mono font-bold text-[#94A3B8]"
+                      className="text-sm tabular-nums font-bold text-[#94A3B8]"
                     >
                       {formatEuroDe(taxSummary.totalVat)} €
                     </div>
@@ -970,7 +954,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                     <div className="text-xs text-[#94A3B8]">Brutto</div>
                     <div
                       data-testid="tax-summary-gross"
-                      className="text-sm font-mono font-bold text-[#3B8B9E]"
+                      className="text-sm tabular-nums font-bold text-[#3B8B9E]"
                     >
                       {formatEuroDe(taxSummary.totalGross)} €
                     </div>
@@ -1079,13 +1063,13 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-[#94A3B8] font-mono mt-0.5">
+                          <div className="text-xs text-[#94A3B8] tabular-nums mt-0.5">
                             {rcpt.purchaseDate || 'ohne Datum'} • {rcpt.items.length} Positionen
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono text-sm font-bold text-[#3B8B9E]">
+                          <span className="tabular-nums text-sm font-bold text-[#3B8B9E]">
                             {check ? formatEuroDe(check.grossAmount) : rcpt.totalAmount} €
                           </span>
                           {isExpanded ? (
@@ -1163,7 +1147,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                                       vatRate: Number(e.target.value)
                                     })
                                   }
-                                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-[#1C2028] text-[#F1F5F9] border border-white/10"
+                                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs tabular-nums font-bold bg-[#1C2028] text-[#F1F5F9] border border-white/10"
                                 >
                                   <option value="19">19 %</option>
                                   <option value="7">7 %</option>
@@ -1171,7 +1155,7 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                                 </select>
                               </div>
 
-                              <div className="text-xs font-mono text-[#94A3B8] px-0.5 flex items-center gap-2 flex-wrap">
+                              <div className="text-xs tabular-nums text-[#94A3B8] px-0.5 flex items-center gap-2 flex-wrap">
                                 <span>Netto {formatEuroDe(check.netAmount)} €</span>
                                 <span>·</span>
                                 <span>
@@ -1195,11 +1179,11 @@ export const ReceiptScanView: React.FC<ReceiptScanViewProps> = ({
                                   <span className="text-[#F1F5F9] break-words flex-1 min-w-0">
                                     {item.title}
                                   </span>
-                                  <span className="font-mono text-[#94A3B8] shrink-0">
+                                  <span className="tabular-nums text-[#94A3B8] shrink-0">
                                     {item.quantity}
                                   </span>
                                   {item.price && (
-                                    <span className="font-mono text-[#3B8B9E] font-semibold shrink-0">
+                                    <span className="tabular-nums text-[#3B8B9E] font-semibold shrink-0">
                                       {item.price} €
                                     </span>
                                   )}

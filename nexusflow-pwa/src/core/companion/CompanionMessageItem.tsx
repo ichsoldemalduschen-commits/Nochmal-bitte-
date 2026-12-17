@@ -119,7 +119,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
             </div>
           )}
           <p className="whitespace-pre-wrap break-words">{msg.text}</p>
-          <div className="mt-1 text-right text-xs font-mono text-[#94A3B8]/80">
+          <div className="mt-1 text-right text-xs tabular-nums text-[#94A3B8]/80">
             {msg.timestamp}
           </div>
         </div>
@@ -173,7 +173,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
           <span className={msg.isErrorFallback ? 'text-[#E5A93C] font-semibold' : 'font-medium'}>
             {msg.engine || getActiveBrandMeta(loadUserPrefs().starterProfile).companionName}
           </span>
-          <span className="font-mono shrink-0">{msg.timestamp}</span>
+          <span className="tabular-nums shrink-0">{msg.timestamp}</span>
         </div>
 
         <p className="text-sm text-[#F1F5F9] leading-relaxed whitespace-pre-wrap break-words">
@@ -322,7 +322,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                   {msg.visionAnalysis.receiptDraft.storeName} ·{' '}
                   {msg.visionAnalysis.receiptDraft.purchaseDate}
                 </span>
-                <span className="font-mono font-bold text-[#14B8A6] shrink-0">
+                <span className="tabular-nums font-bold text-[#14B8A6] shrink-0">
                   {msg.visionAnalysis.receiptDraft.totalAmount} €
                 </span>
               </div>
@@ -453,6 +453,20 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
           <span>Vorlesen</span>
         </button>
 
+        {/* Gisela wählt selbst; gründlicher wird es nur auf Wunsch */}
+        {associatedPrompt && !msg.isErrorFallback && (
+          <button
+            type="button"
+            data-testid="msg-research-btn"
+            disabled={isProcessing}
+            onClick={() => onReprocessPrompt(associatedPrompt, 'research')}
+            className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#7CC4D4] hover:text-white hover:bg-white/5 disabled:opacity-40 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+          >
+            <Brain className="w-3.5 h-3.5 shrink-0" />
+            <span>Genauer nachforschen</span>
+          </button>
+        )}
+
         {messageToolsEnabled && !msg.isErrorFallback && (
           <>
             <button
@@ -476,15 +490,6 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
                   <span>Neu verarbeiten</span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={isProcessing}
-                  onClick={() => onReprocessPrompt(associatedPrompt, 'research')}
-                  className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/5 disabled:opacity-40 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
-                >
-                  <Brain className="w-3.5 h-3.5 text-[#3B8B9E] shrink-0" />
-                  <span>Mit 🧠 Pro</span>
-                </button>
               </>
             )}
 

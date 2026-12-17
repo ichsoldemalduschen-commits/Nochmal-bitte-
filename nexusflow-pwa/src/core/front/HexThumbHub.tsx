@@ -70,6 +70,8 @@ export interface HexThumbHubProps {
   organicMotion?: boolean;
   onOpenVoice: (stage?: 1 | 2, latchMode?: boolean) => void;
   onSelectTarget: (target: WheelTargetId) => void;
+  /** Gewählte Ziele im Daumenrad, sonst alle */
+  wheelTargets?: WheelTargetId[];
   /** Erst wenn die Startseite ruhig dasteht */
   mayShowHint?: boolean;
   isCompanionActive?: boolean;
@@ -87,6 +89,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
   organicMotion = true,
   onOpenVoice,
   onSelectTarget,
+  wheelTargets,
   mayShowHint = false,
   isCompanionActive = false,
   isFanOpen,
@@ -229,7 +232,12 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
     if (!isFanOpen) return;
     const box = e.currentTarget.getBoundingClientRect();
     hover(
-      findWheelTarget(position, e.clientX - (box.left + box.width / 2), box.top + box.height / 2 - e.clientY)
+      findWheelTarget(
+        position,
+        e.clientX - (box.left + box.width / 2),
+        box.top + box.height / 2 - e.clientY,
+        wheelTargets
+      )
     );
   };
 
@@ -284,6 +292,7 @@ export const HexThumbHub: React.FC<HexThumbHubProps> = ({
         open={isFanOpen}
         position={position}
         hovered={hovered}
+        targets={wheelTargets}
         onSelect={select}
         onClose={() => onToggleFan(false)}
       />

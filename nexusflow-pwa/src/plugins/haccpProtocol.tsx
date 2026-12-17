@@ -236,7 +236,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
             1-Klick-HACCP-Protokoll
           </h4>
         </div>
-        <span className="text-xs font-mono text-[#94A3B8] shrink-0">
+        <span className="text-xs tabular-nums text-[#94A3B8] shrink-0">
           {projectLogs.length} {projectLogs.length === 1 ? 'Eintrag' : 'Einträge'}
         </span>
       </div>
@@ -274,7 +274,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
               value={fridgeTempInput}
               onChange={(e) => setFridgeTempInput(e.target.value)}
               placeholder="z. B. 3.5"
-              className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+              className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
           <div className="min-w-0 space-y-1">
@@ -289,7 +289,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
               value={saladetteTempInput}
               onChange={(e) => setSaladetteTempInput(e.target.value)}
               placeholder="z. B. 5.5"
-              className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+              className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
             />
           </div>
         </div>
@@ -324,7 +324,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
             <Flame className="w-4 h-4 shrink-0 text-[#E5A93C]" />
             <span>Warmwasser / Gas-Durchlauferhitzer OK</span>
           </span>
-          <span className="shrink-0 font-mono font-bold">
+          <span className="shrink-0 tabular-nums font-bold">
             {hotWaterOk ? '✓ OK' : 'Offen'}
           </span>
         </button>
@@ -460,7 +460,7 @@ export const HaccpProtocolPlugin: React.FC<PluginContextProps> = ({
                       <div className="text-xs font-bold text-[#F1F5F9] break-words">
                         {entry.eventLabel}
                       </div>
-                      <div className="text-xs font-mono text-[#94A3B8] flex flex-wrap gap-x-2 gap-y-0.5">
+                      <div className="text-xs tabular-nums text-[#94A3B8] flex flex-wrap gap-x-2 gap-y-0.5">
                         <span>{entry.dateISO}</span>
                         <span>{entry.timestamp}</span>
                         {entry.fridgeTempC !== null && entry.fridgeTempC !== undefined && (

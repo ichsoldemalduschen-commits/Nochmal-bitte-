@@ -62,7 +62,7 @@ export const ProcurementCheckPanel: React.FC<{
       <div className="flex items-start gap-2">
         <Lightbulb className="w-3.5 h-3.5 text-[#E5A93C] shrink-0 mt-0.5" />
         <div className="min-w-0 flex-1">
-          <span className="text-xs font-bold uppercase text-[#3B8B9E] block">
+          <span className="text-xs font-bold text-[#3B8B9E] block">
             Ausführungsideen &amp; Abwägung
           </span>
           <p className="text-xs text-[#F8F9FA]/90 leading-relaxed break-words">{proc.ideas}</p>
@@ -72,7 +72,7 @@ export const ProcurementCheckPanel: React.FC<{
       <div className="flex items-start gap-2">
         <Store className="w-3.5 h-3.5 text-[#3B8B9E] shrink-0 mt-0.5" />
         <div className="min-w-0 flex-1">
-          <span className="text-xs font-bold uppercase text-[#3B8B9E] block">
+          <span className="text-xs font-bold text-[#3B8B9E] block">
             Regional vs. Online
           </span>
           <p className="text-xs text-[#F8F9FA]/90 leading-relaxed break-words">{proc.regionalVsOnline}</p>
@@ -80,7 +80,7 @@ export const ProcurementCheckPanel: React.FC<{
       </div>
 
       <div className="pt-1 border-t border-white/10">
-        <span className="text-xs font-bold uppercase text-[#9CA3AF] block mb-1.5 break-words">
+        <span className="text-xs font-bold text-[#9CA3AF] block mb-1.5 break-words">
           1-Klick-Preisvergleich („{proc.searchTerm}“):
         </span>
         <div className="grid grid-cols-3 gap-1.5">

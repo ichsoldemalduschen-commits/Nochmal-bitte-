@@ -12,7 +12,7 @@ export const MemoRecordingHint: React.FC<{ seconds: number | null }> = ({ second
     >
       <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span className="flex-1 min-w-0">Kein Netz. Ich nehme dich auf, zum Beenden aufs Sechseck tippen.</span>
-      <span className="font-mono font-bold shrink-0">
+      <span className="tabular-nums font-bold shrink-0">
         {seconds} / {OFFLINE_AUDIO_MAX_DURATION_SEC} s
       </span>
     </div>

@@ -284,7 +284,7 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
       <ZentraleAccordion
         id="ai"
         title="KI & Zugang"
-        subtitle="Schlüssel, Denktiefe, was im Hintergrund läuft"
+        subtitle="Schlüssel, Modell, was im Hintergrund läuft"
         statusText={userApiKey ? undefined : 'Kein Schlüssel'}
         icon={<Key className="w-[18px] h-[18px] text-[#3B8B9E]" />}
         isOpen={openSection === 'ai'}

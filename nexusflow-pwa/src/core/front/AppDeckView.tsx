@@ -164,11 +164,11 @@ interface AppDeckViewProps {
 
 const APP_TITLES: Record<AppDeckMiniAppId, string> = {
   cart: 'Einkauf',
-  inventory: 'Bestandsverwaltung',
+  inventory: 'Bestand',
   'weekly-plan': 'Woche',
   worktime: 'Arbeitszeit',
   projects: 'Projekte',
-  receipt: 'Beleg- & Rechnungsscanner',
+  receipt: 'Belege',
   research: 'Recherche',
   workshop: 'Fehler & Ideen',
   foreman: 'Vorschläge',
@@ -397,25 +397,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
         )}
 
         {activeAppId === 'workshop' && (
-          <div
-            data-testid="app-deck-workshop-view"
-            className="p-4 rounded-2xl bg-[#1C2028] border border-white/[0.07] space-y-3 shadow-lg"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-[15px] font-semibold text-[#F1F5F9]">Fehler &amp; Ideen</h3>
-                <p className="text-xs text-[#94A3B8]">
-                  {openFeedbackCount} offen
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onOpenSettings('system')}
-                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#14171D] text-[#94A3B8] hover:text-white border border-white/10 cursor-pointer"
-              >
-                Einstellungen
-              </button>
-            </div>
+          <div data-testid="app-deck-workshop-view" className="space-y-3">
             <AppFeedbackWorkshopPanel
               entries={appFeedbackLog}
               onUpdateEntries={onUpdateAppFeedbackLog}
@@ -434,6 +416,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             onDismissForemanProposal ? (
               <ForemanInboxCard
                 proposals={foremanProposals}
+                defaultExpanded
                 onAcceptProposal={onAcceptForemanProposal}
                 onSnoozeProposal={onSnoozeForemanProposal}
                 onDismissProposal={onDismissForemanProposal}

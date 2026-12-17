@@ -203,7 +203,6 @@ test.describe('Begleiter und Meldungen', () => {
       await tap(x, box.y + box.height - 12);
       await expect(stage1(page)).toBeVisible();
       await page.waitForTimeout(500);
-      await expect(page.locator('[data-testid="depth-toggle-btn"]')).toHaveAttribute('aria-expanded', 'false');
       await expect(stage1(page).locator('[data-testid="companion-listen-lock-btn"]')).toHaveAttribute('aria-pressed', 'false');
       await page.goBack();
       await expect(stage1(page)).toHaveCount(0);
@@ -211,8 +210,8 @@ test.describe('Begleiter und Meldungen', () => {
     // Ein späterer, eigener Tipp kommt wieder an
     await openCompanion(page);
     await page.waitForTimeout(500);
-    await stage1(page).locator('[data-testid="depth-toggle-btn"]').click();
-    await expect(page.locator('[data-testid="depth-toggle-btn"]')).toHaveAttribute('aria-expanded', 'true');
+    await stage1(page).locator('button[aria-label="Schnellauswahl öffnen"]').click();
+    await expect(page.locator('[data-testid="thumb-wheel"]')).toBeVisible();
   });
 
   test('Zuhören: gefülltes Sechseck mit Schallwellen in Stufe 1 und 2, immer nur ein Sechseck', async ({ page }) => {
@@ -267,7 +266,7 @@ test.describe('Begleiter und Meldungen', () => {
     ).toBeVisible();
   });
 
-  test('KI: kurzer Befehl läuft über Blitz, eigene Wahl hat Vorrang, Maße stehen in den Details', async ({ page }) => {
+  test('KI: kurzer Befehl läuft über Blitz, gründlich nur über „Genauer nachforschen“, Maße stehen in den Details', async ({ page }) => {
     const bodies = await mockGemini(page, {
       directAnswer: 'Tiefe 66,5 cm ist notiert, es fehlen noch Breite und Höhe.',
       actions: [
@@ -303,12 +302,18 @@ test.describe('Begleiter und Meldungen', () => {
     expect(budgets()[1]).toBe('low');
     expect(bodies[bodies.length - 1].url).toContain('gemini-3.8-flash');
 
-    // Ausdrücklich „Nachdenken“ gewählt: kein Blitz
-    await expect(stage1(page).locator('[data-testid="depth-toggle-btn"]')).toBeEnabled();
-    await stage1(page).locator('[data-testid="depth-toggle-btn"]').click();
-    await stage1(page).locator('[data-testid="thinking-depth-option-deep"]').click();
-    await sendInStage1(page, 'Notiere Aufgabe Windfang ausmessen');
+    // Eine Tiefenanalyse-Frage bleibt trotzdem beim mittleren Modell
+    await sendInStage1(page, 'Mach eine Tiefenanalyse vom Anhänger');
     await expect.poll(() => budgets().length).toBe(3);
+    expect(bodies[bodies.length - 1].url).toContain('gemini-3.8-flash');
+
+    // Keine Tiefen-Auswahl mehr, gründlich nur über den Knopf unter der Antwort
+    await expect(page.locator('[data-testid="depth-toggle-btn"]')).toHaveCount(0);
+    await stage1(page).locator('button[aria-label="Vergrößern zu Vollbild"]').click();
+    const research = stage2(page).locator('[data-testid="msg-research-btn"]').last();
+    await expect(research).toHaveText('Genauer nachforschen');
+    await research.click();
+    await expect.poll(() => budgets().length).toBe(4);
     expect(bodies[bodies.length - 1].url).toContain('gemini-4-neon');
   });
 

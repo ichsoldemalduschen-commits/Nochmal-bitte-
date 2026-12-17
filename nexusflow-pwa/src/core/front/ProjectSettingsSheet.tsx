@@ -395,7 +395,7 @@ export const ProjectSettingsSheet: React.FC<ProjectSettingsSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[58] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 bandit-overlay"
+      className="fixed inset-0 z-[58] bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-3 bandit-overlay"
       onClick={onClose}
     >
       <div
@@ -403,7 +403,7 @@ export const ProjectSettingsSheet: React.FC<ProjectSettingsSheetProps> = ({
         aria-modal="true"
         aria-label={`Projekt-Einstellungen: ${project.name}`}
         data-testid="project-settings-sheet"
-        className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#1C2028] border border-white/[0.07] shadow-2xl overflow-hidden bandit-panel bandit-safe-bottom"
+        className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-3xl bg-[#1C2028] border border-white/[0.07] shadow-2xl overflow-hidden bandit-float bandit-safe-bottom"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-3 bg-[#14171D]/75 shrink-0">

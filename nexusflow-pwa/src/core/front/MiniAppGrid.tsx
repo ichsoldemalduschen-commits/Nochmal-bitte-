@@ -233,7 +233,7 @@ export const MiniAppGrid: React.FC<MiniAppGridProps> = ({
               {card.icon}
             </span>
             {card.counter && <span
-              className={`inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2 py-0.5 rounded-lg border ${
+              className={`inline-flex items-center gap-1.5 text-xs tabular-nums font-semibold px-2 py-0.5 rounded-lg border ${
                 card.highlightHoney
                   ? 'bg-[#E5A93C]/12 text-[#E5A93C] border-[#E5A93C]/30'
                   : 'bg-[#14171D] text-[#94A3B8] border-white/[0.07]'

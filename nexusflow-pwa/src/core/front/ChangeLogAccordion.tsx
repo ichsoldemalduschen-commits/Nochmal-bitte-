@@ -88,7 +88,7 @@ export const ChangeLogAccordion: React.FC<ChangeLogAccordionProps> = ({ itemId, 
                   </span>
                   <span className="text-[#F1F5F9] break-words min-w-0">{entry.summary}</span>
                 </div>
-                <span className="text-xs font-mono text-[#94A3B8] shrink-0">
+                <span className="text-xs tabular-nums text-[#94A3B8] shrink-0">
                   {formatChangeLogTimestamp(entry.at)}
                 </span>
               </div>

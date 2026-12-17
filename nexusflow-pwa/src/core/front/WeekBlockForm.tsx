@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { CalendarDays, ChevronDown } from 'lucide-react';
+import { FloatingWindow } from './FloatingWindow';
 import { CompanionOperatingMode, Project, WeekdayId, WeeklyPlanBlock } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { WEEKDAY_FULL_LABELS, WEEKDAY_ORDER } from '../../services/weeklyPlanManager';
@@ -137,6 +138,13 @@ export const WeekBlockForm: React.FC<WeekBlockFormProps> = ({
     : [...LEAD_OPTIONS, draft.leadMinutes].sort((a, b) => a - b);
 
   return (
+    <FloatingWindow
+      open
+      title={heading}
+      icon={<CalendarDays className="w-5 h-5 text-[#3B8B9E]" aria-hidden="true" />}
+      onClose={onCancel}
+      testId="week-form-window"
+    >
     <form
       data-testid="weekly-plan-form"
       onSubmit={(e) => {
@@ -149,9 +157,8 @@ export const WeekBlockForm: React.FC<WeekBlockFormProps> = ({
           rhythmStart: draft.everyTwoWeeks ? toDateKey(rhythmDates[pickedRhythm]) : ''
         });
       }}
-      className="p-4 rounded-2xl bg-[#1C2028] border border-[#3B8B9E]/35 space-y-3 shadow-lg"
+      className="space-y-3"
     >
-      <h4 className="text-[17px] font-bold text-[#F1F5F9] break-words">{heading}</h4>
 
       <Field id="weekly-form-title" label="Was?">
         <input
@@ -191,7 +198,7 @@ export const WeekBlockForm: React.FC<WeekBlockFormProps> = ({
             type="time"
             value={draft.startTime}
             onChange={(e) => set({ startTime: e.target.value })}
-            className={`${inputClass} font-mono`}
+            className={`${inputClass} tabular-nums`}
           />
         </Field>
         <Field id="weekly-form-end" label="Bis">
@@ -201,7 +208,7 @@ export const WeekBlockForm: React.FC<WeekBlockFormProps> = ({
             type="time"
             value={draft.endTime}
             onChange={(e) => set({ endTime: e.target.value })}
-            className={`${inputClass} font-mono`}
+            className={`${inputClass} tabular-nums`}
           />
         </Field>
       </div>
@@ -371,5 +378,6 @@ export const WeekBlockForm: React.FC<WeekBlockFormProps> = ({
         </button>
       </div>
     </form>
+    </FloatingWindow>
   );
 };

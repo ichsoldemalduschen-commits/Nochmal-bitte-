@@ -93,7 +93,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
             </h4>
             <span
               data-testid="now-stage-counter"
-              className="text-xs font-mono font-semibold text-[#CBD5E1] px-2.5 py-0.5 rounded-lg bg-[#14171D] border border-white/[0.07] shrink-0 mt-0.5"
+              className="text-xs tabular-nums font-semibold text-[#CBD5E1] px-2.5 py-0.5 rounded-lg bg-[#14171D] border border-white/[0.07] shrink-0 mt-0.5"
             >
               {safeIndex + 1} / {openTasks.length}
             </span>
@@ -137,7 +137,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
                 </span>
               )}
               {currentTask.estimatedMinutes ? (
-                <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07] font-mono">
+                <span className="px-2 py-0.5 rounded-md bg-[#14171D] border border-white/[0.07] tabular-nums">
                   {currentTask.estimatedMinutes} Min.
                 </span>
               ) : null}

@@ -1187,10 +1187,8 @@ export function normalizeUserPrefs(
     src.uiDensity === 'compact' || src.uiDensity === 'large' ? src.uiDensity : 'standard';
   const aiTone: BanditUserPreferences['aiTone'] =
     src.aiTone === 'short' || src.aiTone === 'coach' ? src.aiTone : 'partner';
-  const defaultThinkingDepth: ThinkingDepth =
-    src.defaultThinkingDepth === 'blitz' || src.defaultThinkingDepth === 'deep'
-      ? src.defaultThinkingDepth
-      : 'standard';
+  // Gisela wählt selbst: eine früher gespeicherte feste Tiefe gilt nicht mehr
+  const defaultThinkingDepth: ThinkingDepth = 'standard';
   const companionMode: CompanionOperatingMode =
     src.companionMode === 'feierabend' ? 'feierabend' : 'workshop';
   const rawQuietUntil = typeof src.quietUntilIso === 'string' ? src.quietUntilIso.trim() : '';
@@ -1359,6 +1357,9 @@ export function normalizeUserPrefs(
               .filter(Boolean)
           )
         ).slice(0, 20)
+      : undefined,
+    wheelTargets: Array.isArray(src.wheelTargets)
+      ? (['photo', 'note', 'shopping', 'receipt', 'schubs'] as const).filter((id) => (src.wheelTargets as string[]).includes(id))
       : undefined,
     weeklyPlanAutoModeEnabled,
     googleCalendarSyncEnabled,

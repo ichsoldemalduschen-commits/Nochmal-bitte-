@@ -205,7 +205,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
                 aria-label="Standard Teigballen-Gewicht in Gramm"
                 value={settingBallWeight}
                 onChange={(e) => setSettingBallWeight(e.target.value)}
-                className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#252A34] text-white border border-white/10"
+                className="w-full min-h-[44px] px-2.5 rounded-xl text-xs tabular-nums bg-[#252A34] text-white border border-white/10"
               />
             </div>
             <div>
@@ -215,7 +215,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
                 aria-label="Standard Hydration in Prozent"
                 value={settingHydration}
                 onChange={(e) => setSettingHydration(e.target.value)}
-                className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#252A34] text-white border border-white/10"
+                className="w-full min-h-[44px] px-2.5 rounded-xl text-xs tabular-nums bg-[#252A34] text-white border border-white/10"
               />
             </div>
             <div className="col-span-2">
@@ -225,7 +225,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
                 aria-label="Teigballen pro Eurobox"
                 value={settingBallsPerBox}
                 onChange={(e) => setSettingBallsPerBox(e.target.value)}
-                className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#252A34] text-white border border-white/10"
+                className="w-full min-h-[44px] px-2.5 rounded-xl text-xs tabular-nums bg-[#252A34] text-white border border-white/10"
               />
             </div>
           </div>
@@ -259,7 +259,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
             type="number"
             value={visitors}
             onChange={(e) => setVisitors(e.target.value)}
-            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white font-mono border border-white/10"
+            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white tabular-nums border border-white/10"
           />
         </div>
         <div>
@@ -268,7 +268,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
             type="number"
             value={conversionPct}
             onChange={(e) => setConversionPct(e.target.value)}
-            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white font-mono border border-white/10"
+            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white tabular-nums border border-white/10"
           />
         </div>
         <div>
@@ -277,7 +277,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
             type="number"
             value={safetyBufferPct}
             onChange={(e) => setSafetyBufferPct(e.target.value)}
-            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white font-mono border border-white/10"
+            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white tabular-nums border border-white/10"
           />
         </div>
         <div>
@@ -286,7 +286,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
             type="number"
             value={ballWeightG}
             onChange={(e) => setBallWeightG(e.target.value)}
-            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white font-mono border border-white/10"
+            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white tabular-nums border border-white/10"
           />
         </div>
         <div className="col-span-1 sm:col-span-2">
@@ -295,7 +295,7 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
             type="number"
             value={hydrationPct}
             onChange={(e) => setHydrationPct(e.target.value)}
-            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white font-mono border border-white/10"
+            className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-[#14171D] text-white tabular-nums border border-white/10"
           />
         </div>
       </div>
@@ -304,25 +304,25 @@ export const EventQuantityCalcPlugin: React.FC<PluginContextProps> = ({
       <div className="p-3 rounded-2xl bg-[#14171D] border border-white/10 grid grid-cols-3 gap-2 text-xs">
         <div>
           <span className="text-xs text-[#9CA3AF] block">Teigballen</span>
-          <strong className="font-mono text-[#3B8B9E]">{calc.targetBalls} Stk.</strong>
+          <strong className="tabular-nums text-[#3B8B9E]">{calc.targetBalls} Stk.</strong>
         </div>
         <div>
           <span className="text-xs text-[#9CA3AF] block">Mehl / Wasser</span>
-          <strong className="font-mono text-white">
+          <strong className="tabular-nums text-white">
             {calc.flourKg.toFixed(1)} kg / {calc.waterL.toFixed(1)} L
           </strong>
         </div>
         <div>
           <span className="text-xs text-[#9CA3AF] block">TSA-Euroboxen</span>
-          <strong className="font-mono text-[#3B8B9E]">{calc.euroBoxesNeeded} Boxen</strong>
+          <strong className="tabular-nums text-[#3B8B9E]">{calc.euroBoxesNeeded} Boxen</strong>
         </div>
         <div>
           <span className="text-xs text-[#9CA3AF] block">San Marzano</span>
-          <strong className="font-mono text-white">{calc.sugoKg.toFixed(1)} kg</strong>
+          <strong className="tabular-nums text-white">{calc.sugoKg.toFixed(1)} kg</strong>
         </div>
         <div className="col-span-2">
           <span className="text-xs text-[#9CA3AF] block">Fior di Latte</span>
-          <strong className="font-mono text-white">{calc.fiorDiLatteKg.toFixed(1)} kg</strong>
+          <strong className="tabular-nums text-white">{calc.fiorDiLatteKg.toFixed(1)} kg</strong>
         </div>
       </div>
 

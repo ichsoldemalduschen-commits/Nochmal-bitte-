@@ -410,19 +410,9 @@ export function resolveEffectiveThinkingDepth(
     };
   }
 
-  // 3. Gespeicherte nicht-Standard-Denktiefe aus User-Prefs (Blitz / Tief) greift direkt
-  const savedDepth = prefs?.defaultThinkingDepth;
-  if (savedDepth === 'blitz' || savedDepth === 'deep') {
-    return {
-      thinkingDepth: savedDepth,
-      effectiveMode: savedDepth === 'deep' ? 'research' : 'flash',
-      autoUpscaledToPro: false,
-      preferredModelMode
-    };
-  }
-
-  // 4. Explizit gewähltes 'standard' hat Vorrang vor altem Experten-Fallback (ALWAYS_PRO/ALWAYS_FLASH)
-  const hasExplicitStandardDepth = requestedDepth === 'standard' || savedDepth === 'standard';
+  // 3. Keine feste Tiefe mehr: Gisela wählt selbst. Ein alter Experten-Fallback
+  //    (ALWAYS_PRO/ALWAYS_FLASH) greift nur noch ohne gespeicherte Einstellungen.
+  const hasExplicitStandardDepth = requestedDepth === 'standard' || Boolean(prefs);
   if (!hasExplicitStandardDepth) {
     if (preferredModelMode === 'ALWAYS_PRO') {
       return {
@@ -454,10 +444,9 @@ export function resolveEffectiveThinkingDepth(
       preferredModelMode
     };
   }
-  const autoUpscaledToPro =
-    (hasExplicitStandardDepth || preferredModelMode === 'SMART_PRO' || currentMode === 'flash') &&
-    // Fotos schafft das schnelle Modell; das teure Denkmodell nur bei ausdrücklicher Tiefenanalyse
-    isDeepAnalysisQuery;
+  // Das teure Denkmodell gibt es nur über „Genauer nachforschen“, nie von selbst
+  const autoUpscaledToPro = false;
+  void isDeepAnalysisQuery;
   const resolvedDepth: ThinkingDepth =
     autoUpscaledToPro || (!hasExplicitStandardDepth && currentMode === 'research')
       ? 'deep'

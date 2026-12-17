@@ -329,7 +329,7 @@ export const ProjectColorPicker: React.FC<ProjectColorPickerProps> = ({
                   >
                     Untergruppe
                   </span>
-                  <span className="text-xs font-mono text-[#94A3B8]">
+                  <span className="text-xs tabular-nums text-[#94A3B8]">
                     {variants.accent}
                   </span>
                 </div>
@@ -340,7 +340,7 @@ export const ProjectColorPicker: React.FC<ProjectColorPickerProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs text-[#94A3B8]">
                 <span>Helligkeit</span>
-                <span className="font-mono">{lightness} %</span>
+                <span className="tabular-nums">{lightness} %</span>
               </div>
               <input
                 type="range"
@@ -375,7 +375,7 @@ export const ProjectColorPicker: React.FC<ProjectColorPickerProps> = ({
                   }
                 }}
                 onBlur={() => setHexDraft(variants.accent)}
-                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
           </div>

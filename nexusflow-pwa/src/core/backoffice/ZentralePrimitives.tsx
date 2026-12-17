@@ -59,7 +59,7 @@ export const ZentraleAccordion: React.FC<ZentraleAccordionProps> = ({
       </div>
       <div className="flex items-center gap-2 shrink-0 ml-1">
         {statusText && (
-          <span className="text-xs font-mono text-[#94A3B8]">{statusText}</span>
+          <span className="text-xs tabular-nums text-[#94A3B8]">{statusText}</span>
         )}
         {isOpen ? (
           <ChevronUp className="w-4 h-4 text-[#94A3B8]" />
@@ -250,7 +250,7 @@ export const ZentraleFooter: React.FC = () => {
 
   return (
     <div className="mt-6 px-4 pb-4 flex items-center justify-between gap-3 flex-wrap">
-      <span className="text-xs text-[#94A3B8]/70 font-mono min-w-0 flex-1 break-all">
+      <span className="text-xs text-[#94A3B8]/70 tabular-nums min-w-0 flex-1 break-all">
         Build {buildTimestamp} · {buildCommit}
       </span>
       <button

@@ -123,7 +123,7 @@ export const DayCloseView: React.FC<RoundViewProps> = ({
         {tomorrowItems.length > 0 ? (
           tomorrowItems.map((item) => (
             <div key={`${item.id}-${item.time}`} className="flex gap-3 min-w-0">
-              <span className="w-[104px] whitespace-nowrap shrink-0 text-sm font-mono text-[#E5A93C] pt-px">
+              <span className="w-[104px] whitespace-nowrap shrink-0 text-sm tabular-nums text-[#E5A93C] pt-px">
                 {item.time}
               </span>
               <span className="min-w-0 flex-1">

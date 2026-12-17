@@ -40,7 +40,7 @@ export const ProjectTiles: React.FC<ProjectTilesProps> = ({ project, tabs, onOpe
             <Icon className="w-[18px] h-[18px] text-[#3B8B9E] shrink-0" aria-hidden="true" />
             <span className="text-[15px] font-semibold text-[#F1F5F9] truncate">{label}</span>
             {counts[tab] > 0 && (
-              <span className="ml-auto text-sm font-mono text-[#94A3B8]">{counts[tab]}</span>
+              <span className="ml-auto text-sm tabular-nums text-[#94A3B8]">{counts[tab]}</span>
             )}
           </button>
         );

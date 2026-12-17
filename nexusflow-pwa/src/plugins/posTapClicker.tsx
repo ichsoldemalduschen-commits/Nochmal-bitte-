@@ -495,12 +495,12 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                     <div className="flex items-start gap-2 p-2.5 rounded-2xl bg-[#252A34] border border-white/[0.06]">
                       <div className="flex-1 min-w-0">
                         <span className="text-xs font-semibold text-white block">{item.title}</span>
-                        <span className="text-xs font-mono text-[#E5A93C]">
+                        <span className="text-xs tabular-nums text-[#E5A93C]">
                           {item.price.toFixed(2)} €
                         </span>
                         <span className="text-xs text-[#94A3B8] ml-2">{item.portionScope}</span>
                         {item.doughWeightGrams && (
-                          <span className="text-xs text-[#94A3B8] ml-2 font-mono">
+                          <span className="text-xs text-[#94A3B8] ml-2 tabular-nums">
                             · {item.doughWeightGrams}g
                           </span>
                         )}
@@ -588,7 +588,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                 {slot.portionScope}
               </span>
               <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                <span className="text-xs font-mono font-bold text-[#E5A93C]">
+                <span className="text-xs tabular-nums font-bold text-[#E5A93C]">
                   {slot.price.toFixed(2)} €
                 </span>
                 {slot.isLocallyOverridden && (
@@ -612,7 +612,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
               >
                 <Minus className="w-4 h-4" />
               </button>
-              <span className="text-base font-mono font-bold text-[#3B8B9E]">{slot.count}</span>
+              <span className="text-base tabular-nums font-bold text-[#3B8B9E]">{slot.count}</span>
               <button
                 type="button"
                 aria-label={`${slot.title} plus`}
@@ -631,7 +631,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
       <div className="p-2.5 rounded-2xl bg-[#14171D] border border-[#E5A93C]/20 space-y-2">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-[#F1F5F9]">🚒 Feuerwehrauto-Fonds (Trinkgeld)</span>
-          <span className="font-mono font-bold text-[#3B8B9E]">{tipFund.toFixed(2)} €</span>
+          <span className="tabular-nums font-bold text-[#3B8B9E]">{tipFund.toFixed(2)} €</span>
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {[1, 2, 5].map((amt) => (
@@ -656,7 +656,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
         </div>
         <div className="text-xs text-[#94A3B8]">
           Gesamtstand Fonds bisher:{' '}
-          <strong className="text-white font-mono">
+          <strong className="text-white tabular-nums">
             {Number(project.customMeta?.feuerwehrautoFondsGesamt || 0).toFixed(2)} €
           </strong>
         </div>
@@ -666,15 +666,15 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
       <div className="p-2.5 rounded-2xl bg-[#14171D] border border-white/10 grid grid-cols-3 gap-2 text-center">
         <div>
           <span className="text-xs text-[#94A3B8] block">Pizzen</span>
-          <strong className="text-xs font-mono text-white">{totalPizzas} Stk.</strong>
+          <strong className="text-xs tabular-nums text-white">{totalPizzas} Stk.</strong>
         </div>
         <div>
           <span className="text-xs text-[#94A3B8] block">Umsatz</span>
-          <strong className="text-xs font-mono text-[#3B8B9E]">{grossRevenue.toFixed(2)} €</strong>
+          <strong className="text-xs tabular-nums text-[#3B8B9E]">{grossRevenue.toFixed(2)} €</strong>
         </div>
         <div>
           <span className="text-xs text-[#94A3B8] block">Rohertrag</span>
-          <strong className="text-xs font-mono text-[#34D399]">{grossProfit.toFixed(2)} €</strong>
+          <strong className="text-xs tabular-nums text-[#34D399]">{grossProfit.toFixed(2)} €</strong>
         </div>
       </div>
 
@@ -706,7 +706,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
               <ShoppingCart className="w-4 h-4 text-[#E5A93C] shrink-0" />
               <span className="break-words text-left">Verbrauch nachordern (Einkauf)</span>
             </span>
-            <span className="flex items-center gap-1.5 shrink-0 font-mono text-[#94A3B8]">
+            <span className="flex items-center gap-1.5 shrink-0 tabular-nums text-[#94A3B8]">
               <span>
                 {totalPizzas > 0
                   ? `${restockSuggestions.filter((r) => !r.alreadyInCart).length} offen`
@@ -763,7 +763,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-                            <span className="text-xs font-mono text-[#E5A93C]">
+                            <span className="text-xs tabular-nums text-[#E5A93C]">
                               {item.quantity}
                             </span>
                             {item.alreadyInCart && (
@@ -887,7 +887,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
             aria-label="Slot-Preis lokal bearbeiten"
             value={slot.price}
             onChange={(e) => onLocalEdit('price', e.target.value)}
-            className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#14171D] text-[#E5A93C] border border-white/10"
+            className="w-full min-h-[44px] px-2.5 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#E5A93C] border border-white/10"
           />
         </div>
         <div>
@@ -972,7 +972,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         aria-label="Katalog-Preis"
         value={price}
         onChange={(e) => onPriceChange(e.target.value)}
-        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#14171D] text-[#E5A93C] border border-white/10"
+        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#E5A93C] border border-white/10"
       />
       <input
         type="number"
@@ -981,7 +981,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         aria-label="Wareneinsatz"
         value={cost}
         onChange={(e) => onCostChange(e.target.value)}
-        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#14171D] text-[#94A3B8] border border-white/10"
+        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#94A3B8] border border-white/10"
       />
       <input
         type="text"
@@ -997,7 +997,7 @@ const CatalogEditForm: React.FC<CatalogEditFormProps> = ({
         aria-label="Teiggewicht in Gramm"
         value={dough}
         onChange={(e) => onDoughChange(e.target.value)}
-        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs font-mono bg-[#14171D] text-white border border-white/10"
+        className="w-full min-h-[44px] px-2.5 rounded-xl text-xs tabular-nums bg-[#14171D] text-white border border-white/10"
       />
     </div>
     <div className="flex gap-2">

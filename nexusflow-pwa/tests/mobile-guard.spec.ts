@@ -136,7 +136,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 1. Beleg-Scan aus App-Deck öffnen
     await page.locator('[data-testid="app-deck-card-receipt"]').click();
-    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible();
+    await expect(page.locator('[data-testid="receipt-view"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 2 – Beleg-Scan-Ansicht geöffnet');
 
     // 2. Zurück ins App-Deck und Recherche öffnen
@@ -330,7 +330,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(fanFromStage1Btn).toBeVisible();
     await expect(expandToStage2Btn).toBeVisible();
     await expect(closeStage1Btn).toBeVisible();
-    await expect(stage1Region.locator('[data-testid="depth-toggle-btn"]')).toBeVisible();
+    // Keine Tiefen-Auswahl mehr: Gisela wählt selbst
+    await expect(stage1Region.locator('[data-testid="depth-toggle-btn"]')).toHaveCount(0);
     await expect(stage1Region.locator('[data-testid="companion-listen-lock-btn"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 6 – Stufe 1 Kompakter Begleiter');
 
@@ -355,7 +356,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // 5. Schnellauswahl-Menü über ⊞ öffnen
     await fanFromStage1Btn.click();
     const fanRegion = page.locator('[data-testid="thumb-wheel"]');
-    await expect(fanRegion.getByRole('button')).toHaveText(['Foto', 'Schieb mich']);
+    await expect(fanRegion.getByRole('button')).toHaveText(['Foto', 'Notiz', 'Einkauf', 'Beleg', 'Schieb mich']);
     // Weiterhin genau ein Sechseck
     await expect(page.locator('[data-testid="hex-outer-polygon"]')).toHaveCount(1);
     await assertNoHorizontalOverflow(page, 'Station 6 – Schnellauswahl geöffnet');
@@ -494,10 +495,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const apiKeyInput = page.locator('input[placeholder*="Gemini API-Key"]');
     await expect(apiKeyInput).toBeVisible();
 
-    // 3-Stufen-Denktiefe sichtbar & Experten-Modell-Fallback standardmäßig zugeklappt
-    await expect(page.locator('[data-testid="thinking-depth-blitz"]')).toBeVisible();
-    await expect(page.locator('[data-testid="thinking-depth-standard"]')).toBeVisible();
-    await expect(page.locator('[data-testid="thinking-depth-deep"]')).toBeVisible();
+    // Gisela wählt selbst; Experten-Modell-Fallback standardmäßig zugeklappt
+    await expect(page.locator('[data-testid="gisela-auto-info"]')).toBeVisible();
+    await expect(page.locator('[data-testid^="thinking-depth-"]')).toHaveCount(0);
 
     const fallbackAccordion = page.locator('[data-testid="toggle-advanced-model-fallback"]');
     await expect(fallbackAccordion).toBeVisible();
@@ -785,14 +785,14 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 2. Karte zuklappen -> Mono-Zähler 0/2 und keine weiteren Einzelheiten
     await card.locator('.cursor-pointer').nth(1).click();
-    await expect(card.locator('span.font-mono:has-text("0/2")')).toBeVisible();
+    await expect(card.locator('span.tabular-nums:has-text("0/2")')).toBeVisible();
     await expect(card.locator('text=Schritt A')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 11 – Sammel-Task zugeklappt');
 
     // 3. Wieder aufklappen & Schritt A abhaken -> Zähler 1/2 & Rotation auf Schritt B
     await card.locator('.cursor-pointer').nth(1).click();
     await card.locator('button[aria-label="Arbeitsschritt Schritt A abhaken"]').click();
-    await expect(card.locator('span.font-mono:has-text("1/2")')).toBeVisible({ timeout: 3000 });
+    await expect(card.locator('span.tabular-nums:has-text("1/2")')).toBeVisible({ timeout: 3000 });
     await expect(card.locator('[data-active-step="true"]:has-text("Schritt B")')).toBeVisible();
 
     // 4. Schritt B abhaken -> Auto-Abschluss des Haupt-Tasks + 4s-Rückgängig-Leiste
@@ -810,7 +810,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await undoBtn.click();
     await expect(undoStatus).toBeHidden();
     await expect(card.locator('button[aria-label="Als erledigt markieren"]')).toBeVisible();
-    await expect(card.locator('span.font-mono:has-text("1/2")')).toBeVisible();
+    await expect(card.locator('span.tabular-nums:has-text("1/2")')).toBeVisible();
     await expect(card.locator('[data-active-step="true"]:has-text("Schritt B")')).toBeVisible();
 
     await assertNoHorizontalOverflow(page, 'Station 11 – Auto-Abschluss & Rückgängig');
@@ -842,7 +842,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await card.locator('button:has-text("Speichern")').click();
 
     // Ruhiges Mono-Meta-Tag ⏰ 20:00 auf der Karte prüfen
-    const reminderMeta = card.locator('span.font-mono:has-text("⏰")');
+    const reminderMeta = card.locator('span.tabular-nums:has-text("⏰")');
     await expect(reminderMeta).toBeVisible();
     await expect(reminderMeta).toContainText('20:00');
     await assertNoHorizontalOverflow(page, 'Station 12 – Erinnerung auf Karte gesetzt');
@@ -945,7 +945,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const dialog = page.locator('div[role="dialog"][aria-label="KI-Sprachassistent Dialog"]');
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('button[aria-label="KI-Modus umschalten"]')).toBeVisible();
+    // Gisela wählt selbst: kein Modus-Knopf mehr
+    await expect(dialog.locator('button[aria-label="KI-Modus umschalten"]')).toHaveCount(0);
     await expect(dialog.locator('button:has-text("Sammel")')).toHaveCount(0);
     await expect(dialog.locator('button:has-text("Quick")')).toHaveCount(0);
 
@@ -1110,19 +1111,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // Zentrale schließen
     await page.getByRole('button', { name: 'Zurück', exact: true }).click();
 
-    // 3. Deep-Link aus KnowledgeView -> landet direkt in Bereich 3 (KI & Stimme „Gisela“)
+    // 3. Wissen hat keinen eigenen Einstellungs-Knopf mehr, das steht alles unter Gisela
     await page.locator('button:has-text("Wissen")').first().click();
-
-    const knowledgeSettingsBtn = page.locator('button:has-text("Wissen-Einstellungen & Sprachausgabe")');
-    await expect(knowledgeSettingsBtn).toBeVisible();
-    await knowledgeSettingsBtn.click();
-
-    await expect(page.locator('[data-testid="settings-title"]')).toBeVisible();
-    // Sprachausgabe gehört zu Gisela, dort landet der Knopf
-    const section3Btn = page.locator('[data-testid="settings-gisela"]');
-    await expect(section3Btn).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('button:has-text("Stimme Gisela testen")')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Station 15 – Knowledge-Deep-Link in Bereich 3');
+    await expect(page.locator('button:has-text("Wissen-Einstellungen")')).toHaveCount(0);
   });
 
   test('Station 16 – Einstellungen v2 Toggle-Offensive: uiDensity large (390px-Schutz), IDB-Persistenz neuer Toggles & Smart-Home geschlossene Schublade', async ({ page }) => {
@@ -1243,7 +1234,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.goto('./?action=receipt');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="receipt-view"]')).toBeVisible({ timeout: 10000 });
     await expect.poll(() => page.url()).not.toContain('action=receipt');
     await assertNoHorizontalOverflow(page, 'Station 17 – ?action=receipt');
 
@@ -1349,7 +1340,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.locator('[data-testid="bar-tools"]').click();
     await page.locator('[data-testid="app-deck-card-receipt"]').click();
-    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible();
+    await expect(page.locator('[data-testid="receipt-view"]')).toBeVisible();
     const taxAccordionOff = page.locator('[data-testid="receipt-tax-accordion"]');
     await expect(taxAccordionOff).toHaveAttribute('aria-expanded', 'false');
     await taxAccordionOff.click();
@@ -1423,7 +1414,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await page.goto('./?action=receipt');
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="receipt-view"]')).toBeVisible({ timeout: 10000 });
 
     // Unten liegendes Steuerberater-Monatspaket ist standardmäßig zugeklappt und sauber aufklappbar
     const taxAccordion = page.locator('[data-testid="receipt-tax-accordion"]');
@@ -1702,6 +1693,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const dismissBtn = page.locator(
       '[data-testid="foreman-dismiss-thinker:measure-conflict:proj-baeckerei:thinker-seed-t-measure:thinker-seed-k-measure:cm"]'
     );
+    await page.waitForFunction(() => document.getAnimations().every((a) => !String((a as CSSAnimation).animationName ?? '').startsWith('bandit-float') || a.playState !== 'running'));
     for (const btn of [acceptBtn, snoozeBtn, dismissBtn]) {
       const box = await btn.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -1790,7 +1782,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     // 2. Belegscanner: kein Foto-&-Typenschild-Umschalter mehr vorhanden
     await page.goto('./?action=receipt');
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="receipt-view"]')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-testid="vision-mode-switch"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="mode-tab-vision"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 20 – Beleg-Scan entschlackt');
@@ -1908,7 +1900,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     await expect(textarea).toBeVisible();
     await expect(photoAttachLabel).toBeVisible();
-    await expect(modePill).toBeVisible();
+    await expect(modePill).toHaveCount(0);
     await expect(combinedBtn).toHaveAttribute('aria-label', 'Mikrofon umschalten');
     await assertNoHorizontalOverflow(page, 'Station 21 – Gemini-Eingabe-Kapsel');
 
@@ -1931,9 +1923,9 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
 
-    // KI-Antwort mit Kopieren, Neu verarbeiten, Mit 🧠 Pro & Als Wissen
+    // KI-Antwort mit Kopieren, Neu verarbeiten, Genauer nachforschen & Als Wissen
     const reprocessBtn = dialog.locator('button:has-text("Neu verarbeiten")').first();
-    const proBtn = dialog.locator('button:has-text("Pro")').first();
+    const proBtn = dialog.locator('[data-testid="msg-research-btn"]').first();
     const saveInfoBtn = dialog.locator('button:has-text("Als Wissen")').first();
     await expect(reprocessBtn).toBeVisible({ timeout: 5000 });
     await expect(proBtn).toBeVisible();
@@ -2464,6 +2456,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     const neutralCard = page.locator('[data-testid="onboarding-profile-neutral"]');
     const keepCard = page.locator('[data-testid="onboarding-profile-keep"]');
     const nextBtn = page.locator('[data-testid="onboarding-next-btn"]');
+    await page.waitForFunction(() => document.getAnimations().every((a) => !String((a as CSSAnimation).animationName ?? '').startsWith('bandit-float') || a.playState !== 'running'));
     for (const btn of [skipBtn, neutralCard, keepCard, nextBtn]) {
       await expect(btn).toBeVisible();
       expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -2612,25 +2605,11 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await stage1Input.fill('App-Bug: Test-Schalter flackert im Einsatz');
     await expect(stage1Hex).toHaveAttribute('aria-label', 'Jetzt absenden');
 
-    // 3. Denktiefe-Dropdown (Standard -> Nachdenken -> Blitz -> Standard) & Zuhör-Schloss testen
-    const depthBtn = stage1.locator('[data-testid="depth-toggle-btn"]');
+    // 3. Keine Tiefen-Auswahl mehr, Zuhör-Schloss testen
     const lockBtn = stage1.locator('[data-testid="companion-listen-lock-btn"]');
-    await expect(depthBtn).toBeVisible();
+    await expect(stage1.locator('[data-testid="depth-toggle-btn"]')).toHaveCount(0);
     await expect(lockBtn).toBeVisible();
-    expect((await depthBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect((await lockBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-
-    await expect(depthBtn).toContainText('Standard');
-    await depthBtn.click();
-    await expect(stage1.locator('[data-testid="thinking-depth-dropdown"]')).toBeVisible();
-    await stage1.locator('[data-testid="thinking-depth-option-deep"]').click();
-    await expect(depthBtn).toContainText('Nachdenken');
-    await depthBtn.click();
-    await stage1.locator('[data-testid="thinking-depth-option-blitz"]').click();
-    await expect(depthBtn).toContainText('Blitz');
-    await depthBtn.click();
-    await stage1.locator('[data-testid="thinking-depth-option-standard"]').click();
-    await expect(depthBtn).toContainText('Standard');
 
     await expect(lockBtn).toHaveAttribute('aria-pressed', 'false');
     await lockBtn.click();
@@ -2648,27 +2627,20 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(tasksSection.locator('div[id^="item-card-"]')).toHaveCount(taskCountBefore);
     await assertNoHorizontalOverflow(page, 'Station 27 – App-Bug per Stufe 1 geloggt');
 
-    // 5. Stufe 2 prüfen: dieselbe Denktiefe & Zuhör-Lock harmonisiert
+    // 5. Stufe 2 prüfen: ebenfalls ohne Tiefen-Auswahl, Zuhör-Lock harmonisiert
     await expandBtn.click();
     const dialog = page.locator('div[role="dialog"][aria-label="KI-Sprachassistent Dialog"]');
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('[data-testid="depth-toggle-btn"]')).toContainText('Standard');
+    await expect(dialog.locator('[data-testid="depth-toggle-btn"]')).toHaveCount(0);
     await expect(dialog.locator('[data-testid="companion-listen-lock-btn"]')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Station 27 – Stufe 2 harmonisiert');
     await dialog.locator('button[aria-label="Schließen"]').click();
     await expect(dialog).toBeHidden();
 
-    // 6. Zentrale Bereich 3: 3-Stufen-Denktiefe & zugeklappter Modell-Fallback
+    // 6. Zentrale Bereich 3: Hinweis „wählt selbst“ & zugeklappter Modell-Fallback
     await openSettings(page);
     await openSettingsSection(page, 'ai');
-
-    const blitzBtn = page.locator('[data-testid="thinking-depth-blitz"]');
-    const standardBtn = page.locator('[data-testid="thinking-depth-standard"]');
-    const deepBtn = page.locator('[data-testid="thinking-depth-deep"]');
-    for (const btn of [blitzBtn, standardBtn, deepBtn]) {
-      await expect(btn).toBeVisible();
-      expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    }
+    await expect(page.locator('[data-testid="gisela-auto-info"]')).toContainText('Genauer nachforschen');
 
     const fallbackAccordion = page.locator('[data-testid="toggle-advanced-model-fallback"]');
     await expect(fallbackAccordion).toHaveAttribute('aria-expanded', 'false');
@@ -2687,6 +2659,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(feedbackPanel).toContainText('Test-Schalter flackert im Einsatz');
 
     // Manuellen Eintrag hinzufügen, Markdown-Export testen, als erledigt markieren & leeren
+    await page.locator('[data-testid="btn-open-app-feedback"]').click();
     await page.locator('[data-testid="input-app-feedback-title"]').fill('Abstand im Menü prüfen');
     await page.locator('[data-testid="btn-add-app-feedback"]').click();
     await expect(feedbackPanel).toContainText('Abstand im Menü prüfen');
@@ -2747,7 +2720,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // 3. Aus App-Deck den Belegscanner öffnen & Entschlackung prüfen
     await page.locator('[data-testid="app-deck-card-receipt"]').click();
-    await expect(page.locator('h3:has-text("Beleg-Scan")')).toBeVisible();
+    await expect(page.locator('[data-testid="receipt-view"]')).toBeVisible();
     await expect(page.locator('[data-testid="vision-mode-switch"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="mode-tab-vision"]')).toHaveCount(0);
     await expect(page.locator('text=Foto & Typenschild')).toHaveCount(0);
@@ -3038,6 +3011,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await page.locator('[data-testid="weekly-form-more"]').click();
     await page.locator('[data-testid="weekly-form-mode"]').selectOption('feierabend');
     const quietToggle = page.locator('[data-testid="weekly-form-auto-quiet"]');
+    await page.waitForFunction(() => document.getAnimations().every((a) => !String((a as CSSAnimation).animationName ?? '').startsWith('bandit-float') || a.playState !== 'running'));
     expect((await quietToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await quietToggle.click();
     await expect(quietToggle).toHaveAttribute('aria-checked', 'true');
@@ -3560,6 +3534,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await expect(feedbackPanel.getByRole('button', { name: 'Idee', exact: true })).toHaveCount(0);
     await expect(feedbackPanel.getByRole('button', { name: 'UX', exact: true })).toHaveCount(0);
 
+    await page.locator('[data-testid="btn-open-app-feedback"]').click();
     await page.locator('[data-testid="input-app-feedback-title"]').fill('Station 33 Sammellisten-Check');
     await page.locator('[data-testid="btn-add-app-feedback"]').click();
     const openList = page.locator('[data-testid="app-feedback-open-list"]');
@@ -3571,7 +3546,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const doneList = page.locator('[data-testid="app-feedback-done-list"]');
     await expect(doneList).toContainText('Station 33 Sammellisten-Check');
-    await expect(doneList.locator('.line-through').first()).toContainText('Station 33 Sammellisten-Check');
+    // Erledigtes wird nicht durchgestrichen
+    await expect(doneList.locator('.line-through')).toHaveCount(0);
     await page.locator('[data-testid="btn-clear-done-feedback"]').click();
 
     // Android-Zurück kehrt aus Unter-App ins App-Deck und zurück zur aktiven Bühne
@@ -3920,16 +3896,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     expect(((await lockBtn1.textContent()) || '').trim()).toBe('');
     await expect(stage1).not.toContainText(/Dauer-Ohr/i);
 
-    // Denktiefe-Dropdown öffnet sauber & wählt Nachdenken / Blitz / Standard
-    const depthBtn1 = stage1.locator('[data-testid="depth-toggle-btn"]');
-    await depthBtn1.click();
-    const dropdown1 = stage1.locator('[data-testid="thinking-depth-dropdown"]');
-    await expect(dropdown1).toBeVisible();
-    await dropdown1.locator('[data-testid="thinking-depth-option-deep"]').click();
-    await expect(depthBtn1).toContainText('Nachdenken');
-    await depthBtn1.click();
-    await stage1.locator('[data-testid="thinking-depth-option-standard"]').click();
-    await expect(depthBtn1).toContainText('Standard');
+    // Keine Tiefen-Auswahl mehr
+    await expect(stage1.locator('[data-testid="depth-toggle-btn"]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'Station 36 – Stufe 1 Kontrollen');
 
     // ── 3. Kombinierter Button + lange Notiz absenden OHNE Auto-Vollbild + Bestätigungskachel ──

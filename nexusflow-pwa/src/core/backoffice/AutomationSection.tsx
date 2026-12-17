@@ -278,7 +278,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
               data-testid="input-week-round-time"
               value={prefs.weekRoundTime || '18:00'}
               onChange={(e) => e.target.value && onUpdatePrefs({ weekRoundTime: e.target.value })}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-sm font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-sm tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10"
             />
           </label>
         )}
@@ -308,7 +308,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   data-testid={`input-${key}`}
                   value={prefs[key] || fallback}
                   onChange={(e) => e.target.value && onUpdatePrefs({ [key]: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl text-sm tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10"
                 />
               </label>
             ))}
@@ -399,7 +399,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 value={prefs.googleCalendarClientId || ''}
                 onChange={(e) => onUpdatePrefs({ googleCalendarClientId: e.target.value })}
                 placeholder="123456789-xxxx.apps.googleusercontent.com"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -422,7 +422,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   }
                 }}
                 placeholder="primary"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -451,7 +451,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                     <li>Unten stehende Herkunfts-URL unter „Autorisierte JavaScript-Quellen“ eintragen.</li>
                   </ol>
                   <div className="p-2.5 rounded-xl bg-[#1C2028] border border-white/[0.07] space-y-2">
-                    <div className="text-xs font-mono text-[#F1F5F9] break-all">
+                    <div className="text-xs tabular-nums text-[#F1F5F9] break-all">
                       {currentOriginUrl}
                     </div>
                     <button
@@ -491,12 +491,12 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                     ? 'Verbunden (Browser-OAuth2 aktiv)'
                     : 'Nicht verbunden oder Token abgelaufen'}
                 </span>
-                <span className="text-xs font-mono text-[#F1F5F9]">
+                <span className="text-xs tabular-nums text-[#F1F5F9]">
                   {googleCalendarCache?.events?.length || 0} Termine
                 </span>
               </div>
               {(formattedLastSync || googleCalendarCache?.accountEmail) && (
-                <div className="text-xs font-mono text-[#94A3B8] break-all">
+                <div className="text-xs tabular-nums text-[#94A3B8] break-all">
                   {googleCalendarCache?.accountEmail
                     ? `${googleCalendarCache.accountEmail} · `
                     : ''}
@@ -595,7 +595,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 onChange={(e) => onChangeHaWebhook?.(e.target.value)}
                 placeholder="http://homeassistant.local:8123/api/webhook/..."
                 data-testid="input-ha-webhook-url"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -609,7 +609,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                 onChange={(e) => onChangeHaEmbed?.(e.target.value)}
                 placeholder="http://homeassistant.local:8123/lovelace/0"
                 data-testid="input-ha-embed-url"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -643,7 +643,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                           <div className="text-xs font-bold text-[#F1F5F9] break-words">
                             {sw.label}
                           </div>
-                          <div className="text-xs font-mono text-[#94A3B8] break-all">
+                          <div className="text-xs tabular-nums text-[#94A3B8] break-all">
                             {sw.method} · {sw.endpointUrl}
                           </div>
                         </div>
@@ -687,7 +687,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   value={newSwitchUrl}
                   onChange={(e) => setNewSwitchUrl(e.target.value)}
                   placeholder="URL / Webhook-Pfad (z. B. http://shelly.local/relay/0?turn=toggle)"
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                 />
                 <div className="flex flex-wrap gap-2">
                   <select
@@ -697,7 +697,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                     onChange={(e) =>
                       setNewSwitchMethod(e.target.value === 'GET' ? 'GET' : 'POST')
                     }
-                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10"
+                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10"
                   >
                     <option value="POST">POST</option>
                     <option value="GET">GET</option>
@@ -786,7 +786,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   data-testid="input-quiet-start"
                   value={prefs.shoulderTapQuietStart || '22:00'}
                   onChange={(e) => onUpdatePrefs({ shoulderTapQuietStart: e.target.value })}
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
                 />
               </div>
               <div className="space-y-1 min-w-0">
@@ -798,7 +798,7 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
                   data-testid="input-quiet-end"
                   value={prefs.shoulderTapQuietEnd || '08:00'}
                   onChange={(e) => onUpdatePrefs({ shoulderTapQuietEnd: e.target.value })}
-                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
+                  className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E] [color-scheme:dark]"
                 />
               </div>
             </div>

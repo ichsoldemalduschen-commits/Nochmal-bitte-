@@ -80,10 +80,10 @@ export const SelfCheckModal: React.FC<{
     }`;
 
   const dialog = (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 bandit-overlay bandit-safe">
+    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 bandit-overlay bandit-safe">
       <div
         data-testid="self-check-modal"
-        className="max-w-md w-full max-h-full overflow-y-auto rounded-2xl border border-white/15 shadow-2xl bandit-panel"
+        className="max-w-md w-full max-h-full overflow-y-auto rounded-3xl border border-white/15 shadow-2xl bandit-float"
         style={{ backgroundColor: THEME.bgCard }}
       >
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
@@ -216,7 +216,7 @@ export const SelfCheckHistoryPanel: React.FC<{ entries: SelfCheckEntry[] }> = ({
         style={{ backgroundColor: THEME.bgSub }}
       >
         <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-[#94A3B8]">
-          <span className="font-mono text-[#3B8B9E]">{sc.timestamp}</span>
+          <span className="tabular-nums text-[#3B8B9E]">{sc.timestamp}</span>
           <div className="flex flex-wrap gap-1">
             {sc.moodTags.map((m) => (
               <span key={m} className="text-xs px-1.5 py-0.5 rounded bg-[#14171D] text-[#94A3B8]">

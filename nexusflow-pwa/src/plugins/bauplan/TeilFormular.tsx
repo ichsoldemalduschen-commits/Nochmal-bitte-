@@ -37,7 +37,7 @@ const CmFeld: React.FC<CmFeldProps> = ({ id, label, value, onChange }) => (
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder="cm"
-      className={`${inputClass} font-mono`}
+      className={`${inputClass} tabular-nums`}
     />
   </label>
 );

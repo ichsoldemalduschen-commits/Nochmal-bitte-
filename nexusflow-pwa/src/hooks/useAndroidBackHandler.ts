@@ -22,6 +22,9 @@ export function useAndroidBackHandler(activeLayers: AndroidBackLayer[], enabled 
   const pendingResyncRef = useRef<boolean>(false);
   const latestDesiredRef = useRef<AndroidBackLayer[]>(activeLayers);
   latestDesiredRef.current = activeLayers;
+  // Als Ref, weil der Zurück-Empfänger nur einmal angemeldet wird und sonst den Startwert behielte
+  const enabledRef = useRef<boolean>(enabled);
+  enabledRef.current = enabled;
 
   const layerSignature = enabled ? activeLayers.map((l) => l.id).join('|') : '';
 
@@ -56,7 +59,7 @@ export function useAndroidBackHandler(activeLayers: AndroidBackLayer[], enabled 
       return;
     }
 
-    const desired = enabled ? latestDesiredRef.current : [];
+    const desired = enabledRef.current ? latestDesiredRef.current : [];
     const desiredDepth = desired.length;
     const committedDepth = committedDepthRef.current;
 

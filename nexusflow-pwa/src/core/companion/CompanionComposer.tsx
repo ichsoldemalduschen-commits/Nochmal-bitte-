@@ -11,7 +11,6 @@ import { getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
 import { Attachment, ThinkingDepth } from '../../types';
 import { MemoRecordingHint } from './MemoRecordingHint';
-import { CompanionDepthDropdown } from './CompanionDepthDropdown';
 import { CompanionHexButton } from './CompanionHexButton';
 
 export interface CompanionComposerProps {
@@ -173,13 +172,6 @@ export const CompanionComposer: React.FC<CompanionComposerProps> = ({
                 onChange={onFileUpload}
               />
             </label>
-
-            <CompanionDepthDropdown
-              thinkingDepth={thinkingDepth}
-              onSelectDepth={onSelectThinkingDepth}
-              disabled={isProcessing}
-              roundedClass="rounded-xl"
-            />
 
             <button
               type="button"

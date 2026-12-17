@@ -7,7 +7,9 @@ import {
   Plus,
   Trash2
 } from 'lucide-react';
-import { AppFeedbackCategory, AppFeedbackEntry, THEME } from '../../types';
+import { AppFeedbackCategory, AppFeedbackEntry } from '../../types';
+import { DESIGN_TOKENS } from '../../config/designTokens';
+import { FloatingWindow } from './FloatingWindow';
 import { formatAppFeedbackReportMarkdown, formatNow } from '../../services/storage';
 
 interface AppFeedbackWorkshopPanelProps {
@@ -37,6 +39,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
   onNotify
 }) => {
   const [newFeedbackTitle, setNewFeedbackTitle] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
   const [showDoneEntries, setShowDoneEntries] = useState(true);
 
   const openEntries = entries.filter((e) => e.status !== 'done');
@@ -59,6 +62,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
     };
     onUpdateEntries([entry, ...entries]);
     setNewFeedbackTitle('');
+    setAddOpen(false);
     onNotify('Eintrag unter „Fehler & Ideen“ gespeichert.');
   };
 
@@ -75,7 +79,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
         document.execCommand('copy');
         document.body.removeChild(ta);
       }
-      onNotify('Markdown-Report in Zwischenablage kopiert ✓');
+      onNotify('Liste kopiert.');
     } catch {
       onNotify('Kopieren fehlgeschlagen.');
     }
@@ -119,7 +123,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
           <div className="min-w-0 flex-1 pt-1">
             <span
               className={`text-sm font-semibold block break-words leading-snug ${
-                isDone ? 'line-through text-[#94A3B8]' : 'text-[#F1F5F9]'
+                isDone ? 'text-[#94A3B8]' : 'text-[#F1F5F9]'
               }`}
             >
               {entry.title}
@@ -127,13 +131,13 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
             {entry.details && entry.details !== entry.title && (
               <p
                 className={`text-xs mt-1 leading-relaxed break-words ${
-                  isDone ? 'line-through text-[#94A3B8]/70' : 'text-[#CBD5E1]'
+                  isDone ? 'text-[#94A3B8]/70' : 'text-[#CBD5E1]'
                 }`}
               >
                 {entry.details}
               </p>
             )}
-            <div className="text-xs font-mono text-[#94A3B8]/80 mt-1 break-all">
+            <div className="text-xs text-[#94A3B8]/80 mt-1 break-words">
               {entry.screen} · {entry.projectName} · {entry.createdAt}
             </div>
           </div>
@@ -157,33 +161,49 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
 
   return (
     <div data-testid="app-feedback-panel" className="space-y-3">
-      {/* Einstellungen Quick-Erfassung ohne ablenkende Kategorie-Knöpfe */}
-      <div className="flex gap-2">
-        <input
-          type="text"
+      <div className="flex items-center justify-between gap-3">
+        <p className="px-1 text-[15px] text-[#CBD5E1]">
+          {openEntries.length === 0 ? 'Nichts offen' : `${openEntries.length} offen`}
+        </p>
+        <button
+          type="button"
+          data-testid="btn-open-app-feedback"
+          aria-label="Eintrag hinzufügen"
+          onClick={() => setAddOpen(true)}
+          className="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md active:scale-95 transition shrink-0 cursor-pointer"
+          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+        >
+          <Plus className="w-5 h-5" />
+        </button>
+      </div>
+
+      <FloatingWindow
+        open={addOpen}
+        title="Fehler oder Idee"
+        subtitle="Was ist dir aufgefallen?"
+        onClose={() => setAddOpen(false)}
+        testId="app-feedback-window"
+      >
+        <textarea
           data-testid="input-app-feedback-title"
+          autoFocus
+          rows={3}
           value={newFeedbackTitle}
           onChange={(e) => setNewFeedbackTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && newFeedbackTitle.trim()) {
-              handleAddFeedbackManual();
-            }
-          }}
-          placeholder="Bug, Idee oder UX-Punkt für die Sammelliste..."
-          className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+          placeholder="Zum Beispiel: Knopf ist zu klein"
+          className="w-full min-w-0 px-3.5 py-3 rounded-2xl text-[15px] bg-[#14171D] text-[#F1F5F9] placeholder-[#64748B] border border-white/10 focus:outline-none focus:border-[#3B8B9E] resize-none"
         />
         <button
           type="button"
           data-testid="btn-add-app-feedback"
           disabled={!newFeedbackTitle.trim()}
           onClick={handleAddFeedbackManual}
-          className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center active:scale-95 transition shrink-0 cursor-pointer disabled:opacity-40"
-          style={{ backgroundColor: THEME.accentPrimary }}
-          aria-label="App-Feedback hinzufügen"
+          className="w-full min-h-[48px] rounded-2xl text-[15px] font-bold text-white active:scale-95 transition cursor-pointer disabled:opacity-40"
+          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
         >
-          <Plus className="w-4 h-4" />
+          Speichern
         </button>
-      </div>
+      </FloatingWindow>
 
       {/* Export & Erledigte leeren */}
       <div className="flex flex-wrap gap-2">
@@ -194,7 +214,7 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
           className="flex-1 min-w-[160px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] text-[#3B8B9E] border border-[#3B8B9E]/40 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
         >
           <Copy className="w-4 h-4 shrink-0" />
-          <span>Report als Markdown kopieren</span>
+          <span>Liste kopieren</span>
         </button>
         <button
           type="button"
@@ -202,19 +222,19 @@ export const AppFeedbackWorkshopPanel: React.FC<AppFeedbackWorkshopPanelProps> =
           disabled={doneEntries.length === 0}
           onClick={() => {
             onUpdateEntries(entries.filter((e) => e.status !== 'done'));
-            onNotify('Erledigte Feedback-Einträge geleert.');
+            onNotify('Erledigte entfernt.');
           }}
           className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#EF4444]/10 text-[#EF4444] border border-[#EF4444]/25 flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-40"
         >
           <Trash2 className="w-4 h-4 shrink-0" />
-          <span>Erledigte leeren</span>
+          <span>Erledigte entfernen</span>
         </button>
       </div>
 
       {/* Einstellungen Sammelliste: Offene oben, Erledigte sauber abgetrennt/ausklappbar */}
       {entries.length === 0 ? (
         <p className="text-xs text-[#94A3B8]">
-          Noch keine Einträge. Per Sprache z. B. „App-Bug: …“ einsprechen.
+          Noch nichts notiert. Tipp auf „+“ oder sag Gisela zum Beispiel „App-Fehler: …“.
         </p>
       ) : (
         <div data-testid="app-feedback-list" className="space-y-2.5">

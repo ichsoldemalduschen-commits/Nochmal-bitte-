@@ -12,7 +12,7 @@ import {
   WeeklyPlanBlock
 } from '../../types';
 import { formatDayLabel } from '../../services/weekSchedule';
-import { TodayDeck, TodayTool } from './TodayDeck';
+import { TodayDeck } from './TodayDeck';
 import type { AppDeckMiniAppId } from './MiniAppGrid';
 import { PageHeader } from './PageHeader';
 import { WorkTimeHint } from './WorkTimeHint';
@@ -32,7 +32,6 @@ export interface HomeScreenViewProps {
   onOpenTask: (project: Project, task: TaskItem) => void;
   onOpenProject: (project: Project) => void;
   /** Foto, Notiz, Einkauf, Beleg auf der Heute-Karte */
-  onTodayTool: (tool: TodayTool, project?: Project, photo?: File) => void;
   onRegisterUndo: (action: { message: string; undo: () => void }) => void;
   onOpenMiniApp: (appId: AppDeckMiniAppId) => void;
   schubsRun?: SchubsRun | null;
@@ -60,7 +59,6 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
   onToggleTask,
   onOpenTask,
   onOpenProject,
-  onTodayTool,
   onRegisterUndo,
   onOpenMiniApp,
   schubsRun,
@@ -192,7 +190,6 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
         onOpenTask={onOpenTask}
         onOpenProject={onOpenProject}
         onOpenWeek={() => onOpenMiniApp('weekly-plan')}
-        onTool={onTodayTool}
         roundSettings={
           rounds && prefs.roundsEnabled !== false
             ? {

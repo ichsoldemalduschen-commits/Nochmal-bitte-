@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Pause, Play, Plus, Settings2, Square } from 'lucide-react';
 import { Project, WorkTimeEntry } from '../../types';
+import { FloatingWindow } from './FloatingWindow';
 import {
   downloadWorkTimesCsv,
   estimateEarnings,
@@ -467,11 +468,14 @@ export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
           </button>
         </div>
 
+        <FloatingWindow
+          open={Boolean(form)}
+          title={form?.id ? 'Zeit ändern' : 'Zeit nachtragen'}
+          onClose={() => setForm(null)}
+          testId="worktime-form-window"
+        >
         {form && (
-          <div data-testid="worktime-form" className="p-3 rounded-2xl bg-[#14171D] border border-white/10 space-y-3">
-            <h4 className="text-[15px] font-semibold text-[#F1F5F9]">
-              {form.id ? 'Zeit ändern' : 'Zeit nachtragen'}
-            </h4>
+          <div data-testid="worktime-form" className="space-y-3">
             {formProjects(form.projectId).length > 1 && (
               <label className="block space-y-1">
                 <span className="text-sm text-[#94A3B8]">Projekt</span>
@@ -578,6 +582,7 @@ export const WorkTimeView: React.FC<WorkTimeViewProps> = ({
             </div>
           </div>
         )}
+        </FloatingWindow>
 
         {summary.entries.length === 0 ? (
           <p data-testid="worktime-empty" className="px-1 text-[15px] text-[#94A3B8]">

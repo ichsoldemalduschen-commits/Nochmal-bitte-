@@ -94,7 +94,7 @@ test.describe('Arbeitszeit', () => {
 
     // Ändern: zu lange Pause wird abgelehnt
     await page.locator('[data-testid^="worktime-entry-"]').first().click();
-    await expect(form).toContainText('Zeit ändern');
+    await expect(page.getByTestId('worktime-form-window')).toContainText('Zeit ändern');
     await form.getByTestId('worktime-form-pause').fill('600');
     await form.getByTestId('worktime-form-save').click();
     await expect(page.getByTestId('worktime-form-error')).toContainText('länger als die Arbeitszeit');

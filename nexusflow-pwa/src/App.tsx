@@ -5004,6 +5004,16 @@ export default function App() {
       openSchubs();
       return;
     }
+    const openProject = state.projects.find((p) => p.id === getOpenProjectId() && !p.archived);
+    if (target === 'note') {
+      void openCompanionFor(openProject);
+      return;
+    }
+    if (target === 'shopping' || target === 'receipt') {
+      setAppDeckOrigin(isHomeScreen ? 'home' : appDeckOrigin);
+      setAppDeckState(target === 'shopping' ? 'cart' : 'receipt');
+      return;
+    }
     // Ein Foto für alles: Gisela erkennt, ob es ein Beleg, ein Typenschild oder die Baustelle ist
     wheelPhotoInputRef.current?.click();
   };
@@ -6089,6 +6099,7 @@ export default function App() {
               position={state.thumbHubPosition || 'center'}
               organicMotion={prefs.organicMotion !== false}
               onSelectTarget={handleWheelTarget}
+              wheelTargets={prefs.wheelTargets}
               mayShowHint={isHomeScreen && hydrated && !onboardingOpen && appDeckState === 'closed'}
               onOpenVoice={(stage, latchMode) =>
                 handleOpenVoice(prefs.companionStartExpanded ? 2 : (stage || 1), true, Boolean(latchMode))
@@ -6308,9 +6319,9 @@ export default function App() {
 
         <ModalPresence open={Boolean(previewAttachment)}>
           {previewAttachment && (
-            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 bandit-overlay bandit-safe">
+            <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 bandit-overlay bandit-safe">
               <div
-                className="max-w-2xl w-full rounded-2xl border border-white/15 overflow-hidden shadow-2xl flex flex-col max-h-[min(90vh,100%)] bandit-panel"
+                className="max-w-2xl w-full rounded-3xl border border-white/15 overflow-hidden shadow-2xl flex flex-col max-h-[min(90vh,100%)] bandit-float"
                 style={{ backgroundColor: THEME.bgCard }}
               >
                 <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
@@ -6393,7 +6404,7 @@ export default function App() {
                     />
                   )}
                   {previewAttachment.type === 'text' && (
-                    <pre className="p-3 rounded-lg bg-[#14171D] text-xs font-mono text-[#F1F5F9] whitespace-pre-wrap">
+                    <pre className="p-3 rounded-lg bg-[#14171D] text-xs tabular-nums text-[#F1F5F9] whitespace-pre-wrap">
                       {previewAttachment.textContent || 'Kein Textinhalt.'}
                     </pre>
                   )}
@@ -6427,16 +6438,16 @@ export default function App() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#E5A93C]">
+                  <span className="text-xs font-bold text-[#E5A93C]">
                     {activeReminder.projectName}
                   </span>
-                  <span className="text-xs font-mono text-[#94A3B8]">
+                  <span className="text-xs tabular-nums text-[#94A3B8]">
                     ⏰ {formatReminderBadge(activeReminder.task.reminderAt)}
                   </span>
                   {activeReminder.shoulderTapLabel && (
                     <span
                       data-testid="shoulder-tap-stage-badge"
-                      className="text-xs font-mono font-bold px-2 py-0.5 rounded-md border"
+                      className="text-xs tabular-nums font-bold px-2 py-0.5 rounded-md border"
                       style={{
                         color: DESIGN_TOKENS.accentHoney,
                         backgroundColor: `${DESIGN_TOKENS.accentHoney}1A`,

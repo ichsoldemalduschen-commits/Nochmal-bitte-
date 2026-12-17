@@ -133,7 +133,7 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
           const isOpen = openKey === rowKey;
           const content = (
             <>
-              <span className="w-[104px] whitespace-nowrap shrink-0 text-sm font-mono text-[#E5A93C] pt-0.5">
+              <span className="w-[104px] whitespace-nowrap shrink-0 text-sm tabular-nums text-[#E5A93C] pt-0.5">
                 {item.time}
               </span>
               <span className="min-w-0 flex-1">

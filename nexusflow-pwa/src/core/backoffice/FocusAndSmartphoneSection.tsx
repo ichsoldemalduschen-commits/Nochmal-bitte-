@@ -5,6 +5,7 @@ import { DESIGN_TOKENS } from '../../config/designTokens';
 import { getActiveBrandMeta } from '../../config/brandConfig';
 import { SelfCheckHistoryPanel } from '../../plugins/mindfulChecks';
 import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
+import { DEFAULT_WHEEL, WHEEL_TARGETS, WheelTargetId } from '../front/ThumbWheel';
 
 interface FocusAndSmartphoneSectionProps {
   isOpen: boolean;
@@ -88,7 +89,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
             <div className="text-sm text-[#F1F5F9] font-semibold">
               Licht im Hintergrund
             </div>
-            <span className="text-xs text-[#94A3B8] font-mono">
+            <span className="text-xs text-[#94A3B8] tabular-nums">
               {ambientLightMode === 'off'
                 ? 'Aus'
                 : ambientLightMode === 'static'
@@ -169,6 +170,42 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
                 {pos.label}
               </button>
             ))}
+          </div>
+        </div>
+
+        <div data-testid="settings-wheel-targets" className="space-y-1.5 p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07]">
+          <div className="text-sm text-[#F1F5F9] font-semibold">Im Daumenrad</div>
+          <div className="text-xs text-[#94A3B8] leading-snug">
+            Was beim Ziehen am Sechseck erscheint. Eins bleibt immer an.
+          </div>
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {WHEEL_TARGETS.map((target) => {
+              const active: WheelTargetId[] = prefs.wheelTargets ?? DEFAULT_WHEEL;
+              const on = active.includes(target.id);
+              const isLast = on && active.length === 1;
+              const Icon = target.icon;
+              return (
+                <button
+                  type="button"
+                  key={target.id}
+                  data-testid={`wheel-target-${target.id}`}
+                  aria-pressed={on}
+                  disabled={isLast}
+                  onClick={() => {
+                    const next = on ? active.filter((id) => id !== target.id) : [...active, target.id];
+                    onUpdatePrefs({ wheelTargets: DEFAULT_WHEEL.filter((id) => next.includes(id)) });
+                  }}
+                  className={`min-h-[44px] px-3 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition active:scale-95 cursor-pointer disabled:cursor-default ${
+                    on
+                      ? 'bg-[#163A44] text-white border-[#3B8B9E]'
+                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                  {target.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -354,7 +391,7 @@ export const FocusAndSmartphoneSection: React.FC<FocusAndSmartphoneSectionProps>
           >
             <span className="text-xs font-bold text-[#F1F5F9]">Selbst-Check-Verlauf</span>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-xs font-mono text-[#94A3B8]">
+              <span className="text-xs tabular-nums text-[#94A3B8]">
                 {selfChecks.length} {selfChecks.length === 1 ? 'Eintrag' : 'Einträge'}
               </span>
               {historyOpen ? (

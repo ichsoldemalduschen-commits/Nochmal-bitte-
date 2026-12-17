@@ -80,10 +80,10 @@ export const DeepResearchAndAuditModal: React.FC<DeepResearchAndAuditModalProps>
       role="dialog"
       aria-modal="true"
       aria-label="Recherche, Beleg-Scanner & Cloud"
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 bandit-overlay bandit-safe"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-3 bandit-overlay bandit-safe"
     >
       <div
-        className="w-full max-w-lg max-h-[min(90vh,100%)] rounded-2xl border border-white/10 shadow-2xl flex flex-col overflow-hidden bandit-panel"
+        className="w-full max-w-lg max-h-[min(90vh,100%)] rounded-3xl border border-white/10 shadow-2xl flex flex-col overflow-hidden bandit-float"
         style={{ backgroundColor: DESIGN_TOKENS.canvas }}
       >
         <div
@@ -91,7 +91,7 @@ export const DeepResearchAndAuditModal: React.FC<DeepResearchAndAuditModalProps>
           style={{ backgroundColor: DESIGN_TOKENS.surface }}
         >
           <div className="min-w-0">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#F1F5F9] truncate">
+            <div className="text-xs font-extrabold text-[#F1F5F9] truncate">
               {getActiveBrandMeta(starterProfile ?? loadUserPrefs().starterProfile).researchTitle}
             </div>
             <div className="text-xs text-[#94A3B8] truncate">

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { buildTodayCards } from '../src/services/weekSchedule';
-import { at, block, noOverflow, project, start, task } from './helpers';
+import { at, block, noOverflow, openSettings, PREFS_KEY, project, start, task } from './helpers';
 
 /** Heute-Karte (Entwurf 9): Tagesband, Karten zum Wischen, ganzer Tag zum Runterziehen. */
 const projects = [
@@ -85,27 +85,54 @@ test.describe('Heute-Karte', () => {
       await expect(dayList).toHaveCount(0);
     });
 
-    test('Notiz und Foto gehen zu Gisela, Einkauf ins Projekt', async ({ page }) => {
+    test('Notiz, Einkauf und Beleg liegen im Daumenrad, nicht mehr auf den Karten', async ({ page }) => {
       await start(page, at(14, 9), { weeklyPlanBlocks: day, projects });
-      await page.locator('[data-testid="today-tool-note"]').click();
+      await expect(page.locator('[data-testid^="today-tool-"]')).toHaveCount(0);
+      const openWheel = async () => {
+        await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+        await page.locator('button[aria-label="Schnellauswahl öffnen"]').click();
+        await expect(page.locator('[data-testid="thumb-wheel"]')).toBeVisible();
+      };
+      await openWheel();
+      await expect(page.locator('[data-testid="thumb-wheel"] button')).toHaveText(['Foto', 'Notiz', 'Einkauf', 'Beleg', 'Schieb mich']);
+      await page.locator('[data-testid="wheel-note"]').click();
       await expect(page.locator('[aria-label="KI-Begleiter Kompakt"]')).toBeVisible();
       await page.goBack();
       await expect(page.locator('[aria-label="KI-Begleiter Kompakt"]')).toHaveCount(0);
 
-      await page.locator('[data-testid="today-photo-input"]').setInputFiles({
-        name: 'foto.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-          'base64'
-        )
-      });
-      await expect(page.getByText('Foto angehängt')).toBeVisible();
-      await page.goBack();
+      await openWheel();
+      await page.locator('[data-testid="wheel-shopping"]').click();
+      await expect(page.getByRole('heading', { name: 'Einkauf' })).toBeVisible();
 
-      await page.locator('[data-testid="today-tool-shopping"]').click();
-      await expect(page.locator('[data-testid="header-more-menu-btn"]')).toBeVisible();
-      await expect(page.getByText('Anhänger').first()).toBeVisible();
+      await openWheel();
+      await page.locator('[data-testid="wheel-receipt"]').click();
+      await expect(page.locator('[data-testid="receipt-view"]')).toBeVisible();
+    });
+
+    test('Daumenrad lässt sich in den Einstellungen zusammenstellen, eins bleibt immer an', async ({ page }) => {
+      await start(page, at(14, 9), { weeklyPlanBlocks: day, projects });
+      await openSettings(page);
+      await page.locator('[data-testid="settings-focus"]').click();
+      const chip = (id: string) => page.locator(`[data-testid="wheel-target-${id}"]`);
+      await expect(chip('receipt')).toHaveAttribute('aria-pressed', 'true');
+      await chip('receipt').click();
+      await chip('shopping').click();
+      await expect(chip('receipt')).toHaveAttribute('aria-pressed', 'false');
+      await expect
+        .poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}').wheelTargets, PREFS_KEY))
+        .toEqual(['photo', 'note', 'schubs']);
+      // Das letzte Ziel lässt sich nicht ausschalten
+      await chip('photo').click();
+      await chip('note').click();
+      await expect(chip('schubs')).toBeDisabled();
+      await chip('photo').click();
+      await chip('note').click();
+
+      await page.reload();
+      await page.locator('button[aria-label="Daumen-Steuerung"]').click();
+      await page.locator('button[aria-label="Schnellauswahl öffnen"]').click();
+      await expect(page.locator('[data-testid="thumb-wheel"] button')).toHaveText(['Foto', 'Notiz', 'Schieb mich']);
+      await noOverflow(page);
     });
 
     test('Leiste unten führt zu jedem Bereich, kein Seitenmenü mehr', async ({ page }) => {

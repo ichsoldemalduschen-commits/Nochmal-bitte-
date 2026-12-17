@@ -133,6 +133,8 @@ test.describe('Eingang', () => {
     // Ohne geöffnetes Projekt ist Privat vorausgewählt
     await expect(page.locator(`[data-testid="inbox-project-${id}"]`)).toHaveValue('proj-b');
     await page.locator(`[data-testid="inbox-project-${id}"]`).selectOption('proj-a');
+    // Fenster schwebt fertig ein, dann messen
+    await page.waitForFunction(() => document.getAnimations().every((a) => !String((a as CSSAnimation).animationName ?? '').startsWith('bandit-float') || a.playState !== 'running'));
     for (const button of await sheet.locator('button').all()) {
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }

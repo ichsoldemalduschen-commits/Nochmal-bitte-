@@ -202,73 +202,17 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           value={userApiKey}
           onChange={(e) => onChangeApiKey(e.target.value)}
           placeholder="Gemini API-Key eintragen (AIzaSy...)"
-          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
         />
 
-        {/* Primäre Auswahl: 3-Stufen-Denktiefe */}
-        <div className="space-y-1.5">
-          <label className="text-xs text-[#94A3B8] block font-medium">
-            Wie gründlich soll {companionName} nachdenken?
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                {
-                  id: 'blitz',
-                  label: 'Blitz',
-                  sub: 'Tempo · Listen',
-                  icon: Zap
-                },
-                {
-                  id: 'standard',
-                  label: 'Standard',
-                  sub: 'Alltags-Dialog',
-                  icon: MessageSquare
-                },
-                {
-                  id: 'deep',
-                  label: 'Tief',
-                  sub: 'Pro · Analyse',
-                  icon: Brain
-                }
-              ] as const
-            ).map(({ id, label, sub, icon: Icon }) => {
-              const isSelected = currentDepth === id;
-              return (
-                <button
-                  type="button"
-                  key={id}
-                  data-testid={`thinking-depth-${id}`}
-                  onClick={() => {
-                    onUpdatePrefs({ defaultThinkingDepth: id });
-                    onUpdateAiSettings({ activeAiMode: id === 'deep' ? 'research' : 'flash' });
-                    onNotify(
-                      id === 'blitz'
-                        ? 'Denktiefe auf ⚡ Blitz gesetzt.'
-                        : id === 'deep'
-                          ? 'Denktiefe auf 🧠 Tief gesetzt.'
-                          : 'Denktiefe auf 💬 Standard gesetzt.'
-                    );
-                  }}
-                  className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold border flex flex-col items-center justify-center gap-0.5 transition active:scale-95 cursor-pointer ${
-                    isSelected
-                      ? id === 'deep'
-                        ? 'bg-[#163A44] text-[#F1F5F9] border-[#3B8B9E]'
-                        : id === 'blitz'
-                          ? 'bg-[#E5A93C]/20 text-[#E5A93C] border-[#E5A93C]/70'
-                          : 'bg-[#1C2028] text-white border-[#3B8B9E]/60'
-                      : 'bg-[#14171D] text-[#94A3B8] border-white/10 hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{label}</span>
-                  </div>
-                  <span className="text-xs font-normal opacity-80 leading-tight">{sub}</span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Gisela wählt das Modell selbst */}
+        <div
+          data-testid="gisela-auto-info"
+          className="p-3 rounded-xl bg-[#14171D] border border-white/[0.07] text-xs text-[#94A3B8] leading-snug space-y-1"
+        >
+          <div className="text-sm font-semibold text-[#F1F5F9]">{companionName} wählt selbst, wie gründlich</div>
+          <div>Kurze Befehle wie „Wegräumen“ laufen schnell, Fragen bekommen eine überlegte Antwort.</div>
+          <div>Soll es genauer sein, tipp unter der Antwort auf „Genauer nachforschen“.</div>
         </div>
 
         {/* Standardmäßig zugeklappter Unterbereich: Erweitert: Modell-Fallback */}
@@ -536,7 +480,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
             value={currentAiSettings.azureSpeechKey}
             onChange={(e) => onUpdateAiSettings({ azureSpeechKey: e.target.value })}
             placeholder="Azure Speech API-Key (optional)..."
-            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
           />
           <input
             type="text"
@@ -588,7 +532,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
           {isQuietActive && (
             <span
               data-testid="zentrale-quiet-status"
-              className="text-xs font-mono font-semibold text-[#E5A93C] px-2 py-0.5 rounded-md bg-[#E5A93C]/12 border border-[#E5A93C]/30"
+              className="text-xs tabular-nums font-semibold text-[#E5A93C] px-2 py-0.5 rounded-md bg-[#E5A93C]/12 border border-[#E5A93C]/30"
             >
               Ruhe bis {quietTimeLabel}
             </span>
@@ -664,7 +608,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
               data-testid="input-feierabend-auto-time"
               value={prefs.feierabendAutoTime || ''}
               onChange={(e) => onUpdatePrefs({ feierabendAutoTime: e.target.value })}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10"
             />
             {prefs.feierabendAutoTime && (
               <button

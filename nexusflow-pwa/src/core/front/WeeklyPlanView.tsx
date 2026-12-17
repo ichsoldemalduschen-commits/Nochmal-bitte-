@@ -524,7 +524,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>Jetzt aktiv ({getWeekdayLabel(activeMatch.block.weekday, true)})</span>
             </span>
-            <span className="text-xs font-mono font-bold text-[#E5A93C]">
+            <span className="text-xs tabular-nums font-bold text-[#E5A93C]">
               {activeMatch.block.startTime}–{activeMatch.block.endTime}
             </span>
           </div>
@@ -603,7 +603,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
             >
               <span>{WEEKDAY_SHORT_LABELS[day]}</span>
               {countForDay > 0 && (
-                <span className="font-mono opacity-80">{countForDay}</span>
+                <span className="tabular-nums opacity-80">{countForDay}</span>
               )}
             </button>
           );
@@ -654,7 +654,7 @@ export const WeeklyPlanView: React.FC<WeeklyPlanViewProps> = ({
                       <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-[#14171D] text-[#F1F5F9] border border-white/10">
                         {WEEKDAY_SHORT_LABELS[block.weekday]}
                       </span>
-                      <span className="text-xs font-mono font-bold text-[#E5A93C]">
+                      <span className="text-xs tabular-nums font-bold text-[#E5A93C]">
                         {block.startTime}–{block.endTime}
                       </span>
                       {isCurrentlyActive && (

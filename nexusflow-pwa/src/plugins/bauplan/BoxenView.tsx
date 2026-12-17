@@ -125,7 +125,7 @@ export const BoxenView: React.FC<BoxenViewProps> = ({ boxen, onChange, onNotify 
                 {box.inhalt.length > 0 && (
                   <span
                     data-testid={`box-count-${box.id}`}
-                    className="text-xs font-mono shrink-0"
+                    className="text-xs tabular-nums shrink-0"
                     style={{ color: komplett ? DESIGN_TOKENS.toggleSageLight : DESIGN_TOKENS.textMeta }}
                   >
                     {gepackt}/{box.inhalt.length}
@@ -187,7 +187,7 @@ export const BoxenView: React.FC<BoxenViewProps> = ({ boxen, onChange, onNotify 
                       <ol data-testid={`box-aufbau-${box.id}`} className="space-y-1">
                         {box.aufbau.map((schritt, n) => (
                           <li key={n} className="flex gap-2 text-sm text-[#F1F5F9]">
-                            <span className="font-mono text-[#3B8B9E] shrink-0">{n + 1}.</span>
+                            <span className="tabular-nums text-[#3B8B9E] shrink-0">{n + 1}.</span>
                             <span className="break-words min-w-0">{schritt}</span>
                           </li>
                         ))}

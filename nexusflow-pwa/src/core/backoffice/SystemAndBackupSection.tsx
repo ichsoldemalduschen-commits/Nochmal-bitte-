@@ -464,32 +464,32 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
               <div className="bg-[#14171D] rounded-2xl p-2 text-center">
-                <div className="text-[#F1F5F9] font-mono font-bold text-base">
+                <div className="text-[#F1F5F9] tabular-nums font-bold text-base">
                   {backupReceipt.projectCount}
                 </div>
                 <div className="text-[#94A3B8]">Projekte</div>
               </div>
               <div className="bg-[#14171D] rounded-2xl p-2 text-center">
-                <div className="text-[#F1F5F9] font-mono font-bold text-base">
+                <div className="text-[#F1F5F9] tabular-nums font-bold text-base">
                   {backupReceipt.taskCount}
                 </div>
                 <div className="text-[#94A3B8]">Aufgaben</div>
               </div>
               <div className="bg-[#14171D] rounded-2xl p-2 text-center">
-                <div className="text-[#F1F5F9] font-mono font-bold text-base">
+                <div className="text-[#F1F5F9] tabular-nums font-bold text-base">
                   {backupReceipt.cartCount}
                 </div>
                 <div className="text-[#94A3B8]">Einkäufe</div>
               </div>
               <div className="bg-[#14171D] rounded-2xl p-2 text-center">
-                <div className="text-[#F1F5F9] font-mono font-bold text-base">
+                <div className="text-[#F1F5F9] tabular-nums font-bold text-base">
                   {backupReceipt.knowledgeCount}
                 </div>
                 <div className="text-[#94A3B8]">Wissen</div>
               </div>
               {(backupReceipt.pizzaVarietyCount ?? 0) > 0 && (
                 <div className="col-span-2 bg-[#14171D] rounded-2xl p-2 text-center">
-                  <div className="text-[#F1F5F9] font-mono font-bold text-base">
+                  <div className="text-[#F1F5F9] tabular-nums font-bold text-base">
                     {backupReceipt.pizzaVarietyCount}
                   </div>
                   <div className="text-[#94A3B8]">Pizza-Sorten (Katalog)</div>
@@ -692,12 +692,12 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
                             className="p-2.5 rounded-xl bg-[#14171D] border border-white/[0.07] space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <span className="text-xs font-mono text-[#94A3B8]">
+                              <span className="text-xs tabular-nums text-[#94A3B8]">
                                 {log.timestamp}
                               </span>
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {(log.engineUsed || log.engine) && (
-                                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#252A34] text-[#3B8B9E] border border-white/[0.07]">
+                                  <span className="text-xs tabular-nums px-2 py-0.5 rounded bg-[#252A34] text-[#3B8B9E] border border-white/[0.07]">
                                     {log.engineUsed || log.engine}
                                   </span>
                                 )}

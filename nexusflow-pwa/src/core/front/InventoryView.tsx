@@ -6,6 +6,7 @@ import {
   Minus,
   Package,
   Plus,
+  Search,
   ShoppingCart,
   Trash2,
   Upload
@@ -26,6 +27,7 @@ import { triggerHapticFeedback } from '../../services/aiRouter';
 import { getActiveExportPrefix } from '../../services/storage';
 import { useSoftList } from '../../hooks/useSoftList';
 import { ThemeColors } from './FrontHeader';
+import { FloatingWindow } from './FloatingWindow';
 
 export interface InventoryViewProps {
   activeProject: Project;
@@ -283,45 +285,38 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   return (
     <section ref={sectionRef} data-testid="inventory-view" className="space-y-3.5">
-      {/* Sektions-Kopf mit Anzahl & + Bestand */}
-      <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
-        <div className="flex items-center gap-2 min-w-0">
-          <Package className="w-5 h-5 shrink-0" style={{ color: themeColors.highlight }} />
-          <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
-            Bestandsverwaltung
-          </h3>
-          <span className="text-xs font-mono font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#1C2028] border border-white/[0.07]">
-            {items.length}
-          </span>
-          {lowStockCount > 0 && (
-            <span className="text-xs font-mono font-semibold text-[#E5A93C] px-2 py-0.5 rounded-full bg-[#E5A93C]/12 border border-[#E5A93C]/30">
-              {lowStockCount} niedrig
-            </span>
-          )}
-        </div>
-
-        <button
-          type="button"
-          data-testid="inventory-add-btn"
-          onClick={() => (formOpen && !editingId ? closeForm() : openAddForm())}
-          className="min-h-[44px] px-3.5 rounded-2xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center gap-1.5 active:scale-95 transition cursor-pointer shrink-0"
-          style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-        >
-          <Plus className="w-4 h-4 shrink-0" />
-          <span>Bestand</span>
-        </button>
-      </div>
-
-      {/* Suchfeld & Projekt-Filter-Chips */}
+      {/* Suche und Plus wie im Einkauf */}
       <div className="space-y-2">
-        <input
-          type="search"
-          data-testid="inventory-search-input"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Bestand durchsuchen (Artikel, Kategorie, Notiz)..."
-          className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-2xl text-xs bg-[#1C2028] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
-        />
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="w-5 h-5 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              data-testid="inventory-search-input"
+              aria-label="Im Bestand suchen"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Suchen"
+              className="w-full min-w-0 min-h-[48px] pl-11 pr-3.5 rounded-2xl text-[15px] bg-[#1C2028] text-[#F1F5F9] placeholder-[#94A3B8] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+            />
+          </div>
+          <button
+            type="button"
+            data-testid="inventory-add-btn"
+            aria-label="Bestand hinzufügen"
+            onClick={openAddForm}
+            className="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md active:scale-95 transition shrink-0 cursor-pointer"
+            style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+          >
+            <Plus className="w-5 h-5" />
+          </button>
+        </div>
+        {lowStockCount > 0 && (
+          <p className="px-1 text-sm font-semibold text-[#E5A93C]">{lowStockCount} davon fast leer</p>
+        )}
 
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <button
@@ -333,7 +328,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 : 'bg-[#1C2028] text-[#94A3B8] border-white/[0.07] hover:text-white'
             }`}
           >
-            Alle ({items.length})
+            Alle
           </button>
 
           {activeProjects.map((proj) => {
@@ -356,9 +351,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 style={isActive ? { backgroundColor: pColor } : {}}
               >
                 <span className="truncate max-w-[140px]">{proj.name}</span>
-                <span className="font-mono text-xs px-1.5 py-0.5 rounded-md bg-black/30">
-                  {projCount}
-                </span>
+{projCount > 0 && <span className="text-xs opacity-80">{projCount}</span>}
               </button>
             );
           })}
@@ -375,12 +368,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             className="flex-1 min-w-[148px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
           >
             <Download className="w-4 h-4 text-[#3B8B9E] shrink-0" />
-            <span>Excel-CSV exportieren</span>
+            <span>Als Tabelle speichern</span>
           </button>
 
           <label className="flex-1 min-w-[148px] min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer">
             <Upload className="w-4 h-4 text-[#E5A93C] shrink-0" />
-            <span>Excel-CSV einspielen</span>
+            <span>Tabelle einlesen</span>
             <input
               type="file"
               accept=".csv,text/csv"
@@ -409,15 +402,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </div>
 
       {/* Formular zum Anlegen oder Bearbeiten */}
+      <FloatingWindow
+        open={formOpen}
+        title={editingId ? 'Bestand ändern' : 'Neu im Bestand'}
+        icon={<Package className="w-5 h-5 text-[#3B8B9E]" aria-hidden="true" />}
+        onClose={closeForm}
+        testId="inventory-form-window"
+      >
       {formOpen && (
         <form
           data-testid="inventory-form"
           onSubmit={handleSubmitForm}
-          className="p-4 rounded-2xl bg-[#1C2028] border border-white/10 space-y-3 shadow-lg"
+          className="space-y-3"
         >
-          <div className="text-xs font-bold text-[#F1F5F9]">
-            {editingId ? 'Bestandsartikel bearbeiten' : 'Neuen Bestandsartikel erfassen'}
-          </div>
 
           <input
             type="text"
@@ -440,7 +437,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={formQty}
                 onChange={(e) => setFormQty(e.target.value)}
                 placeholder="z. B. 15"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -484,7 +481,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={formMinQty}
                 onChange={(e) => setFormMinQty(e.target.value)}
                 placeholder="z. B. 5"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
             </div>
 
@@ -544,6 +541,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </form>
       )}
+      </FloatingWindow>
 
       {/* Bestandsliste */}
       {filteredItems.length === 0 ? (
@@ -553,7 +551,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {items.length === 0 ? 'Noch kein Bestand erfasst' : 'Keine passenden Artikel'}
           </div>
           <p className="text-xs text-[#94A3B8] leading-relaxed">
-            Per „Bestand“, per Sprache („Bestand: 15 kg Mehl Tipo 00“) oder per Excel-CSV einspielen.
+            Tipp auf „+“, sag Gisela zum Beispiel „Bestand: 15 kg Mehl Tipo 00“ oder lies eine Tabelle ein.
           </p>
         </div>
       ) : (
@@ -634,7 +632,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     </button>
                     <div
                       data-testid="inventory-item-qty"
-                      className="min-w-[60px] px-2 text-center font-mono text-sm font-bold text-[#F1F5F9]"
+                      className="min-w-[60px] px-2 text-center tabular-nums text-sm font-bold text-[#F1F5F9]"
                     >
                       {formatGermanDecimal(item.quantity)}{' '}
                       <span className="text-xs font-normal text-[#94A3B8]">{item.unit}</span>

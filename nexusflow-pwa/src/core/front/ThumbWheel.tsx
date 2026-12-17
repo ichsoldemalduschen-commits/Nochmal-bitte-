@@ -1,23 +1,38 @@
 import React from 'react';
-import { Camera, Zap } from 'lucide-react';
+import { Camera, NotebookPen, ReceiptText, ShoppingCart, Zap } from 'lucide-react';
 import { DESIGN_TOKENS } from '../../config/designTokens';
 import { ModalPresence } from '../../components/ModalPresence';
 
-/** Nur Schnelles: Heute, Einkauf, Projekte und Werkzeuge liegen in der Leiste unten */
-export type WheelTargetId = 'photo' | 'schubs';
+/** Schnelles im Bogen; Heute, Einkauf, Projekte und Werkzeuge liegen in der Leiste unten */
+export type WheelTargetId = 'photo' | 'note' | 'shopping' | 'receipt' | 'schubs';
 
-const TARGETS: Array<{ id: WheelTargetId; label: string; icon: React.ElementType }> = [
+export const WHEEL_TARGETS: Array<{ id: WheelTargetId; label: string; icon: React.ElementType }> = [
   { id: 'photo', label: 'Foto', icon: Camera },
+  { id: 'note', label: 'Notiz', icon: NotebookPen },
+  { id: 'shopping', label: 'Einkauf', icon: ShoppingCart },
+  { id: 'receipt', label: 'Beleg', icon: ReceiptText },
   { id: 'schubs', label: 'Schieb mich', icon: Zap }
 ];
+export const DEFAULT_WHEEL: WheelTargetId[] = WHEEL_TARGETS.map((t) => t.id);
+
+/** Gewählte Ziele in fester Reihenfolge, mindestens eins */
+export function resolveWheelTargets(ids?: WheelTargetId[]) {
+  const picked = WHEEL_TARGETS.filter((t) => !ids || ids.includes(t.id));
+  return picked.length > 0 ? picked : WHEEL_TARGETS;
+}
 
 /** So nah muss der Finger beim Loslassen an einem Ziel sein */
 const CATCH_RADIUS = 46;
 
 /** Abstände vom Sechseck: mittig ein Halbkreis, am Rand ein Viertelkreis nach innen. */
-function getSpots(position: 'left' | 'center' | 'right') {
-  const radius = position === 'center' ? Math.min(138, window.innerWidth / 2 - 44) : Math.min(150, window.innerWidth - 110);
-  const angles = position === 'center' ? [-35, 35] : [20, 70];
+function getSpots(position: 'left' | 'center' | 'right', count: number) {
+  const radius =
+    position === 'center'
+      ? Math.min(count > 3 ? 150 : 138, window.innerWidth / 2 - 44)
+      : Math.min(count > 3 ? 175 : 150, window.innerWidth - 110);
+  // Mittig ein Halbkreis, am Rand ein Viertelkreis, gleichmäßig verteilt
+  const [from, to] = position === 'center' ? (count > 2 ? [-70, 70] : [-35, 35]) : count > 2 ? [6, 84] : [20, 70];
+  const angles = count === 1 ? [position === 'center' ? 0 : 45] : Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
   const spots = angles.map((deg) => {
     const rad = (deg * Math.PI) / 180;
     const x = Math.sin(rad) * radius * (position === 'right' ? -1 : 1);
@@ -28,8 +43,14 @@ function getSpots(position: 'left' | 'center' | 'right') {
 }
 
 /** Welches Ziel liegt unter dem Finger? Abstände vom Sechseck, y zählt nach oben. */
-export function findWheelTarget(position: 'left' | 'center' | 'right', dx: number, dy: number): WheelTargetId | null {
-  const spots = getSpots(position);
+export function findWheelTarget(
+  position: 'left' | 'center' | 'right',
+  dx: number,
+  dy: number,
+  ids?: WheelTargetId[]
+): WheelTargetId | null {
+  const targets = resolveWheelTargets(ids);
+  const spots = getSpots(position, targets.length);
   let best = -1;
   let bestDistance = CATCH_RADIUS;
   spots.forEach((spot, i) => {
@@ -39,20 +60,23 @@ export function findWheelTarget(position: 'left' | 'center' | 'right', dx: numbe
       bestDistance = distance;
     }
   });
-  return best < 0 ? null : TARGETS[best].id;
+  return best < 0 ? null : targets[best].id;
 }
 
 interface ThumbWheelProps {
   open: boolean;
   position: 'left' | 'center' | 'right';
   hovered: WheelTargetId | null;
+  /** Gewählte Ziele, sonst alle */
+  targets?: WheelTargetId[];
   onSelect: (id: WheelTargetId) => void;
   onClose: () => void;
 }
 
-/** Zwei Ziele im Bogen über dem Sechseck. Ziehen und loslassen, oder einfach antippen. */
-export const ThumbWheel: React.FC<ThumbWheelProps> = ({ open, position, hovered, onSelect, onClose }) => {
-  const spots = getSpots(position);
+/** Ziele im Bogen über dem Sechseck. Ziehen und loslassen, oder einfach antippen. */
+export const ThumbWheel: React.FC<ThumbWheelProps> = ({ open, position, hovered, targets: ids, onSelect, onClose }) => {
+  const targets = resolveWheelTargets(ids);
+  const spots = getSpots(position, targets.length);
   const anchor = { left: 'left-[56px]', center: 'left-1/2', right: 'right-[56px]' }[position];
   return (
     <ModalPresence open={open}>
@@ -67,7 +91,7 @@ export const ThumbWheel: React.FC<ThumbWheelProps> = ({ open, position, hovered,
         data-testid="thumb-wheel"
         className={`fixed z-40 w-px h-px bottom-[calc(env(safe-area-inset-bottom)+1rem+36px)] ${anchor}`}
       >
-        {TARGETS.map(({ id, label, icon: Icon }, i) => {
+        {targets.map(({ id, label, icon: Icon }, i) => {
           const active = hovered === id;
           return (
             <button
@@ -76,7 +100,7 @@ export const ThumbWheel: React.FC<ThumbWheelProps> = ({ open, position, hovered,
               data-testid={`wheel-${id}`}
               data-hovered={active || undefined}
               onClick={() => onSelect(id)}
-              className="absolute w-[80px] -translate-x-1/2 translate-y-1/2 flex flex-col items-center gap-1 cursor-pointer"
+              className="absolute w-[76px] -translate-x-1/2 translate-y-1/2 flex flex-col items-center gap-1 cursor-pointer"
               style={{ left: spots[i].x, bottom: spots[i].y }}
             >
               <span

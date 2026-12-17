@@ -1,13 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
-  Camera,
   Check,
   ChevronDown,
   ChevronUp,
-  NotebookPen,
-  ReceiptText,
-  ShoppingCart,
   Zap
 } from 'lucide-react';
 import { GoogleCalendarEventItem, Project, SchubsRun, TaskItem, WeekChange, WeeklyPlanBlock } from '../../types';
@@ -35,7 +31,6 @@ const TASKS_AT_A_GLANCE = 3;
 /** So weit muss man das Band ziehen, bis der ganze Tag aufgeht */
 const PULL_OPEN_PX = 36;
 
-export type TodayTool = 'photo' | 'note' | 'shopping' | 'receipt';
 
 interface TodayDeckProps {
   projects: Project[];
@@ -47,7 +42,6 @@ interface TodayDeckProps {
   onOpenProject: (project: Project) => void;
   onOpenWeek: () => void;
   /** Foto, Notiz, Einkauf, Beleg unten auf der Karte; ohne Projekt gilt es allgemein */
-  onTool: (tool: TodayTool, project?: Project, photo?: File) => void;
   /** Fehlt, wenn Sonntagsrunde und Tagesabschluss ausgeschaltet sind */
   roundSettings?: Pick<RoundContext, 'rounds' | 'roundTime' | 'feierabendTime'>;
   onOpenRound: (round: 'week-round' | 'day-close') => void;
@@ -92,7 +86,6 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
   onOpenTask,
   onOpenProject,
   onOpenWeek,
-  onTool,
   roundSettings,
   onOpenRound,
   schubsRun,
@@ -107,8 +100,6 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
   const [visibleIndex, setVisibleIndex] = useState<number | null>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const pullStart = useRef<number | null>(null);
-  const photoFor = useRef<Project | undefined>(undefined);
-  const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -274,13 +265,6 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
     );
   };
 
-  const toolButtons: { id: TodayTool; label: string; icon: typeof Camera }[] = [
-    { id: 'photo', label: 'Foto', icon: Camera },
-    { id: 'note', label: 'Notiz', icon: NotebookPen },
-    { id: 'shopping', label: 'Einkauf', icon: ShoppingCart },
-    { id: 'receipt', label: 'Beleg', icon: ReceiptText }
-  ];
-
   const renderCard = (card: TodayCard, index: number) => {
     const project = projectOf(card.block);
     const colors = project ? resolveProjectThemeColors(project, project.domain) : null;
@@ -366,27 +350,6 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
             </button>
           )}
 
-          <div className="mt-auto pt-2 grid grid-cols-4 gap-2">
-            {toolButtons.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                data-testid={isCurrent ? `today-tool-${id}` : undefined}
-                onClick={() => {
-                  if (id === 'photo') {
-                    photoFor.current = project;
-                    photoInput.current?.click();
-                    return;
-                  }
-                  onTool(id, project);
-                }}
-                className="min-h-[56px] rounded-2xl bg-white/[0.05] border border-white/[0.07] flex flex-col items-center justify-center gap-1 active:scale-95 transition cursor-pointer"
-              >
-                <Icon className="w-5 h-5 text-[#CBD5E1]" aria-hidden="true" />
-                <span className="text-xs font-semibold text-[#CBD5E1]">{label}</span>
-              </button>
-            ))}
-          </div>
         </div>
       </article>
     );
@@ -394,20 +357,6 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
 
   return (
     <section data-testid="today-panel" className="space-y-3">
-      <input
-        ref={photoInput}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        data-testid="today-photo-input"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          if (file) onTool('photo', photoFor.current, file);
-        }}
-      />
-
       {timed.length > 0 && (
         <div
           data-testid="today-band"
@@ -523,7 +472,7 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
                   onClick={() => openFromBand(item)}
                   className="w-full flex gap-3 items-stretch text-left cursor-pointer active:scale-[0.99] transition"
                 >
-                  <span className="w-[52px] shrink-0 pt-3 text-sm font-mono text-[#E5A93C]">
+                  <span className="w-[52px] shrink-0 pt-3 text-sm tabular-nums text-[#E5A93C]">
                     {item.startMin < 0 ? 'Ganzt.' : clock(item.startMin)}
                   </span>
                   <span
@@ -555,7 +504,7 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
               <h3 className="text-sm font-semibold text-[#94A3B8]">Morgen</h3>
               {tomorrowItems.map((item) => (
                 <div key={`${item.id}-${item.time}`} className="flex gap-3 min-w-0">
-                  <span className="w-[104px] whitespace-nowrap shrink-0 text-sm font-mono text-[#E5A93C] pt-px">
+                  <span className="w-[104px] whitespace-nowrap shrink-0 text-sm tabular-nums text-[#E5A93C] pt-px">
                     {item.time}
                   </span>
                   <span className="min-w-0 flex-1 text-[15px] font-medium text-[#F1F5F9] break-words">{item.title}</span>

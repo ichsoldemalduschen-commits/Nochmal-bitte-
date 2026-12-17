@@ -130,14 +130,14 @@ export const StepByStepAudioGuide: React.FC<StepByStepAudioGuideProps> = ({
   if (!actualItem) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 bandit-overlay bandit-safe">
+    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-4 bandit-overlay bandit-safe">
       <div
-        className="w-full max-w-md rounded-3xl border border-white/15 p-5 space-y-5 shadow-2xl bandit-panel"
+        className="w-full max-w-md rounded-3xl border border-white/15 p-5 space-y-5 shadow-2xl bandit-float"
         style={{ backgroundColor: THEME.bgCard }}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div>
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#3B8B9E]">
+            <div className="text-xs font-extrabold text-[#3B8B9E]">
               Freihändiger Vorlesemodus (Audio-Guide)
             </div>
             <h3 className="text-sm font-bold text-white truncate max-w-[260px]">

@@ -225,7 +225,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
           <h3 className="text-base font-bold text-[#F1F5F9] tracking-wide">
             Wissen
           </h3>
-          <span className="text-xs font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#1C2028] border border-white/[0.07] font-mono">
+          <span className="text-xs font-semibold text-[#94A3B8] px-2 py-0.5 rounded-full bg-[#1C2028] border border-white/[0.07] tabular-nums">
             {projectKnowledge.length} Einträge
           </span>
         </div>
@@ -403,23 +403,18 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
             <div
               key={item.id}
               id={`item-card-${item.id}`}
-              className="relative rounded-2xl border transition-all duration-300 overflow-hidden shadow-sm"
+              className="relative rounded-3xl border transition-all duration-300 overflow-hidden shadow-sm"
               style={{
-                backgroundColor: DESIGN_TOKENS.surface,
-                borderColor: DESIGN_TOKENS.borderSubtle
+                background: `linear-gradient(180deg, ${themeColors.primary}1F 0%, ${DESIGN_TOKENS.surface} 70%)`,
+                borderColor: `${themeColors.primary}40`
               }}
             >
-              <div
-                className="absolute left-0 top-0 bottom-0 w-[3px]"
-                style={{ backgroundColor: themeColors.primary }}
-                aria-hidden="true"
-              />
               {/* Karten-Ruhezustand */}
               <div
                 onClick={() =>
                   setOpenKnowledge((p) => ({ ...p, [item.id]: !p[item.id] }))
                 }
-                className="p-4 pl-5 flex items-center justify-between gap-3 cursor-pointer select-none"
+                className="p-4 flex items-center justify-between gap-3 cursor-pointer select-none"
               >
                 <div className="min-w-0 flex-1 flex items-start gap-2.5">
                   {item.aiTouched && (
@@ -427,11 +422,11 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider">
-                        {item.kind === 'explanation' ? '• Ablauf' : '• Info'}
+                      <span className="text-xs font-semibold text-[#94A3B8]">
+                        {item.kind === 'explanation' ? 'Ablauf' : 'Info'}
                       </span>
                       {item.attachments && item.attachments.length > 0 && (
-                        <span className="text-xs text-[#3B8B9E] font-medium font-mono">
+                        <span className="text-xs text-[#3B8B9E] font-medium tabular-nums">
                           ({item.attachments.length} Anhang{item.attachments.length > 1 ? 'e' : ''})
                         </span>
                       )}
@@ -466,7 +461,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                         rows={5}
                         value={editKnowledgeContent}
                         onChange={(e) => setEditKnowledgeContent(e.target.value)}
-                        className="w-full p-3 rounded-xl text-sm bg-[#1C2028] text-[#F1F5F9] border border-white/10 font-mono focus:outline-none focus:border-[#3B8B9E]"
+                        className="w-full p-3 rounded-xl text-sm bg-[#1C2028] text-[#F1F5F9] border border-white/10 tabular-nums focus:outline-none focus:border-[#3B8B9E]"
                       />
                       <div className="flex justify-end gap-2">
                         <button
@@ -556,7 +551,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                       {(item.capturedAt || item.captureContext) && (
                         <div
                           data-testid={`knowledge-captured-meta-${item.id}`}
-                          className="text-xs font-mono text-[#94A3B8] flex items-center flex-wrap gap-x-2 gap-y-0.5 pb-1"
+                          className="text-xs tabular-nums text-[#94A3B8] flex items-center flex-wrap gap-x-2 gap-y-0.5 pb-1"
                         >
                           {item.capturedAt && <span>{formatCaptureTimestamp(item.capturedAt)}</span>}
                           {item.captureContext && <span>· {item.captureContext}</span>}
@@ -746,7 +741,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                             <span className="text-[#F1F5F9] font-medium truncate">
                               {att.name}
                             </span>
-                            <span className="text-xs font-semibold text-[#3B8B9E] ml-2 shrink-0 font-mono">
+                            <span className="text-xs font-semibold text-[#3B8B9E] ml-2 shrink-0 tabular-nums">
                               Öffnen / Maß-Pin ({att.size})
                             </span>
                           </div>
@@ -760,17 +755,6 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
         })}
       </div>
 
-      {/* BEREICHS-EINSTELLUNGEN */}
-      <div className="pt-2">
-        <button
-          type="button"
-          onClick={() => onOpenSettings?.()}
-          className="w-full min-h-[44px] py-2.5 px-4 rounded-xl text-xs font-semibold text-[#CBD5E1] hover:text-white bg-[#1C2028]/70 hover:bg-[#252A34] border border-white/[0.07] flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-        >
-          <Settings className="w-4 h-4 text-[#3B8B9E]" />
-          <span>Wissen-Einstellungen &amp; Sprachausgabe</span>
-        </button>
-      </div>
     </section>
   );
 };

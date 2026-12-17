@@ -32,7 +32,7 @@ const standLabel = (s: BauplanStand) => BAUPLAN_STAENDE.find((x) => x.id === s)?
 const quelleLabel = (q: string) => BAUPLAN_QUELLEN.find((x) => x.id === q)?.label ?? q;
 
 const raumInputClass =
-  'w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-sm font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]';
+  'w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-sm tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]';
 
 /** Bauplan: Raummaße und Teile mit Maßen, Platz und Stand. */
 export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateProjectMeta, onNotify }) => {
@@ -128,7 +128,7 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
           <Ruler className="w-4 h-4 shrink-0 text-[#3B8B9E]" />
           <h4 className="text-base font-bold text-[#F1F5F9] leading-snug">Bauplan</h4>
         </div>
-        <span data-testid="bauplan-count" className="text-xs font-mono text-[#94A3B8] shrink-0">
+        <span data-testid="bauplan-count" className="text-xs tabular-nums text-[#94A3B8] shrink-0">
           {bereich === 'plan' ? zahl(daten.teile.length, 'Teil', 'Teile') : zahl(daten.boxen.length, 'Box', 'Boxen')}
         </span>
       </div>
@@ -278,7 +278,7 @@ export const BauplanPlugin: React.FC<PluginContextProps> = ({ project, onUpdateP
                     {standLabel(teil.stand)}
                   </span>
                 </span>
-                <span className="block text-xs text-[#CBD5E1] font-mono">{formatMasse(teil)}</span>
+                <span className="block text-xs text-[#CBD5E1] tabular-nums">{formatMasse(teil)}</span>
                 <span className="block text-xs text-[#94A3B8]">
                   {[teil.bereich, quelleLabel(teil.quelle)].filter(Boolean).join(' · ')}
                 </span>

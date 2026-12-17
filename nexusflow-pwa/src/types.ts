@@ -159,6 +159,8 @@ export interface BanditUserPreferences {
   /** Sonntagsrunde und Tagesabschluss anbieten */
   roundsEnabled?: boolean;
   weekRoundTime?: string;
+  /** Ziele im Daumenrad (Foto, Notiz, Einkauf, Beleg, Schieb mich), leer = alle */
+  wheelTargets?: Array<'photo' | 'note' | 'shopping' | 'receipt' | 'schubs'>;
   /** Feste Läden zum Antippen im Einkauf, in dieser Reihenfolge */
   fixedStores?: string[];
   // Paket 4.1: Wochenplan steuert Betriebs-Modus & Ruhezeit

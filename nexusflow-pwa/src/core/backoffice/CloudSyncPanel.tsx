@@ -118,7 +118,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
               saveCloudConfig(next);
             }}
             placeholder="https://sync.example.com/api/v1/sync oder Firebase .json"
-            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
           />
         </div>
 
@@ -133,7 +133,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
               saveCloudConfig(next);
             }}
             placeholder="ws_bandit_geheim oder Bearer-Token..."
-            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
           />
         </div>
 
@@ -231,7 +231,7 @@ export const CloudSyncPanel: React.FC<CloudSyncPanelProps> = ({
       </div>
 
       {cloudCfg.lastSyncedAt && (
-        <div className="text-xs text-[#94A3B8] text-center font-mono pt-1 break-words">
+        <div className="text-xs text-[#94A3B8] text-center tabular-nums pt-1 break-words">
           Zuletzt synchronisiert: {cloudCfg.lastSyncedAt}
         </div>
       )}

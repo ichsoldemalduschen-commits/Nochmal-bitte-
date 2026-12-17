@@ -16,7 +16,6 @@ import { getActiveBrandMeta } from '../../config/brandConfig';
 import { loadUserPrefs } from '../../services/storage';
 import { Attachment, ThinkingDepth } from '../../types';
 import { CalendarLinkButtons } from './CalendarLinkButtons';
-import { CompanionDepthDropdown } from './CompanionDepthDropdown';
 import { CompanionHexButton } from './CompanionHexButton';
 import { MemoRecordingHint } from './MemoRecordingHint';
 import { ConversationMessage } from './useVoiceSession';
@@ -437,13 +436,6 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
                 onChange={onFileUpload}
               />
             </label>
-
-            <CompanionDepthDropdown
-              thinkingDepth={thinkingDepth}
-              onSelectDepth={onSelectThinkingDepth}
-              disabled={isProcessing}
-              roundedClass="rounded-xl"
-            />
 
             <button
               type="button"

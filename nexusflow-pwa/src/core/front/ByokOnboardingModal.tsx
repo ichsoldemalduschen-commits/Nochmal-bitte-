@@ -127,7 +127,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
 
   const dialog = (
     <div
-      className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto bandit-overlay bandit-safe"
+      className="fixed inset-0 z-[60] bg-black/65 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-4 overflow-y-auto bandit-overlay bandit-safe"
       role="presentation"
     >
       <div
@@ -135,7 +135,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
         aria-modal="true"
         aria-label="Erststart-Assistent"
         data-testid="byok-onboarding-modal"
-        className="w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto rounded-2xl border shadow-2xl p-4 sm:p-5 space-y-4 bandit-panel"
+        className="w-full max-w-md max-h-[min(90vh,100%)] overflow-y-auto rounded-3xl border shadow-2xl p-4 sm:p-5 space-y-4 bandit-float"
         style={{
           backgroundColor: DESIGN_TOKENS.surface,
           borderColor: DESIGN_TOKENS.borderSubtle,
@@ -147,7 +147,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
           <div className="min-w-0 flex-1 space-y-0.5">
             <div
               data-testid="onboarding-step-indicator"
-              className="text-xs font-mono font-semibold text-[#94A3B8]"
+              className="text-xs tabular-nums font-semibold text-[#94A3B8]"
             >
               Schritt {step} von 3
             </div>
@@ -300,7 +300,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                   onChange={(e) => setGeminiApiKey(e.target.value)}
                   placeholder="AIzaSy..."
                   autoComplete="off"
-                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                  className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                 />
                 <button
                   type="button"
@@ -350,7 +350,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                       onChange={(e) => setAzureSpeechKey(e.target.value)}
                       placeholder="Azure Speech Key..."
                       aria-label="Azure Speech Key"
-                      className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                      className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                     />
                     <button
                       type="button"
@@ -367,7 +367,7 @@ export const ByokOnboardingModal: React.FC<ByokOnboardingModalProps> = ({
                     onChange={(e) => setAzureSpeechRegion(e.target.value)}
                     placeholder="Azure Region (z. B. germanywestcentral)"
                     aria-label="Azure Region"
-                    className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs font-mono bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                    className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-xl text-xs tabular-nums bg-[#1C2028] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
                   />
                 </div>
               )}
