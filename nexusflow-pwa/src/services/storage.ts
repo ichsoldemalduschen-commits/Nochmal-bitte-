@@ -1158,6 +1158,7 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   nowStageEnabled: false,
   starterProfile: 'bandit',
   onboardingCompleted: true,
+  userName: '',
   byokStarterToolsEnabled: true,
   defaultThinkingDepth: 'standard',
   companionMode: 'workshop',
@@ -1331,6 +1332,7 @@ export function normalizeUserPrefs(
         ? src.nowStageEnabled
         : DEFAULT_USER_PREFS.nowStageEnabled,
     starterProfile: src.starterProfile === 'neutral' ? 'neutral' : 'bandit',
+    userName: typeof src.userName === 'string' ? src.userName.trim().slice(0, 40) : '',
     onboardingCompleted:
       typeof src.onboardingCompleted === 'boolean'
         ? src.onboardingCompleted
@@ -2503,7 +2505,7 @@ export async function downloadFullBackupV2(snapshot: AppStateSnapshot): Promise<
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  const brandSlug = userPrefs.starterProfile === 'neutral' ? 'focus-os' : 'bandit-os';
+  const brandSlug = getActiveBrandMeta(userPrefs.starterProfile).exportPrefix;
   a.download = `${brandSlug}-vollbackup-${dateStr}.json`;
   a.click();
   URL.revokeObjectURL(url);
@@ -2519,7 +2521,7 @@ export async function downloadStoredBackup(): Promise<void> {
 }
 
 /**
- * Erstellt und lädt eine saubere, komplett personenfreie Starter-JSON (`focus-os-neutral-starter.json`) herunter.
+ * Erstellt und lädt eine saubere, komplett personenfreie Starter-JSON (`bandit-os-leerer-start.json`) herunter.
  */
 function buildNeutralStarterBackupV2(): FullBackupV2 {
   return {
@@ -2562,7 +2564,7 @@ export function downloadNeutralStarterBackupJson(): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'focus-os-neutral-starter.json';
+  a.download = 'bandit-os-leerer-start.json';
   a.click();
   URL.revokeObjectURL(url);
 }

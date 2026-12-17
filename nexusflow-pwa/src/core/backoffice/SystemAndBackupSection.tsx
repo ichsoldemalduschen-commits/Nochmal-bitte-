@@ -84,7 +84,7 @@ interface SystemAndBackupSectionProps {
   onApplyBlueprint?: (projectId: string, blueprint: BlueprintTemplate) => void;
   onImportFullBackup: (snapshot: AppStateSnapshot) => void;
   onReplaceFullStateFromCloud?: (snapshot: AppStateSnapshot) => Promise<boolean>;
-  onOpenByokOnboarding?: () => void;
+  onOpenRundgang?: () => void;
   onSwitchToNeutralStarter?: () => void;
   onExportNeutralStarterJson?: () => void;
   onNotify: (msg: string) => void;
@@ -107,7 +107,7 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
   onApplyBlueprint,
   onImportFullBackup,
   onReplaceFullStateFromCloud,
-  onOpenByokOnboarding,
+  onOpenRundgang,
   onSwitchToNeutralStarter,
   onExportNeutralStarterJson,
   onNotify
@@ -770,8 +770,21 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
       {prefs && onUpdatePrefs && (
         <div className="space-y-3">
           <div className="text-sm font-semibold text-[#CBD5E1] px-1 pt-1">
-            Für andere Nutzer
+            Rundgang und Weitergeben
           </div>
+
+          {onOpenRundgang && (
+            <button
+              type="button"
+              data-testid="btn-open-rundgang"
+              onClick={onOpenRundgang}
+              className="w-full min-h-[48px] py-2 px-3 rounded-xl text-sm font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer bandit-pressable"
+              style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
+            >
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>Rundgang starten</span>
+            </button>
+          )}
 
           <ZentraleToggleRow
             title="Einrichtungshilfe zeigen"
@@ -801,19 +814,6 @@ export const SystemAndBackupSection: React.FC<SystemAndBackupSectionProps> = ({
               className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5"
             >
               <div className="flex flex-wrap gap-2">
-                {onOpenByokOnboarding && (
-                  <button
-                    type="button"
-                    data-testid="btn-open-byok-onboarding"
-                    onClick={onOpenByokOnboarding}
-                    className="flex-1 min-w-[170px] min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer bandit-pressable"
-                    style={{ backgroundColor: DESIGN_TOKENS.neptune.base }}
-                  >
-                    <Sparkles className="w-4 h-4 shrink-0" />
-                    <span>Erststart-Assistent öffnen</span>
-                  </button>
-                )}
-
                 {onExportNeutralStarterJson && (
                   <button
                     type="button"

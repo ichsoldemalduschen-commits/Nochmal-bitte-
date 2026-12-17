@@ -81,7 +81,7 @@ test.describe('Datensicherheit', () => {
     await startWithOwnProject(page);
     await page.goto('./?starter=neutral');
     await expect(page.getByText('Deine vorhandenen Projekte bleiben erhalten')).toBeVisible();
-    await expect(page.locator('[data-testid="byok-onboarding-modal"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="rundgang"]')).toHaveCount(0);
     expect(await projectNames(page)).toEqual(['Mein Anhänger']);
   });
 

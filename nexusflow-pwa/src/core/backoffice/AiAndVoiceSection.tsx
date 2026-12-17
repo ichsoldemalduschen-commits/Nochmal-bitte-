@@ -191,12 +191,33 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
   };
 
   const statusText = currentAiSettings.ttsEnabled ? undefined : 'Stumm';
+  const saveUserName = (raw: string) => {
+    const next = raw.trim().slice(0, 40);
+    if (next === (prefs.userName || '')) return;
+    onUpdatePrefs({ userName: next });
+    onNotify(next ? `${companionName} sagt jetzt ${next} zu dir.` : 'Name entfernt.');
+  };
 
   return (
     <>
       {part === 'access' && (<>
       {/* Gemini API-Key & Modell */}
       <div className="space-y-3">
+        <label className="block space-y-1">
+          <span className="text-xs font-semibold text-[#94A3B8]">Dein Name (so spricht {companionName} dich an)</span>
+          <input
+            type="text"
+            data-testid="input-user-name"
+            defaultValue={prefs.userName || ''}
+            key={prefs.userName || ''}
+            maxLength={40}
+            autoComplete="given-name"
+            onBlur={(e) => saveUserName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+            placeholder="Vorname"
+            className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-sm bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+          />
+        </label>
         <input
           type="password"
           value={userApiKey}

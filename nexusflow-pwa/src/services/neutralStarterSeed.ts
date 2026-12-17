@@ -44,19 +44,52 @@ export function isNeutralStarterRequested(search?: string): boolean {
 }
 
 /**
- * Erzeugt genau 2 ruhige, komplett personenfreie Starter-Projekte (Arbeit & Privat).
+ * Leerer Start für andere: „Zuhause“ für den Wocheneinkauf und ein Beispielprojekt zum Ausprobieren.
  */
 export function createNeutralStarterProjects(): Project[] {
   const ts = formatNeutralTimestamp();
+  const task = (id: string, title: string, description = '') => ({
+    id,
+    title,
+    ...(description ? { description } : {}),
+    completed: false,
+    priority: 'Mittel' as const,
+    estimatedMinutes: 5,
+    dayBlock: null,
+    reminderAt: '',
+    aiTouched: false,
+    lastModified: ts,
+    changeReason: 'Beispiel',
+    source: 'Starter',
+    customMeta: {}
+  });
 
   return [
+    {
+      id: 'proj-private',
+      domain: 'private',
+      businessDomain: 'private',
+      lifecycle: 'permanent',
+      name: 'Zuhause',
+      subtitle: 'Alltag und Wocheneinkauf',
+      icon: 'Home',
+      customLogoUrl: null,
+      accentColor: DESIGN_TOKENS.projectPresets.privat,
+      archived: false,
+      customMeta: {},
+      enabledPlugins: [],
+      enabledTabs: ['tasks', 'cart', 'knowledge', 'extras'],
+      tasks: [],
+      cart: [],
+      knowledge: []
+    },
     {
       id: 'proj-work',
       domain: 'business',
       businessDomain: 'business',
       lifecycle: 'permanent',
-      name: 'Arbeit',
-      subtitle: 'Projekte, Aufgaben & Einkäufe',
+      name: 'Beispielprojekt',
+      subtitle: 'Zum Ausprobieren, darf weg',
       icon: 'Briefcase',
       customLogoUrl: null,
       accentColor: DESIGN_TOKENS.projectPresets.pizzaBandit,
@@ -65,112 +98,11 @@ export function createNeutralStarterProjects(): Project[] {
       enabledPlugins: [],
       enabledTabs: ['tasks', 'cart', 'knowledge', 'extras'],
       tasks: [
-        {
-          id: 'neutral-work-t1',
-          title: 'Erste Aufgabe per Sprache diktieren',
-          completed: false,
-          priority: 'Mittel',
-          estimatedMinutes: 5,
-          dayBlock: null,
-          reminderAt: '',
-          aiTouched: false,
-          lastModified: ts,
-          changeReason: 'Neutrales Starter-Profil',
-          source: 'Starter',
-          customMeta: {}
-        },
-        {
-          id: 'neutral-work-t2',
-          title: 'Erste Projekt-Notiz oder Einkauf ergänzen',
-          completed: false,
-          priority: 'Niedrig',
-          estimatedMinutes: 10,
-          dayBlock: null,
-          reminderAt: '',
-          aiTouched: false,
-          lastModified: ts,
-          changeReason: 'Neutrales Starter-Profil',
-          source: 'Starter',
-          customMeta: {}
-        }
+        task('neutral-work-t1', 'Tipp mich an', 'Hier stehen Einzelheiten. Unten kannst du Arbeitsschritte anlegen.'),
+        task('neutral-work-t2', 'Wisch zur nächsten Karte'),
+        task('neutral-work-t3', 'Hak mich ab')
       ],
-      cart: [
-        {
-          id: 'neutral-work-c1',
-          title: 'Notizblock A5 & Stifte',
-          quantity: '1x',
-          price: '',
-          completed: false,
-          aiTouched: false,
-          lastModified: ts,
-          changeReason: 'Neutrales Starter-Profil',
-          source: 'Starter',
-          customMeta: {}
-        }
-      ],
-      knowledge: [
-        {
-          id: 'neutral-work-k1',
-          kind: 'info',
-          title: 'Schnellstart: Sprache, Einkauf & Einstellungen',
-          content: [
-            '1. Unten über das Sechseck oder Mikrofon direkt Aufgaben, Einkäufe und Notizen einsprechen.',
-            '2. Im Seitenmenü zwischen Arbeit, Privat, Einkauf und Beleg-Scan wechseln.',
-            '3. In den Einstellungen (Menü → Einstellungen) eigene API-Keys, Fokus-Helfer und Backups verwalten – alles bleibt 100 % lokal auf deinem Gerät.'
-          ].join('\n'),
-          attachments: [],
-          lastModified: ts,
-          changeReason: 'Neutrales Starter-Profil',
-          source: 'Starter',
-          aiTouched: false,
-          customMeta: {}
-        }
-      ]
-    },
-    {
-      id: 'proj-private',
-      domain: 'private',
-      businessDomain: 'private',
-      lifecycle: 'permanent',
-      name: 'Privat',
-      subtitle: 'Alltag, Haushalt & Besorgungen',
-      icon: 'Home',
-      customLogoUrl: null,
-      accentColor: DESIGN_TOKENS.projectPresets.privat,
-      archived: false,
-      customMeta: {},
-      enabledPlugins: [],
-      enabledTabs: ['tasks', 'cart', 'knowledge', 'extras'],
-      tasks: [
-        {
-          id: 'neutral-priv-t1',
-          title: 'Kurze Wochenplanung für zu Hause notieren',
-          completed: false,
-          priority: 'Mittel',
-          estimatedMinutes: 10,
-          dayBlock: null,
-          reminderAt: '',
-          aiTouched: false,
-          lastModified: ts,
-          changeReason: 'Neutrales Starter-Profil',
-          source: 'Starter',
-          customMeta: {}
-        }
-      ],
-      cart: [
-        {
-          id: 'neutral-priv-c1',
-          title: 'Hafermilch & Kaffeebohnen',
-          quantity: '2x',
-          price: '',
-          completed: false,
-          aiTouched: false,
-          lastModified: ts,
-          changeReason: 'Neutrales Starter-Profil',
-          source: 'Starter',
-          customMeta: {}
-        }
-      ],
+      cart: [],
       knowledge: []
     }
   ];

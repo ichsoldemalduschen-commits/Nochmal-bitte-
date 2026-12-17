@@ -26,12 +26,13 @@ export interface NeutralBrandMeta {
 }
 
 export const NEUTRAL_BRAND_META: NeutralBrandMeta = {
-  appName: 'FOCUS.OS',
-  subtitle: 'Sprachgeführtes externes Gedächtnis (BYOK)',
-  defaultProjectId: 'proj-work',
-  defaultProjectName: 'Mein Projekt',
-  exportPrefix: 'focusos',
-  companionName: 'Begleiter'
+  // Für Testerinnen und Tester: gleicher Name und gleiches Logo, nur ohne die eigenen Projekte
+  appName: 'BANDIT.OS',
+  subtitle: 'Dein Sprachgedächtnis',
+  defaultProjectId: 'proj-private',
+  defaultProjectName: 'Zuhause',
+  exportPrefix: 'bandit-os',
+  companionName: 'Gisela'
 };
 
 export interface ActiveBrandMeta {

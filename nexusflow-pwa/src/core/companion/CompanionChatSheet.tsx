@@ -495,7 +495,8 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
             <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-4">
               <div className="space-y-1.5 max-w-[320px]">
                 <p className="text-base font-semibold text-[#F1F5F9]">
-                  Wie kann {getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} helfen?
+                  {loadUserPrefs().userName ? `Hallo ${loadUserPrefs().userName}, wie kann ` : 'Wie kann '}
+                  {getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} helfen?
                 </p>
                 <p className="text-xs text-[#94A3B8] leading-relaxed">
                   Aufgaben, Einkäufe, Notizen oder Fragen frei einsprechen oder eintippen.

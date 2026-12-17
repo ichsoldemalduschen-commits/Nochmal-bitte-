@@ -149,6 +149,8 @@ export interface BanditUserPreferences {
   // Welle 6 / Ticket 6.2: BYOK- & Open-Source-Starter-Basis
   starterProfile?: 'bandit' | 'neutral';
   onboardingCompleted?: boolean;
+  /** Wie die Person heißt; Gisela spricht sie damit an (leer = ohne Namen) */
+  userName?: string;
   byokStarterToolsEnabled?: boolean;
   // Paket 1: 3-Stufen-Denktiefe
   defaultThinkingDepth?: ThinkingDepth;

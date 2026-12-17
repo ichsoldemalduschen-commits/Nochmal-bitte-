@@ -164,11 +164,8 @@ import { VoiceModal, VoiceModalProps } from './core/VoiceModal';
 import { FrontWorkspace } from './core/FrontWorkspace';
 import { HexThumbHub } from './core/front/HexThumbHub';
 import { BottomBar, type BottomBarTarget } from './core/front/BottomBar';
-import {
-  AppDeckMiniAppId,
-  ByokOnboardingModal,
-  type ByokOnboardingResult
-} from './core/front';
+import { AppDeckMiniAppId } from './core/front';
+import { Rundgang, type RundgangResult } from './core/front/Rundgang';
 import {
   computeNextRecurrenceReminder,
   DEFAULT_CLOUD_CONFIG,
@@ -787,48 +784,27 @@ export default function App() {
     setOnboardingOpen(false);
   };
 
-  const handleOnboardingComplete = (result: ByokOnboardingResult) => {
-    const nextThumbPos = result.thumbHubPosition;
+  const handleRundgangDone = (result: RundgangResult) => {
     const nextPrefs: BanditUserPreferences = {
       ...prefs,
-      companionStartExpanded: result.companionStartExpanded,
       onboardingCompleted: true,
-      ...(result.applyNeutralStarter ? { starterProfile: 'neutral' as const } : {})
+      userName: result.userName
     };
     setPrefs(nextPrefs);
     void saveUserPrefs(nextPrefs);
 
-    saveThumbHubPosition(nextThumbPos);
-
-    const nextVoice: AiVoiceSettings = {
-      ...aiVoiceSettingsRef.current,
-      azureSpeechKey: result.azureSpeechKey,
-      azureSpeechRegion: result.azureSpeechRegion || 'germanywestcentral'
-    };
-    aiVoiceSettingsRef.current = nextVoice;
-    void saveAiVoiceSettings(nextVoice);
-
-    setState((prev) => {
-      const nextState: AppStateSnapshot = {
-        ...prev,
-        userApiKey: result.geminiApiKey,
-        thumbHubPosition: nextThumbPos,
-        aiVoiceSettings: nextVoice,
-        ...(result.applyNeutralStarter ? { projects: createNeutralStarterProjects() } : {})
-      };
-      void savePersistedState(nextState);
-      return nextState;
-    });
-
-    if (result.applyNeutralStarter) {
-      setActiveDomain('business');
-      setSelectedProjectId(NEUTRAL_BRAND_META.defaultProjectId);
-      setActiveProjectTab('tasks');
+    if (result.geminiApiKey && result.geminiApiKey !== state.userApiKey) {
+      setState((prev) => {
+        const nextState: AppStateSnapshot = { ...prev, userApiKey: result.geminiApiKey };
+        void savePersistedState(nextState);
+        return nextState;
+      });
     }
 
-    setIsHomeScreen(false);
     setOnboardingOpen(false);
-    notify('Einrichtung gespeichert ✓');
+    if (result.completed) {
+      notify(result.userName ? `Schön, dass du da bist, ${result.userName}.` : 'Rundgang fertig.');
+    }
   };
 
   const handleSwitchToNeutralStarter = () => {
@@ -850,15 +826,15 @@ export default function App() {
       return nextState;
     });
 
-    setActiveDomain('business');
+    setActiveDomain('private');
     setSelectedProjectId(NEUTRAL_BRAND_META.defaultProjectId);
     setActiveProjectTab('tasks');
-    notify('Auf neutrales Starter-Profil (Arbeit & Privat) gewechselt.');
+    notify('Leerer Start eingerichtet (Zuhause und Beispielprojekt).');
   };
 
   const handleExportNeutralStarterJson = () => {
     downloadNeutralStarterBackupJson();
-    notify('Neutrale Starter-JSON (focus-os-neutral-starter.json) exportiert.');
+    notify('Leere Startdatei exportiert.');
   };
 
 
@@ -1385,7 +1361,7 @@ export default function App() {
       });
 
       if (shouldInitNeutralStarter) {
-        setActiveDomain('business');
+        setActiveDomain('private');
         setSelectedProjectId(NEUTRAL_BRAND_META.defaultProjectId);
         setActiveProjectTab('tasks');
         setOnboardingOpen(true);
@@ -6064,7 +6040,10 @@ export default function App() {
                 setState((prev) => ({ ...prev, remindersEnabled: enabled }));
                 notify(enabled ? 'Erinnerungen aktiviert.' : 'Erinnerungen pausiert.');
               }}
-              onOpenByokOnboarding={() => setOnboardingOpen(true)}
+              onOpenRundgang={() => {
+                setIsBackoffice(false);
+                setOnboardingOpen(true);
+              }}
               onSwitchToNeutralStarter={handleSwitchToNeutralStarter}
               onExportNeutralStarterJson={handleExportNeutralStarterJson}
               onNotify={notify}
@@ -6229,20 +6208,18 @@ export default function App() {
           }}
         />
 
-        <ByokOnboardingModal
+        <Rundgang
           open={onboardingOpen}
-          starterProfile={prefs.starterProfile === 'neutral' ? 'neutral' : 'bandit'}
-          hasExistingNonNeutralProjects={
-            prefs.starterProfile !== 'neutral' ||
-            state.projects.some((p) => p.id !== 'proj-work' && p.id !== 'proj-private')
-          }
+          companionName={activeBrandMeta.companionName}
+          appName={activeBrandMeta.appName}
+          initialName={prefs.userName || ''}
           initialGeminiKey={state.userApiKey}
-          initialAzureKey={aiVoiceSettings.azureSpeechKey}
-          initialAzureRegion={aiVoiceSettings.azureSpeechRegion}
-          initialThumbHubPosition={state.thumbHubPosition || 'center'}
-          initialCompanionStartExpanded={prefs.companionStartExpanded === true}
-          onSkip={handleOnboardingSkip}
-          onComplete={handleOnboardingComplete}
+          thumbPosition={state.thumbHubPosition || 'center'}
+          onChangeThumbPosition={(pos) => {
+            setState((prev) => ({ ...prev, thumbHubPosition: pos }));
+            saveThumbHubPosition(pos);
+          }}
+          onDone={handleRundgangDone}
         />
 
         <FloatingWindow

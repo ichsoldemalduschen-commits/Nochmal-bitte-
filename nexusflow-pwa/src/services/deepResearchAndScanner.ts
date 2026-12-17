@@ -53,15 +53,14 @@ export function saveAuditSettings(settings: AutoAuditSettings): void {
   saveIdbItem(STORAGE_KEYS.AUDIT_SETTINGS, settings);
 }
 
-export function loadAuditWatchlist(_projects: Project[]): AuditWatchlistItem[] {
-  const loaded = getIdbItemSync<AuditWatchlistItem[]>(
-    STORAGE_KEYS.AUDIT_WATCHLIST,
-    BRAND_CONFIG.defaultAuditWatchlist as AuditWatchlistItem[]
-  );
+export function loadAuditWatchlist(projects: Project[]): AuditWatchlistItem[] {
+  // Feste Themen nur für Projekte, die es auf diesem Gerät gibt (leerer Start: keine)
+  const ids = new Set((projects || []).map((p) => p.id));
+  const defaults = (BRAND_CONFIG.defaultAuditWatchlist as AuditWatchlistItem[]).filter((w) => ids.has(w.projectId));
+  const loaded = getIdbItemSync<AuditWatchlistItem[]>(STORAGE_KEYS.AUDIT_WATCHLIST, defaults);
   if (Array.isArray(loaded) && loaded.length > 0) {
     return loaded;
   }
-  const defaults = BRAND_CONFIG.defaultAuditWatchlist as AuditWatchlistItem[];
   saveAuditWatchlist(defaults);
   return defaults;
 }

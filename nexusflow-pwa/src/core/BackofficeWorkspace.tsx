@@ -85,7 +85,7 @@ interface BackofficeWorkspaceProps {
   onClearAiLogs?: () => void;
   smartHomeSwitches?: SmartHomeSwitchItem[];
   onUpdateSmartHomeSwitches?: (items: SmartHomeSwitchItem[]) => void;
-  onOpenByokOnboarding?: () => void;
+  onOpenRundgang?: () => void;
   onSwitchToNeutralStarter?: () => void;
   onExportNeutralStarterJson?: () => void;
   companionRules?: CompanionRule[];
@@ -138,7 +138,7 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onClearAiLogs,
   smartHomeSwitches = [],
   onUpdateSmartHomeSwitches,
-  onOpenByokOnboarding,
+  onOpenRundgang,
   onSwitchToNeutralStarter,
   onExportNeutralStarterJson,
   companionRules,
@@ -351,7 +351,7 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
         onApplyBlueprint={onApplyBlueprint}
         onImportFullBackup={onImportFullBackup}
         onReplaceFullStateFromCloud={onReplaceFullStateFromCloud}
-        onOpenByokOnboarding={onOpenByokOnboarding}
+        onOpenRundgang={onOpenRundgang}
         onSwitchToNeutralStarter={onSwitchToNeutralStarter}
         onExportNeutralStarterJson={onExportNeutralStarterJson}
         onNotify={onNotify}

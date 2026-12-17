@@ -2248,7 +2248,10 @@ Setze stattdessen STRIKT:
 und stelle in "spokenFeedback" und "directAnswer" eine kurze, präzise Rückfrage nach dem gewünschten Projekt.`
       : BRAND_CONFIG.systemPromptProjectContext;
 
-  const dynamicSystemPrompt = `Du bist ${brandMeta.companionName}, der autonome System-Begleiter von ${brandMeta.appName}.
+  const userNameLine = prefs.userName
+    ? `\nDie Person, mit der du sprichst, heißt ${prefs.userName}. Sprich sie ab und zu mit diesem Namen an (nicht in jedem Satz), vor allem bei Begrüßung und Rückfragen.`
+    : '';
+  const dynamicSystemPrompt = `Du bist ${brandMeta.companionName}, der autonome System-Begleiter von ${brandMeta.appName}.${userNameLine}
 Verwende KEINE Emojis. ${activeOperatingMode === 'feierabend' ? '' : toneInstruction}
 ${modePromptBlock}
 ${adhdInstruction}${rulesSection}

@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { openProject, openProjectList, openSettings } from './helpers';
+import { openProject, openProjectList, openSettings, store, PREFS_KEY, STATE_KEY } from './helpers';
 
 /**
  * Helper to ensure there is no horizontal viewport overflow on 390px width.
@@ -2440,66 +2440,79 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await assertNoHorizontalOverflow(page, 'Station 25 – Abschluss');
   });
 
-  test('Station 26 – BYOK-/Open-Source-Basis: Neutraler Erststart (?starter=neutral), 3-Schritte-Assistent, Persistenz nach Reload & Einstellungen Bereich 5 toggle-byok-starter (390px-Schutz)', async ({ page, browser }) => {
-    // ── Teil A: Neutraler BYOK-Erststart (?starter=neutral) ──
+  test('Station 26 – Leerer Start (?starter=neutral) mit Rundgang, Name bleibt nach Reload, Rundgang aus den Einstellungen (390px-Schutz)', async ({ page, browser }) => {
+    // ── Teil A: Leerer Start mit Rundgang ──
     await page.goto('./?starter=neutral');
     await page.waitForLoadState('domcontentloaded');
 
-    const modal = page.locator('[data-testid="byok-onboarding-modal"]');
-    await expect(modal).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('[data-testid="onboarding-step-indicator"]')).toContainText('Schritt 1 von 3');
-
-    // ?starter=neutral wurde sauber aus der URL entfernt
+    const tour = page.locator('[data-testid="rundgang"]');
+    const stepLabel = page.locator('[data-testid="rundgang-step"]');
+    const nextBtn = page.locator('[data-testid="rundgang-next"]');
+    await expect(tour).toBeVisible({ timeout: 10000 });
+    await expect(stepLabel).toContainText('Schritt 1 von 6');
     await expect.poll(() => page.url()).not.toContain('starter=neutral');
 
-    const skipBtn = page.locator('[data-testid="onboarding-skip-btn"]');
-    const neutralCard = page.locator('[data-testid="onboarding-profile-neutral"]');
-    const keepCard = page.locator('[data-testid="onboarding-profile-keep"]');
-    const nextBtn = page.locator('[data-testid="onboarding-next-btn"]');
-    await page.waitForFunction(() => document.getAnimations().every((a) => !String((a as CSSAnimation).animationName ?? '').startsWith('bandit-float') || a.playState !== 'running'));
-    for (const btn of [skipBtn, neutralCard, keepCard, nextBtn]) {
+    for (const btn of [page.locator('[data-testid="rundgang-skip"]'), nextBtn]) {
       await expect(btn).toBeVisible();
       expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    await assertNoHorizontalOverflow(page, 'Station 26 – BYOK Assistent Schritt 1');
+    await assertNoHorizontalOverflow(page, 'Station 26 – Rundgang Schritt 1');
 
-    // Schritt 1 -> Neutrales Starter-Profil -> Weiter zu Schritt 2
-    await neutralCard.click();
+    // Schritt 1: Name
+    await page.locator('[data-testid="rundgang-name"]').fill('Testperson');
     await nextBtn.click();
-    await expect(page.locator('[data-testid="onboarding-step-indicator"]')).toContainText('Schritt 2 von 3');
-    await assertNoHorizontalOverflow(page, 'Station 26 – BYOK Assistent Schritt 2');
 
-    // Schritt 2 -> Weiter ohne API-Key zu Schritt 3
-    await page.locator('[data-testid="onboarding-next-btn"]').click();
-    await expect(page.locator('[data-testid="onboarding-step-indicator"]')).toContainText('Schritt 3 von 3');
+    // Schritt 2: Schlüssel später
+    await expect(stepLabel).toContainText('Schritt 2 von 6');
+    await expect(page.getByText('Schön, dass du da bist, Testperson.')).toBeVisible();
+    await expect(page.locator('[data-testid="rundgang-key"]')).toBeVisible();
+    await expect(nextBtn).toHaveText('Später eintragen');
+    await assertNoHorizontalOverflow(page, 'Station 26 – Rundgang Schritt 2');
+    await nextBtn.click();
 
-    const finishBtn = page.locator('[data-testid="onboarding-finish-btn"]');
-    const posLeftBtn = page.locator('[data-testid="onboarding-pos-left"]');
-    await expect(finishBtn).toBeVisible();
+    // Schritt 3: Sechseck wird hervorgehoben, Platz wählbar
+    await expect(stepLabel).toContainText('Schritt 3 von 6');
+    await expect(page.locator('[data-testid="rundgang-spotlight"]')).toBeVisible();
+    const posLeft = page.locator('[data-testid="rundgang-pos-left"]');
+    expect((await posLeft.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await posLeft.click();
+    await expect(posLeft).toHaveAttribute('aria-checked', 'true');
+    await page.locator('[data-testid="rundgang-pos-center"]').click();
+    await assertNoHorizontalOverflow(page, 'Station 26 – Rundgang Schritt 3');
+    await nextBtn.click();
+
+    // Schritt 4: Leiste, Schritt 5: Ausprobieren ohne Schlüssel
+    await expect(stepLabel).toContainText('Schritt 4 von 6');
+    await expect(page.locator('[data-testid="rundgang-spotlight"]')).toBeVisible();
+    await nextBtn.click();
+    await expect(stepLabel).toContainText('Schritt 5 von 6');
+    await expect(tour).toContainText('Eingang');
+    await nextBtn.click();
+
+    // Schritt 6: Fertig
+    await expect(stepLabel).toContainText('Schritt 6 von 6');
+    await expect(tour).toContainText('Fertig, Testperson!');
+    const finishBtn = page.locator('[data-testid="rundgang-finish"]');
     expect((await finishBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect((await posLeftBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await assertNoHorizontalOverflow(page, 'Station 26 – BYOK Assistent Schritt 3');
-
-    // Einrichtung abschließen -> Assistent schließt, neutrales Projekt "Arbeit" aktiv
     await finishBtn.click();
-    await expect(modal).toBeHidden();
+    await expect(tour).toBeHidden();
 
-    const headerTitle = page.locator('h1');
-    await expect(headerTitle).toBeVisible({ timeout: 10000 });
-    await expect(headerTitle).toContainText('Arbeit');
-    await expect(headerTitle).not.toContainText('Pizza Bandit');
-    await assertNoHorizontalOverflow(page, 'Station 26 – Neutrales Profil Arbeit aktiv');
+    await expect.poll(async () => (await store(page, PREFS_KEY))?.userName).toBe('Testperson');
+    await expect
+      .poll(async () => ((await store(page, STATE_KEY))?.projects || []).map((p: any) => p.name))
+      .toEqual(['Zuhause', 'Beispielprojekt']);
+    await expect(page.getByText('Pizza Bandit')).toHaveCount(0);
 
-    // Reload -> Assistent darf NICHT erneut aufpoppen
+    // Reload -> Rundgang kommt nicht wieder
     await page.waitForTimeout(250);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
-    await enterFirstProjectFromHome(page);
-    await expect(page.locator('h1')).toContainText('Arbeit', { timeout: 10000 });
-    await expect(page.locator('[data-testid="byok-onboarding-modal"]')).toHaveCount(0);
-    await assertNoHorizontalOverflow(page, 'Station 26 – Neutrales Profil nach Reload');
+    await expect(page.locator('[aria-label="Daumen-Steuerung"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="rundgang"]')).toHaveCount(0);
+    expect((await store(page, PREFS_KEY))?.userName).toBe('Testperson');
+    await assertNoHorizontalOverflow(page, 'Station 26 – Leerer Start nach Reload');
 
-    // ── Teil B: Zentrale Bereich 5 (frischer Standard-Kontext) ──
+    // ── Teil B: Rundgang aus den Einstellungen (frischer Standard-Kontext) ──
     const stdContext = await browser.newContext({
       baseURL: 'http://localhost:4173/Nochmal-bitte-/',
       viewport: { width: 390, height: 844 },
@@ -2514,47 +2527,35 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
       await stdPage.waitForLoadState('domcontentloaded');
       await enterFirstProjectFromHome(stdPage);
       await expect(stdPage.locator('h1')).toContainText('Pizza Bandit', { timeout: 10000 });
-      await expect(stdPage.locator('[data-testid="byok-onboarding-modal"]')).toHaveCount(0);
+      await expect(stdPage.locator('[data-testid="rundgang"]')).toHaveCount(0);
 
-      // Zentrale Bereich 5 öffnen
       await openSettings(stdPage);
       await openSettingsSection(stdPage, 'system');
 
+      const openTourBtn = stdPage.locator('[data-testid="btn-open-rundgang"]');
+      await expect(openTourBtn).toBeVisible();
+      expect((await openTourBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      // Weitergeben-Schublade auf und zu, Rundgang-Knopf bleibt
       const byokToggle = stdPage.locator('[data-testid="toggle-byok-starter"]');
-      await expect(byokToggle).toBeVisible();
       await expect(byokToggle).toHaveAttribute('aria-checked', 'true');
-      await expect(byokToggle).toContainText('An');
-      expect((await byokToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-
-      const openOnboardingBtn = stdPage.locator('[data-testid="btn-open-byok-onboarding"]');
-      await expect(openOnboardingBtn).toBeVisible();
-      expect((await openOnboardingBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-
-      // Assistent manuell öffnen -> scrollWidth <= 390 -> Überspringen schließt ohne Datenänderung
-      await openOnboardingBtn.click();
-      const stdModal = stdPage.locator('[data-testid="byok-onboarding-modal"]');
-      await expect(stdModal).toBeVisible();
-      await assertNoHorizontalOverflow(stdPage, 'Station 26 – Manueller BYOK Assistent offen');
-
-      await stdPage.locator('[data-testid="onboarding-skip-btn"]').click();
-      await expect(stdModal).toBeHidden();
-
-      // toggle-byok-starter auf AUS -> Button verschwindet (geschlossene Schublade)
       await byokToggle.click();
       await expect(byokToggle).toHaveAttribute('aria-checked', 'false');
-      await expect(byokToggle).toContainText('Aus');
-      await expect(stdPage.locator('[data-testid="btn-open-byok-onboarding"]')).toHaveCount(0);
-      await assertNoHorizontalOverflow(stdPage, 'Station 26 – BYOK Schublade geschlossen');
-
-      // Wieder auf AN -> Button wieder sichtbar
+      await expect(stdPage.locator('[data-testid="byok-starter-drawer"]')).toHaveCount(0);
+      await expect(openTourBtn).toBeVisible();
       await byokToggle.click();
       await expect(byokToggle).toHaveAttribute('aria-checked', 'true');
-      await expect(byokToggle).toContainText('An');
-      await expect(stdPage.locator('[data-testid="btn-open-byok-onboarding"]')).toBeVisible();
 
-      // Zurück zur Hauptansicht -> bestehendes Projekt unverändert
-      await stdPage.getByRole('button', { name: 'Zurück', exact: true }).click();
+      // Rundgang öffnen -> Einstellungen schließen sich -> Überspringen ändert nichts
+      await openTourBtn.click();
+      const stdTour = stdPage.locator('[data-testid="rundgang"]');
+      await expect(stdTour).toBeVisible();
+      await expect(stdPage.locator('[data-testid="rundgang-step"]')).toContainText('Schritt 1 von 6');
+      await assertNoHorizontalOverflow(stdPage, 'Station 26 – Rundgang aus Einstellungen');
+      await stdPage.locator('[data-testid="rundgang-skip"]').click();
+      await expect(stdTour).toBeHidden();
       await expect(stdPage.locator('h1')).toContainText('Pizza Bandit');
+      expect((await store(stdPage, PREFS_KEY))?.userName || '').toBe('');
       await assertNoHorizontalOverflow(stdPage, 'Station 26 – Abschluss');
     } finally {
       await stdContext.close();

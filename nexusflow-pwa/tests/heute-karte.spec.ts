@@ -127,6 +127,10 @@ test.describe('Heute-Karte', () => {
       await expect(chip('schubs')).toBeDisabled();
       await chip('photo').click();
       await chip('note').click();
+      // Erst neu laden, wenn alles gespeichert ist
+      await expect
+        .poll(() => page.evaluate((k) => (JSON.parse(localStorage.getItem(k) || '{}').wheelTargets || []).length, PREFS_KEY))
+        .toBe(3);
 
       await page.reload();
       await page.locator('button[aria-label="Daumen-Steuerung"]').click();

@@ -563,7 +563,7 @@ export function downloadWeeklyPlanIcs(
 ): { filename: string; count: number; icsContent: string } {
   const activeCount = (blocks || []).filter((b) => b.enabled !== false).length;
   const icsContent = exportWeeklyPlanToIcs(blocks, projects, now);
-  const slug = (exportPrefix || getActiveExportPrefix()).trim() || 'focusos';
+  const slug = (exportPrefix || getActiveExportPrefix()).trim() || 'bandit-os';
   const filename = `${slug}-wochenplan.ics`;
 
   if (typeof document !== 'undefined') {
