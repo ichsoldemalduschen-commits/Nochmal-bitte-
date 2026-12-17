@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   applyDayChange,
+  cleanClockTime,
   describeNextDays,
   getActiveWeeklyBlock,
   getDayEntries,
@@ -64,6 +65,25 @@ test.describe('Wochenlogik', () => {
     const skipped = applyDayChange(week, extra.changes, { dateIso: '2026-12-14', kind: 'skip', query: 'zahnarzt' }, MONDAY)!;
     expect(titlesOn(week, skipped.changes, MONDAY)).toEqual(['Werkstatt']);
     expect(applyDayChange(week, [], { dateIso: '2026-02-31', kind: 'free' }, MONDAY)).toBeNull();
+  });
+
+  test('Termin korrigieren legt keinen zweiten an, Uhrzeiten wie gesprochen', () => {
+    // Erst falsch, dann zweimal korrigiert, Gisela vergisst die ID
+    const first = applyDayChange(week, [], { dateIso: '2026-12-14', kind: 'set', title: 'Physio', startTime: '17:30', endTime: '18:30' }, MONDAY)!;
+    const fixed = applyDayChange(week, first.changes, { dateIso: '2026-12-14', kind: 'set', title: 'Physio', startTime: '17.30', endTime: '19:10 Uhr' }, MONDAY)!;
+    const again = applyDayChange(week, fixed.changes, { dateIso: '2026-12-14', kind: 'set', title: 'physio', startTime: '17 Uhr 30', endTime: '19:10' }, MONDAY)!;
+    const physio = getDayEntries(week, again.changes, MONDAY).filter((e) => e.block.title === 'Physio');
+    expect(physio).toHaveLength(1);
+    expect(physio[0].block).toMatchObject({ startTime: '17:30', endTime: '19:10' });
+    expect(fixed.message).toContain('17:30–19:10');
+    // Mit der ID klappt es genauso
+    const byId = applyDayChange(week, again.changes, { dateIso: '2026-12-14', kind: 'set', blockId: physio[0].block.id, startTime: '17:45' }, MONDAY)!;
+    expect(getDayEntries(week, byId.changes, MONDAY).filter((e) => e.block.title === 'Physio').map((e) => e.block.startTime)).toEqual(['17:45']);
+    // So gesprochen oder geschrieben wird es auch in der Grundwoche verstanden
+    expect(['17:30', '17.30', '17 Uhr 30', '19:10 Uhr', '9', '9 Uhr', '7h15'].map(cleanClockTime)).toEqual([
+      '17:30', '17:30', '17:30', '19:10', '09:00', '09:00', '07:15'
+    ]);
+    expect(cleanClockTime('irgendwann')).toBe('irgendwann');
   });
 
   test('„Montag mach ich nicht“ wird verstanden, anderes nicht', () => {

@@ -6,7 +6,7 @@ import {
 } from '../types';
 import { formatIcsLocalDateTime } from './exportBridge';
 import { getActiveExportPrefix } from './storage';
-import { firstOccurrence, parseTimeToMinutes, publicTitle } from './weekSchedule';
+import { cleanClockTime, firstOccurrence, parseTimeToMinutes, publicTitle } from './weekSchedule';
 
 export const WEEKDAY_ORDER: WeekdayId[] = [
   'mon',
@@ -80,7 +80,7 @@ export function parseWeekdayToken(token: string): WeekdayId | null {
  * Formatiert HH:mm zero-padded mit Fallback.
  */
 function normalizeClockTime(hhmm: string, fallback = '09:00'): string {
-  const mins = parseTimeToMinutes(hhmm);
+  const mins = parseTimeToMinutes(cleanClockTime(hhmm) ?? '');
   if (mins === null) return fallback;
   const hh = String(Math.floor(mins / 60)).padStart(2, '0');
   const mm = String(mins % 60).padStart(2, '0');

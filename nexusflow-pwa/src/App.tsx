@@ -3352,7 +3352,8 @@ export default function App() {
               ? act.weeklyTargetMode
               : undefined;
           const res = upsertWeeklyBlock(prevBlocksSnapshot, {
-            id: act.targetItemId,
+            // Gisela nennt die vorhandene ID manchmal „blockId“
+            id: act.targetItemId || act.blockId,
             weekday: weekdayId,
             startTime: act.weeklyStartTime || '09:00',
             endTime: act.weeklyEndTime || '17:00',

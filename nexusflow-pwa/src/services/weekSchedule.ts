@@ -570,12 +570,28 @@ export interface DayChangeRequest {
 }
 
 /** Ändert einen einzelnen Tag. Die Grundwoche bleibt dabei immer unangetastet. */
+/** Uhrzeit aus „17:30“, „17.30“, „17 Uhr 30“, „19:10 Uhr“ oder „17“ als HH:mm; sonst unverändert */
+export function cleanClockTime(raw?: string): string | undefined {
+  if (raw === undefined) return undefined;
+  const m = String(raw)
+    .trim()
+    .toLowerCase()
+    .match(/^(\d{1,2})(?:\s*(?::|\.|h|uhr)\s*([0-5]\d)?)?\s*(?:uhr)?$/);
+  if (!m || Number(m[1]) > 23) return raw;
+  return `${m[1].padStart(2, '0')}:${m[2] ?? '00'}`;
+}
+
 export function applyDayChange(
   blocks: WeeklyPlanBlock[],
   changes: WeekChange[],
-  request: DayChangeRequest,
+  rawRequest: DayChangeRequest,
   now: Date
 ): { changes: WeekChange[]; message: string } | null {
+  const request: DayChangeRequest = {
+    ...rawRequest,
+    startTime: cleanClockTime(rawRequest.startTime),
+    endTime: cleanClockTime(rawRequest.endTime)
+  };
   const date = parseDateKey(request.dateIso);
   if (!date) return null;
   const key = toDateKey(date);
@@ -588,8 +604,13 @@ export function applyDayChange(
 
   const entries = getDayEntries(blocks, changes, date);
   const wanted = (request.query || request.title || '').trim().toLowerCase();
+  const sameTitle = (request.title || '').trim().toLowerCase();
   const entry =
     entries.find((e) => e.block.id === request.blockId) ||
+    // Korrektur ohne ID: derselbe Titel am selben Tag wird geändert statt doppelt angelegt
+    (request.kind === 'set' && sameTitle
+      ? entries.find((e) => e.block.title.trim().toLowerCase() === sameTitle)
+      : undefined) ||
     (request.kind === 'skip' && wanted
       ? entries.find((e) => {
           const title = e.block.title.toLowerCase();
@@ -605,7 +626,11 @@ export function applyDayChange(
   if (request.kind !== 'set') return null;
 
   const start = parseTimeToMinutes(request.startTime || '') === null ? entry?.block.startTime : request.startTime;
-  const title = request.title?.trim() || entry?.block.title;
+  // Nur anders geschrieben („physio“): der vorhandene Titel bleibt
+  const title =
+    entry && sameTitle && entry.block.title.trim().toLowerCase() === sameTitle
+      ? entry.block.title
+      : request.title?.trim() || entry?.block.title;
   if (!start || !title) return null;
   const startMin = parseTimeToMinutes(start) ?? 0;
   const inOneHour = `${String(Math.floor(((startMin + 60) % 1440) / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`;
