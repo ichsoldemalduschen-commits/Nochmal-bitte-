@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Bug,
   Calendar,
   Camera,
@@ -33,6 +34,8 @@ import { getRunningEntry } from '../../services/workTime';
 export type AppDeckMiniAppId =
   | 'cart'
   | 'projects'
+  | 'notes'
+  | 'library'
   | 'inventory'
   | 'weekly-plan'
   | 'worktime'
@@ -133,6 +136,13 @@ export function buildMiniAppCards(params: {
           }`}
         />
       )
+    },
+    {
+      id: 'library',
+      testId: 'appdeck-tile-library',
+      title: 'Bibliothek',
+      counter: '',
+      icon: <BookOpen className="w-[18px] h-[18px] text-[#3B8B9E]" />
     },
     {
       id: 'worktime',

@@ -4103,8 +4103,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await extrasBtn.click();
 
     await expect(page.locator('[aria-label="POS Pizza-Slots"]')).toBeVisible({ timeout: 8000 });
-    const posEventInput = page.locator('input[placeholder*="Event-Bezeichnung"]');
-    const posCheckoutBtn = page.locator('button:has-text("1-Klick Event-Abschluss")');
+    const posEventInput = page.locator('input[aria-label="Wo verkaufst du?"]');
+    const posCheckoutBtn = page.getByTestId('pos-checkout');
     const doughTransferBtn = page.locator('button:has-text("Mengen direkt auf die Einkaufsliste")');
     const haccpCard = page.locator('[data-testid="haccp-protocol-plugin"]');
     const haccpSurfaceCheck = page.locator('[data-testid="haccp-check-surfaces"]');

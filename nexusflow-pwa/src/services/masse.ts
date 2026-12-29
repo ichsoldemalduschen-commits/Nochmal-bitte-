@@ -59,9 +59,9 @@ export function mitEinheit(wert: string): string {
   return /^\d[\d.,\sx×]*$/.test(clean) ? `${clean} cm` : clean;
 }
 
-const eintragAus = (projekt: Project, item: KnowledgeItem): BibliothekEintrag | null => {
+const eintragAus = (projekt: Project, item: KnowledgeItem, auchOhneMass: boolean): BibliothekEintrag | null => {
   const { masse, rest } = leseMasse(item.content || item.stepsText || '');
-  if (masse.length === 0) return null;
+  if (masse.length === 0 && !auchOhneMass) return null;
   return {
     key: `w:${item.id}`,
     projektId: projekt.id,
@@ -74,13 +74,13 @@ const eintragAus = (projekt: Project, item: KnowledgeItem): BibliothekEintrag | 
   };
 };
 
-/** Alles mit Maßen aus allen Projekten, nach Namen sortiert. */
-export function sammleBibliothek(projects: Project[]): BibliothekEintrag[] {
+/** Alles mit Maßen aus allen Projekten, nach Namen sortiert; auf Wunsch auch Wissen ohne Maße. */
+export function sammleBibliothek(projects: Project[], auchOhneMass = false): BibliothekEintrag[] {
   return projects
     .filter((p) => !p.archived)
     .flatMap((projekt) => {
       const wissen = (projekt.knowledge || [])
-        .map((item) => eintragAus(projekt, item))
+        .map((item) => eintragAus(projekt, item, auchOhneMass))
         .filter((e): e is BibliothekEintrag => Boolean(e));
       const teile = readBauplan(projekt.customMeta)
         .teile.map((teil): BibliothekEintrag => {

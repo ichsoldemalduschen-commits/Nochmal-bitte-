@@ -509,6 +509,10 @@ export interface CalendarLink {
   url: string;
 }
 
+export type NotizReiter = 'arbeit' | 'privat';
+/** Der Notizblock: ein langer freier Text je Reiter */
+export type NotizblockState = Record<NotizReiter, string>;
+
 export interface RoundsState {
   /** Montag der Woche, für die zuletzt die Sonntagsrunde gemacht wurde */
   weekDone?: string;
@@ -564,6 +568,7 @@ export interface AppStateSnapshot {
   weekChanges?: WeekChange[];
   rounds?: RoundsState;
   schubs?: SchubsState;
+  notepad?: NotizblockState;
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];
   eventSalesLogs: EventSalesLog[];

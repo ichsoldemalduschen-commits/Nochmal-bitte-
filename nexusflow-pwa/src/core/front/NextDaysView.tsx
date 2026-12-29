@@ -28,10 +28,12 @@ interface NextDaysViewProps {
   firstDay?: Date;
   /** Fehlt, wenn der Google Kalender nicht eingeschaltet ist */
   googleCalendarCache?: GoogleCalendarCacheState;
-  isRefreshing: boolean;
-  onRefreshGoogle: () => void;
+  isRefreshing?: boolean;
+  onRefreshGoogle?: () => void;
   onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
   onNotify: (msg: string) => void;
+  /** Feste Zahl an Tagen ohne Nachladen, etwa ein einzelner Tag auf der Startseite */
+  days?: number;
 }
 
 const MAX_DAYS = 28;
@@ -50,9 +52,10 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
   isRefreshing,
   onRefreshGoogle,
   onRegisterUndo,
-  onNotify
+  onNotify,
+  days
 }) => {
-  const [dayCount, setDayCount] = useState(7);
+  const [dayCount, setDayCount] = useState(days ?? 7);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [form, setForm] = useState<{ dateKey: string; entry?: DayEntry } | null>(null);
 
@@ -107,7 +110,7 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
       >
         <div className="flex items-center justify-between gap-2">
           <h4 className="min-w-0 text-[17px] font-bold text-[#F1F5F9] break-words">
-            {isToday ? `Heute, ${label}` : label}
+            {isToday ? `Heute, ${label}` : dateKey === toDateKey(addDays(now, 1)) ? `Morgen, ${label}` : label}
           </h4>
           <button
             type="button"
@@ -245,7 +248,7 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
     <div data-testid="next-days-view" className="space-y-3">
       {Array.from({ length: dayCount }, (_, i) => addDays(firstDay, i)).map(renderDay)}
 
-      {dayCount < MAX_DAYS && (
+      {!days && dayCount < MAX_DAYS && (
         <button
           type="button"
           data-testid="week-more-days"
@@ -256,7 +259,7 @@ export const NextDaysView: React.FC<NextDaysViewProps> = ({
         </button>
       )}
 
-      {googleCalendarCache && (
+      {!days && googleCalendarCache && (
         <div className="flex items-center justify-between gap-2 px-1">
           <span className="text-sm text-[#94A3B8] min-w-0">
             Google Kalender

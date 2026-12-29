@@ -120,6 +120,7 @@ import {
 } from './services/aiRouter';
 import {
   findBestInventoryMatch,
+  pickInventoryProject,
   upsertInventoryByName
 } from './services/inventoryManager';
 import {
@@ -141,7 +142,8 @@ import {
   toDateKey
 } from './services/weekSchedule';
 import { ergaenzeWissen } from './services/masse';
-import { findeZiel, leseOeffnenWunsch, OeffnenZiel } from './services/oeffnen';
+import { findeZiel, leseOeffnenWunsch, leseSeite, OeffnenZiel } from './services/oeffnen';
+import { haengeAn, LEERER_NOTIZBLOCK, leseNotizWunsch } from './services/notizblock';
 import { takeVoiceDraft } from './core/companion/voiceHelpers';
 import { useNudges } from './hooks/useNudges';
 import { isWithinQuietHours } from './services/adhsDriveEngine';
@@ -524,6 +526,7 @@ export default function App() {
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
   const [photoPins, setPhotoPins] = useState<Record<string, PhotoMeasurePin[]>>({});
   const [newPinLabel, setNewPinLabel] = useState('');
+  const [notepadDictate, setNotepadDictate] = useState(false);
   const [schubsOpen, setSchubsOpen] = useState(false);
   const [schubsIdea, setSchubsIdea] = useState<SchubsIdea | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -3096,8 +3099,18 @@ export default function App() {
             name: rawName,
             preferredProjectId: target.id
           });
+          // Neues ohne genanntes Projekt gehört zum Verkaufswagen, egal was gerade offen ist
+          const spoken = rawText.toLowerCase();
+          const targetNamed = target.name
+            .toLowerCase()
+            .split(/[^a-zäöüß0-9]+/)
+            .some((word) => word.length >= 4 && spoken.includes(word));
           const resolvedProjectId =
-            invMode === 'delta' && existingMatch ? existingMatch.projectId : target.id;
+            invMode === 'delta' && existingMatch
+              ? existingMatch.projectId
+              : targetNamed
+                ? target.id
+                : pickInventoryProject(nextProjects)?.id || target.id;
           const upsertRes = upsertInventoryByName(prevInventorySnapshot, {
             id: existingMatch?.id,
             name: existingMatch?.name || rawName,
@@ -4539,6 +4552,26 @@ export default function App() {
       openSchubs();
       return answerLocally('Na dann. Eine Sache, zehn Minuten.');
     }
+    const note = leseNotizWunsch(rawText);
+    if (note) {
+      setState((prev) => {
+        const pad = prev.notepad || LEERER_NOTIZBLOCK;
+        return { ...prev, notepad: { ...pad, [note.reiter]: haengeAn(pad[note.reiter], note.text) } };
+      });
+      return answerLocally(`Steht auf dem Notizblock${note.reiter === 'privat' ? ', Reiter Privat' : ''}.`);
+    }
+    const page = leseSeite(rawText);
+    if (page) {
+      setVoiceModalOpen(false);
+      if (page === 'home') handleBarTarget('today');
+      else {
+        setIsBackoffice(false);
+        setNotepadDictate(false);
+        setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
+        setAppDeckState(page);
+      }
+      return answerLocally('Ist offen.');
+    }
     const outcome = schubsRun && parseOutcome(rawText);
     if (schubsRun && outcome) return answerLocally(finishSchubs(schubsRun, outcome));
     const isExplicitOpen =
@@ -5167,14 +5200,15 @@ export default function App() {
       return;
     }
     if (target === 'cart') setCartListId(null);
+    setNotepadDictate(false);
     setAppDeckOrigin('home');
     setAppDeckState(target);
   };
   const bottomBarActive: BottomBarTarget | null =
     appDeckState === 'cart'
       ? 'cart'
-      : appDeckState === 'projects'
-        ? 'projects'
+      : appDeckState === 'projects' || appDeckState === 'notes'
+        ? appDeckState
         : appDeckState === 'week-round' || appDeckState === 'day-close'
           ? null
           : appDeckState !== 'closed'
@@ -5188,9 +5222,10 @@ export default function App() {
       openSchubs();
       return;
     }
-    const openProject = state.projects.find((p) => p.id === getOpenProjectId() && !p.archived);
     if (target === 'note') {
-      void openCompanionFor(openProject);
+      setNotepadDictate(true);
+      setAppDeckOrigin(isHomeScreen ? 'home' : appDeckOrigin);
+      setAppDeckState('notes');
       return;
     }
     if (target === 'shopping' || target === 'receipt') {
@@ -6083,6 +6118,13 @@ export default function App() {
               onUpdateWeeklyPlanBlocks={handleUpdateWeeklyPlanBlocks}
               weekChanges={weekChanges}
               onUpdateWeekChanges={handleUpdateWeekChanges}
+              notepad={state.notepad}
+              onUpdateNotepad={(notepad) => setState((prev) => ({ ...prev, notepad }))}
+              onSortNote={(text) => {
+                captureThought(text, { source: 'typed' }, false);
+                notify(state.userApiKey.trim() ? 'Wird einsortiert. Das Blatt bleibt, wie es ist.' : 'Liegt im Eingang.');
+              }}
+              notepadDictate={notepadDictate}
               roundActions={roundActions}
               googleCalendarCache={googleCalendarCache}
               googleCalendarTokenValid={googleCalendarTokenValid}

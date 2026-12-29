@@ -12,6 +12,8 @@ import {
   GoogleCalendarCacheState,
   InventoryItem,
   KnowledgeKind,
+  NotizblockState,
+  NotizReiter,
   PriorityType,
   Project,
   ReminderRecurrence,
@@ -37,6 +39,7 @@ import {
   useMiniAppCounts
 } from './MiniAppGrid';
 import type { RoundActions } from './rounds/roundTypes';
+import { LEERER_NOTIZBLOCK } from '../../services/notizblock';
 
 const CartView = React.lazy(() => import('./CartView').then((m) => ({ default: m.CartView })));
 const ReceiptScanView = React.lazy(() =>
@@ -54,6 +57,8 @@ const WeekRoundView = React.lazy(() =>
 const DayCloseView = React.lazy(() =>
   import('./rounds/DayCloseView').then((m) => ({ default: m.DayCloseView }))
 );
+const LibraryView = React.lazy(() => import('./LibraryView').then((m) => ({ default: m.LibraryView })));
+const NotepadView = React.lazy(() => import('./NotepadView').then((m) => ({ default: m.NotepadView })));
 const WorkTimeView = React.lazy(() =>
   import('./WorkTimeView').then((m) => ({ default: m.WorkTimeView }))
 );
@@ -68,7 +73,7 @@ const LazyDeckPanelFallback = (
 export type { AppDeckMiniAppId };
 
 /** Diese Ziele erreicht man über die Leiste unten; sie brauchen keinen Zurück-Pfeil */
-const TOP_LEVEL_APPS: AppDeckMiniAppId[] = ['cart', 'projects'];
+const TOP_LEVEL_APPS: AppDeckMiniAppId[] = ['cart', 'projects', 'notes'];
 
 interface AppDeckViewProps {
   activeAppId: AppDeckMiniAppId | null;
@@ -116,6 +121,12 @@ interface AppDeckViewProps {
     title: string,
     content: string
   ) => void;
+  onUpdateKnowledge?: (projectId: string, knowledgeId: string, title: string, content: string) => void;
+  notepad?: NotizblockState;
+  onUpdateNotepad?: (next: NotizblockState) => void;
+  onSortNote?: (text: string, reiter: NotizReiter) => void;
+  /** Der Notizblock geht mit laufendem Diktat auf */
+  notepadDictate?: boolean;
   onAddTask?: (
     projectId: string,
     title: string,
@@ -168,6 +179,8 @@ const APP_TITLES: Record<AppDeckMiniAppId, string> = {
   'weekly-plan': 'Woche',
   worktime: 'Arbeitszeit',
   projects: 'Projekte',
+  notes: 'Notizblock',
+  library: 'Bibliothek',
   receipt: 'Belege',
   research: 'Recherche',
   workshop: 'Fehler & Ideen',
@@ -205,6 +218,11 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onReconcileReceiptWithCart,
   onReconcileCartItems,
   onAddKnowledge,
+  onUpdateKnowledge,
+  notepad = LEERER_NOTIZBLOCK,
+  onUpdateNotepad,
+  onSortNote,
+  notepadDictate,
   onAddTask,
   onSaveDossierToProject,
   onParkForemanProposal,
@@ -267,6 +285,31 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
             onSelectProject={onSelectProject}
             onOpenNewProjectModal={onOpenNewProjectModal}
           />
+        )}
+
+        {activeAppId === 'notes' && onUpdateNotepad && onSortNote && (
+          <Suspense fallback={LazyDeckPanelFallback}>
+            <NotepadView
+              value={notepad}
+              onChange={onUpdateNotepad}
+              onSort={onSortNote}
+              onRegisterUndo={onRegisterUndo}
+              headset={prefs.headsetMicEnabled}
+              userApiKey={userApiKey}
+              startDictating={notepadDictate}
+            />
+          </Suspense>
+        )}
+
+        {activeAppId === 'library' && (
+          <Suspense fallback={LazyDeckPanelFallback}>
+            <LibraryView
+              projects={allProjects}
+              activeProjectId={activeProject?.id || ''}
+              onAdd={onAddKnowledge}
+              onUpdate={onUpdateKnowledge}
+            />
+          </Suspense>
         )}
 
         {activeAppId === 'cart' && (

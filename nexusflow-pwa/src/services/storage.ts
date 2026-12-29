@@ -3,6 +3,7 @@ import { BRAND_CONFIG, getActiveBrandMeta } from '../config/brandConfig';
 import { DESIGN_TOKENS } from '../config/designTokens';
 import { scopedKey, scopeKeys } from '../config/previewScope';
 import { normalizeInbox } from './inbox';
+import { normalizeNotizblock } from './notizblock';
 import { isOutdatedDirectModel } from './geminiModels';
 import { normalizeRounds } from './rounds';
 import { normalizeSchubs } from './schubs';
@@ -576,6 +577,7 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
     weekChanges: normalizeWeekChanges(src.weekChanges),
     rounds: normalizeRounds(src.rounds),
     schubs: normalizeSchubs(src.schubs),
+    notepad: normalizeNotizblock(src.notepad),
     aiLogs,
     selfChecks: Array.isArray(src.selfChecks) ? src.selfChecks : [],
     eventSalesLogs: Array.isArray(src.eventSalesLogs) ? src.eventSalesLogs : [],
@@ -2290,8 +2292,30 @@ export async function loadPosSlots(catalog: PizzaCatalogItem[]): Promise<PosPizz
   return buildDefaultPosSlots(catalog);
 }
 
+/** Der laufende Verkauf. Er übersteht, dass das Handy die App zwischendurch schließt. */
+export interface PosRunningSale {
+  counts: Record<string, number>;
+  tip: number;
+  eventName: string;
+}
+const POS_RUNNING_KEY = scopedKey('banditos_pos_running_v1');
+
+export async function loadPosRunningSale(): Promise<PosRunningSale | null> {
+  const raw = await loadIdbItem<Partial<PosRunningSale> | null>(POS_RUNNING_KEY, null);
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    counts: raw.counts && typeof raw.counts === 'object' ? raw.counts : {},
+    tip: Number(raw.tip) || 0,
+    eventName: typeof raw.eventName === 'string' ? raw.eventName : ''
+  };
+}
+
+export async function savePosRunningSale(sale: PosRunningSale): Promise<void> {
+  return saveIdbItem(POS_RUNNING_KEY, sale);
+}
+
 export async function savePosSlots(slots: PosPizzaSlot[]): Promise<void> {
-  // Zählerstände NICHT persistieren (Reset auf 0 beim nächsten Start ist gewollt)
+  // Nur die Sorten; was gerade verkauft wurde, steht im laufenden Verkauf
   const toSave = slots.map((s) => ({ ...s, count: 0 }));
   return saveIdbItem(POS_SLOTS_KEY, toSave);
 }

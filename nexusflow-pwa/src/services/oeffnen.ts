@@ -60,3 +60,28 @@ export function findeZiel(wunsch: OeffnenWunsch, ziele: OeffnenZiel[]): OeffnenZ
   }
   return null;
 }
+
+export type OeffnenSeite = 'library' | 'notes' | 'worktime' | 'research' | 'projects' | 'home';
+
+const SEITEN: Record<string, OeffnenSeite> = {
+  bibliothek: 'library',
+  notizblock: 'notes',
+  notizen: 'notes',
+  arbeitszeit: 'worktime',
+  recherche: 'research',
+  projekte: 'projects',
+  heist: 'home',
+  startseite: 'home'
+};
+const SEITE = new RegExp(
+  '^(?:bitte\\s+)?(?:(?:öffne|oeffne|zeige?|geh(?:e)?|mach(?:e)?|starte)\\s+)?' +
+    '(?:(?:mir|mal|bitte|zu[rm]?|in|auf|die|den|das|der|dem|meine?n?)\\s+)*' +
+    `(${Object.keys(SEITEN).join('|')})(?:\\s+(?:auf|öffnen|zeigen))?[.!]?$`,
+  'i'
+);
+
+/** „Öffne die Bibliothek“, „Notizblock auf“: eine Seite, kein einzelner Eintrag */
+export function leseSeite(text: string): OeffnenSeite | null {
+  const treffer = text.trim().match(SEITE);
+  return treffer ? SEITEN[treffer[1].toLowerCase()] : null;
+}

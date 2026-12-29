@@ -16,26 +16,32 @@ import {
   addDays,
   buildDayTimeline,
   buildTodayCards,
-  getDayEntries,
   publicTitle,
   sameTheme,
   TimelineItem,
+  toDateKey,
   TodayCard,
   TodayTask
 } from '../../services/weekSchedule';
 import { isDayCloseDue, isWeekRoundDue, RoundContext } from '../../services/rounds';
 import { ProjectAvatar } from '../../components/RaccoonAvatar';
+import { NextDaysView } from './NextDaysView';
 
 /** Wie viele Aufgaben eine Karte zeigt, ohne dass man aufklappt */
 const TASKS_AT_A_GLANCE = 3;
 /** So weit muss man das Band ziehen, bis der ganze Tag aufgeht */
 const PULL_OPEN_PX = 36;
+/** So viele Tage liegen hinter den Karten von heute: morgen und übermorgen */
+const DAYS_AHEAD = [1, 2];
 
 
 interface TodayDeckProps {
   projects: Project[];
   blocks: WeeklyPlanBlock[];
   changes: WeekChange[];
+  /** Fehlt, wenn sich hier nichts ändern lässt; dann bleiben die nächsten Tage weg */
+  onUpdateChanges?: (changes: WeekChange[]) => void;
+  onNotify: (msg: string) => void;
   googleEvents: GoogleCalendarEventItem[];
   onToggleTask: (projectId: string, taskId: string) => void;
   onOpenTask: (project: Project, task: TaskItem) => void;
@@ -81,6 +87,8 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
   projects,
   blocks,
   changes,
+  onUpdateChanges,
+  onNotify,
   googleEvents,
   onToggleTask,
   onOpenTask,
@@ -94,7 +102,6 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
 }) => {
   const [now, setNow] = useState(() => new Date());
   const [dayView, setDayView] = useState(false);
-  const [showTomorrow, setShowTomorrow] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [glowId, setGlowId] = useState<string | null>(null);
   const [visibleIndex, setVisibleIndex] = useState<number | null>(null);
@@ -165,7 +172,8 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
 
   // Beim Öffnen liegt vorne, was jetzt dran ist
   useLayoutEffect(() => {
-    if (!dayView) scrollToCard(currentIndex, false);
+    // Wer gerade morgen plant, bleibt dort, auch wenn heute der nächste Block anfängt
+    if (!dayView && (visibleIndex ?? 0) < cards.length) scrollToCard(currentIndex, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, dayView, cards.length]);
 
@@ -217,13 +225,8 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
         ? 'day-close'
         : null;
 
-  const tomorrow = addDays(now, 1);
-  const tomorrowItems = showTomorrow
-    ? buildDayTimeline(getDayEntries(blocks, changes, tomorrow), googleEvents, tomorrow).map((item) => {
-        const block = blocks.find((b) => b.id === item.id);
-        return block ? { ...item, title: publicTitle(block) } : item;
-      })
-    : [];
+  const daysAhead = onUpdateChanges ? DAYS_AHEAD.map((n) => addDays(now, n)) : [];
+  const cardCount = cards.length + daysAhead.length;
   const looseCard = cards.find((c) => !c.block);
   const runLeft = schubsRun ? Math.ceil((Date.parse(schubsRun.endsAt) - now.getTime()) / 60_000) : 0;
 
@@ -499,29 +502,7 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
             </div>
           )}
 
-          {tomorrowItems.length > 0 && (
-            <div data-testid="today-tomorrow" className="space-y-1.5">
-              <h3 className="text-sm font-semibold text-[#94A3B8]">Morgen</h3>
-              {tomorrowItems.map((item) => (
-                <div key={`${item.id}-${item.time}`} className="flex gap-3 min-w-0">
-                  <span className="w-[104px] whitespace-nowrap shrink-0 text-sm tabular-nums text-[#E5A93C] pt-px">
-                    {item.time}
-                  </span>
-                  <span className="min-w-0 flex-1 text-[15px] font-medium text-[#F1F5F9] break-words">{item.title}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              data-testid="today-show-tomorrow"
-              onClick={() => setShowTomorrow((v) => !v)}
-              className="min-h-[44px] text-[15px] font-semibold text-[#3B8B9E] cursor-pointer"
-            >
-              {showTomorrow ? 'Morgen ausblenden' : 'Morgen ansehen'}
-            </button>
+          <div className="flex items-center justify-end gap-3">
             {roundSettings && (
               <button
                 type="button"
@@ -539,17 +520,51 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
           ref={deckRef}
           data-testid="today-deck"
           onScroll={onDeckScroll}
-          className={`-mx-3 ${cards.length > 1 ? 'px-8 scroll-px-8' : 'px-3 scroll-px-3'} flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+          className={`-mx-3 ${cardCount > 1 ? 'px-8 scroll-px-8' : 'px-3 scroll-px-3'} flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
         >
           {cards.map(renderCard)}
+          {onUpdateChanges &&
+            daysAhead.map((date) => {
+              const key = toDateKey(date);
+              const due = projects
+                .filter((p) => !p.archived)
+                .flatMap((project) =>
+                  project.tasks
+                    .filter((t) => !t.completed && t.reminderAt && toDateKey(new Date(t.reminderAt)) === key)
+                    .map((task) => ({ project, task }))
+                );
+              return (
+                <div key={key} data-testid={`today-ahead-${key}`} className="snap-center shrink-0 w-full self-start space-y-2">
+                  <NextDaysView
+                    projects={projects}
+                    blocks={blocks}
+                    changes={changes}
+                    onUpdateChanges={onUpdateChanges}
+                    now={now}
+                    firstDay={date}
+                    days={1}
+                    googleCalendarCache={{ events: googleEvents }}
+                    onRegisterUndo={onRegisterUndo}
+                    onNotify={onNotify}
+                  />
+                  {due.length > 0 && (
+                    <div className="px-4 py-2 rounded-2xl bg-[#1C2028] border border-white/[0.07]">
+                      {due.map((item) => (
+                        <TaskRow key={item.task.id} item={item} color={DESIGN_TOKENS.neptune.highlight} block={null} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
         </div>
       )}
 
-      {cards.length > 1 && !dayView && (
+      {cardCount > 1 && !dayView && (
         <div className="flex justify-center gap-1.5" aria-hidden="true">
-          {cards.map((card, i) => (
+          {[...cards.map((card) => card.key), ...daysAhead.map(toDateKey)].map((key, i) => (
             <span
-              key={card.key}
+              key={key}
               className="h-1.5 rounded-full transition-all"
               style={{
                 width: i === shownIndex ? 16 : 6,
