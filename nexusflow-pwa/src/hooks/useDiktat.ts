@@ -102,9 +102,15 @@ export function useDiktat({ onText, headset = false, apiKey = '' }: DiktatOption
       }
     };
     recognition.onerror = (event: any) => {
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'network') {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'network' || event.error === 'audio-capture') {
         activeRef.current = false;
-        setHint(event.error === 'network' ? 'Zum Diktieren brauche ich Internet.' : 'Das Mikrofon ist nicht freigegeben.');
+        setHint(
+          event.error === 'network'
+            ? 'Zum Diktieren brauche ich Internet.'
+            : event.error === 'audio-capture'
+              ? 'Ich finde kein Mikrofon.'
+              : 'Das Mikrofon ist nicht freigegeben.'
+        );
       }
     };
     // Der Browser hört nach jedem Satz auf; bis zum Ausschalten geht es gleich weiter

@@ -66,7 +66,8 @@ export function useWandtablet(
     if (!ready || !url) return;
     const timer = window.setTimeout(() => void syncRef.current(), AFTER_CHANGE_MS);
     return () => window.clearTimeout(timer);
-  }, [ready, url, state.projects, state.weekChanges, blocks]);
+    // `seen`: Übernommenes gleich bestätigen, sonst wartet es auf dem Tablet bis zur nächsten Minute
+  }, [ready, url, state.projects, state.weekChanges, blocks, state.wallTablet?.seen]);
 
   useEffect(() => {
     if (!ready || !url) return;

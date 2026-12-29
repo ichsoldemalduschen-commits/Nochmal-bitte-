@@ -13,7 +13,7 @@ export const PLUGIN_REGISTRY: PluginDefinition[] = [
     description: 'Verkäufe am Wagen mitzählen, mit Umsatz, Trinkgeld und Abschluss.',
     recommendedDomains: ['arbeit'],
     metaKeysUsed: ['letztesEventUmsatz', 'feuerwehrautoFondsGesamt'],
-    render: (ctx) => React.createElement(PosTapClickerPlugin, ctx)
+    render: (ctx) => React.createElement(PosTapClickerPlugin, { ...ctx, key: ctx.project.id })
   },
   {
     id: 'event-quantity-calc',

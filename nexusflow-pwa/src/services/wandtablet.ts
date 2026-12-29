@@ -80,6 +80,8 @@ export function wendeAn(
     const title = (a.titel || '').trim().slice(0, 200);
     if (a.art === 'aufgabe_erledigt' || a.art === 'aufgabe_offen') {
       const done = a.art === 'aufgabe_erledigt';
+      // Inzwischen gelöscht oder schon so: nichts zu melden
+      if (!projects.some((p) => p.tasks.some((t) => t.id === a.ziel && t.completed !== done))) continue;
       projects = projects.map((p) =>
         p.tasks.some((t) => t.id === a.ziel && t.completed !== done)
           ? {
@@ -92,6 +94,7 @@ export function wendeAn(
       );
     } else if (a.art === 'einkauf_gekauft' || a.art === 'einkauf_offen') {
       const done = a.art === 'einkauf_gekauft';
+      if (!projects.some((p) => p.cart.some((c) => c.id === a.ziel && c.completed !== done))) continue;
       projects = projects.map((p) =>
         p.cart.some((c) => c.id === a.ziel && c.completed !== done)
           ? {

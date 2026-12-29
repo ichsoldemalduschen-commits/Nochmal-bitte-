@@ -617,4 +617,28 @@ test.describe('Datensicherheit', () => {
     expect(await readStore(page, 'banditos_azure_speech_key_v1')).toBe('AZURE-TESTWERT');
     expect((await readStore(page, CLOUD_KEY)).apiKeyOrToken).toBe('CLOUD-TESTWERT');
   });
+
+  test('Eine ältere Sicherung ohne Notizblock löscht das Geschriebene nicht', async ({ page }) => {
+    await startWithCloud(page, { body: null }, []);
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Backup speichern' }).click();
+    const old = JSON.parse(readFileSync(await (await downloadPromise).path(), 'utf8'));
+    delete old.appState.notepad;
+    old.appState.projects[0].name = 'Aus Backup';
+    const state = await readStore(page, STATE_KEY);
+    await page.goto('./manifest.webmanifest');
+    await writeStore(page, STATE_KEY, { ...state, notepad: { arbeit: 'Mein Gedanke', privat: '' } });
+    await page.goto('./');
+    await openProject(page);
+    await openSettings(page);
+    await openSettingsSection(page, 'system');
+    await page.locator('label:has-text("Backup laden") input').setInputFiles({
+      name: 'alt.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(old))
+    });
+    await page.locator('[data-testid="backup-restore-confirm-confirm"]').click();
+    await expect.poll(() => projectNames(page)).toEqual(['Aus Backup']);
+    expect((await readStore(page, STATE_KEY)).notepad.arbeit).toBe('Mein Gedanke');
+  });
 });

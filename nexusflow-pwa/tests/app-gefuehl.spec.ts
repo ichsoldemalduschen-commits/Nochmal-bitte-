@@ -125,17 +125,22 @@ test.describe('App-Gefühl', () => {
     await page.getByTestId('bar-projects').click();
     await scrollToAndSettle(page, 60);
     // Rollen und Tippen im selben Augenblick, bevor der Browser das Rollen gemeldet hat
-    const tappedAt = await page.evaluate(() => {
+    const card = page.locator('[data-testid="home-project-card-proj-7"]');
+    const before = await card.evaluate((el: HTMLElement) => {
       window.scrollTo(0, 300);
-      const y = window.scrollY;
-      document.querySelector<HTMLElement>('[data-testid="home-project-card-proj-7"]')!.click();
-      return y;
+      const seen = { y: window.scrollY, top: el.getBoundingClientRect().top };
+      el.click();
+      return seen;
     });
-    expect(tappedAt).toBeGreaterThan(200);
+    expect(before.y).toBeGreaterThan(200);
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
     await page.goBack();
     await expect(page.locator('[data-testid="projects-view"]')).toBeVisible();
-    await expect.poll(() => scrollY(page)).toBe(tappedAt);
+    // Die Kopfzeile wird beim Rollen kleiner, deshalb zählt der Platz der Karte und nicht die Rollzahl
+    const drift = () => card.evaluate((el, top) => Math.abs(el.getBoundingClientRect().top - top), before.top);
+    await expect.poll(drift).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(600);
+    expect(await drift()).toBeLessThanOrEqual(1);
   });
 
   test('Ansichten beginnen oben, beim Zurückgehen steht man an der alten Stelle', async ({ page }) => {

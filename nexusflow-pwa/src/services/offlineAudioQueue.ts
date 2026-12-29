@@ -93,6 +93,8 @@ async function openHeadsetStream(first: MediaStream): Promise<{ stream: MediaStr
     });
     return { stream, label: headset.label };
   } catch {
+    // Sonst bliebe das erste Mikrofon offen
+    first.getTracks().forEach((t) => t.stop());
     return { stream: await navigator.mediaDevices.getUserMedia({ audio: true }), label: '' };
   }
 }
@@ -114,8 +116,14 @@ function watchSilence(stream: MediaStream, pauseMs: number, onSilence: (heardVoi
     let floor = 0.02;
     let spokenMs = 0;
     let quietSince = 0;
-    const startedAt = Date.now();
+    let startedAt = Date.now();
     const timer = window.setInterval(() => {
+      // Hält der Browser die Messung an, sieht alles nach Stille aus. Dann nicht mitten im Satz aufhören
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+        startedAt = Date.now();
+        return;
+      }
       analyser.getByteTimeDomainData(samples);
       const level = Math.sqrt(samples.reduce((sum, v) => sum + ((v - 128) / 128) ** 2, 0) / samples.length);
       const loud = level > Math.max(0.015, floor * 2.2);

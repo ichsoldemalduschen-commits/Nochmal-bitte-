@@ -10,6 +10,8 @@ interface NotepadViewProps {
   onChange: (next: NotizblockState) => void;
   /** Text in den Eingang legen und einsortieren lassen; das Blatt bleibt, wie es ist */
   onSort: (text: string, reiter: NotizReiter) => void;
+  /** Diktiertes, das erst fertig wird, wenn das Blatt schon zu ist */
+  onAppend: (reiter: NotizReiter, text: string) => void;
   onRegisterUndo?: (action: { message: string; undo: () => void }) => void;
   headset?: boolean;
   userApiKey?: string;
@@ -30,6 +32,7 @@ export const NotepadView: React.FC<NotepadViewProps> = ({
   value,
   onChange,
   onSort,
+  onAppend,
   onRegisterUndo,
   headset,
   userApiKey,
@@ -43,6 +46,7 @@ export const NotepadView: React.FC<NotepadViewProps> = ({
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const offenRef = useRef(true);
 
   const flush = () => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -68,28 +72,35 @@ export const NotepadView: React.FC<NotepadViewProps> = ({
   }, [value]);
 
   useEffect(() => {
+    offenRef.current = true;
     const onHide = () => document.hidden && flush();
     document.addEventListener('visibilitychange', onHide);
     return () => {
       document.removeEventListener('visibilitychange', onHide);
       flush();
+      offenRef.current = false;
     };
   }, []);
 
   const text = draft[reiter];
-  const reiterRef = useRef(reiter);
-  reiterRef.current = reiter;
+  /** Wohin gerade diktiert wird: Wer währenddessen den Reiter wechselt, verschiebt nichts Privates */
+  const zielRef = useRef(reiter);
   const diktat = useDiktat({
     onText: (neu) => {
-      const ziel = reiterRef.current;
+      const ziel = zielRef.current;
+      if (!offenRef.current) return onAppend(ziel, neu);
       write({ ...draftRef.current, [ziel]: haengeAn(draftRef.current[ziel], neu) });
     },
     headset,
     apiKey: userApiKey
   });
+  const sprechen = () => {
+    if (!diktat.active) zielRef.current = reiter;
+    diktat.toggle();
+  };
 
   useEffect(() => {
-    if (startDictating && diktat.supported && !diktat.active) diktat.toggle();
+    if (startDictating && diktat.supported && !diktat.active) sprechen();
     // Nur beim Öffnen
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -156,7 +167,7 @@ export const NotepadView: React.FC<NotepadViewProps> = ({
             type="button"
             data-testid="notepad-dictate"
             aria-pressed={diktat.active}
-            onClick={diktat.toggle}
+            onClick={sprechen}
             className={`${TOOL} flex-1`}
             style={diktat.active ? { backgroundColor: DESIGN_TOKENS.neptune.base, borderColor: '#3B8B9E' } : undefined}
           >

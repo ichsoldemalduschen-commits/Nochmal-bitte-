@@ -25,7 +25,8 @@ export interface BibliothekEintrag {
 const EINHEIT =
   '(?:mm|cm|dm|m|km|m²|m2|qm|m³|m3|cbm|zoll|"|″|g|kg|t|ml|l|liter|w|kw|kwh|v|volt|a|ampere|bar|mbar|°c|grad|°|%|stk\\.?|stück|x)';
 const WERT = new RegExp(`\\d[\\d.,]*\\s*${EINHEIT}(?![a-zäöüß0-9])`, 'i');
-const ZEILE = /^\s*(?:[-–•*]\s*)?([^:\n]{2,40}):\s+(.{1,80})$/;
+/** „3. Ofen: 300 °C vorheizen“ ist ein Schritt im Ablauf, kein Maß: der bleibt an seinem Platz */
+const ZEILE = /^(?!\s*\d+[.)]\s)\s*(?:[-–•*]\s*)?([^:\n]{2,40}):\s+(.{1,80})$/;
 const UEBERSCHRIFT = /^\s*(?:maße?|kenndaten|technische daten|abmessungen)\s*:?\s*$/i;
 
 /** Zerlegt einen Text in Maße und den übrigen Text. */
@@ -194,23 +195,34 @@ export function beschreibeWissen(
 }
 
 /**
- * Neue Angaben in einen vorhandenen Eintrag übernehmen: gleiche Maße werden ersetzt, neue kommen dazu,
- * der übrige Text bleibt stehen.
+ * Neue Angaben in einen vorhandenen Eintrag übernehmen: ein gleiches Maß wird an seinem Platz ersetzt,
+ * neue kommen dazu, alles andere bleibt Zeile für Zeile stehen. Steht ein Name mehrmals da (zwei Teile
+ * mit „Breite“), ist unklar, welches gemeint ist: dann kommt das neue Maß dazu, statt das falsche zu ändern.
  */
 export function ergaenzeWissen(alt: string, neu: string): string {
-  const a = leseMasse(alt);
   const n = leseMasse(neu);
-  const gleich = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
-  const masse = [
-    ...a.masse.map((m) => n.masse.find((x) => gleich(x.label, m.label)) || m),
-    ...n.masse.filter((m) => !a.masse.some((x) => gleich(x.label, m.label)))
-  ];
-  const vorhanden = a.rest.toLowerCase();
+  const name = (m: MassZeile) => m.label.trim().toLowerCase();
+  const zeilen = alt.trim() ? alt.trimEnd().split(/\r?\n/) : [];
+  const masseJeZeile = zeilen.map((zeile) => leseMasse(zeile).masse[0]);
+  const dazu: MassZeile[] = [];
+  for (const m of n.masse) {
+    const stellen = masseJeZeile.flatMap((x, i) => (x && name(x) === name(m) ? [i] : []));
+    if (stellen.length === 1) {
+      const zeile = zeilen[stellen[0]];
+      zeilen[stellen[0]] = `${zeile.slice(0, zeile.indexOf(':') + 1)} ${m.wert}`;
+    } else dazu.push(m);
+  }
+  if (dazu.length > 0) {
+    const letzte = masseJeZeile.reduce((last, x, i) => (x ? i : last), -1);
+    const neueMasse = dazu.map((m) => `• ${m.label}: ${m.wert}`);
+    if (letzte >= 0) zeilen.splice(letzte + 1, 0, ...neueMasse);
+    else zeilen.unshift('Maße:', ...neueMasse, ...(zeilen.length > 0 ? [''] : []));
+  }
+  const vorhanden = alt.toLowerCase();
   const neueZeilen = n.rest
     .split('\n')
     .filter((z) => !z.trim() || !vorhanden.includes(z.trim().toLowerCase()))
     .join('\n')
     .trim();
-  const rest = [a.rest, neueZeilen].filter(Boolean).join('\n\n');
-  return masse.length > 0 ? schreibeMasse(masse, rest) : rest;
+  return [zeilen.join('\n'), neueZeilen].filter(Boolean).join('\n\n');
 }

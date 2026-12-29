@@ -29,7 +29,7 @@ test.describe('Verkauf und Bestand', () => {
     await tiles.first().locator('button[aria-label$="minus"]').click();
     await page.getByRole('button', { name: '5 Euro Trinkgeld hinzufügen' }).click();
     await expect(page.getByTestId('pos-sum')).toContainText('2 Pizzen');
-    await expect.poll(async () => (await store(page, 'banditos_pos_running_v1'))?.tip).toBe(5);
+    await expect.poll(async () => (await store(page, 'banditos_pos_running_v1_proj-a'))?.tip).toBe(5);
 
     await page.goto('./');
     await openClicker();

@@ -179,7 +179,7 @@ class KernTest(unittest.TestCase):
         self.assertEqual(k.satz("Käse auf die Einkaufsliste"), "Käse steht auf dem Einkauf.")
         self.assertEqual(k.satz("Was fehlt noch im Einkauf?"), "Es fehlt: Milch, Eier, Mehl, Butter und Käse.")
         self.assertEqual(k.satz("Gisela, was steht heute an?"), "Heute: 10:00 Werkstatt. Zu tun: Hecke schneiden.")
-        self.assertEqual(k.satz("Was steht morgen an?"), "Morgen steht nichts Festes an.")
+        self.assertEqual(k.satz("Was steht morgen an?"), "Morgen steht hier nichts Festes. Private Termine zeige ich nicht an.")
         self.assertEqual(k.satz("Hak Hecke schneiden ab"), "Hecke schneiden ist abgehakt.")
         self.assertEqual(k.satz("Die Milch ist gekauft"), "Milch ist abgehakt.")
         self.assertIn("Eingang", k.satz("Merk dir: Reifen wechseln"))
@@ -193,9 +193,23 @@ class KernTest(unittest.TestCase):
         self.assertIn("Aufgabe heute: Hecke schneiden (Garten)", text)
 
 
+    def test_saetze_die_leicht_verwechselt_werden(self):
+        for frage in ("Was ist heute für ein Wetter?", "Was ist morgen für ein Datum?", "Was kostet heute der Einkauf?"):
+            self.assertIsNone(neuer_kern().satz(frage), frage)
+        for satz in ("Aufgabe Hecke schneiden ist erledigt", "Aufgabe Hecke schneiden erledigt", "Ich habe Hecke schneiden erledigt"):
+            k = neuer_kern()
+            self.assertEqual(k.satz(satz), "Hecke schneiden ist abgehakt.", satz)
+            self.assertEqual([a["art"] for a in k.aenderungen], ["aufgabe_erledigt"], satz)
+        k = neuer_kern()
+        self.assertIn("finde ich nicht", k.satz("Aufgabe Mond streichen ist erledigt"))
+        self.assertEqual(k.aenderungen, [])
+        self.assertIn("ohne Wecker", k.satz("Erinnere mich morgen an den Reifen"))
+        self.assertIn("Notiert.", k.satz("Neue Aufgabe: prüfen, ob alles fertig ist"))
+
+
 class Haus:
     def __init__(self, cloud=True):
-        self.skripte, self.befehle, self.pfade = set(), {}, []
+        self.skripte, self.befehle, self.pfade, self.data = set(), {}, [], {}
         self.eintrag = types.SimpleNamespace(data={"webhook_id": "geheim"}, options={}, runtime_data=None)
         self.config_entries = types.SimpleNamespace(async_loaded_entries=lambda d: [self.eintrag] if self.eintrag.runtime_data else [])
         self.config = types.SimpleNamespace(components={"cloud"} if cloud else set())
@@ -262,11 +276,19 @@ class IntegrationTest(unittest.TestCase):
             haus.eintrag.options = {"agent": "conversation.weg"}
             await haus.befehle["gisela/frage"](haus, leitung, {"id": 7, "text": "Mach Licht an"})
             self.assertIn("fehlt", leitung.post[-1]["ok"]["antwort"])
+            # Einstellungen geändert: die offene Karte bekommt weiter alles mit
+            await gisela.async_unload_entry(haus, haus.eintrag)
+            await gisela.async_setup_entry(haus, haus.eintrag)
+            leitung.post.clear()
+            haus.befehle["gisela/aendern"](haus, leitung, {"id": 8, "art": "aufgabe_offen", "ziel": "t1", "titel": "", "projekt": ""})
+            self.assertTrue(any(p.get("event", {}).get("wartend") == 3 for p in leitung.post))
+            leitung.subscriptions[2]()
+            self.assertEqual(haus.data["gisela"], set())
             # Nach einem Neustart ist alles noch da, nach dem Entfernen nichts mehr
             await gisela.async_unload_entry(haus, haus.eintrag)
             self.assertEqual((hooks, haus.skripte), ({}, set()))
             await gisela.async_setup_entry(haus, haus.eintrag)
-            self.assertEqual(len(haus.eintrag.runtime_data.kern.aenderungen), 2)
+            self.assertEqual(len(haus.eintrag.runtime_data.kern.aenderungen), 3)
             await gisela.async_unload_entry(haus, haus.eintrag)
             await gisela.async_remove_entry(haus, haus.eintrag)
             self.assertEqual(Speicher.platte, {})

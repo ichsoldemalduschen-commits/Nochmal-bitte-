@@ -84,7 +84,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
     (async () => {
       const cat = await loadPizzaCatalog();
       setCatalog(cat);
-      const [sl, running] = await Promise.all([loadPosSlots(cat), loadPosRunningSale()]);
+      const [sl, running] = await Promise.all([loadPosSlots(cat), loadPosRunningSale(project.id)]);
       setSlots(sl.map((s) => ({ ...s, count: running?.counts[s.slotId] || 0 })));
       setTipFund(running?.tip || 0);
       setEventName(running?.eventName || '');
@@ -96,8 +96,8 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
   const countsOf = (list: PosPizzaSlot[]) => Object.fromEntries(list.map((s) => [s.slotId, s.count]));
   useEffect(() => {
     if (!catalogLoaded) return;
-    savePosRunningSale({ counts: countsOf(slots), tip: tipFund, eventName }).catch(() => {});
-  }, [catalogLoaded, slots, tipFund, eventName]);
+    savePosRunningSale(project.id, { counts: countsOf(slots), tip: tipFund, eventName }).catch(() => {});
+  }, [catalogLoaded, slots, tipFund, eventName, project.id]);
 
   // ── Slots in IDB persistieren (ohne Zählerstände) ──────────────────────────
   const persistSlots = useCallback((newSlots: PosPizzaSlot[]) => {

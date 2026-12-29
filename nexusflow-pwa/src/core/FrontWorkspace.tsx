@@ -220,6 +220,7 @@ interface FrontWorkspaceProps {
   onUpdateWeekChanges?: (changes: WeekChange[]) => void;
   notepad?: NotizblockState;
   onUpdateNotepad?: (next: NotizblockState) => void;
+  onAppendNote?: (reiter: NotizReiter, text: string) => void;
   onSortNote?: (text: string, reiter: NotizReiter) => void;
   notepadDictate?: boolean;
   onHighlightItem?: (itemId: string) => void;
@@ -334,6 +335,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   onUpdateWeekChanges,
   notepad,
   onUpdateNotepad,
+  onAppendNote,
   onSortNote,
   notepadDictate,
   onHighlightItem,
@@ -794,6 +796,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           onUpdateKnowledge={onUpdateKnowledge}
           notepad={notepad}
           onUpdateNotepad={onUpdateNotepad}
+          onAppendNote={onAppendNote}
           onSortNote={onSortNote}
           notepadDictate={notepadDictate}
           onAddTask={onAddTask}

@@ -124,6 +124,7 @@ interface AppDeckViewProps {
   onUpdateKnowledge?: (projectId: string, knowledgeId: string, title: string, content: string) => void;
   notepad?: NotizblockState;
   onUpdateNotepad?: (next: NotizblockState) => void;
+  onAppendNote?: (reiter: NotizReiter, text: string) => void;
   onSortNote?: (text: string, reiter: NotizReiter) => void;
   /** Der Notizblock geht mit laufendem Diktat auf */
   notepadDictate?: boolean;
@@ -221,6 +222,7 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
   onUpdateKnowledge,
   notepad = LEERER_NOTIZBLOCK,
   onUpdateNotepad,
+  onAppendNote,
   onSortNote,
   notepadDictate,
   onAddTask,
@@ -287,12 +289,13 @@ export const AppDeckView: React.FC<AppDeckViewProps> = ({
           />
         )}
 
-        {activeAppId === 'notes' && onUpdateNotepad && onSortNote && (
+        {activeAppId === 'notes' && onUpdateNotepad && onAppendNote && onSortNote && (
           <Suspense fallback={LazyDeckPanelFallback}>
             <NotepadView
               value={notepad}
               onChange={onUpdateNotepad}
               onSort={onSortNote}
+              onAppend={onAppendNote}
               onRegisterUndo={onRegisterUndo}
               headset={prefs.headsetMicEnabled}
               userApiKey={userApiKey}

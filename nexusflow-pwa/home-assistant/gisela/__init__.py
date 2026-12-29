@@ -35,26 +35,33 @@ SKRIPT = f"{KARTE_URL}?v={VERSION}"
 
 
 class Zentrale:
-    """Hält den Kern, speichert ihn und sagt allen offenen Karten Bescheid."""
+    """Hält den Kern, speichert ihn und sagt allen offenen Karten Bescheid.
+
+    Die Karten hängen an Home Assistant und nicht an dieser Zentrale: Beim Ändern der Einstellungen
+    wird sie neu angelegt, und offene Karten sollen danach weiter alles mitbekommen.
+    """
 
     def __init__(self, hass: HomeAssistant, gespeichert: dict[str, Any] | None) -> None:
         self._speicher: Store[dict[str, Any]] = Store(hass, 1, DOMAIN, private=True)
-        self._karten: set[Callable[[], None]] = set()
+        self._karten = _karten(hass)
         self.kern = Kern(gespeichert, self._geaendert, lambda: dt_util.now().date())
 
     @callback
     def _geaendert(self) -> None:
         self._speicher.async_delay_save(self.kern.speicherbar, 1)
-        for karte in list(self._karten):
-            karte()
+        self.melden()
 
     @callback
-    def zuhoeren(self, karte: Callable[[], None]) -> Callable[[], None]:
-        self._karten.add(karte)
-        return lambda: self._karten.discard(karte)
+    def melden(self) -> None:
+        for karte in list(self._karten):
+            karte(self.kern)
 
     async def sichern(self) -> None:
         await self._speicher.async_save(self.kern.speicherbar())
+
+
+def _karten(hass: HomeAssistant) -> set[Callable[[Kern], None]]:
+    return hass.data.setdefault(DOMAIN, set())
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
@@ -76,6 +83,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, DOMAIN, "Gisela", entry.data[CONF_WEBHOOK_ID], _handy, local_only=False
     )
     add_extra_js_url(hass, SKRIPT)
+    entry.runtime_data.melden()
     return True
 
 
@@ -121,14 +129,14 @@ def ws_abo(
         return
 
     @callback
-    def schicken() -> None:
-        connection.send_message(
-            websocket_api.event_message(msg["id"], zentrale.kern.ansicht())
-        )
+    def schicken(kern: Kern) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], kern.ansicht()))
 
-    connection.subscriptions[msg["id"]] = zentrale.zuhoeren(schicken)
+    karten = _karten(hass)
+    karten.add(schicken)
+    connection.subscriptions[msg["id"]] = lambda: karten.discard(schicken)
     connection.send_result(msg["id"])
-    schicken()
+    schicken(zentrale.kern)
 
 
 @websocket_api.websocket_command(

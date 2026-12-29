@@ -19,6 +19,7 @@ import {
   ForemanProposal,
   GoogleCalendarCacheState,
   InventoryItem,
+  NotizReiter,
   KnowledgeItem,
   KnowledgeKind,
   InboxItem,
@@ -182,7 +183,7 @@ import {
   pushStateToCloud,
   toLocalDateTimeInputValue
 } from './services/cloudSyncAndPush';
-import { buildCalendarEventUrl } from './services/calendarLink';
+import { buildCalendarEventUrl, moveAllDayEvent } from './services/calendarLink';
 import {
   claimsUnsavedDate,
   decideThoughtOutcome,
@@ -2667,6 +2668,8 @@ export default function App() {
         ...migrated,
         userApiKey: current.userApiKey,
         wallTablet: current.wallTablet,
+        // Ein älterer Stand kennt den Notizblock noch nicht: dann bleibt das Geschriebene stehen
+        notepad: incoming.notepad ? migrated.notepad : current.notepad,
         aiVoiceSettings: current.aiVoiceSettings
       });
       notify('Datenstand aus der Cloud übernommen.');
@@ -3416,7 +3419,7 @@ export default function App() {
               : known?.rhythmStart || toDateKey(new Date())
           });
           savedDates.push(
-            `Jeden ${getWeekdayLabel(res.block.weekday, true)} ${res.block.startTime}–${res.block.endTime}: ${res.block.title}.`
+            `${res.block.everyTwoWeeks ? 'Alle zwei Wochen am' : 'Jeden'} ${getWeekdayLabel(res.block.weekday, true)} ${res.block.startTime}–${res.block.endTime}: ${res.block.title}.`
           );
           handleUpdateWeeklyPlanBlocks(res.nextBlocks);
 
@@ -4538,6 +4541,12 @@ export default function App() {
     });
   };
 
+  const appendNote = (reiter: NotizReiter, text: string) =>
+    setState((prev) => {
+      const pad = prev.notepad || LEERER_NOTIZBLOCK;
+      return { ...prev, notepad: { ...pad, [reiter]: haengeAn(pad[reiter], text) } };
+    });
+
   const tryHandleNavigationVoiceCommand = (
     rawText: string,
     attachment: Attachment | null
@@ -4558,10 +4567,7 @@ export default function App() {
     }
     const note = leseNotizWunsch(rawText);
     if (note) {
-      setState((prev) => {
-        const pad = prev.notepad || LEERER_NOTIZBLOCK;
-        return { ...prev, notepad: { ...pad, [note.reiter]: haengeAn(pad[note.reiter], note.text) } };
-      });
+      appendNote(note.reiter, note.text);
       return answerLocally(`Steht auf dem Notizblock${note.reiter === 'privat' ? ', Reiter Privat' : ''}.`);
     }
     const page = leseSeite(rawText);
@@ -4931,16 +4937,21 @@ export default function App() {
         const endTime =
           cleanClockTime(act.endTime || act.weeklyEndTime || undefined) ||
           (knownStart && knownEnd && startTime ? shiftEnd(knownStart, knownEnd, startTime) : undefined);
-        const payload = buildGoogleEventPayloadFromDateAndTime({
-          title: act.title || known?.summary || act.shortCheckableTitle || 'Termin',
-          dateIso: act.dateIso || (known ? toDateKey(new Date(known.startIso)) : undefined),
-          startTime,
-          endTime,
-          description: known ? act.description : act.description || act.detailedExplanation || rawText
-        });
+        const title = act.title || known?.summary || act.shortCheckableTitle || 'Termin';
+        const payload =
+          known?.allDay && !startTime
+            ? moveAllDayEvent(known, title, act.dateIso)
+            : buildGoogleEventPayloadFromDateAndTime({
+                title,
+                dateIso: act.dateIso || (known ? toDateKey(new Date(known.startIso)) : undefined),
+                startTime,
+                endTime,
+                description: known ? act.description : act.description || act.detailedExplanation || rawText
+              });
         const res = await createOrUpdateGoogleCalendarEvent(calId, payload, {
           existingEvents: googleCalendarCacheRef.current.events,
-          targetEventId: known?.id
+          targetEventId: known?.id,
+          wasAllDay: known ? Boolean(known.allDay) : undefined
         });
         const nextEvents = [
           res.item,
@@ -4963,7 +4974,7 @@ export default function App() {
             void createOrUpdateGoogleCalendarEvent(
               calId,
               { summary: known.summary, startIso: known.startIso, endIso: known.endIso, allDay: known.allDay },
-              { targetEventId: known.id }
+              { targetEventId: known.id, wasAllDay: Boolean(payload.allDay) }
             ).catch(() => {});
           } else {
             void deleteGoogleCalendarEvent(calId, res.item.id).catch(() => {});
@@ -6124,6 +6135,7 @@ export default function App() {
               onUpdateWeekChanges={handleUpdateWeekChanges}
               notepad={state.notepad}
               onUpdateNotepad={(notepad) => setState((prev) => ({ ...prev, notepad }))}
+              onAppendNote={appendNote}
               onSortNote={(text) => {
                 captureThought(text, { source: 'typed' }, false);
                 notify(state.userApiKey.trim() ? 'Wird einsortiert. Das Blatt bleibt, wie es ist.' : 'Liegt im Eingang.');

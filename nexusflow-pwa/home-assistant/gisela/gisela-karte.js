@@ -108,7 +108,7 @@ class GiselaKarte extends HTMLElement {
     const t = this.d.tage.find(x => x.datum === tag(jetzt)), namen = Object.fromEntries(this.d.projekte.map(p => [p.id, p.name]));
     const plan = (t?.plan ?? []).map(p => { const a = m(p.von), z = m(p.bis) > a ? m(p.bis) : 1440; return `<div class="p ${min >= a && min < z ? 'jetzt' : min >= z ? 'vorbei' : ''}"><small>${E(p.von)} bis ${E(p.bis)}</small><b>${E(p.titel)}</b></div>`; }).join('');
     const tun = this.d.aufgaben.filter(a => a.heute).map(a => this.zeile(a, 'aufgabe', a.neu && !a.projekt ? 'Kommt in den Eingang' : namen[a.projekt])).join('');
-    return `<div class="zwei"><div class="sp"><h2>Plan</h2><div class="roll">${plan || `<p class="leer">${t ? 'Heute nichts Festes.' : 'Öffne einmal die App, dann steht hier dein Tag.'}</p>`}</div></div><div class="sp"><h2>Zu tun</h2><div class="roll">${tun || '<p class="leer">Für heute ist nichts offen.</p>'}</div></div></div>`;
+    return `<div class="zwei"><div class="sp"><h2>Plan</h2><div class="roll">${plan || `<p class="leer">${t ? 'Heute nichts Festes. Private Termine stehen nur auf dem Handy.' : 'Öffne einmal die App, dann steht hier dein Tag.'}</p>`}</div></div><div class="sp"><h2>Zu tun</h2><div class="roll">${tun || '<p class="leer">Für heute ist nichts offen.</p>'}</div></div></div>`;
   }
   einkauf() {
     const offen = id => this.d.einkauf.filter(e => e.liste === id && !e.erledigt).length;

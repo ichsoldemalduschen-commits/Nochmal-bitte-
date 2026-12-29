@@ -1425,6 +1425,8 @@ export function getActiveExportPrefix(): string {
 export function triggerHapticFeedback(pattern: number | number[] = 14): void {
   const prefs = loadUserPrefs();
   if (prefs.hapticsEnabled === false) return;
+  // Vor der ersten Berührung verbietet der Browser das Vibrieren, etwa beim Anstupser direkt nach dem Start
+  if (typeof navigator !== 'undefined' && navigator.userActivation?.hasBeenActive === false) return;
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(pattern);
@@ -2304,10 +2306,11 @@ export interface PosRunningSale {
   tip: number;
   eventName: string;
 }
-const POS_RUNNING_KEY = scopedKey('banditos_pos_running_v1');
+/** Je Projekt ein eigener Stand: zwei Wagen dürfen sich nicht vermischen */
+const posRunningKey = (projectId: string) => scopedKey(`banditos_pos_running_v1_${projectId}`);
 
-export async function loadPosRunningSale(): Promise<PosRunningSale | null> {
-  const raw = await loadIdbItem<Partial<PosRunningSale> | null>(POS_RUNNING_KEY, null);
+export async function loadPosRunningSale(projectId: string): Promise<PosRunningSale | null> {
+  const raw = await loadIdbItem<Partial<PosRunningSale> | null>(posRunningKey(projectId), null);
   if (!raw || typeof raw !== 'object') return null;
   return {
     counts: raw.counts && typeof raw.counts === 'object' ? raw.counts : {},
@@ -2316,8 +2319,8 @@ export async function loadPosRunningSale(): Promise<PosRunningSale | null> {
   };
 }
 
-export async function savePosRunningSale(sale: PosRunningSale): Promise<void> {
-  return saveIdbItem(POS_RUNNING_KEY, sale);
+export async function savePosRunningSale(projectId: string, sale: PosRunningSale): Promise<void> {
+  return saveIdbItem(posRunningKey(projectId), sale);
 }
 
 export async function savePosSlots(slots: PosPizzaSlot[]): Promise<void> {
@@ -2647,6 +2650,8 @@ export async function importFullBackupV2(
     eventSalesLogs: Array.isArray(migratedAppState.eventSalesLogs) ? migratedAppState.eventSalesLogs : currentSnapshot.eventSalesLogs,
     userApiKey: migratedAppState.userApiKey || currentSnapshot.userApiKey,
     wallTablet: migratedAppState.wallTablet?.url ? migratedAppState.wallTablet : currentSnapshot.wallTablet,
+    // Eine ältere Sicherung kennt den Notizblock noch nicht: dann bleibt das Geschriebene stehen
+    notepad: rawAppState.notepad ? migratedAppState.notepad : currentSnapshot.notepad,
     thumbHubEnabled: typeof migratedAppState.thumbHubEnabled === 'boolean' ? migratedAppState.thumbHubEnabled : currentSnapshot.thumbHubEnabled,
     thumbHubPosition: migratedAppState.thumbHubPosition || currentSnapshot.thumbHubPosition,
     ambientLightMode: migratedAppState.ambientLightMode || currentSnapshot.ambientLightMode,
