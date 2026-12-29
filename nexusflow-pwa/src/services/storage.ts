@@ -1151,6 +1151,7 @@ export const DEFAULT_USER_PREFS: BanditUserPreferences = {
   companionMessageToolsEnabled: true,
   companionQuickChipsEnabled: true,
   companionStartExpanded: false,
+  headsetMicEnabled: false,
   taskExtendedMetaEnabled: true,
   knowledgeStepReadAloudEnabled: true,
   changeHistoryEnabled: true,
@@ -1311,6 +1312,7 @@ export function normalizeUserPrefs(
       typeof src.companionStartExpanded === 'boolean'
         ? src.companionStartExpanded
         : DEFAULT_USER_PREFS.companionStartExpanded,
+    headsetMicEnabled: src.headsetMicEnabled === true,
     taskExtendedMetaEnabled:
       typeof src.taskExtendedMetaEnabled === 'boolean'
         ? src.taskExtendedMetaEnabled

@@ -33,7 +33,8 @@ const DONE_LABELS: Record<AiActionType, string> = {
   UPSERT_WEEKLY_BLOCK: 'Grundwoche gespeichert',
   DELETE_WEEKLY_BLOCK: 'Aus der Grundwoche gelöscht',
   CHANGE_DAY: 'Tag geändert',
-  CREATE_GOOGLE_CALENDAR_EVENT: 'Termin eingetragen'
+  CREATE_GOOGLE_CALENDAR_EVENT: 'Termin eingetragen',
+  OPEN_ITEM: 'Geöffnet'
 };
 
 const ACTIONS_WITH_DETAILS = new Set<AiActionType>([

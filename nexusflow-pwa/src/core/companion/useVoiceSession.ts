@@ -72,8 +72,11 @@ import {
   ActiveAudioRecorderSession,
   isMediaRecorderSupported,
   OfflineRecordingResult,
+  processOfflineAudioMemo,
   startOfflineAudioRecording
 } from '../../services/offlineAudioQueue';
+import { parseStageWish } from '../../services/shortCommand';
+import { HEADSET_PAUSE_MS, writeVoiceDraft } from './voiceHelpers';
 import {
   copyTextToClipboard,
   formatChatAsMarkdown,
@@ -347,7 +350,6 @@ export interface UseVoiceSessionReturn {
   openThoughtIds: string[];
 
   // Refs für UI
-  scrollEndRef: React.RefObject<HTMLDivElement>;
 
   // Aktionen & Handler
   updateStage: (newStage: 1 | 2 | 0) => void;
@@ -559,6 +561,8 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   const clarifyThoughtIdRef = useRef<string | null>(null);
   const memoRecorderRef = useRef<ActiveAudioRecorderSession | null>(null);
   const memoStartingRef = useRef(false);
+  /** Aufnahme über Kopfhörer: wird gleich umgeschrieben und abgeschickt statt in den Eingang gelegt */
+  const memoGoesToChatRef = useRef(false);
   const [memoSeconds, setMemoSeconds] = useState<number | null>(null);
 
   const activeRequestIdRef = useRef(0);
@@ -583,7 +587,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   const liveHintModeRef = useRef<VoiceInteractionMode>('dialog');
   const autoSendTriggeredRef = useRef(false);
   const isListeningRef = useRef(false);
-  const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const headerTouchYRef = useRef<number | null>(null);
   const stage1TouchYRef = useRef<number | null>(null);
 
@@ -639,7 +642,43 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     }
   };
 
+  /** Aus der Aufnahme wird Text, und der läuft wie Gesprochenes weiter. Klappt das nicht, bleibt sie im Eingang. */
+  const sendMemoToChat = async (res: OfflineRecordingResult) => {
+    memoRecorderRef.current = null;
+    setMemoSeconds(null);
+    setVoiceStatusNotice(null);
+    setPhase('PROCESSING');
+    const requestId = ++activeRequestIdRef.current;
+    const written = await processOfflineAudioMemo(
+      {
+        id: 'live',
+        projectId: '',
+        createdAt: new Date().toISOString(),
+        durationSec: res.durationSec,
+        mimeType: res.mimeType,
+        audioDataUrl: res.audioDataUrl,
+        status: 'queued'
+      },
+      props.userApiKey || ''
+    );
+    if (!openRef.current || requestId !== activeRequestIdRef.current || !written.ok || !written.transcript) {
+      if (requestId === activeRequestIdRef.current) setPhase('IDLE');
+      keepMemo(res);
+      return;
+    }
+    setPhase('IDLE');
+    const text = [transcriptRef.current.trim(), written.transcript.trim()].filter(Boolean).join(' ');
+    spokenInputRef.current = true;
+    void triggerProcess(text);
+  };
+
   const keepMemo = (res: OfflineRecordingResult) => {
+    const toChat = memoGoesToChatRef.current;
+    memoGoesToChatRef.current = false;
+    if (toChat && res.ok && res.audioDataUrl && openRef.current && navigator.onLine !== false) {
+      void sendMemoToChat(res);
+      return;
+    }
     memoRecorderRef.current = null;
     setMemoSeconds(null);
     if (voicePhaseRef.current === 'LISTENING') setPhase('IDLE');
@@ -676,12 +715,16 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   };
 
   /** Im Funkloch versteht das Handy keine Sprache. Dann nimmt derselbe Knopf die Stimme auf. */
-  const startMemoRecording = async () => {
+  const startMemoRecording = async (overHeadset = false) => {
     if (memoRecorderRef.current || memoStartingRef.current) return;
     memoStartingRef.current = true;
+    memoGoesToChatRef.current = overHeadset;
     const started = await startOfflineAudioRecording(
       (sec) => setMemoSeconds((prev) => (prev === null ? null : sec)),
-      (res) => keepMemoRef.current(res)
+      (res) => keepMemoRef.current(res),
+      overHeadset
+        ? { headset: true, ...(listenLockRef.current ? {} : { stopAfterSilenceMs: HEADSET_PAUSE_MS }) }
+        : {}
     );
     memoStartingRef.current = false;
     if (!started.ok || !started.session) {
@@ -695,7 +738,13 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     }
     memoRecorderRef.current = started.session;
     setMemoSeconds(0);
-    setVoiceStatusNotice(null);
+    setVoiceStatusNotice(
+      overHeadset
+        ? started.micLabel
+          ? `Mikrofon: ${started.micLabel}`
+          : 'Kein Mikrofon am Kopfhörer gefunden, ich nehme das vom Handy.'
+        : null
+    );
     setPhase('LISTENING');
   };
 
@@ -754,7 +803,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     } else {
       saveIdbItem(STORAGE_KEYS.AI_CHAT, messages.slice(-40));
     }
-    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, open]);
 
   useEffect(() => {
@@ -806,6 +854,10 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
 
     if (navigator.onLine === false && isMediaRecorderSupported()) {
       void startMemoRecording();
+      return;
+    }
+    if (prefs.headsetMicEnabled && props.userApiKey?.trim() && isMediaRecorderSupported()) {
+      void startMemoRecording(true);
       return;
     }
 
@@ -1096,6 +1148,9 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     }
   };
 
+  const startMicrophoneRef = useRef(startMicrophoneImmediately);
+  startMicrophoneRef.current = startMicrophoneImmediately;
+
   const handleBargeIn = () => {
     const now = Date.now();
     if (now - lastMicToggleRef.current < VOICE_START_DEBOUNCE_MS) return;
@@ -1261,6 +1316,38 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
       stopAllSpeech();
     };
   }, []);
+
+  // Im Hintergrund nimmt der Browser der Spracherkennung das Mikrofon weg. Der Text bleibt, und beim
+  // Zurückkommen geht es weiter. Eine laufende Aufnahme (Kopfhörer, Funkloch) läuft einfach weiter.
+  useEffect(() => {
+    if (!open) return undefined;
+    let resume = false;
+    const onVisibility = () => {
+      if (document.hidden) {
+        const listening = voicePhaseRef.current === 'LISTENING' || voicePhaseRef.current === 'COOLDOWN';
+        writeVoiceDraft(transcriptRef.current);
+        if (!listening || memoRecorderRef.current) return;
+        resume = true;
+        preserveCurrentTranscriptPrefix();
+        clearVoiceTimers();
+        stopMicrophone();
+        setPhase('IDLE');
+        return;
+      }
+      writeVoiceDraft('');
+      if (!resume) return;
+      resume = false;
+      sessionActiveRef.current = true;
+      consecutiveAbortCountRef.current = 0;
+      setVoiceStatusNotice(transcriptRef.current.trim() ? 'Ich höre weiter zu, dein Text ist noch da.' : null);
+      startMicrophoneRef.current({ bypassDebounce: true });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      writeVoiceDraft('');
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open || !isProcessing) {
@@ -1437,6 +1524,19 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
   ) => {
     const clean = textToProcess.trim();
     const peekAtt = overrideAttachment !== undefined ? overrideAttachment : attachmentRef.current;
+    // „Mach groß“ stellt nur das Fenster um, dafür braucht es keine KI
+    const wantedStage = peekAtt ? null : parseStageWish(clean);
+    if (wantedStage && voicePhaseRef.current !== 'PROCESSING' && !isSendingRef.current) {
+      clearVoiceTimers();
+      stopMicrophone();
+      setPhase('IDLE');
+      accumulatedPrefixRef.current = '';
+      setTranscript('');
+      transcriptRef.current = '';
+      sessionActiveRef.current = false;
+      updateStage(wantedStage);
+      return;
+    }
     if ((!clean && !peekAtt) || voicePhaseRef.current === 'PROCESSING' || isSendingRef.current) return;
     isSendingRef.current = true;
     autoSendTriggeredRef.current = true;
@@ -2275,7 +2375,6 @@ export function useVoiceSession(props: VoiceModalProps): UseVoiceSessionReturn {
     resolvedProjectId,
     memoSeconds,
     openThoughtIds,
-    scrollEndRef,
     updateStage,
     handleManualMicToggle,
     handleStage1HexAction,

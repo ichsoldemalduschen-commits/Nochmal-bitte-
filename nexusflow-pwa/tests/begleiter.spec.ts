@@ -310,6 +310,7 @@ test.describe('Begleiter und Meldungen', () => {
     // Keine Tiefen-Auswahl mehr, gründlich nur über den Knopf unter der Antwort
     await expect(page.locator('[data-testid="depth-toggle-btn"]')).toHaveCount(0);
     await stage1(page).locator('button[aria-label="Vergrößern zu Vollbild"]').click();
+    await stage2(page).getByTestId('msg-more-btn').last().click();
     const research = stage2(page).locator('[data-testid="msg-research-btn"]').last();
     await expect(research).toHaveText('Genauer nachforschen');
     await research.click();

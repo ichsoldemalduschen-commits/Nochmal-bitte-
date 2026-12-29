@@ -139,6 +139,8 @@ export interface BanditUserPreferences {
   companionMessageToolsEnabled?: boolean;
   companionQuickChipsEnabled?: boolean;
   companionStartExpanded?: boolean;
+  /** Aufnehmen statt live mitschreiben: nur so kommt das Mikrofon am Kopfhörer dran */
+  headsetMicEnabled?: boolean;
   // Welle 6 / Ticket 6.1: Komfort-Politur
   taskExtendedMetaEnabled?: boolean;
   knowledgeStepReadAloudEnabled?: boolean;
@@ -361,7 +363,8 @@ export type AiActionType =
   | 'UPSERT_WEEKLY_BLOCK'
   | 'DELETE_WEEKLY_BLOCK'
   | 'CHANGE_DAY'
-  | 'CREATE_GOOGLE_CALENDAR_EVENT';
+  | 'CREATE_GOOGLE_CALENDAR_EVENT'
+  | 'OPEN_ITEM';
 
 export interface AiExecutedAction {
   actionId: string;

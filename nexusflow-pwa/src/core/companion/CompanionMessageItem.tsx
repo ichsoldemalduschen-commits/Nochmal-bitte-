@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   BookmarkPlus,
-  Brain,
   Check,
   CheckSquare,
   Copy,
+  MoreVertical,
   Pencil,
   Receipt,
   RotateCw,
+  Search,
   ShoppingCart,
   Undo2,
   Volume2
@@ -77,6 +78,7 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [savedAsKnowledge, setSavedAsKnowledge] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const savedTimerRef = useRef<number | null>(null);
 
@@ -453,61 +455,82 @@ export const CompanionMessageItem: React.FC<CompanionMessageItemProps> = ({
           <span>Vorlesen</span>
         </button>
 
-        {/* Gisela wählt selbst; gründlicher wird es nur auf Wunsch */}
-        {associatedPrompt && !msg.isErrorFallback && (
+        {messageToolsEnabled && !msg.isErrorFallback && (
           <button
             type="button"
-            data-testid="msg-research-btn"
-            disabled={isProcessing}
-            onClick={() => onReprocessPrompt(associatedPrompt, 'research')}
-            className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#7CC4D4] hover:text-white hover:bg-white/5 disabled:opacity-40 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+            onClick={() => void handleCopy()}
+            className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/5 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
           >
-            <Brain className="w-3.5 h-3.5 shrink-0" />
-            <span>Genauer nachforschen</span>
+            {copied ? <Check className="w-3.5 h-3.5 text-[#14B8A6]" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copied ? 'Kopiert ✓' : 'Kopieren'}</span>
           </button>
         )}
 
-        {messageToolsEnabled && !msg.isErrorFallback && (
-          <>
+        {/* Seltenes steckt hinter den drei Punkten */}
+        {!msg.isErrorFallback && (associatedPrompt || messageToolsEnabled) && (
+          <button
+            type="button"
+            data-testid="msg-more-btn"
+            aria-label="Mehr zu dieser Antwort"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
+            className="w-11 h-11 rounded-xl text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/5 flex items-center justify-center transition active:scale-95 cursor-pointer"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {moreOpen && (
+        <div
+          data-testid="msg-more-menu"
+          className="w-full max-w-[280px] p-1 rounded-2xl bg-[#252A34] border border-white/[0.07] animate-fadeIn"
+        >
+          {associatedPrompt && (
             <button
               type="button"
-              onClick={() => void handleCopy()}
-              className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/5 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+              data-testid="msg-research-btn"
+              disabled={isProcessing}
+              onClick={() => {
+                setMoreOpen(false);
+                onReprocessPrompt(associatedPrompt, 'research');
+              }}
+              className="w-full min-h-[44px] px-3 rounded-xl text-sm text-[#F1F5F9] hover:bg-white/5 disabled:opacity-40 flex items-center gap-2.5 text-left cursor-pointer"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-[#14B8A6]" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Kopiert ✓' : 'Kopieren'}</span>
+              <Search className="w-4 h-4 text-[#94A3B8] shrink-0" />
+              <span>Genauer nachforschen</span>
             </button>
-
-            {associatedPrompt && (
-              <>
-                <button
-                  type="button"
-                  disabled={isProcessing}
-                  onClick={() => onReprocessPrompt(associatedPrompt)}
-                  className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/5 disabled:opacity-40 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                  <span>Neu verarbeiten</span>
-                </button>
-
-              </>
-            )}
-
+          )}
+          {messageToolsEnabled && associatedPrompt && (
+            <button
+              type="button"
+              disabled={isProcessing}
+              onClick={() => {
+                setMoreOpen(false);
+                onReprocessPrompt(associatedPrompt);
+              }}
+              className="w-full min-h-[44px] px-3 rounded-xl text-sm text-[#F1F5F9] hover:bg-white/5 disabled:opacity-40 flex items-center gap-2.5 text-left cursor-pointer"
+            >
+              <RotateCw className="w-4 h-4 text-[#94A3B8] shrink-0" />
+              <span>Neu verarbeiten</span>
+            </button>
+          )}
+          {messageToolsEnabled && (
             <button
               type="button"
               onClick={handleSaveKnowledge}
-              className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/5 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-xl text-sm text-[#F1F5F9] hover:bg-white/5 disabled:opacity-40 flex items-center gap-2.5 text-left cursor-pointer"
             >
               {savedAsKnowledge ? (
-                <Check className="w-3.5 h-3.5 text-[#14B8A6]" />
+                <Check className="w-4 h-4 text-[#14B8A6] shrink-0" />
               ) : (
-                <BookmarkPlus className="w-3.5 h-3.5" />
+                <BookmarkPlus className="w-4 h-4 text-[#94A3B8] shrink-0" />
               )}
               <span>{savedAsKnowledge ? 'Gesichert ✓' : 'Als Wissen'}</span>
             </button>
-          </>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

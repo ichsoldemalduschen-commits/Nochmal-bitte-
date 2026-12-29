@@ -1924,6 +1924,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     }
 
     // KI-Antwort mit Kopieren, Neu verarbeiten, Genauer nachforschen & Als Wissen
+    const moreBtn = dialog.getByTestId('msg-more-btn').first();
+    await expect(moreBtn).toBeVisible({ timeout: 5000 });
+    await expect(dialog.getByTestId('msg-more-menu')).toHaveCount(0);
+    await moreBtn.click();
     const reprocessBtn = dialog.locator('button:has-text("Neu verarbeiten")').first();
     const proBtn = dialog.locator('[data-testid="msg-research-btn"]').first();
     const saveInfoBtn = dialog.locator('button:has-text("Als Wissen")').first();
@@ -2514,7 +2518,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // ── Teil B: Rundgang aus den Einstellungen (frischer Standard-Kontext) ──
     const stdContext = await browser.newContext({
-      baseURL: 'http://localhost:4173/Nochmal-bitte-/',
+      baseURL: test.info().project.use.baseURL,
       viewport: { width: 390, height: 844 },
       isMobile: true,
       hasTouch: true

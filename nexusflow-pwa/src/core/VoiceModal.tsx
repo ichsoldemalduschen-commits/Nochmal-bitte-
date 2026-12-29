@@ -127,7 +127,6 @@ export const VoiceModal: React.FC<VoiceModalProps> = (props) => {
           quickChipsEnabled={session.quickChipsEnabled}
           projectColor={session.projectColor}
           progressPercent={session.progressPercent}
-          scrollEndRef={session.scrollEndRef}
           onUpdateStage={session.updateStage}
           onHeaderTouchStart={session.handleHeaderTouchStart}
           onHeaderTouchEnd={session.handleHeaderTouchEnd}

@@ -534,6 +534,8 @@ export async function createOrUpdateGoogleCalendarEvent(
   options?: {
     existingEvents?: GoogleCalendarEventItem[];
     accessToken?: string;
+    /** Genau diesen Termin ändern statt einen neuen anzulegen */
+    targetEventId?: string;
   }
 ): Promise<{ item: GoogleCalendarEventItem; action: 'created' | 'updated' }> {
   const token = options?.accessToken || getGoogleCalendarAccessToken();
@@ -575,9 +577,8 @@ export async function createOrUpdateGoogleCalendarEvent(
       : {})
   };
 
-  const targetEventId = existingMatch
-    ? existingMatch.recurringEventId || existingMatch.id
-    : null;
+  const targetEventId =
+    options?.targetEventId || (existingMatch ? existingMatch.recurringEventId || existingMatch.id : null);
   const endpoint = targetEventId
     ? `${GOOGLE_CALENDAR_API_BASE}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(
         targetEventId
@@ -772,7 +773,9 @@ export function getGoogleEventsNextSevenDays(
  */
 export function formatGoogleEventsCompactSummary(
   events: GoogleCalendarEventItem[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  /** Mit IDs, damit die KI genau diesen Termin ändern kann */
+  forAi = false
 ): string {
   const upcoming = getGoogleEventsNextSevenDays(events, now).slice(0, 25);
   if (upcoming.length === 0) return '';
@@ -808,7 +811,7 @@ export function formatGoogleEventsCompactSummary(
       }
 
       const loc = ev.location ? ` [${ev.location}]` : '';
-      return `- ${weekdayShort}, ${dateStr} ${timeStr}: ${ev.summary}${loc}`;
+      return `- ${forAi ? `[Termin id: ${ev.id}] ` : ''}${weekdayShort}, ${dateStr} ${timeStr}: ${ev.summary}${loc}`;
     })
     .join('\n');
 }

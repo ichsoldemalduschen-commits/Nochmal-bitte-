@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   ChevronDown,
@@ -81,7 +81,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   knowledgeStepReadAloudEnabled = true,
   changeHistoryEnabled = true,
   searchQuery,
-  highlightedItemId: _highlightedItemId,
+  highlightedItemId,
   userApiKey,
   onAddKnowledge,
   onUpdateKnowledge,
@@ -115,6 +115,16 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   const projectKnowledge: KnowledgeItem[] = useMemo(() => {
     return Array.isArray(activeProject.knowledge) ? activeProject.knowledge : [];
   }, [activeProject]);
+
+  // Von Gisela oder aus der Bibliothek geöffnet: Karte aufklappen und zeigen
+  useEffect(() => {
+    if (!highlightedItemId || !projectKnowledge.some((k) => k.id === highlightedItemId)) return;
+    setKnowledgeFilter('ALL');
+    setOpenKnowledge((prev) => ({ ...prev, [highlightedItemId]: true }));
+    window.requestAnimationFrame(() =>
+      document.getElementById(`item-card-${highlightedItemId}`)?.scrollIntoView({ block: 'start', behavior: 'auto' })
+    );
+  }, [highlightedItemId]);
 
   const filteredKnowledge = useMemo(() => {
     return projectKnowledge.filter((k) => {
