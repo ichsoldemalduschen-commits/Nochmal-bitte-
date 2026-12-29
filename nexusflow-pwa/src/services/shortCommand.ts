@@ -21,3 +21,13 @@ export function isShortClearCommand(rawText: string): boolean {
   if (NEEDS_CONTEXT_REGEX.test(text) || MEASURE_REGEX.test(text)) return false;
   return CREATE_START_REGEX.test(text) || CREATE_END_REGEX.test(text);
 }
+
+const BIG = /^(?:bitte\s+)?(?:(?:mach(?:e)?|zeig(?:e)?|öffne)\s+)?(?:(?:das|den|die|dich|mir|es|mal)\s+)*(?:(?:fenster|chat|gespräch|verlauf)\s+)?(?:(?:ganz|wieder)\s+)*(?:groß|größer|vollbild|volle\s+ansicht|große\s+ansicht|großes\s+fenster|ganze[rns]?\s+(?:chat|gespräch|verlauf))(?:\s+(?:machen|zeigen|öffnen))?[.!]?$/i;
+const SMALL = /^(?:bitte\s+)?(?:mach(?:e)?\s+)?(?:(?:das|den|dich|es|mal)\s+)*(?:(?:fenster|chat|gespräch)\s+)?(?:wieder\s+)?(?:klein|kleiner|kleine\s+ansicht|kleines\s+fenster)(?:\s+machen)?[.!]?$/i;
+
+/** „Mach groß“, „Zeig den ganzen Chat“, „Fenster klein“ */
+export function parseStageWish(text: string): 1 | 2 | null {
+  if (text.split(/\s+/).length > 7) return null;
+  if (BIG.test(text)) return 2;
+  return SMALL.test(text) ? 1 : null;
+}

@@ -534,6 +534,10 @@ export async function createOrUpdateGoogleCalendarEvent(
   options?: {
     existingEvents?: GoogleCalendarEventItem[];
     accessToken?: string;
+    /** Genau diesen Termin ändern statt einen neuen anzulegen */
+    targetEventId?: string;
+    /** War der Termin bisher ganztägig? Wechselt das, muss die alte Angabe bei Google ausdrücklich weg */
+    wasAllDay?: boolean;
   }
 ): Promise<{ item: GoogleCalendarEventItem; action: 'created' | 'updated' }> {
   const token = options?.accessToken || getGoogleCalendarAccessToken();
@@ -551,14 +555,15 @@ export async function createOrUpdateGoogleCalendarEvent(
       ? options!.existingEvents.find((ev) => ev.banditBlockId === payload.banditBlockId)
       : undefined;
 
+  const switches = options?.wasAllDay !== undefined && options.wasAllDay !== Boolean(payload.allDay);
+  const when = (iso: string) =>
+    payload.allDay
+      ? { date: iso.slice(0, 10), ...(switches ? { dateTime: null, timeZone: null } : {}) }
+      : { dateTime: iso, timeZone, ...(switches ? { date: null } : {}) };
   const body: Record<string, unknown> = {
     summary: payload.summary,
-    start: payload.allDay
-      ? { date: payload.startIso.slice(0, 10) }
-      : { dateTime: payload.startIso, timeZone },
-    end: payload.allDay
-      ? { date: payload.endIso.slice(0, 10) }
-      : { dateTime: payload.endIso, timeZone },
+    start: when(payload.startIso),
+    end: when(payload.endIso),
     ...(payload.description ? { description: payload.description } : {}),
     ...(payload.location ? { location: payload.location } : {}),
     ...(payload.recurrence && payload.recurrence.length > 0
@@ -575,9 +580,8 @@ export async function createOrUpdateGoogleCalendarEvent(
       : {})
   };
 
-  const targetEventId = existingMatch
-    ? existingMatch.recurringEventId || existingMatch.id
-    : null;
+  const targetEventId =
+    options?.targetEventId || (existingMatch ? existingMatch.recurringEventId || existingMatch.id : null);
   const endpoint = targetEventId
     ? `${GOOGLE_CALENDAR_API_BASE}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(
         targetEventId
@@ -772,7 +776,9 @@ export function getGoogleEventsNextSevenDays(
  */
 export function formatGoogleEventsCompactSummary(
   events: GoogleCalendarEventItem[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  /** Mit IDs, damit die KI genau diesen Termin ändern kann */
+  forAi = false
 ): string {
   const upcoming = getGoogleEventsNextSevenDays(events, now).slice(0, 25);
   if (upcoming.length === 0) return '';
@@ -808,7 +814,7 @@ export function formatGoogleEventsCompactSummary(
       }
 
       const loc = ev.location ? ` [${ev.location}]` : '';
-      return `- ${weekdayShort}, ${dateStr} ${timeStr}: ${ev.summary}${loc}`;
+      return `- ${forAi ? `[Termin id: ${ev.id}] ` : ''}${weekdayShort}, ${dateStr} ${timeStr}: ${ev.summary}${loc}`;
     })
     .join('\n');
 }

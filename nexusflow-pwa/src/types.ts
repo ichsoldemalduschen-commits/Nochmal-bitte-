@@ -139,6 +139,8 @@ export interface BanditUserPreferences {
   companionMessageToolsEnabled?: boolean;
   companionQuickChipsEnabled?: boolean;
   companionStartExpanded?: boolean;
+  /** Aufnehmen statt live mitschreiben: nur so kommt das Mikrofon am Kopfhörer dran */
+  headsetMicEnabled?: boolean;
   // Welle 6 / Ticket 6.1: Komfort-Politur
   taskExtendedMetaEnabled?: boolean;
   knowledgeStepReadAloudEnabled?: boolean;
@@ -361,7 +363,8 @@ export type AiActionType =
   | 'UPSERT_WEEKLY_BLOCK'
   | 'DELETE_WEEKLY_BLOCK'
   | 'CHANGE_DAY'
-  | 'CREATE_GOOGLE_CALENDAR_EVENT';
+  | 'CREATE_GOOGLE_CALENDAR_EVENT'
+  | 'OPEN_ITEM';
 
 export interface AiExecutedAction {
   actionId: string;
@@ -506,6 +509,10 @@ export interface CalendarLink {
   url: string;
 }
 
+export type NotizReiter = 'arbeit' | 'privat';
+/** Der Notizblock: ein langer freier Text je Reiter */
+export type NotizblockState = Record<NotizReiter, string>;
+
 export interface RoundsState {
   /** Montag der Woche, für die zuletzt die Sonntagsrunde gemacht wurde */
   weekDone?: string;
@@ -561,12 +568,15 @@ export interface AppStateSnapshot {
   weekChanges?: WeekChange[];
   rounds?: RoundsState;
   schubs?: SchubsState;
+  notepad?: NotizblockState;
   aiLogs: AiLogEntry[];
   selfChecks: SelfCheckEntry[];
   eventSalesLogs: EventSalesLog[];
   userApiKey: string;
   haWebhookUrl: string;
   haEmbedUrl: string;
+  /** Wandtablet in Home Assistant: geheime Adresse und was von dort schon übernommen ist */
+  wallTablet?: { url: string; seen: string[] };
   thumbHubEnabled?: boolean;
   thumbHubPosition?: 'left' | 'center' | 'right';
   ambientLightMode?: AmbientLightMode;

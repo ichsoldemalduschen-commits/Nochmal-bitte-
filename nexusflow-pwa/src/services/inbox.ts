@@ -19,7 +19,8 @@ const COMMAND_ACTIONS = new Set([
   'DELETE_INVENTORY_ITEM',
   'SET_COMPANION_MODE',
   'DELETE_COMPANION_RULE',
-  'DELETE_WEEKLY_BLOCK'
+  'DELETE_WEEKLY_BLOCK',
+  'OPEN_ITEM'
 ]);
 
 /** Nur das darf nachträglich im Hintergrund passieren: nichts löschen, nichts umschalten. */
@@ -82,6 +83,21 @@ export function decideThoughtOutcome(
   if (plan.openThought === true) return 'unclear';
   if (plan.isQuestion) return 'done';
   return plan.openThought === false ? 'dropped' : 'unclear';
+}
+
+const DATE_WISH =
+  /verschieb|verleg|verläng|verkürz|änder|korrigier|umplan|früher|später|termin|trag\b|eintrag/i;
+const DATE_CLAIM = /verschoben|verlegt|geändert|angepasst|verlängert|verkürzt|eingetragen|aktualisiert|korrigiert|umgeplant/i;
+const DATE_OPEN = /\?|\bnicht\b|\bkein|\bsoll ich\b|\bmöchtest du\b/i;
+
+/** Gisela behauptet eine Terminänderung, hat aber keine Aktion mitgegeben. */
+export function claimsUnsavedDate(
+  text: string,
+  plan: ThoughtPlan & { directAnswer?: string; spokenFeedback?: string }
+): boolean {
+  if (plan.isErrorFallback || plan.needsClarification || (plan.actions || []).length > 0) return false;
+  const answer = `${plan.spokenFeedback || ''} ${plan.directAnswer || ''}`;
+  return DATE_WISH.test(text) && !text.trim().endsWith('?') && DATE_CLAIM.test(answer) && !DATE_OPEN.test(answer);
 }
 
 export function createInboxItem(

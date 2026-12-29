@@ -276,6 +276,13 @@ function resolveProjectIdFromCsvCell(
   return partialMatch ? partialMatch.id : fallbackProjectId;
 }
 
+/** Zutaten und Material gehören zum Verkaufswagen: das Projekt mit Verkaufs-Klicker oder Teigrechner */
+export function pickInventoryProject(projects: Project[]): Project | undefined {
+  return projects.find(
+    (p) => !p.archived && (p.enabledPlugins || []).some((id) => id === 'pos-tap-clicker' || id === 'event-quantity-calc')
+  );
+}
+
 function buildNameProjectKey(name: string, projectId: string): string {
   return `${projectId}::${normalizeCartComparisonText(name)}`;
 }

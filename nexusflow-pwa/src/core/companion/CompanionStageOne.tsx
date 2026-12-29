@@ -162,7 +162,12 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
           backdropFilter: 'blur(16px)',
           WebkitBackdropFilter: 'blur(16px)'
         }}
-        onTouchStart={(e) => onTouchStartY(e.touches[0].clientY)}
+        onTouchStart={(e) => {
+          // Wer eine lange Antwort liest und dabei scrollt, will das Fenster weder schließen noch vergrößern
+          const reading = (e.target as HTMLElement).closest<HTMLElement>('[data-reading-area]');
+          if (reading && reading.scrollHeight > reading.clientHeight + 1) return;
+          onTouchStartY(e.touches[0].clientY);
+        }}
         onTouchEnd={(e) => onTouchEndY(e.changedTouches[0].clientY)}
       >
         {/* Feine 2-px-Abbau-Linie am oberen Rand während aktiver Aufnahme */}
@@ -188,10 +193,13 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
         {/* Oberer Zieh-Griff zum Hochziehen in Stufe 2 */}
         <div
           onClick={() => onUpdateStage(2)}
-          className="w-12 h-1 rounded-full bg-white/20 mx-auto cursor-pointer hover:bg-white/40 transition"
+          data-testid="companion-stage1-grip"
+          className="h-6 -mt-3 -mb-2 flex items-center justify-center cursor-pointer"
           title="Nach oben ziehen für ganzen Chat"
           aria-label="Nach oben ziehen für volles Gespräch"
-        />
+        >
+          <span className="w-12 h-1 rounded-full bg-white/20" />
+        </div>
 
         {/* Projektfreier Kopf: Status links, [Ton/Stumm] [⊞] [⤢] [✕] rechts */}
         <div className="flex items-center justify-between gap-2 min-w-0">
@@ -296,7 +304,8 @@ export const CompanionStageOne: React.FC<CompanionStageOneProps> = ({
 
         {/* Schlichter Status-Bereich (keine doppelte Transkript-Leiste!) */}
         <div
-          className="min-w-0 max-h-[26vh] overflow-y-auto cursor-pointer select-none rounded-2xl bg-[#14171D]/90 border border-white/[0.06] px-3 py-2"
+          data-reading-area
+          className="min-w-0 max-h-[26vh] overflow-y-auto overscroll-contain cursor-pointer select-none rounded-2xl bg-[#14171D]/90 border border-white/[0.06] px-3 py-2"
           onClick={() => onUpdateStage(2)}
           title="Antippen für vollen Gesprächsverlauf"
         >

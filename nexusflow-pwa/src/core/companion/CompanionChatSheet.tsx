@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   Brain,
@@ -53,7 +53,6 @@ export interface CompanionChatSheetProps {
   quickChipsEnabled: boolean;
   projectColor: string;
   progressPercent: number;
-  scrollEndRef: React.RefObject<HTMLDivElement>;
   onUpdateStage: (stage: 1 | 2 | 0) => void;
   onHeaderTouchStart: (clientY: number) => void;
   onHeaderTouchEnd: (clientY: number) => void;
@@ -114,7 +113,6 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   quickChipsEnabled,
   projectColor,
   progressPercent,
-  scrollEndRef,
   onUpdateStage,
   onHeaderTouchStart,
   onHeaderTouchEnd,
@@ -149,6 +147,27 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
   const [copiedChat, setCopiedChat] = useState(false);
   const [chatActionNotice, setChatActionNotice] = useState<string | null>(null);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const shownCountRef = useRef(0);
+
+  // Beim Öffnen steht der Verlauf sofort unten, ohne durchzulaufen. Danach rückt nur Neues nach,
+  // und eine lange Antwort beginnt oben, damit man sie von vorn lesen kann.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const added = messages.length - shownCountRef.current;
+    shownCountRef.current = messages.length;
+    if (!list || added <= 0) return;
+    if (added > 1 || added === messages.length) {
+      list.scrollTop = list.scrollHeight;
+      return;
+    }
+    const last = list.children[messages.length - 1] as HTMLElement | undefined;
+    if (last && messages[messages.length - 1].role === 'assistant' && last.offsetHeight > list.clientHeight * 0.8) {
+      last.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } else {
+      list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+    }
+  }, [messages]);
   const noticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -490,7 +509,11 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
         </div>
 
         {/* Gesprächs- und Zuordnungs-Verlauf */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+        <div
+          ref={listRef}
+          data-testid="companion-chat-list"
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-5"
+        >
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-4">
               <div className="space-y-1.5 max-w-[320px]">
@@ -578,7 +601,6 @@ export const CompanionChatSheet: React.FC<CompanionChatSheetProps> = ({
               <span>{getActiveBrandMeta(loadUserPrefs().starterProfile).companionName} denkt noch kurz nach…</span>
             </div>
           )}
-          <div ref={scrollEndRef} />
         </div>
 
         <CompanionComposer

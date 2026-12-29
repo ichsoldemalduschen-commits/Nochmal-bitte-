@@ -79,7 +79,6 @@ test.describe('Heute-Karte', () => {
       const dayList = page.locator('[data-testid="today-day"]');
       await expect(dayList).toContainText('Termin');
       await expect(dayList.locator('[data-testid="today-loose"]')).toContainText('Paket wegbringen');
-      await dayList.locator('[data-testid="today-show-tomorrow"]').click();
       await noOverflow(page);
       await today.locator('[data-testid="today-band-toggle"]').click();
       await expect(dayList).toHaveCount(0);
@@ -96,9 +95,9 @@ test.describe('Heute-Karte', () => {
       await openWheel();
       await expect(page.locator('[data-testid="thumb-wheel"] button')).toHaveText(['Foto', 'Notiz', 'Einkauf', 'Beleg', 'Schieb mich']);
       await page.locator('[data-testid="wheel-note"]').click();
-      await expect(page.locator('[aria-label="KI-Begleiter Kompakt"]')).toBeVisible();
+      await expect(page.getByTestId('notepad-text')).toBeVisible();
       await page.goBack();
-      await expect(page.locator('[aria-label="KI-Begleiter Kompakt"]')).toHaveCount(0);
+      await expect(page.getByTestId('notepad-text')).toHaveCount(0);
 
       await openWheel();
       await page.locator('[data-testid="wheel-shopping"]').click();

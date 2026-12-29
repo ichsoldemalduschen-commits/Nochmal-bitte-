@@ -50,6 +50,7 @@ import {
 } from './weekSchedule';
 import type { TaskPlan } from './rounds';
 import { formatGoogleEventsCompactSummary } from './googleCalendarBridge';
+import { beschreibeWissen } from './masse';
 import { speakText, stopAllSpeech, stopSpeaking, testGiselaVoice, unlockAudioPlayback } from './azureSpeech';
 import { classifyLiveSpeechIntent } from './voiceModeClassifier';
 import { countLabel } from './germanCount';
@@ -749,7 +750,8 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
               'UPSERT_WEEKLY_BLOCK',
               'DELETE_WEEKLY_BLOCK',
               'CHANGE_DAY',
-              'CREATE_GOOGLE_CALENDAR_EVENT'
+              'CREATE_GOOGLE_CALENDAR_EVENT',
+              'OPEN_ITEM'
             ]
           },
           targetProjectId: {
@@ -757,7 +759,8 @@ const AI_ROUTER_RESPONSE_SCHEMA = {
           },
           targetItemId: {
             type: 'STRING',
-            description: 'Exakte ID eines bestehenden Tasks oder Einkaufsartikels aus DATENBESTAND (sofern bekannt).'
+            description:
+              'Exakte ID eines bestehenden Eintrags aus DATENBESTAND (Task, Einkauf, Wissen, Bestand oder Google-Termin), sofern bekannt.'
           },
           destinationProjectId: {
             type: 'STRING',
@@ -1018,7 +1021,9 @@ function buildWorkspaceContextSummary(
   weeklyPlanBlocks: WeeklyPlanBlock[] = [],
   weekChanges: WeekChange[] = [],
   googleCalendarSyncEnabled = false,
-  googleCalendarEvents: GoogleCalendarEventItem[] = []
+  googleCalendarEvents: GoogleCalendarEventItem[] = [],
+  /** Wonach gerade gefragt wird; danach richtet sich, welches Wissen mit Inhalt mitgeht */
+  question = ''
 ): string {
   if (!Array.isArray(projects) || projects.length === 0) return 'Keine Projekte geladen.';
   const activeProjects = projects.filter((p) => !p.archived);
@@ -1039,6 +1044,9 @@ function buildWorkspaceContextSummary(
         )
         .join('\n')}`
       : '';
+
+  const knowledge = beschreibeWissen(activeProjects, resolvedActiveId, question, thinkingDepth);
+  const knowledgeBlock = knowledge ? `\n\n${knowledge}` : '';
 
   const nextDays = describeNextDays(weeklyPlanBlocks, weekChanges, activeProjects, new Date(), true);
   const weeklySummaryBlock = nextDays
@@ -1075,13 +1083,12 @@ function buildWorkspaceContextSummary(
         return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}"`;
       })
       .join('\n');
-    return `${base}${inventorySummaryLine}${weeklySummaryBlock}`;
+    return `${base}${knowledgeBlock}${inventorySummaryLine}${weeklySummaryBlock}`;
   }
 
   const maxActiveTasks = thinkingDepth === 'deep' ? 15 : 8;
   const maxActiveCartOpen = thinkingDepth === 'deep' ? 10 : 8;
   const maxActiveCartDone = thinkingDepth === 'deep' ? 5 : 3;
-  const maxActiveKnowledge = thinkingDepth === 'deep' ? 8 : 4;
   const maxOtherItems = !resolvedActiveId ? maxActiveTasks : thinkingDepth === 'deep' ? 5 : 3;
 
   const reminderLines = activeProjects
@@ -1123,13 +1130,9 @@ function buildWorkspaceContextSummary(
           .slice(0, maxActiveCartDone)
           .map((c) => `- [Einkauf erledigt id="${c.id}"] ${c.title} (${c.quantity})`)
           .join('\n');
-        const knowledgeTitles = (p.knowledge || [])
-          .slice(0, maxActiveKnowledge)
-          .map((k) => `- [Wissen id="${k.id}"] ${String(k.title || '').trim().slice(0, 80)}`)
-          .join('\n');
         return `PROJEKT ID="${p.id}" | NAME="${p.name}" | BEREICH="${p.domain}" (AKTIV):\n${openTasks || '(Keine offenen Tasks)'
           }${completedTasks ? `\n${completedTasks}` : ''}${openCart ? `\n${openCart}` : ''}${boughtCart ? `\n${boughtCart}` : ''
-          }${knowledgeTitles ? `\n${knowledgeTitles}` : ''}`;
+          }`;
       }
 
       const anchorTitles = [
@@ -1163,13 +1166,13 @@ function buildWorkspaceContextSummary(
   // blitz returns early above; standard | deep include weekly plan (with block IDs) & Google Calendar summary
   const gcalSummaryText =
     googleCalendarSyncEnabled && googleCalendarEvents.length > 0
-      ? formatGoogleEventsCompactSummary(googleCalendarEvents)
+      ? formatGoogleEventsCompactSummary(googleCalendarEvents, new Date(), true)
       : '';
   const gcalSummaryBlock = gcalSummaryText
     ? `\n\nGOOGLE KALENDER (NÄCHSTE 7 TAGE):\n${gcalSummaryText}`
     : '';
 
-  return `${projectLines}${reminderBlock}${inventorySummaryLine}${weeklySummaryBlock}${gcalSummaryBlock}`;
+  return `${projectLines}${knowledgeBlock}${reminderBlock}${inventorySummaryLine}${weeklySummaryBlock}${gcalSummaryBlock}`;
 }
 
 const APP_FEEDBACK_OFFLINE_REGEX =
@@ -2286,12 +2289,15 @@ REGELN:
 - WOCHE: Es gibt die GRUNDWOCHE (wiederholt sich) und einzelne Tage, die abweichen. Der Plan ist ein Geländer, kein Zaun: nie „geht nicht“, kein Vorwurf, keine Frage nach dem Grund.
   • "CHANGE_DAY" gilt NUR für das Datum "dateIso" und lässt die Grundwoche in Ruhe. "Montag mach ich nicht", "morgen hab ich frei" = "dayChange": "free". Fällt nur ein Eintrag aus = "skip" mit "blockId". Einmalig anders oder zusätzlich ("am Dienstag erst ab 11", "Mittwoch 15 Uhr Zahnarzt") = "set" mit "weeklyStartTime", "weeklyEndTime", "weeklyTitle" und bei vorhandenen Einträgen "blockId". Doch wieder wie immer = "restore".
   • KORREKTUR: Verbessert der Nutzer einen Termin, den es schon gibt (auch einen, den du eben angelegt hast: „nein, 17:30 bis 19:10“), ändere genau diesen Eintrag mit seiner "blockId" aus DIE NÄCHSTEN TAGE bzw. GRUNDWOCHE und mit gleichem Titel. Lege nie einen zweiten an. Uhrzeiten immer als "HH:mm".
+  • VERLÄNGERN/VERSCHIEBEN: "bis 19 Uhr verlängern" = "weeklyEndTime": "19:00", "auf 19 Uhr verschieben" = "weeklyStartTime": "19:00". Die andere Uhrzeit lässt du weg, die App behält sie.
+  • Sage nie, dass ein Termin geändert oder eingetragen ist, wenn du in derselben Antwort keine Aktion dafür mitgibst. Weißt du nicht, welcher gemeint ist, frage nach.
   • Im Zweifel gilt eine Änderung nur einmal. Die Grundwoche änderst du nur bei "immer", "ab jetzt", "jeden ...", "alle zwei Wochen" oder wenn die Grundwoche ausdrücklich gemeint ist.
   • Für Bus, Bahn und Termine außer Haus setze "weeklyLeadMinutes" (ohne Angabe 30) und "weeklyTakeAlong", wenn etwas mitzunehmen ist. Bei Arzt oder Therapie "weeklyPrivate": true.
   • "UPSERT_WEEKLY_BLOCK": Legt einen wiederkehrenden Block (Mo–So) an oder aktualisiert ihn ("weeklyWeekday": "mon".."sun", "weeklyStartTime": "HH:mm", "weeklyEndTime": "HH:mm", "weeklyTitle", optional "weeklyProjectId", "weeklyTheme", "weeklyEveryTwoWeeks" mit "dateIso", "weeklyLeadMinutes", "weeklyTakeAlong", "weeklyPrivate", "weeklyTargetMode": "workshop" | "feierabend", "weeklyAutoQuiet": boolean, "weeklyNotes"). Bei Mehr-Tages-Spannen ("Montag bis Freitag ab 19:30 Uhr Feierabend") erzeuge pro Wochentag je eine Aktion!
   • "DELETE_WEEKLY_BLOCK": DARF AUSSCHLIESSLICH ausgelöst werden, wenn der Nutzer explizit einen konkreten Wochenplan-Termin/Block löschen möchte – NIEMALS bei allgemeinem Reden über das Wort „Löschen“, Bugs oder die Fehler & Ideen! Setze primär "blockId" (exakte ID aus [id: ...] in der GRUNDWOCHE, hilfsweise auch "targetItemId") sowie zusätzlich "weeklyWeekday" und/oder "weeklyQuery" (Titel/Zeitfenster).
 - GOOGLE KALENDER ("CREATE_GOOGLE_CALENDAR_EVENT"):
   • Wenn der Nutzer ausdrücklich einen konkreten Termin in seinen Google Kalender eintragen möchte (z. B. "Trag Freitag 10 bis 11:30 Uhr TÜV-Termin in meinen Google Kalender ein"), nutze "actionType": "CREATE_GOOGLE_CALENDAR_EVENT" mit "title", "dateIso" (YYYY-MM-DD aus HEUTIGES DATUM abgeleitet), "startTime" ("HH:mm"), "endTime" ("HH:mm", bei fehlender Endzeit +60 Min) und optional "description".
+  • Einen vorhandenen Google-Termin änderst du mit derselben Aktion und seiner ID aus [Termin id: ...] in "targetItemId". Setze nur, was sich ändert. Lege nie einen zweiten an.
   • Wenn im DATENBESTAND "GOOGLE KALENDER (NÄCHSTE 7 TAGE)" steht, prüfe bei Termin- oder Verfügbarkeitsfragen direkt freie Zeitfenster und echte Termine daraus.
 - APP-WERKSTATT & BUG-LOG ("LOG_APP_FEEDBACK"):
   • Sobald der Nutzer sagt "App-Bug...", "App-Feedback...", "Fehler in der App...", "Für Fehler & Ideen..." oder "App-Idee...", lege NIEMALS eine normale Aufgabe ("ADD_TASK") in Smart Home oder anderen Projekten an!
@@ -2300,6 +2306,8 @@ REGELN:
 - GEDANKENSPRUNG-SAMMLER & STRUKTURIERTE SPRACHNOTIZEN:
   • Spontane Gedankensprünge, Stichworte und schnelle Einfälle sofort und reibungslos wegschreiben, statt unnötig rückzufragen.
   • Bei längeren eingesprochenen Gedanken oder Sprachnotizen (mehrere Sätze oder >= ca. 18 Wörter): Setze einen kurzen, klaren "shortCheckableTitle" (max. 6 Wörter) und schreibe in "detailedExplanation" eine ausführliche, sauber in logische Sinnabschnitte/Absätze mit klaren Zwischenüberschriften und Bullet-Points (z. B. "Kernpunkt:\n...\n\nDetails & Schritte:\n• ...") gegliederte Ausarbeitung – NIEMALS alles in einen einzigen langen Bandwurmsatz quetschen!
+- WISSEN LESEN & ERGÄNZEN: Unter "WISSEN MIT INHALT" steht der volle Text der Einträge. Fragen nach Maßen und Notizen beantwortest du daraus mit den genauen Werten. Steht ein Eintrag nur mit Titel da, sage ehrlich, dass du den Inhalt gerade nicht siehst, und biete an, ihn zu öffnen. Kommt zu einem vorhandenen Eintrag etwas dazu oder ändert sich ein Maß, nutze ADD_INFO mit seiner ID in "targetItemId" und nur den neuen Angaben in "detailedExplanation".
+- ÖFFNEN ("OPEN_ITEM"): "Öffne ...", "Zeig mir die Karte ..." = "OPEN_ITEM" mit "targetProjectId" und "targetItemId" des Eintrags. Nur bei ausdrücklichem Wunsch, nie nebenbei.
 - MASSE & ZUSCHNITT:
   • Maße gehören NIEMALS in "shortCheckableTitle". Der Titel nennt nur das Bauteil: "Windfang-Verdeckung" statt "Maße Windfang-Verdeckung (Tiefe 66,5 cm)".
   • Schreibe Maße gegliedert in "detailedExplanation", je Maß eine Zeile, z. B. "Maße:\n• Breite: 120 cm\n• Tiefe: 66,5 cm". Erfinde niemals fehlende Werte. Bei Einkaufsartikeln steht die Größe in "quantityOrMeasure".
@@ -2330,7 +2338,8 @@ REGELN:
           effectiveWeeklyBlocks,
           options?.weekChanges,
           effectiveGcalEnabled,
-          effectiveGcalEvents
+          effectiveGcalEvents,
+          rawText
         ) + (options?.schubsLog && thinkingDepth !== 'blitz' ? `\n\nLETZTE SCHUBSE (zehn Minuten am Stück):\n${options.schubsLog}` : '')
         : '';
       const historyLimit = thinkingDepth === 'blitz' ? 3 : thinkingDepth === 'deep' ? 8 : 6;

@@ -21,6 +21,8 @@ import {
   InventoryItem,
   KnowledgeItem,
   KnowledgeKind,
+  NotizblockState,
+  NotizReiter,
   PriorityType,
   Project,
   ProjectTabId,
@@ -216,6 +218,11 @@ interface FrontWorkspaceProps {
   weekChanges?: WeekChange[];
   roundActions?: RoundActions;
   onUpdateWeekChanges?: (changes: WeekChange[]) => void;
+  notepad?: NotizblockState;
+  onUpdateNotepad?: (next: NotizblockState) => void;
+  onAppendNote?: (reiter: NotizReiter, text: string) => void;
+  onSortNote?: (text: string, reiter: NotizReiter) => void;
+  notepadDictate?: boolean;
   onHighlightItem?: (itemId: string) => void;
   googleCalendarCache?: GoogleCalendarCacheState;
   googleCalendarTokenValid?: boolean;
@@ -326,6 +333,11 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   weekChanges = [],
   roundActions,
   onUpdateWeekChanges,
+  notepad,
+  onUpdateNotepad,
+  onAppendNote,
+  onSortNote,
+  notepadDictate,
   onHighlightItem,
   googleCalendarCache,
   googleCalendarTokenValid = false,
@@ -568,7 +580,7 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
   // Projekt und einzelnes Werkzeug eine Stufe darunter, ein Projektbereich noch eine
   const projectView = `project:${activeProject?.id}:${activeTab}`;
   const isDeckOpen = appDeckState !== 'closed';
-  const isBarArea = appDeckState === 'home' || appDeckState === 'cart' || appDeckState === 'projects';
+  const isBarArea = ['home', 'cart', 'projects', 'notes'].includes(appDeckState);
   useViewScroll(
     isDeckOpen ? `deck:${appDeckState}` : isHomeScreen ? 'home' : projectView,
     isDeckOpen ? (isBarArea ? 0 : 1) : isHomeScreen ? 0 : isProjectStart ? 1 : 2
@@ -781,6 +793,12 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           }
           onReconcileCartItems={onReconcileCartItems}
           onAddKnowledge={onAddKnowledge}
+          onUpdateKnowledge={onUpdateKnowledge}
+          notepad={notepad}
+          onUpdateNotepad={onUpdateNotepad}
+          onAppendNote={onAppendNote}
+          onSortNote={onSortNote}
+          notepadDictate={notepadDictate}
           onAddTask={onAddTask}
           onSaveDossierToProject={onSaveDossierToProject}
           onParkForemanProposal={onParkForemanProposal}
@@ -819,6 +837,8 @@ export const FrontWorkspace: React.FC<FrontWorkspaceProps> = ({
           coldStartPulseActive={coldStartPulseActive}
           weeklyPlanBlocks={weeklyPlanBlocks}
           weekChanges={weekChanges}
+          onUpdateWeekChanges={onUpdateWeekChanges}
+          onNotify={onNotify}
           googleEvents={prefs.googleCalendarSyncEnabled ? googleCalendarCache?.events || [] : []}
           inboxCount={inboxCount}
           onOpenInbox={onOpenInbox}

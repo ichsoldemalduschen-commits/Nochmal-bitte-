@@ -8,13 +8,12 @@ import { BauplanPlugin } from './bauplan/BauplanPlugin';
 export const PLUGIN_REGISTRY: PluginDefinition[] = [
   {
     id: 'pos-tap-clicker',
-    name: 'Live-Verkaufs-Clicker (POS)',
-    shortLabel: 'Live-POS Clicker',
-    description:
-      '4 Pizza-Sorten mit Einzelpreis & Wareneinsatz + Feuerwehrauto-Fonds Trinkgeld-Zähler + 1-Klick Event-Abschluss.',
+    name: 'Verkaufs-Klicker',
+    shortLabel: 'Verkaufs-Klicker',
+    description: 'Verkäufe am Wagen mitzählen, mit Umsatz, Trinkgeld und Abschluss.',
     recommendedDomains: ['arbeit'],
     metaKeysUsed: ['letztesEventUmsatz', 'feuerwehrautoFondsGesamt'],
-    render: (ctx) => React.createElement(PosTapClickerPlugin, ctx)
+    render: (ctx) => React.createElement(PosTapClickerPlugin, { ...ctx, key: ctx.project.id })
   },
   {
     id: 'event-quantity-calc',

@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Gisela einrichten",
+        "description": "Gisela zeigt deinen Tag, den Einkauf und die Projekte auf dem Wandtablet. Danach bekommst du eine Adresse für die App."
+      }
+    },
+    "create_entry": {
+      "default": "Kopiere diese Adresse in die App: Einstellungen, Smart Home, Wandtablet.\n\n`{adresse}`\n\nBehandle sie wie ein Passwort. Du findest sie später hier unter Konfigurieren wieder."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Gisela",
+        "description": "Adresse für die App:\n\n`{adresse}`\n\nTag, Einkauf und Aufgaben beantwortet Gisela selbst. Für alles andere fragt sie den Gesprächspartner unten.",
+        "data": { "agent": "Gesprächspartner" }
+      }
+    }
+  }
+}

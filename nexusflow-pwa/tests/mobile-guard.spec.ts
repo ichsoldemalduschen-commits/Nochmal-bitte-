@@ -1207,7 +1207,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const smartHomeToggle = page.locator('[data-testid="toggle-smart-home"]');
     const haWebhookInput = page.locator('[data-testid="input-ha-webhook-url"]');
-    const haEmbedInput = page.locator('[data-testid="input-ha-embed-url"]');
+    const haEmbedInput = page.locator('[data-testid="input-wall-tablet"]');
 
     await expect(smartHomeToggle).toBeVisible();
     await expect(smartHomeToggle).toContainText('Aus');
@@ -1924,6 +1924,10 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     }
 
     // KI-Antwort mit Kopieren, Neu verarbeiten, Genauer nachforschen & Als Wissen
+    const moreBtn = dialog.getByTestId('msg-more-btn').first();
+    await expect(moreBtn).toBeVisible({ timeout: 5000 });
+    await expect(dialog.getByTestId('msg-more-menu')).toHaveCount(0);
+    await moreBtn.click();
     const reprocessBtn = dialog.locator('button:has-text("Neu verarbeiten")').first();
     const proBtn = dialog.locator('[data-testid="msg-research-btn"]').first();
     const saveInfoBtn = dialog.locator('button:has-text("Als Wissen")').first();
@@ -2514,7 +2518,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     // ── Teil B: Rundgang aus den Einstellungen (frischer Standard-Kontext) ──
     const stdContext = await browser.newContext({
-      baseURL: 'http://localhost:4173/Nochmal-bitte-/',
+      baseURL: test.info().project.use.baseURL,
       viewport: { width: 390, height: 844 },
       isMobile: true,
       hasTouch: true
@@ -4099,8 +4103,8 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
     await extrasBtn.click();
 
     await expect(page.locator('[aria-label="POS Pizza-Slots"]')).toBeVisible({ timeout: 8000 });
-    const posEventInput = page.locator('input[placeholder*="Event-Bezeichnung"]');
-    const posCheckoutBtn = page.locator('button:has-text("1-Klick Event-Abschluss")');
+    const posEventInput = page.locator('input[aria-label="Wo verkaufst du?"]');
+    const posCheckoutBtn = page.getByTestId('pos-checkout');
     const doughTransferBtn = page.locator('button:has-text("Mengen direkt auf die Einkaufsliste")');
     const haccpCard = page.locator('[data-testid="haccp-protocol-plugin"]');
     const haccpSurfaceCheck = page.locator('[data-testid="haccp-check-surfaces"]');

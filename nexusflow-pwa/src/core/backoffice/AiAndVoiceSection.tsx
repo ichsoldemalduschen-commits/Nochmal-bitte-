@@ -836,6 +836,18 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
       </>)}
       {part === 'gisela-advanced' && (<>
       <div className="p-3.5 rounded-2xl bg-[#252A34] border border-white/[0.07] space-y-2.5">
+        <div className="pb-2 border-b border-white/5">
+          <ZentraleToggleRow
+            title="Über Kopfhörer sprechen"
+            description={`${companionName} nimmt dich auf und schreibt es danach um. Hilft, wenn das Mikrofon am Kopfhörer sonst nichts aufnimmt. Braucht Internet, der Text erscheint erst nach dem Sprechen.`}
+            checked={prefs.headsetMicEnabled === true}
+            onToggle={() => onUpdatePrefs({ headsetMicEnabled: !prefs.headsetMicEnabled })}
+            onLabel="An"
+            offLabel="Aus"
+            testId="toggle-headset-mic"
+            containerClassName="py-1"
+          />
+        </div>
         {/* Durchgehendes Gespräch */}
         <div >
           <ZentraleToggleRow

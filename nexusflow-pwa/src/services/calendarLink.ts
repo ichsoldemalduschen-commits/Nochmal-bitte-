@@ -1,3 +1,5 @@
+import type { GoogleCalendarEventItem } from '../types';
+import type { UpsertGoogleEventPayload } from './googleCalendarBridge';
 import { parseReminderDate, toLocalDateTimeInputValue } from './reminderTime';
 
 /** Ausgefüllter Kalendereintrag zum Antippen: klappt auch, wenn die Google-Verbindung abgelaufen ist. */
@@ -30,4 +32,21 @@ export function buildCalendarEventUrl(event: {
   const params = new URLSearchParams({ action: 'TEMPLATE', text: event.title, dates });
   if (event.description && event.description !== event.title) params.set('details', event.description);
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/** Ein ganztägiger Termin ohne Uhrzeit bleibt ganztägig und so viele Tage lang wie vorher. */
+export function moveAllDayEvent(
+  known: Pick<GoogleCalendarEventItem, 'startIso' | 'endIso'>,
+  title: string,
+  dateIso?: string
+): UpsertGoogleEventPayload {
+  const day = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  const wanted = dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso.trim()) ? dateIso.trim() : known.startIso.slice(0, 10);
+  const length = Math.max(86_400_000, day(known.endIso) - day(known.startIso) || 0);
+  return {
+    summary: title,
+    startIso: wanted,
+    endIso: new Date(day(wanted) + length).toISOString().slice(0, 10),
+    allDay: true
+  };
 }

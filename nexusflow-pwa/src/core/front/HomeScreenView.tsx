@@ -23,6 +23,8 @@ export interface HomeScreenViewProps {
   coldStartPulseActive?: boolean;
   weeklyPlanBlocks: WeeklyPlanBlock[];
   weekChanges: WeekChange[];
+  onUpdateWeekChanges?: (changes: WeekChange[]) => void;
+  onNotify: (msg: string) => void;
   googleEvents: GoogleCalendarEventItem[];
   /** Gedanken, die noch keinen Platz haben */
   inboxCount?: number;
@@ -52,6 +54,8 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
   coldStartPulseActive = false,
   weeklyPlanBlocks,
   weekChanges,
+  onUpdateWeekChanges,
+  onNotify,
   googleEvents,
   inboxCount = 0,
   onOpenInbox,
@@ -185,6 +189,8 @@ export const HomeScreenView: React.FC<HomeScreenViewProps> = ({
         projects={allProjects}
         blocks={weeklyPlanBlocks}
         changes={weekChanges}
+        onUpdateChanges={onUpdateWeekChanges}
+        onNotify={onNotify}
         googleEvents={googleEvents}
         onToggleTask={onToggleTask}
         onOpenTask={onOpenTask}

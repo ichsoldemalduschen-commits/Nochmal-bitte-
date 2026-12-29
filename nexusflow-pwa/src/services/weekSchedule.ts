@@ -569,7 +569,6 @@ export interface DayChangeRequest {
   isPrivate?: boolean;
 }
 
-/** Ändert einen einzelnen Tag. Die Grundwoche bleibt dabei immer unangetastet. */
 /** Uhrzeit aus „17:30“, „17.30“, „17 Uhr 30“, „19:10 Uhr“ oder „17“ als HH:mm; sonst unverändert */
 export function cleanClockTime(raw?: string): string | undefined {
   if (raw === undefined) return undefined;
@@ -581,25 +580,82 @@ export function cleanClockTime(raw?: string): string | undefined {
   return `${m[1].padStart(2, '0')}:${m[2] ?? '00'}`;
 }
 
+/** Bis hierhin ist es ein Termin (rückt als Ganzes), darüber ein Arbeitsblock (fängt nur später an) */
+const APPOINTMENT_MAX_MIN = 120;
+
+/**
+ * Neues Ende, wenn nur der Beginn genannt wird. Ein Termin bleibt so lang wie vorher; bei „erst ab 11“
+ * bleibt das Ende eines langen Blocks stehen.
+ */
+export function shiftEnd(oldStart: string, oldEnd: string, newStart: string): string {
+  const from = parseTimeToMinutes(oldStart);
+  const to = parseTimeToMinutes(oldEnd);
+  const start = parseTimeToMinutes(newStart);
+  if (from === null || to === null || start === null) return oldEnd;
+  const length = (to - from + 1440) % 1440;
+  if (length > APPOINTMENT_MAX_MIN && (start - from + 1440) % 1440 < length) return oldEnd;
+  if (length > APPOINTMENT_MAX_MIN && start < from) return oldEnd;
+  const end = (start + length) % 1440;
+  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+}
+
+const TITLE_FILLER = /^(?:termin|beim?|zum|zur|de[rnm]|die|das|meine?n?|dr\.?)$/;
+const titleWords = (title: string): string[] =>
+  title.trim().toLowerCase().split(/[\s-]+/).filter((word) => word && !TITLE_FILLER.test(word));
+
+/**
+ * Meint der gesprochene Titel diesen Eintrag? „Physio“ und „Termin Physio“ passen zu „Physiotherapie“,
+ * „Werkstatt aufräumen“ aber nicht zu „Werkstatt“: das ist etwas Neues.
+ */
+function titleFits(block: WeeklyPlanBlock, wanted: string): boolean {
+  if (block.isPrivate && wanted === 'termin') return true;
+  const mine = titleWords(block.title);
+  const other = titleWords(wanted);
+  return (
+    mine.length > 0 &&
+    mine.length === other.length &&
+    mine.every((word, i) => {
+      const [short, long] = word.length < other[i].length ? [word, other[i]] : [other[i], word];
+      return short === long || (short.length >= 4 && long.startsWith(short));
+    })
+  );
+}
+
+/** Der einzige passende Eintrag; bei mehreren lieber keiner als der falsche */
+function onlyFit(entries: DayEntry[], wanted: string): DayEntry | undefined {
+  if (!wanted) return undefined;
+  const exact = entries.filter((e) => e.block.title.trim().toLowerCase() === wanted);
+  const fits = exact.length > 0 ? exact : entries.filter((e) => titleFits(e.block, wanted));
+  return fits.length === 1 ? fits[0] : undefined;
+}
+
+/** Ändert einen einzelnen Tag. Die Grundwoche bleibt dabei immer unangetastet. */
 export function applyDayChange(
   blocks: WeeklyPlanBlock[],
   changes: WeekChange[],
   rawRequest: DayChangeRequest,
   now: Date
-): { changes: WeekChange[]; message: string } | null {
+): { changes: WeekChange[]; message: string; dateKey: string } | null {
   const request: DayChangeRequest = {
     ...rawRequest,
     startTime: cleanClockTime(rawRequest.startTime),
     endTime: cleanClockTime(rawRequest.endTime)
   };
-  const date = parseDateKey(request.dateIso);
+  // Fehlt der Tag, zählt der nächste, an dem genau dieser Eintrag steht
+  const date =
+    parseDateKey(request.dateIso) ||
+    (request.blockId
+      ? Array.from({ length: 14 }, (_, i) => addDays(now, i)).find((day) =>
+          getDayEntries(blocks, changes, day).some((e) => e.block.id === request.blockId)
+        )
+      : undefined);
   if (!date) return null;
   const key = toDateKey(date);
   const day = describeDay(date, now);
   const Day = day.charAt(0).toUpperCase() + day.slice(1);
-  if (request.kind === 'free') return { changes: clearDay(changes, key), message: `${Day} ist frei.` };
+  if (request.kind === 'free') return { changes: clearDay(changes, key), message: `${Day} ist frei.`, dateKey: key };
   if (request.kind === 'restore') {
-    return { changes: restoreDay(changes, key), message: `${Day} läuft wieder wie in der Grundwoche.` };
+    return { changes: restoreDay(changes, key), message: `${Day} läuft wieder wie in der Grundwoche.`, dateKey: key };
   }
 
   const entries = getDayEntries(blocks, changes, date);
@@ -608,9 +664,7 @@ export function applyDayChange(
   const entry =
     entries.find((e) => e.block.id === request.blockId) ||
     // Korrektur ohne ID: derselbe Titel am selben Tag wird geändert statt doppelt angelegt
-    (request.kind === 'set' && sameTitle
-      ? entries.find((e) => e.block.title.trim().toLowerCase() === sameTitle)
-      : undefined) ||
+    (request.kind === 'set' ? onlyFit(entries, sameTitle) || onlyFit(entries, (request.query || '').trim().toLowerCase()) : undefined) ||
     (request.kind === 'skip' && wanted
       ? entries.find((e) => {
           const title = e.block.title.toLowerCase();
@@ -620,7 +674,7 @@ export function applyDayChange(
 
   if (request.kind === 'skip') {
     return entry
-      ? { changes: skipEntry(changes, key, entry), message: `${Day} ohne „${entry.block.title}“.` }
+      ? { changes: skipEntry(changes, key, entry), message: `${Day} ohne „${entry.block.title}“.`, dateKey: key }
       : null;
   }
   if (request.kind !== 'set') return null;
@@ -628,14 +682,18 @@ export function applyDayChange(
   const start = parseTimeToMinutes(request.startTime || '') === null ? entry?.block.startTime : request.startTime;
   // Nur anders geschrieben („physio“): der vorhandene Titel bleibt
   const title =
-    entry && sameTitle && entry.block.title.trim().toLowerCase() === sameTitle
+    entry && sameTitle && titleFits(entry.block, sameTitle)
       ? entry.block.title
       : request.title?.trim() || entry?.block.title;
   if (!start || !title) return null;
   const startMin = parseTimeToMinutes(start) ?? 0;
   const inOneHour = `${String(Math.floor(((startMin + 60) % 1440) / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`;
   const end =
-    parseTimeToMinutes(request.endTime || '') === null ? entry?.block.endTime || inOneHour : request.endTime!;
+    parseTimeToMinutes(request.endTime || '') !== null
+      ? request.endTime!
+      : entry
+        ? shiftEnd(entry.block.startTime, entry.block.endTime, start)
+        : inOneHour;
   const block: WeeklyPlanBlock = {
     ...(entry?.block ?? { id: newId('wonce'), weekday: dateToWeekdayId(date), enabled: true, updatedAt: '' }),
     startTime: start.padStart(5, '0'),
@@ -649,7 +707,8 @@ export function applyDayChange(
   };
   return {
     changes: setEntryForDay(changes, key, block, blocks),
-    message: `${Day} ${block.startTime}–${block.endTime}: ${title}.`
+    message: `${Day} ${block.startTime}–${block.endTime}: ${title}.`,
+    dateKey: key
   };
 }
 

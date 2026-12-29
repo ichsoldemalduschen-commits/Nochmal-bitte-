@@ -1,13 +1,6 @@
 /**
- * posTapClicker.tsx – POS Live-Verkaufs-Clicker (Paket 3)
- *
- * Neu in Paket 3:
- * - 3 Standard-Slots aus IndexedDB-Pizza-Katalog (statt 4 hart verdrahteter Sorten)
- * - ⚙-Einstell-Button (Progressive Disclosure, zugeklappt)
- *   Tab 1: Aktive Zähler-Slots (Katalog-Dropdown, lokale Überschreibung, Speichern/Zurücksetzen)
- *   Tab 2: Pizza-Katalog Stammdaten (CRUD)
- * - isLocallyOverridden-Indikator (Honig-Gold)
- * - Alle bestehenden Features (Live-Zählen, Trinkgeld-Fonds, Abrechnung, Reset) vollständig erhalten
+ * Verkaufs-Klicker: große Kacheln zum Mitzählen am Wagen. Jeder Tipp ist sofort gespeichert,
+ * Nullen und Abschließen lassen sich zurücknehmen. Sorten und Preise stecken hinter dem Zahnrad.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -35,6 +28,9 @@ import {
   savePizzaCatalog,
   loadPosSlots,
   savePosSlots,
+  loadPosRunningSale,
+  savePosRunningSale,
+  triggerHapticFeedback,
   DEFAULT_PIZZA_CATALOG
 } from '../services/storage';
 
@@ -45,6 +41,9 @@ type SettingsTab = 'slots' | 'catalog';
 function genId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
+
+const euro = (betrag: number) =>
+  `${betrag.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 // ── Haupt-Komponente ──────────────────────────────────────────────────────────
 
@@ -59,7 +58,9 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
   onAddRestockItemsToCart
 }) => {
   // ── Kern-State ──────────────────────────────────────────────────────────────
-  const [eventName, setEventName] = useState('Streetfood Einsatz');
+  const [eventName, setEventName] = useState('');
+  /** Stand vor dem Nullen, zum Zurückholen */
+  const [cleared, setCleared] = useState<{ counts: Record<string, number>; tip: number } | null>(null);
   const [tipFund, setTipFund] = useState<number>(0);
   const [catalog, setCatalog] = useState<PizzaCatalogItem[]>(DEFAULT_PIZZA_CATALOG);
   const [slots, setSlots] = useState<PosPizzaSlot[]>([]);
@@ -83,11 +84,20 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
     (async () => {
       const cat = await loadPizzaCatalog();
       setCatalog(cat);
-      const sl = await loadPosSlots(cat);
-      setSlots(sl);
+      const [sl, running] = await Promise.all([loadPosSlots(cat), loadPosRunningSale(project.id)]);
+      setSlots(sl.map((s) => ({ ...s, count: running?.counts[s.slotId] || 0 })));
+      setTipFund(running?.tip || 0);
+      setEventName(running?.eventName || '');
       setCatalogLoaded(true);
     })();
   }, []);
+
+  // Jeder Tipp zählt: sofort speichern, das Handy darf die App jederzeit schließen
+  const countsOf = (list: PosPizzaSlot[]) => Object.fromEntries(list.map((s) => [s.slotId, s.count]));
+  useEffect(() => {
+    if (!catalogLoaded) return;
+    savePosRunningSale(project.id, { counts: countsOf(slots), tip: tipFund, eventName }).catch(() => {});
+  }, [catalogLoaded, slots, tipFund, eventName, project.id]);
 
   // ── Slots in IDB persistieren (ohne Zählerstände) ──────────────────────────
   const persistSlots = useCallback((newSlots: PosPizzaSlot[]) => {
@@ -133,12 +143,16 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
 
   // ── Zähler-Aktionen ─────────────────────────────────────────────────────────
   const updateCount = (slotId: string, delta: number) => {
+    triggerHapticFeedback(delta > 0 ? 12 : [8, 30, 8]);
+    setCleared(null);
     setSlots((prev) =>
       prev.map((s) => (s.slotId === slotId ? { ...s, count: Math.max(0, s.count + delta) } : s))
     );
   };
 
   const handleReset = () => {
+    if (totalPizzas === 0 && tipFund === 0) return;
+    setCleared({ counts: countsOf(slots), tip: tipFund });
     setSlots((prev) => prev.map((s) => ({ ...s, count: 0 })));
     setTipFund(0);
   };
@@ -146,7 +160,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
   // ── Event-Abrechnung ────────────────────────────────────────────────────────
   const handleCheckoutEvent = () => {
     if (totalPizzas === 0 && tipFund === 0) {
-      onNotify('Noch keine Verkäufe oder Trinkgelder gezählt.');
+      onNotify('Noch nichts gezählt.');
       return;
     }
     const previousFund = Number(project.customMeta?.feuerwehrautoFondsGesamt || 0);
@@ -155,7 +169,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
     onRecordEventSale({
       id: `sale-${Date.now()}`,
       timestamp: formatNow(),
-      eventName: eventName.trim() || 'Aktuelles Event',
+      eventName: eventName.trim() || 'Verkauf',
       projectId: project.id,
       totalPizzas,
       grossRevenue,
@@ -178,7 +192,9 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
 
     setSlots((prev) => prev.map((s) => ({ ...s, count: 0 })));
     setTipFund(0);
-    onNotify('Event-Abrechnung in Backoffice-Auswertung gespeichert!');
+    setCleared(null);
+    setEventName('');
+    onNotify(`Verkauf gespeichert: ${totalPizzas} Pizzen, ${euro(grossRevenue)}.`);
   };
 
   // ── Slot-Einstellungen ──────────────────────────────────────────────────────
@@ -381,7 +397,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
   if (!catalogLoaded) {
     return (
       <div className="p-3.5 rounded-2xl border border-white/10 bg-[#1C2028] text-xs text-[#94A3B8]">
-        Lade Pizza-Katalog…
+        Einen Moment …
       </div>
     );
   }
@@ -392,9 +408,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Flame className="w-4 h-4 shrink-0 text-[#3B8B9E]" />
-          <h4 className="text-sm font-bold text-white leading-tight">
-            Live-Verkaufs-Clicker (POS)
-          </h4>
+          <h4 className="text-[17px] font-bold text-white leading-tight">Verkaufs-Klicker</h4>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -438,7 +452,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                     : 'text-[#94A3B8] hover:text-white'
                 }`}
               >
-                {tab === 'slots' ? 'Aktive Slots' : 'Pizza-Katalog'}
+                {tab === 'slots' ? 'Kacheln' : 'Alle Sorten'}
               </button>
             ))}
           </div>
@@ -466,7 +480,7 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
                 className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 text-xs text-[#94A3B8] hover:text-white hover:border-white/40 transition"
               >
                 <PlusCircle className="w-4 h-4" />
-                Weiteren Pizza-Slot hinzufügen
+                Noch eine Kachel
               </button>
             </div>
           )}
@@ -562,11 +576,31 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
       {/* ── Event-Name ── */}
       <input
         type="text"
+        aria-label="Wo verkaufst du?"
         value={eventName}
         onChange={(e) => setEventName(e.target.value)}
-        placeholder="Event-Bezeichnung (z. B. Hafenmarkt)..."
-        className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs bg-[#14171D] text-white border border-white/10"
+        placeholder="Wo verkaufst du? (wenn du magst)"
+        className="w-full min-h-[48px] px-3.5 rounded-xl text-[15px] bg-[#14171D] text-white border border-white/10 placeholder:text-[#94A3B8]/70"
       />
+
+      {cleared && (
+        <div className="px-3.5 rounded-xl bg-[#14171D] border border-white/10 flex items-center justify-between gap-3">
+          <span className="text-[15px] text-[#CBD5E1]">Alles auf null</span>
+          <button
+            type="button"
+            data-testid="pos-undo-reset"
+            onClick={() => {
+              setSlots((prev) => prev.map((s) => ({ ...s, count: cleared.counts[s.slotId] || 0 })));
+              setTipFund(cleared.tip);
+              setCleared(null);
+            }}
+            className="min-h-[48px] text-[15px] font-semibold text-[#3B8B9E] flex items-center gap-2 cursor-pointer"
+          >
+            <Undo2 className="w-4 h-4" aria-hidden="true" />
+            Zurückholen
+          </button>
+        </div>
+      )}
 
       {/* ── Pizza-Slots ── */}
       <div
@@ -577,70 +611,55 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
         {slots.map((slot) => (
           <div
             key={slot.slotId}
-            className="p-2.5 rounded-2xl bg-[#14171D] border border-white/10 flex flex-col justify-between gap-2 min-w-0"
+            className="rounded-2xl bg-[#14171D] border border-white/10 overflow-hidden flex flex-col min-w-0"
             data-testid={`pos-slot-${slot.slotId}`}
           >
-            <div className="min-w-0">
-              <span className="text-xs font-bold text-white block leading-snug break-words">
-                {slot.title}
-              </span>
-              <span className="text-xs text-[#94A3B8] block leading-tight break-words">
-                {slot.portionScope}
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                <span className="text-xs tabular-nums font-bold text-[#E5A93C]">
-                  {slot.price.toFixed(2)} €
+            {/* Die ganze Kachel zählt hoch: mit Mehl an den Fingern trifft man keine kleinen Knöpfe */}
+            <button
+              type="button"
+              aria-label={`${slot.title} plus`}
+              onClick={() => updateCount(slot.slotId, 1)}
+              className="flex-1 min-h-[124px] p-3 flex flex-col justify-between gap-2 text-left active:bg-[#013C4A] transition-colors cursor-pointer touch-manipulation"
+            >
+              <span className="block min-w-0">
+                <span className="block text-[15px] font-bold text-white leading-snug break-words">{slot.title}</span>
+                <span className="block text-sm tabular-nums text-[#E5A93C]">
+                  {euro(slot.price)}
+                  {slot.isLocallyOverridden && <span aria-label="Event-Anpassung aktiv" className="text-[#94A3B8]"> · angepasst</span>}
                 </span>
-                {slot.isLocallyOverridden && (
-                  <span
-                    className="text-xs text-[#E5A93C] border border-[#E5A93C]/30 rounded px-1.5 leading-5"
-                    title="Lokal fürs Event angepasst"
-                    aria-label="Event-Anpassung aktiv"
-                  >
-                    Event-Anpassung
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-1">
-              <button
-                type="button"
-                aria-label={`${slot.title} minus`}
-                onClick={() => updateCount(slot.slotId, -1)}
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl bg-[#1C2028] text-[#9CA3AF] hover:text-white flex items-center justify-center border border-white/10 active:scale-95 transition"
-              >
-                <Minus className="w-4 h-4" />
-              </button>
-              <span className="text-base tabular-nums font-bold text-[#3B8B9E]">{slot.count}</span>
-              <button
-                type="button"
-                aria-label={`${slot.title} plus`}
-                onClick={() => updateCount(slot.slotId, 1)}
-                className="px-3 h-11 min-h-[44px] rounded-xl text-white font-bold text-xs flex items-center gap-1 shadow active:scale-95 transition"
-                style={{ backgroundColor: THEME.accentPrimary }}
-              >
-                <Plus className="w-4 h-4" />1
-              </button>
-            </div>
+              </span>
+              <span className="flex items-end justify-between gap-2">
+                <span className="text-[40px] leading-none tabular-nums font-extrabold text-[#F1F5F9]">{slot.count}</span>
+                <Plus className="w-7 h-7 text-[#3B8B9E]" aria-hidden="true" />
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-label={`${slot.title} minus`}
+              disabled={slot.count === 0}
+              onClick={() => updateCount(slot.slotId, -1)}
+              className="w-full min-h-[44px] border-t border-white/10 text-[#94A3B8] disabled:opacity-40 flex items-center justify-center cursor-pointer touch-manipulation"
+            >
+              <Minus className="w-5 h-5" />
+            </button>
           </div>
         ))}
       </div>
 
-      {/* ── Feuerwehrauto-Fonds (Trinkgeld) ── */}
-      <div className="p-2.5 rounded-2xl bg-[#14171D] border border-[#E5A93C]/20 space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-bold text-[#F1F5F9]">🚒 Feuerwehrauto-Fonds (Trinkgeld)</span>
-          <span className="tabular-nums font-bold text-[#3B8B9E]">{tipFund.toFixed(2)} €</span>
+      {/* ── Trinkgeld ── */}
+      <div className="p-3 rounded-2xl bg-[#14171D] border border-white/10 space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[15px] font-bold text-[#F1F5F9]">Trinkgeld fürs Feuerwehrauto</span>
+          <span className="text-[17px] tabular-nums font-bold text-[#F1F5F9]">{euro(tipFund)}</span>
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-4 gap-2">
           {[1, 2, 5].map((amt) => (
             <button
               key={amt}
               type="button"
               aria-label={`${amt} Euro Trinkgeld hinzufügen`}
               onClick={() => setTipFund((t) => Number((t + amt).toFixed(2)))}
-              className="min-h-[44px] rounded-xl text-xs font-bold bg-[#1C2028] hover:bg-[#013C4A] text-white border border-white/10 transition"
+              className="min-h-[48px] rounded-xl text-[15px] font-bold bg-[#1C2028] text-white border border-white/10 active:bg-[#013C4A] transition-colors cursor-pointer touch-manipulation"
             >
               +{amt} €
             </button>
@@ -649,44 +668,33 @@ export const PosTapClickerPlugin: React.FC<PluginContextProps> = ({
             type="button"
             aria-label="1 Euro Trinkgeld abziehen"
             onClick={() => setTipFund((t) => Math.max(0, Number((t - 1).toFixed(2))))}
-            className="min-h-[44px] rounded-xl text-xs bg-[#1C2028] text-[#9CA3AF] hover:text-white border border-white/10"
+            className="min-h-[48px] rounded-xl text-[15px] bg-[#1C2028] text-[#94A3B8] border border-white/10 cursor-pointer touch-manipulation"
           >
-            -1 €
+            −1 €
           </button>
         </div>
-        <div className="text-xs text-[#94A3B8]">
-          Gesamtstand Fonds bisher:{' '}
-          <strong className="text-white tabular-nums">
-            {Number(project.customMeta?.feuerwehrautoFondsGesamt || 0).toFixed(2)} €
-          </strong>
+        <div className="text-sm text-[#94A3B8]">
+          Bisher gesammelt:{' '}
+          <span className="tabular-nums text-[#CBD5E1]">{euro(Number(project.customMeta?.feuerwehrautoFondsGesamt || 0))}</span>
         </div>
       </div>
 
-      {/* ── Live-Summenzeile ── */}
-      <div className="p-2.5 rounded-2xl bg-[#14171D] border border-white/10 grid grid-cols-3 gap-2 text-center">
-        <div>
-          <span className="text-xs text-[#94A3B8] block">Pizzen</span>
-          <strong className="text-xs tabular-nums text-white">{totalPizzas} Stk.</strong>
-        </div>
-        <div>
-          <span className="text-xs text-[#94A3B8] block">Umsatz</span>
-          <strong className="text-xs tabular-nums text-[#3B8B9E]">{grossRevenue.toFixed(2)} €</strong>
-        </div>
-        <div>
-          <span className="text-xs text-[#94A3B8] block">Rohertrag</span>
-          <strong className="text-xs tabular-nums text-[#34D399]">{grossProfit.toFixed(2)} €</strong>
-        </div>
+      {/* ── Summe und Abschluss ── */}
+      <div data-testid="pos-sum" className="px-1 flex items-baseline justify-between gap-3">
+        <span className="text-[15px] text-[#CBD5E1]">
+          {totalPizzas} {totalPizzas === 1 ? 'Pizza' : 'Pizzen'} · bleibt übrig {euro(grossProfit)}
+        </span>
+        <span className="text-[24px] tabular-nums font-extrabold text-[#F1F5F9] whitespace-nowrap">{euro(grossRevenue)}</span>
       </div>
-
-      {/* ── 1-Klick Abschluss ── */}
       <button
         type="button"
+        data-testid="pos-checkout"
         onClick={handleCheckoutEvent}
-        className="w-full min-h-[44px] py-2.5 rounded-2xl text-xs font-bold text-white flex items-center justify-center gap-2 shadow-lg transition active:scale-98"
+        className="w-full min-h-[52px] rounded-2xl text-[16px] font-bold text-white border border-[#3B8B9E]/40 flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer"
         style={{ backgroundColor: THEME.accentPrimary }}
       >
-        <CheckCircle2 className="w-4 h-4" />
-        1-Klick Event-Abschluss in Backoffice buchen
+        <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+        Verkauf abschließen
       </button>
 
       {/* ── Gastro-Einkaufs-Brücke (Verbrauch nachordern) ── */}
@@ -834,7 +842,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
     <div className="p-2.5 rounded-2xl bg-[#252A34] border border-white/[0.06] space-y-2">
       {/* Slot-Bezeichnung + Löschen */}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[#94A3B8]">Slot</span>
+        <span className="text-xs font-semibold text-[#94A3B8]">Kachel</span>
         {canRemove && (
           <button
             type="button"
@@ -849,7 +857,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
 
       {/* Katalog-Dropdown */}
       <div>
-        <label className="text-xs text-[#94A3B8] block mb-1">Sorte aus Katalog</label>
+        <label className="text-xs text-[#94A3B8] block mb-1">Sorte</label>
         <select
           aria-label="Sorte aus Katalog wählen"
           value={slot.catalogId ?? ''}
@@ -870,7 +878,7 @@ const SlotSettingsCard: React.FC<SlotSettingsCardProps> = ({
       {/* Lokale Felder */}
       <div className="grid grid-cols-2 gap-2">
         <div className="col-span-2">
-          <label className="text-xs text-[#94A3B8] block mb-1">Titel (lokal)</label>
+          <label className="text-xs text-[#94A3B8] block mb-1">Name</label>
           <input
             type="text"
             aria-label="Slot-Titel lokal bearbeiten"

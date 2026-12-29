@@ -120,13 +120,41 @@ const panelMotion = (page: Page, selector: string) =>
 test.describe('App-Gefühl', () => {
   test.use({ serviceWorkers: 'block' });
 
+  test('Auch wer direkt nach dem Rollen tippt, kommt an dieselbe Stelle zurück', async ({ page }) => {
+    await openHome(page);
+    await page.getByTestId('bar-projects').click();
+    await scrollToAndSettle(page, 60);
+    // Rollen und Tippen im selben Augenblick, bevor der Browser das Rollen gemeldet hat
+    const card = page.locator('[data-testid="home-project-card-proj-7"]');
+    const before = await card.evaluate((el: HTMLElement) => {
+      window.scrollTo(0, 300);
+      const seen = { y: window.scrollY, top: el.getBoundingClientRect().top };
+      el.click();
+      return seen;
+    });
+    expect(before.y).toBeGreaterThan(200);
+    await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('[data-testid="projects-view"]')).toBeVisible();
+    // Die Kopfzeile wird beim Rollen kleiner, deshalb zählt der Platz der Karte und nicht die Rollzahl
+    const drift = () => card.evaluate((el, top) => Math.abs(el.getBoundingClientRect().top - top), before.top);
+    await expect.poll(drift).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(600);
+    expect(await drift()).toBeLessThanOrEqual(1);
+  });
+
   test('Ansichten beginnen oben, beim Zurückgehen steht man an der alten Stelle', async ({ page }) => {
     await openHome(page);
     // Die Projektliste ist lang genug zum Scrollen, Heute ist dafür oft zu kurz
     await page.getByTestId('bar-projects').click();
-    const listY = 60;
-    await scrollToAndSettle(page, listY);
+    await scrollToAndSettle(page, 60);
+    // Playwright rollt vor dem Klick manchmal selbst weiter: es zählt die Stelle beim Antippen
+    await page.evaluate(() => {
+      document.addEventListener('click', () => ((window as any).tappedAt = window.scrollY), { capture: true, once: true });
+    });
     await page.locator('[data-testid="home-project-card-proj-7"]').click();
+    const listY = await page.evaluate(() => (window as any).tappedAt as number);
+    expect(listY).toBeGreaterThan(0);
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
     expect(await scrollY(page)).toBe(0);
 
@@ -268,14 +296,16 @@ test.describe('App-Gefühl', () => {
     expect(Math.abs(removal.start - removal.before)).toBeLessThanOrEqual(1);
 
     // Nichts bleibt hängen: feste Höhen oder Beschnitt sind danach wieder weg
+    const leftovers = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[id^="item-card-"], section, section > div')].flatMap((el) => {
+          const running = el.getAnimations().filter((a) => a.playState === 'running' && !(a as any).animationName);
+          const what = [el.style.overflow && 'Beschnitt', ...running.map((a) => (a as any).transitionProperty || 'Bewegung')];
+          return what.filter(Boolean).map((w) => `${el.id || el.tagName}: ${w}`);
+        })
+      );
     await page.waitForTimeout(400);
-    const leftovers = await page.evaluate(
-      () =>
-        [...document.querySelectorAll<HTMLElement>('[id^="item-card-"], section, section > div')].filter(
-          (el) => el.style.overflow || el.getAnimations().some((a) => a.playState === 'running' && !(a as any).animationName)
-        ).length
-    );
-    expect(leftovers).toBe(0);
+    await expect.poll(leftovers, { timeout: 3000 }).toEqual([]);
   });
 
   test('Bildschirmränder: Inhalt rückt unter die Statusleiste, Ziehen lädt nicht neu', async ({ page }) => {
@@ -304,6 +334,59 @@ test.describe('App-Gefühl', () => {
     await page.evaluate(() => window.scrollTo(0, 600));
     await expect(page.locator('[data-testid="page-header"]')).toHaveAttribute('data-compact', 'true');
     expect(await top('button[aria-label="Projekt-Menü"]')).toBeGreaterThanOrEqual(47);
+  });
+
+  test('Große Aufgabe im Projekt lässt sich mit dem Finger durchblättern', async ({ page }) => {
+    await openHome(page, { nowStageEnabled: true });
+    await page.getByTestId('bar-projects').click();
+    await page.locator('[data-testid="home-project-card-proj-7"]').click();
+    const card = page.getByTestId('now-stage-swipe');
+    const counter = page.getByTestId('now-stage-counter');
+    await expect(counter).toHaveText(/^1 \/ /);
+    const total = Number((await counter.textContent())!.split('/')[1]);
+    expect(total).toBeGreaterThan(2);
+
+    const cdp = await page.context().newCDPSession(page);
+    const finger = async (from: { x: number; y: number }, dx: number, dy: number) => {
+      const at = (p: number) => [{ x: from.x + dx * p, y: from.y + dy * p }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+      for (let i = 1; i <= 4; i += 1) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 4) });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const middle = async (testId: string) => {
+      const box = (await page.getByTestId(testId).boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const resting = () => expect.poll(() => card.evaluate((el: HTMLElement) => el.style.transform)).toBe('');
+
+    await finger(await middle('now-stage-swipe'), -150, 6);
+    await expect(counter).toHaveText(`2 / ${total}`);
+    await resting();
+    await finger(await middle('now-stage-swipe'), 150, -6);
+    await expect(counter).toHaveText(`1 / ${total}`);
+    await resting();
+
+    // Zu kurz gewischt: die Karte rutscht zurück. Auf einem Knopf angefangen: er wird nicht mitgedrückt
+    await finger(await middle('now-stage-swipe'), -35, 0);
+    await resting();
+    await expect(counter).toHaveText(`1 / ${total}`);
+    await finger(await middle('now-stage-next'), -120, 0);
+    await expect(counter).toHaveText(`2 / ${total}`);
+    await resting();
+    await page.waitForTimeout(300);
+    await expect(counter).toHaveText(`2 / ${total}`);
+    await page.getByTestId('now-stage-next').tap();
+    await expect(counter).toHaveText(`3 / ${total}`);
+
+    // Rauf und runter rollt weiter die Seite
+    await page.getByTestId('now-stage-toggle-list').tap();
+    await finger(await middle('now-stage-swipe'), 4, -160);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    await expect(counter).toHaveText(`3 / ${total}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 });
 

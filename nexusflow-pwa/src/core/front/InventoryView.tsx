@@ -21,6 +21,7 @@ import {
   parseGermanNumber,
   parseInventoryCsvImport,
   readCsvFileText,
+  pickInventoryProject,
   upsertInventoryByName
 } from '../../services/inventoryManager';
 import { triggerHapticFeedback } from '../../services/aiRouter';
@@ -61,7 +62,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     () => allProjects.filter((p) => !p.archived),
     [allProjects]
   );
-  const fallbackProjectId = activeProject?.id || activeProjects[0]?.id || '';
+  const fallbackProjectId = pickInventoryProject(activeProjects)?.id || activeProject?.id || activeProjects[0]?.id || '';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState<string>('ALL');

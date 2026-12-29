@@ -19,6 +19,7 @@ import {
   ForemanProposal,
   GoogleCalendarCacheState,
   InventoryItem,
+  NotizReiter,
   KnowledgeItem,
   KnowledgeKind,
   InboxItem,
@@ -120,6 +121,7 @@ import {
 } from './services/aiRouter';
 import {
   findBestInventoryMatch,
+  pickInventoryProject,
   upsertInventoryByName
 } from './services/inventoryManager';
 import {
@@ -131,14 +133,21 @@ import {
 import {
   addDays,
   applyDayChange,
+  cleanClockTime,
   getActiveWeeklyBlock,
   buildDayTimeline,
   buildTodayCards,
   getDueLeadNudges,
   parseDateKey,
+  shiftEnd,
   toDateKey
 } from './services/weekSchedule';
+import { ergaenzeWissen } from './services/masse';
+import { findeZiel, leseOeffnenWunsch, leseSeite, OeffnenZiel } from './services/oeffnen';
+import { haengeAn, LEERER_NOTIZBLOCK, leseNotizWunsch } from './services/notizblock';
+import { takeVoiceDraft } from './core/companion/voiceHelpers';
 import { useNudges } from './hooks/useNudges';
+import { useWandtablet } from './hooks/useWandtablet';
 import { isWithinQuietHours } from './services/adhsDriveEngine';
 import { NudgeBanner } from './core/front/NudgeBanner';
 import { getDueRoundNudges, resolveTaskPlan } from './services/rounds';
@@ -174,8 +183,9 @@ import {
   pushStateToCloud,
   toLocalDateTimeInputValue
 } from './services/cloudSyncAndPush';
-import { buildCalendarEventUrl } from './services/calendarLink';
+import { buildCalendarEventUrl, moveAllDayEvent } from './services/calendarLink';
 import {
+  claimsUnsavedDate,
   decideThoughtOutcome,
   describeKeptThought,
   isThoughtWorthKeeping,
@@ -326,6 +336,9 @@ const MATCH_STOP_WORDS = new Set([
   'abgehakt',
   'verschiebe'
 ]);
+
+const formatClock = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
 function findBestItemMatch<T extends { id: string; title: string; completed?: boolean; checked?: boolean }>(
   projects: Project[],
@@ -515,6 +528,7 @@ export default function App() {
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
   const [photoPins, setPhotoPins] = useState<Record<string, PhotoMeasurePin[]>>({});
   const [newPinLabel, setNewPinLabel] = useState('');
+  const [notepadDictate, setNotepadDictate] = useState(false);
   const [schubsOpen, setSchubsOpen] = useState(false);
   const [schubsIdea, setSchubsIdea] = useState<SchubsIdea | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -1535,6 +1549,13 @@ export default function App() {
     }
   }, [hydrated, prefs]);
 
+  // Angefangener Satz von vorhin, falls das Handy die App im Hintergrund weggeräumt hat
+  useEffect(() => {
+    if (!hydrated) return;
+    const draft = takeVoiceDraft();
+    if (draft) handleKeepUnsentThought(draft, 'voice');
+  }, [hydrated]);
+
   useEffect(() => {
     if (!hydrated || coldStartCheckedRef.current) return;
     coldStartCheckedRef.current = true;
@@ -1781,6 +1802,8 @@ export default function App() {
     }
     return list;
   }, [state.projects]);
+
+  useWandtablet(hydrated && prefs.smartHomeEnabled === true, state, weeklyPlanBlocks, setState, notify);
 
   const updateProject = (projectId: string, updater: (p: Project) => Project) => {
     setState((prev) => ({
@@ -2644,6 +2667,9 @@ export default function App() {
         ...current,
         ...migrated,
         userApiKey: current.userApiKey,
+        wallTablet: current.wallTablet,
+        // Ein älterer Stand kennt den Notizblock noch nicht: dann bleibt das Geschriebene stehen
+        notepad: incoming.notepad ? migrated.notepad : current.notepad,
         aiVoiceSettings: current.aiVoiceSettings
       });
       notify('Datenstand aus der Cloud übernommen.');
@@ -2997,6 +3023,10 @@ export default function App() {
       let didMutateProjects = false;
       let latestUndoToast: { message: string; undo: () => void } | null = null;
 
+      /** Was bei Terminen wirklich gespeichert wurde */
+      const savedDates: string[] = [];
+      let openAfterwards: (() => void) | null = null;
+
       plan.actions.forEach((act, idx) => {
         const target =
           nextProjects.find((p) => p.id === act.targetProjectId) ||
@@ -3076,8 +3106,18 @@ export default function App() {
             name: rawName,
             preferredProjectId: target.id
           });
+          // Neues ohne genanntes Projekt gehört zum Verkaufswagen, egal was gerade offen ist
+          const spoken = rawText.toLowerCase();
+          const targetNamed = target.name
+            .toLowerCase()
+            .split(/[^a-zäöüß0-9]+/)
+            .some((word) => word.length >= 4 && spoken.includes(word));
           const resolvedProjectId =
-            invMode === 'delta' && existingMatch ? existingMatch.projectId : target.id;
+            invMode === 'delta' && existingMatch
+              ? existingMatch.projectId
+              : targetNamed
+                ? target.id
+                : pickInventoryProject(nextProjects)?.id || target.id;
           const upsertRes = upsertInventoryByName(prevInventorySnapshot, {
             id: existingMatch?.id,
             name: existingMatch?.name || rawName,
@@ -3309,12 +3349,39 @@ export default function App() {
           return;
         }
 
-        if (actionType === 'UPSERT_WEEKLY_BLOCK') {
+        if (actionType === 'OPEN_ITEM') {
+          const ziel = listOpenTargets(nextProjects).find((z) => z.id === act.targetItemId);
+          if (!ziel) {
+            overrideReplyText = 'Den Eintrag finde ich nicht. Sag mir bitte den Titel.';
+            overrideSpokenText = overrideReplyText;
+            return;
+          }
+          overrideReplyText = `„${ziel.titel}“ ist offen.`;
+          overrideSpokenText = overrideReplyText;
+          openAfterwards = () => openTarget(ziel);
+          return;
+        }
+
+        // Ein Termin nur für einen Tag bleibt einer, auch wenn Gisela ihn für die Grundwoche hält
+        const wantedBlockId = act.targetItemId || act.blockId;
+        const onceEntry =
+          actionType === 'UPSERT_WEEKLY_BLOCK' && !weeklyPlanBlocksRef.current.some((b) => b.id === wantedBlockId)
+            ? weekChangesRef.current.find((c) => c.kind === 'extra' && c.block?.id === wantedBlockId)
+            : undefined;
+
+        if (actionType === 'UPSERT_WEEKLY_BLOCK' && !onceEntry) {
           const prevBlocksSnapshot = [...weeklyPlanBlocksRef.current];
-          const weekdayId: WeekdayId =
-            parseWeekdayToken(String(act.weeklyWeekday || '')) || 'mon';
+          const spokenWeekday = parseWeekdayToken(String(act.weeklyWeekday || ''));
+          const spokenTitle = (act.weeklyTitle || '').trim().toLowerCase();
+          const known =
+            prevBlocksSnapshot.find((b) => b.id === wantedBlockId) ||
+            prevBlocksSnapshot.find(
+              (b) => Boolean(spokenTitle) && b.weekday === spokenWeekday && b.title.trim().toLowerCase() === spokenTitle
+            );
+          const weekdayId: WeekdayId = spokenWeekday || known?.weekday || 'mon';
           const blockTitle = (
             act.weeklyTitle ||
+            known?.title ||
             act.shortCheckableTitle ||
             'Wochenblock'
           ).trim();
@@ -3327,24 +3394,33 @@ export default function App() {
               act.weeklyTargetMode === 'feierabend'
               ? act.weeklyTargetMode
               : undefined;
+          const startTime = cleanClockTime(act.weeklyStartTime || undefined) || known?.startTime || '09:00';
+          // Was nicht genannt wurde, bleibt bei einem vorhandenen Block, wie es war
           const res = upsertWeeklyBlock(prevBlocksSnapshot, {
             // Gisela nennt die vorhandene ID manchmal „blockId“
-            id: act.targetItemId || act.blockId,
+            id: known?.id || wantedBlockId,
             weekday: weekdayId,
-            startTime: act.weeklyStartTime || '09:00',
-            endTime: act.weeklyEndTime || '17:00',
+            startTime,
+            endTime:
+              cleanClockTime(act.weeklyEndTime || undefined) ||
+              (known ? shiftEnd(known.startTime, known.endTime, startTime) : '17:00'),
             title: blockTitle,
-            projectId: resolvedProjId,
-            targetMode: resolvedMode,
-            autoQuiet: Boolean(act.weeklyAutoQuiet),
-            notes: act.weeklyNotes,
-            theme: act.weeklyTheme,
-            leadMinutes: act.weeklyLeadMinutes,
-            takeAlong: act.weeklyTakeAlong,
-            isPrivate: act.weeklyPrivate,
-            everyTwoWeeks: act.weeklyEveryTwoWeeks,
-            rhythmStart: parseDateKey(act.dateIso) ? act.dateIso : toDateKey(new Date())
+            projectId: resolvedProjId ?? known?.projectId,
+            targetMode: resolvedMode ?? known?.targetMode,
+            autoQuiet: act.weeklyAutoQuiet ?? Boolean(known?.autoQuiet),
+            notes: act.weeklyNotes ?? known?.notes,
+            theme: act.weeklyTheme ?? known?.theme,
+            leadMinutes: act.weeklyLeadMinutes ?? known?.leadMinutes,
+            takeAlong: act.weeklyTakeAlong ?? known?.takeAlong,
+            isPrivate: act.weeklyPrivate ?? known?.isPrivate,
+            everyTwoWeeks: act.weeklyEveryTwoWeeks ?? known?.everyTwoWeeks,
+            rhythmStart: parseDateKey(act.dateIso)
+              ? act.dateIso
+              : known?.rhythmStart || toDateKey(new Date())
           });
+          savedDates.push(
+            `${res.block.everyTwoWeeks ? 'Alle zwei Wochen am' : 'Jeden'} ${getWeekdayLabel(res.block.weekday, true)} ${res.block.startTime}–${res.block.endTime}: ${res.block.title}.`
+          );
           handleUpdateWeeklyPlanBlocks(res.nextBlocks);
 
           const savedBlockId = res.block.id;
@@ -3384,22 +3460,24 @@ export default function App() {
           return;
         }
 
-        if (actionType === 'CHANGE_DAY') {
+        if (actionType === 'CHANGE_DAY' || onceEntry) {
+          const dayKind = onceEntry ? 'set' : act.dayChange;
+          const dayIso = onceEntry ? onceEntry.date : act.dateIso;
           const before = weekChangesRef.current;
-          const isPast = String(act.dateIso || '') < toDateKey(new Date());
+          const isPast = Boolean(dayIso) && String(dayIso) < toDateKey(new Date());
           const result = isPast
             ? null
             : applyDayChange(
                 weeklyPlanBlocksRef.current,
                 before,
                 {
-                  dateIso: act.dateIso,
-                  kind: act.dayChange,
+                  dateIso: dayIso,
+                  kind: dayKind,
                   blockId: act.blockId || act.targetItemId,
                   query: act.weeklyQuery,
                   startTime: act.weeklyStartTime || act.startTime,
                   endTime: act.weeklyEndTime || act.endTime,
-                  title: act.weeklyTitle || (act.dayChange === 'set' ? act.title : undefined),
+                  title: act.weeklyTitle || (dayKind === 'set' ? act.title : undefined),
                   projectId: nextProjects.some((p) => p.id === act.weeklyProjectId)
                     ? act.weeklyProjectId
                     : undefined,
@@ -3416,7 +3494,9 @@ export default function App() {
             return;
           }
           handleUpdateWeekChanges(result.changes);
-          const changedDate = act.dateIso;
+          const changedDate = result.dateKey;
+          // Gesagt wird, was wirklich im Plan steht, nicht was sich Gisela vorgenommen hat
+          if (dayKind === 'set') savedDates.push(result.message);
           const undoFn = () =>
             handleUpdateWeekChanges([
               ...weekChangesRef.current.filter((c) => c.date !== changedDate),
@@ -4006,6 +4086,58 @@ export default function App() {
         }
         didMutateProjects = true;
 
+        // Vorhandenen Wissenseintrag ergänzen statt einen zweiten anzulegen
+        const knownKnowledge =
+          (actionType === 'ADD_INFO' || actionType === 'ADD_KNOWLEDGE') && act.targetItemId
+            ? nextProjects
+                .map((p) => ({ host: p, item: p.knowledge.find((k) => k.id === act.targetItemId) }))
+                .find((hit) => Boolean(hit.item))
+            : undefined;
+        if (knownKnowledge?.item) {
+          const { host, item: before } = knownKnowledge;
+          const content = ergaenzeWissen(before.content || before.stepsText || '', act.detailedExplanation || rawText);
+          host.knowledge = host.knowledge.map((k) =>
+            k.id !== before.id
+              ? k
+              : {
+                  ...before,
+                  content,
+                  ...(before.stepsText ? { stepsText: content } : {}),
+                  lastModified: timestamp,
+                  changeReason: safeNote,
+                  aiTouched: true,
+                  updatedAt: nowIso,
+                  changeLog: appendChangeLogEntry(before.changeLog, { at: nowIso, actor: 'ai', summary: safeNote })
+                }
+          );
+          if (idx === 0) firstTargetProjectId = host.id;
+          const undoFn = () => {
+            setState((prev) => ({
+              ...prev,
+              projects: prev.projects.map((p) =>
+                p.id !== host.id
+                  ? p
+                  : { ...p, knowledge: (p.knowledge || []).map((k) => (k.id === before.id ? before : k)) }
+              )
+            }));
+          };
+          actionUndoRegistryRef.current.set(registryKey, undoFn);
+          latestUndoToast = { message: `„${before.title}“ ergänzt`, undo: undoFn };
+          executedActions.push({
+            actionId,
+            actionType: 'UPDATE_EXPLANATION',
+            targetProjectId: host.id,
+            targetProjectName: host.name,
+            targetSubTab: 'knowledge',
+            targetItemId: before.id,
+            shortCheckableTitle: before.title,
+            detailedExplanation: act.detailedExplanation,
+            changeFooterNote: safeNote,
+            undone: false
+          });
+          return;
+        }
+
         if (actionType === 'ADD_KNOWLEDGE') {
           const kKind: KnowledgeKind = (act.knowledgeKind as KnowledgeKind) || 'info';
           const kItem: KnowledgeItem = {
@@ -4294,6 +4426,12 @@ export default function App() {
         }
       });
 
+      if (savedDates.length > 0 && savedDates.length === executedActions.length && !overrideReplyText) {
+        overrideReplyText = savedDates.join('\n');
+        overrideSpokenText = savedDates.join(' ');
+      }
+      if (openAfterwards && !quiet) window.setTimeout(openAfterwards, 0);
+
       const newLog: AiLogEntry = {
         id: logId,
         timestamp,
@@ -4365,6 +4503,50 @@ export default function App() {
       : activeProject.id;
   };
 
+  /** Alles, was sich per Sprache öffnen lässt */
+  const listOpenTargets = (projects: Project[]): OeffnenZiel[] => [
+    ...projects
+      .filter((p) => !p.archived)
+      .flatMap((p) => [
+        { art: 'projekt' as const, projektId: p.id, id: p.id, titel: p.name },
+        ...p.tasks
+          .filter((t) => !t.completed)
+          .map((t) => ({ art: 'aufgabe' as const, projektId: p.id, id: t.id, titel: t.title })),
+        ...(p.knowledge || []).map((k) => ({ art: 'wissen' as const, projektId: p.id, id: k.id, titel: k.title })),
+        ...p.cart
+          .filter((c) => !c.completed)
+          .map((c) => ({ art: 'einkauf' as const, projektId: p.id, id: c.id, titel: c.title }))
+      ]),
+    ...inventoryItemsRef.current.map((i) => ({
+      art: 'bestand' as const,
+      projektId: i.projectId,
+      id: i.id,
+      titel: i.name
+    }))
+  ];
+
+  const openTarget = (ziel: OeffnenZiel) => {
+    closeVoiceModal();
+    const areas = { aufgabe: 'tasks', wissen: 'knowledge', einkauf: 'cart', bestand: 'inventory', projekt: 'tasks' } as const;
+    handleJumpToAction({
+      actionId: '',
+      actionType: 'OPEN_ITEM',
+      targetProjectId: ziel.projektId,
+      targetSubTab: areas[ziel.art],
+      targetItemId: ziel.id,
+      shortCheckableTitle: ziel.titel,
+      detailedExplanation: '',
+      changeFooterNote: '',
+      undone: false
+    });
+  };
+
+  const appendNote = (reiter: NotizReiter, text: string) =>
+    setState((prev) => {
+      const pad = prev.notepad || LEERER_NOTIZBLOCK;
+      return { ...prev, notepad: { ...pad, [reiter]: haengeAn(pad[reiter], text) } };
+    });
+
   const tryHandleNavigationVoiceCommand = (
     rawText: string,
     attachment: Attachment | null
@@ -4383,16 +4565,43 @@ export default function App() {
       openSchubs();
       return answerLocally('Na dann. Eine Sache, zehn Minuten.');
     }
+    const note = leseNotizWunsch(rawText);
+    if (note) {
+      appendNote(note.reiter, note.text);
+      return answerLocally(`Steht auf dem Notizblock${note.reiter === 'privat' ? ', Reiter Privat' : ''}.`);
+    }
+    const page = leseSeite(rawText);
+    if (page) {
+      setVoiceModalOpen(false);
+      if (page === 'home') handleBarTarget('today');
+      else {
+        setIsBackoffice(false);
+        setNotepadDictate(false);
+        setAppDeckOrigin(isHomeScreen ? 'home' : 'deck');
+        setAppDeckState(page);
+      }
+      return answerLocally('Ist offen.');
+    }
     const outcome = schubsRun && parseOutcome(rawText);
     if (schubsRun && outcome) return answerLocally(finishSchubs(schubsRun, outcome));
     const isExplicitOpen =
       /^(?:bitte\s+)?(?:öffne|oeffne|zeige?|mach(?:e)?(?:\s+mal)?\s+auf|gehe?\s+zu|starte)\s+/.test(
         normalizedNav
       ) ||
+      /^(?:bitte\s+)?mach(?:e)?\s.+\sauf[.!]?$/.test(normalizedNav) ||
       /^(?:die\s+|den\s+|das\s+)?(?:app[\s-]?deck|apps|werkzeuge|einstellungen|zentrale|fehler\s+(?:und|&)\s+ideen|beleg[\s-]?(?:scanner|scan)|rechnungsscanner|einkauf(?:swagen|sliste)?|bestandsverwaltung|bestand|lager|wochenplan|(?:diese\s+|grund)?woche|sonntagsrunde|wochenbesprechung|wochenrunde|tagesabschluss|feierabend|tag abschließen)(?:\s+(?:öffnen|oeffnen|zeigen|machen|starten))?[.!]?$/i.test(
         normalizedNav
       );
     if (!isExplicitOpen) return null;
+
+    // Ein bestimmter Eintrag geht vor: „Öffne die Aufgabe Einkauf planen“ meint nicht den Einkauf
+    const wish = leseOeffnenWunsch(rawText);
+    const wanted = wish && findeZiel(wish, listOpenTargets(stateRef.current.projects));
+    const openWanted = (ziel: OeffnenZiel) => {
+      openTarget(ziel);
+      return answerLocally(`„${ziel.titel}“ ist offen.`);
+    };
+    if (wanted && (wish.art || wanted.titel.trim().toLowerCase() === wish.name)) return openWanted(wanted);
 
     const round = /\b(?:sonntagsrunde|wochenbesprechung|wochenrunde)\b/.test(normalizedNav)
       ? 'week-round'
@@ -4520,7 +4729,7 @@ export default function App() {
       };
     }
 
-    return null;
+    return wanted ? openWanted(wanted) : null;
   };
 
   const handleDistributeVoiceCommand = async (
@@ -4587,8 +4796,8 @@ export default function App() {
     const effectiveRequestSettings: AiVoiceSettings = options?.overrideAiMode
       ? { ...baseSettings, activeAiMode: options.overrideAiMode }
       : baseSettings;
-    const { plan, engine, autoUpscaledToPro, aborted } = await routeVoiceCommand(
-      rawText,
+    const askCompanion = (text: string) => routeVoiceCommand(
+      text,
       stateRef.current.userApiKey,
       effectiveDefaultProjId,
       activeProjects,
@@ -4613,6 +4822,22 @@ export default function App() {
         capturedAt: options?.capturedAt
       }
     );
+    let answer = await askCompanion(rawText);
+    // Gisela sagt „ist geändert“, hat aber nichts mitgegeben: einmal nachhaken, dann ehrlich sein
+    if (!answer.aborted && !quiet && claimsUnsavedDate(rawText, answer.plan)) {
+      const second = await askCompanion(
+        `${rawText}\n\n[Hinweis der App: Es wurde nichts gespeichert, weil die Aktion fehlte. Gib jetzt CHANGE_DAY, UPSERT_WEEKLY_BLOCK, CREATE_GOOGLE_CALENDAR_EVENT oder UPDATE_TASK mit aus oder frage nach.]`
+      );
+      answer = second.aborted || second.plan.isErrorFallback ? answer : second;
+      if (claimsUnsavedDate(rawText, answer.plan)) {
+        const text = 'Das ist noch nicht gespeichert. Sag mir bitte noch einmal, welcher Termin an welchem Tag gemeint ist.';
+        answer = {
+          ...answer,
+          plan: { ...answer.plan, directAnswer: text, spokenFeedback: text, needsClarification: true, expectFollowUp: true }
+        };
+      }
+    }
+    const { plan, engine, autoUpscaledToPro, aborted } = answer;
 
     if (aborted || options?.signal?.aborted) {
       return;
@@ -4653,8 +4878,14 @@ export default function App() {
 
     // Googles Verbindung läuft nach etwa einer Stunde ab. Statt den Termin abzulehnen, gibt es ihn fertig
     // ausgefüllt zum Antippen. Er bleibt so lange im Eingang, bis er wirklich gespeichert ist.
+    const findChangedEvent = (act: (typeof gcalActions)[number]) =>
+      act.targetItemId
+        ? googleCalendarCacheRef.current.events.find((ev) => ev.id === act.targetItemId)
+        : undefined;
     const offerCalendarLinks = (): CommandResult => {
       const calendarLinks = gcalActions.map((act) => {
+        const known = findChangedEvent(act);
+        if (known?.htmlLink) return { title: known.summary, url: known.htmlLink };
         const title = act.title || act.shortCheckableTitle || 'Termin';
         return {
           title,
@@ -4667,8 +4898,9 @@ export default function App() {
           })
         };
       });
-      const hint =
-        calendarLinks.length === 1
+      const hint = gcalActions.some((act) => findChangedEvent(act)?.htmlLink)
+        ? 'Google ist gerade nicht verbunden, geändert ist noch nichts. Tipp drauf und ändere den Termin dort, oder verbinde Google neu.'
+        : calendarLinks.length === 1
           ? 'Der Termin ist vorbereitet. Tipp drauf, dann steht er im Kalender.'
           : `${calendarLinks.length} Termine sind vorbereitet. Tipp drauf, dann stehen sie im Kalender.`;
       return {
@@ -4698,15 +4930,28 @@ export default function App() {
     try {
       for (let i = 0; i < gcalActions.length; i += 1) {
         const act = gcalActions[i];
-        const payload = buildGoogleEventPayloadFromDateAndTime({
-          title: act.title || act.shortCheckableTitle || 'Termin',
-          dateIso: act.dateIso,
-          startTime: act.startTime,
-          endTime: act.endTime,
-          description: act.description || act.detailedExplanation || rawText
-        });
+        const known = findChangedEvent(act);
+        const knownStart = known && !known.allDay ? formatClock(known.startIso) : undefined;
+        const knownEnd = known && !known.allDay ? formatClock(known.endIso) : undefined;
+        const startTime = cleanClockTime(act.startTime || act.weeklyStartTime || undefined) || knownStart;
+        const endTime =
+          cleanClockTime(act.endTime || act.weeklyEndTime || undefined) ||
+          (knownStart && knownEnd && startTime ? shiftEnd(knownStart, knownEnd, startTime) : undefined);
+        const title = act.title || known?.summary || act.shortCheckableTitle || 'Termin';
+        const payload =
+          known?.allDay && !startTime
+            ? moveAllDayEvent(known, title, act.dateIso)
+            : buildGoogleEventPayloadFromDateAndTime({
+                title,
+                dateIso: act.dateIso || (known ? toDateKey(new Date(known.startIso)) : undefined),
+                startTime,
+                endTime,
+                description: known ? act.description : act.description || act.detailedExplanation || rawText
+              });
         const res = await createOrUpdateGoogleCalendarEvent(calId, payload, {
-          existingEvents: googleCalendarCacheRef.current.events
+          existingEvents: googleCalendarCacheRef.current.events,
+          targetEventId: known?.id,
+          wasAllDay: known ? Boolean(known.allDay) : undefined
         });
         const nextEvents = [
           res.item,
@@ -4720,11 +4965,20 @@ export default function App() {
 
         const actionId = `act-gcal-${Date.now()}-${i}`;
         const undoFn = () => {
+          const others = googleCalendarCacheRef.current.events.filter((ev) => ev.id !== res.item.id);
           handleUpdateGoogleCalendarCache({
             ...googleCalendarCacheRef.current,
-            events: googleCalendarCacheRef.current.events.filter((ev) => ev.id !== res.item.id)
+            events: known ? [known, ...others] : others
           });
-          void deleteGoogleCalendarEvent(calId, res.item.id).catch(() => {});
+          if (known) {
+            void createOrUpdateGoogleCalendarEvent(
+              calId,
+              { summary: known.summary, startIso: known.startIso, endIso: known.endIso, allDay: known.allDay },
+              { targetEventId: known.id, wasAllDay: Boolean(payload.allDay) }
+            ).catch(() => {});
+          } else {
+            void deleteGoogleCalendarEvent(calId, res.item.id).catch(() => {});
+          }
         };
         actionUndoRegistryRef.current.set(`${gcalLogId}:${actionId}`, undoFn);
         registerExternalUndo({
@@ -4741,15 +4995,16 @@ export default function App() {
           targetItemId: res.item.id,
           shortCheckableTitle: enforceMaxSixWords(res.item.summary, 'Kalender-Termin'),
           detailedExplanation: act.detailedExplanation || rawText,
-          quantityOrMeasure:
-            act.startTime && act.endTime ? `${act.startTime}–${act.endTime}` : act.dateIso,
+          quantityOrMeasure: startTime && endTime ? `${startTime}–${endTime}` : act.dateIso,
           changeFooterNote: enforceMaxSixWords(
             act.changeFooterNote || 'Google Kalender',
             'Google Kalender'
           ),
           undone: false
         });
-        createdSummaries.push(res.item.summary);
+        createdSummaries.push(
+          known && startTime && endTime ? `${res.item.summary}, ${startTime}–${endTime}` : res.item.summary
+        );
       }
 
       setGoogleCalendarTokenValid(true);
@@ -4960,14 +5215,15 @@ export default function App() {
       return;
     }
     if (target === 'cart') setCartListId(null);
+    setNotepadDictate(false);
     setAppDeckOrigin('home');
     setAppDeckState(target);
   };
   const bottomBarActive: BottomBarTarget | null =
     appDeckState === 'cart'
       ? 'cart'
-      : appDeckState === 'projects'
-        ? 'projects'
+      : appDeckState === 'projects' || appDeckState === 'notes'
+        ? appDeckState
         : appDeckState === 'week-round' || appDeckState === 'day-close'
           ? null
           : appDeckState !== 'closed'
@@ -4981,9 +5237,10 @@ export default function App() {
       openSchubs();
       return;
     }
-    const openProject = state.projects.find((p) => p.id === getOpenProjectId() && !p.archived);
     if (target === 'note') {
-      void openCompanionFor(openProject);
+      setNotepadDictate(true);
+      setAppDeckOrigin(isHomeScreen ? 'home' : appDeckOrigin);
+      setAppDeckState('notes');
       return;
     }
     if (target === 'shopping' || target === 'receipt') {
@@ -5294,8 +5551,10 @@ export default function App() {
 
   const handleJumpToAction = (act: AiExecutedAction) => {
     if (act.targetSubTab === 'feedback') {
+      setIsBackoffice(false);
       setVoiceModalOpen(false);
-      openBackoffice('system');
+      setAppDeckOrigin('deck');
+      setAppDeckState('workshop');
       return;
     }
     if (act.targetSubTab === 'inventory') {
@@ -5874,6 +6133,14 @@ export default function App() {
               onUpdateWeeklyPlanBlocks={handleUpdateWeeklyPlanBlocks}
               weekChanges={weekChanges}
               onUpdateWeekChanges={handleUpdateWeekChanges}
+              notepad={state.notepad}
+              onUpdateNotepad={(notepad) => setState((prev) => ({ ...prev, notepad }))}
+              onAppendNote={appendNote}
+              onSortNote={(text) => {
+                captureThought(text, { source: 'typed' }, false);
+                notify(state.userApiKey.trim() ? 'Wird einsortiert. Das Blatt bleibt, wie es ist.' : 'Liegt im Eingang.');
+              }}
+              notepadDictate={notepadDictate}
               roundActions={roundActions}
               googleCalendarCache={googleCalendarCache}
               googleCalendarTokenValid={googleCalendarTokenValid}
@@ -5914,7 +6181,7 @@ export default function App() {
               eventSalesLogs={state.eventSalesLogs}
               userApiKey={state.userApiKey}
               haWebhookUrl={state.haWebhookUrl}
-              haEmbedUrl={state.haEmbedUrl}
+              wallTabletUrl={state.wallTablet?.url || ''}
               initialSection={zentraleSection}
               ambientLightMode={state.ambientLightMode || 'shimmer'}
               onChangeAmbientLightMode={handleChangeAmbientLightMode}
@@ -5945,7 +6212,9 @@ export default function App() {
               onApplyBlueprint={handleApplyBlueprint}
               onChangeApiKey={(key) => setState((prev) => ({ ...prev, userApiKey: key }))}
               onChangeHaWebhook={(url) => setState((prev) => ({ ...prev, haWebhookUrl: url }))}
-              onChangeHaEmbed={(url) => setState((prev) => ({ ...prev, haEmbedUrl: url }))}
+              onChangeWallTabletUrl={(url) =>
+                setState((prev) => ({ ...prev, wallTablet: { url, seen: prev.wallTablet?.seen || [] } }))
+              }
               onOpenFlip7Cover={() => toggleCoverMode(true)}
               onOpenSelfCheckModal={() => setSelfCheckModalOpen(true)}
               onCreateProject={handleCreateProject}
@@ -5959,6 +6228,7 @@ export default function App() {
                 setState((prev) => ({
                   ...INITIAL_APP_SNAPSHOT,
                   userApiKey: prev.userApiKey,
+                  wallTablet: prev.wallTablet,
                   aiVoiceSettings: prev.aiVoiceSettings,
                   aiLogs: prev.aiLogs,
                   selfChecks: prev.selfChecks,

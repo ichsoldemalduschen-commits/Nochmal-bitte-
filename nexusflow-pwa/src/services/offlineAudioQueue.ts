@@ -73,10 +73,96 @@ export async function blobToBoundedDataUrl(
   });
 }
 
+const HEADSET_LABEL = /bluetooth|headset|kopfh|shokz|openrun|airpods|buds|hands-?free|sco/i;
+const NOT_HEADSET = /earpiece|speaker|lautsprecher/i;
+
+/** Das Mikrofon am Kopfhörer; Android nennt es meist „Bluetooth headset“ */
+export function pickHeadsetMic(devices: Array<Pick<MediaDeviceInfo, 'deviceId' | 'kind' | 'label'>>) {
+  const mics = devices.filter((d) => d.kind === 'audioinput' && HEADSET_LABEL.test(d.label));
+  return mics.find((d) => /bluetooth/i.test(d.label)) || mics.find((d) => !NOT_HEADSET.test(d.label)) || null;
+}
+
+/** Namen der Geräte gibt es erst nach der Freigabe, deshalb erst öffnen, dann umschalten. */
+async function openHeadsetStream(first: MediaStream): Promise<{ stream: MediaStream; label: string }> {
+  try {
+    const headset = pickHeadsetMic(await navigator.mediaDevices.enumerateDevices());
+    if (!headset) return { stream: first, label: '' };
+    first.getTracks().forEach((t) => t.stop());
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { deviceId: { exact: headset.deviceId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    return { stream, label: headset.label };
+  } catch {
+    // Sonst bliebe das erste Mikrofon offen
+    first.getTracks().forEach((t) => t.stop());
+    return { stream: await navigator.mediaDevices.getUserMedia({ audio: true }), label: '' };
+  }
+}
+
+/** So lange wartet die Aufnahme auf eine Stimme. Stille umzuschreiben ergäbe erfundene Sätze. */
+const NO_VOICE_MS = 15_000;
+
+/** Meldet sich, wenn nach dem Sprechen eine Pause kommt. Ohne Web Audio endet die Aufnahme nur per Tipp. */
+function watchSilence(stream: MediaStream, pauseMs: number, onSilence: (heardVoice: boolean) => void): () => void {
+  const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+  if (!Ctx) return () => {};
+  let ctx: AudioContext;
+  try {
+    ctx = new Ctx();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    let floor = 0.02;
+    let spokenMs = 0;
+    let quietSince = 0;
+    let startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      // Hält der Browser die Messung an, sieht alles nach Stille aus. Dann nicht mitten im Satz aufhören
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+        startedAt = Date.now();
+        return;
+      }
+      analyser.getByteTimeDomainData(samples);
+      const level = Math.sqrt(samples.reduce((sum, v) => sum + ((v - 128) / 128) ** 2, 0) / samples.length);
+      const loud = level > Math.max(0.015, floor * 2.2);
+      if (!loud) floor = floor * 0.95 + level * 0.05;
+      if (loud) {
+        spokenMs += 100;
+        quietSince = 0;
+      } else if (spokenMs >= 300) {
+        quietSince = quietSince || Date.now();
+        if (Date.now() - quietSince >= pauseMs) {
+          window.clearInterval(timer);
+          onSilence(true);
+        }
+      } else if (Date.now() - startedAt >= NO_VOICE_MS) {
+        window.clearInterval(timer);
+        onSilence(false);
+      }
+    }, 100);
+    return () => {
+      window.clearInterval(timer);
+      void ctx.close().catch(() => {});
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+export interface RecordingOptions {
+  /** Mikrofon am Kopfhörer nehmen, wenn eins da ist */
+  headset?: boolean;
+  /** Von selbst fertig, wenn nach dem Sprechen so lange Ruhe ist */
+  stopAfterSilenceMs?: number;
+}
+
 export async function startOfflineAudioRecording(
   onTick?: (elapsedSec: number) => void,
-  onAutoLimitStop?: (result: OfflineRecordingResult) => void
-): Promise<{ ok: boolean; session?: ActiveAudioRecorderSession; error?: string }> {
+  onAutoLimitStop?: (result: OfflineRecordingResult) => void,
+  options: RecordingOptions = {}
+): Promise<{ ok: boolean; session?: ActiveAudioRecorderSession; error?: string; micLabel?: string }> {
   if (!isMediaRecorderSupported()) {
     return {
       ok: false,
@@ -85,8 +171,10 @@ export async function startOfflineAudioRecording(
   }
 
   let stream: MediaStream | null = null;
+  let micLabel = '';
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (options.headset) ({ stream, label: micLabel } = await openHeadsetStream(stream));
   } catch {
     return {
       ok: false,
@@ -122,6 +210,7 @@ export async function startOfflineAudioRecording(
   };
 
   let tickTimer: number | null = null;
+  let stopWatching = () => {};
 
   const finalizeRecording = (): Promise<OfflineRecordingResult> => {
     return new Promise((resolve) => {
@@ -130,6 +219,7 @@ export async function startOfflineAudioRecording(
           window.clearInterval(tickTimer);
           tickTimer = null;
         }
+        stopWatching();
         releaseTracks();
         const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
         const mimeType = recorder.mimeType || preferredMime || 'audio/webm';
@@ -198,9 +288,24 @@ export async function startOfflineAudioRecording(
     }
   }, 400);
 
+  if (options.stopAfterSilenceMs) {
+    stopWatching = watchSilence(stream, options.stopAfterSilenceMs, (heardVoice) => {
+      if (stopped) return;
+      stopped = true;
+      void finalizeRecording().then((res) =>
+        onAutoLimitStop?.(
+          heardVoice
+            ? res
+            : { ...res, ok: false, error: 'Ich habe nichts gehört. Tipp aufs Sechseck und sprich noch einmal.' }
+        )
+      );
+    });
+  }
+
   try {
     recorder.start(500);
   } catch {
+    stopWatching();
     if (tickTimer !== null) window.clearInterval(tickTimer);
     releaseTracks();
     return {
@@ -211,6 +316,7 @@ export async function startOfflineAudioRecording(
 
   return {
     ok: true,
+    micLabel,
     session: {
       stop: async () => {
         if (stopped) {

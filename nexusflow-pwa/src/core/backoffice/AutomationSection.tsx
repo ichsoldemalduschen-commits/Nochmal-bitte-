@@ -37,6 +37,7 @@ import {
   buildTsaDefaultSwitches,
   triggerSmartHomeSwitch
 } from '../../services/smartHomeBridge';
+import { gleicheAb, pruefeAdresse } from '../../services/wandtablet';
 import { ZentraleAccordion, ZentraleAdvanced, ZentraleToggleRow } from './ZentralePrimitives';
 
 /** Welcher Teil gezeigt wird; die Klappkarte drumherum baut die Einstellungsseite */
@@ -49,9 +50,9 @@ interface AutomationSectionProps {
   prefs: BanditUserPreferences;
   onUpdatePrefs: (patch: Partial<BanditUserPreferences>) => void;
   haWebhookUrl?: string;
-  haEmbedUrl?: string;
+  wallTabletUrl?: string;
   onChangeHaWebhook?: (url: string) => void;
-  onChangeHaEmbed?: (url: string) => void;
+  onChangeWallTabletUrl?: (url: string) => void;
   smartHomeSwitches?: SmartHomeSwitchItem[];
   onUpdateSmartHomeSwitches?: (items: SmartHomeSwitchItem[]) => void;
   googleCalendarCache?: GoogleCalendarCacheState;
@@ -72,9 +73,9 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
   prefs,
   onUpdatePrefs,
   haWebhookUrl = '',
-  haEmbedUrl = '',
+  wallTabletUrl = '',
   onChangeHaWebhook,
-  onChangeHaEmbed,
+  onChangeWallTabletUrl,
   smartHomeSwitches = [],
   onUpdateSmartHomeSwitches,
   googleCalendarCache = { events: [] },
@@ -94,6 +95,18 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
   const [newSwitchUrl, setNewSwitchUrl] = useState('');
   const [newSwitchMethod, setNewSwitchMethod] = useState<'POST' | 'GET'>('POST');
   const [switchStatusMsg, setSwitchStatusMsg] = useState<string | null>(null);
+  const [tabletStatus, setTabletStatus] = useState<string | null>(null);
+  const handleCheckTablet = async () => {
+    const problem = pruefeAdresse(wallTabletUrl);
+    if (problem) return setTabletStatus(problem);
+    setTabletStatus('Einen Moment …');
+    try {
+      await gleicheAb(wallTabletUrl, null, []);
+      setTabletStatus('Verbunden. Das Tablet bekommt deinen Tag, solange die App offen ist.');
+    } catch {
+      setTabletStatus('Keine Antwort. Läuft Home Assistant und ist die Adresse ganz kopiert?');
+    }
+  };
   const [gcalHelpOpen, setGcalHelpOpen] = useState(false);
   const [gcalOriginCopied, setGcalOriginCopied] = useState(false);
   const [gcalBusy, setGcalBusy] = useState<'connect' | 'sync' | 'disconnect' | null>(null);
@@ -564,8 +577,8 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
           title="Smart Home / Home Assistant"
           description={
             prefs.smartHomeEnabled === true
-              ? 'Webhook- & Dashboard-URLs sichtbar und aktiv'
-              : 'Geschlossene Schublade – Felder bei Bedarf einblenden'
+              ? 'Wandtablet und Schnellschalter einrichten'
+              : 'Wandtablet und Schnellschalter, ausgeschaltet'
           }
           checked={prefs.smartHomeEnabled === true}
           onToggle={() => {
@@ -599,18 +612,42 @@ export const AutomationSection: React.FC<AutomationSectionProps> = ({
               />
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs text-[#94A3B8] block font-medium">
-                Home-Assistant Dashboard / Embed URL:
+            <div className="space-y-2">
+              <label htmlFor="wall-tablet-url" className="text-[15px] text-[#F1F5F9] block font-semibold">
+                Wandtablet
               </label>
+              <p className="text-sm text-[#94A3B8] leading-snug">
+                Adresse aus der Integration in Home Assistant. Dein Plan, Aufgaben und Einkauf erscheinen dann auf dem
+                Tablet. Private Termine und Google-Termine bleiben hier.
+              </p>
               <input
-                type="url"
-                value={haEmbedUrl}
-                onChange={(e) => onChangeHaEmbed?.(e.target.value)}
-                placeholder="http://homeassistant.local:8123/lovelace/0"
-                data-testid="input-ha-embed-url"
-                className="w-full min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs tabular-nums bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
+                id="wall-tablet-url"
+                type="password"
+                autoComplete="off"
+                value={wallTabletUrl}
+                onChange={(e) => {
+                  setTabletStatus(null);
+                  onChangeWallTabletUrl?.(e.target.value.trim());
+                }}
+                placeholder="Adresse einfügen"
+                data-testid="input-wall-tablet"
+                className="w-full min-w-0 min-h-[48px] px-3.5 rounded-xl text-[15px] bg-[#14171D] text-[#F1F5F9] border border-white/10 focus:outline-none focus:border-[#3B8B9E]"
               />
+              {wallTabletUrl && (
+                <button
+                  type="button"
+                  data-testid="btn-check-wall-tablet"
+                  onClick={() => void handleCheckTablet()}
+                  className="w-full min-h-[48px] rounded-xl text-[15px] font-semibold bg-[#14171D] text-[#F1F5F9] border border-white/10 active:scale-[0.98] transition cursor-pointer"
+                >
+                  Verbindung prüfen
+                </button>
+              )}
+              {tabletStatus && (
+                <p data-testid="wall-tablet-status" role="status" className="text-sm text-[#CBD5E1] leading-snug">
+                  {tabletStatus}
+                </p>
+              )}
             </div>
 
             {/* Schnellschalter verwalten */}
