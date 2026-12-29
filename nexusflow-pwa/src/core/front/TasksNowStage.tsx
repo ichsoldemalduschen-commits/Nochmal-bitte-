@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Timer } from 'lucide-react';
 import { TaskItem } from '../../types';
 import { DESIGN_TOKENS } from '../../config/designTokens';
@@ -12,6 +12,81 @@ export interface TasksNowStageProps {
   totalRestCount: number;
   onCompleteTask: (task: TaskItem) => void;
   onStartSchubs?: (taskId: string) => void;
+}
+
+/** Ab hier gilt die Bewegung als Wischen, ab da blättert sie */
+const DRAG_START_PX = 10;
+const DRAG_COMMIT_PX = 56;
+const SLIDE_MS = 160;
+
+/** Karte seitlich ziehen: nach links die nächste, nach rechts die vorige. Rauf und runter rollt die Seite. */
+function useCardSwipe(enabled: boolean, onStep: (step: 1 | -1) => void) {
+  const [dx, setDx] = useState(0);
+  const [sliding, setSliding] = useState(false);
+  const start = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
+  const swiped = useRef(false);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
+
+  const settle = (target: number, after?: () => void) => {
+    setSliding(true);
+    setDx(target);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      setSliding(false);
+      setDx(0);
+      after?.();
+    }, SLIDE_MS);
+  };
+
+  const release = (e: React.PointerEvent, cancelled: boolean) => {
+    const from = start.current;
+    if (!from || from.id !== e.pointerId) return;
+    start.current = null;
+    if (!from.dragging) return;
+    const moved = e.clientX - from.x;
+    if (cancelled || Math.abs(moved) < DRAG_COMMIT_PX) settle(0);
+    else settle(Math.sign(moved) * e.currentTarget.clientWidth, () => onStep(moved < 0 ? 1 : -1));
+  };
+
+  return {
+    style: {
+      touchAction: enabled ? 'pan-y pinch-zoom' : undefined,
+      transform: dx !== 0 ? `translateX(${dx}px)` : undefined,
+      transition: sliding ? `transform ${SLIDE_MS}ms ease-out` : undefined
+    } as React.CSSProperties,
+    onPointerDown: (e: React.PointerEvent) => {
+      swiped.current = false;
+      if (!enabled || !e.isPrimary || e.button !== 0 || timer.current !== null) return;
+      start.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const from = start.current;
+      if (!from || from.id !== e.pointerId) return;
+      const moved = e.clientX - from.x;
+      if (!from.dragging) {
+        const down = Math.abs(e.clientY - from.y);
+        if (down > DRAG_START_PX && down > Math.abs(moved)) start.current = null;
+        if (Math.abs(moved) < DRAG_START_PX || Math.abs(moved) <= down) return;
+        from.dragging = true;
+        swiped.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      setDx(moved);
+    },
+    onPointerUp: (e: React.PointerEvent) => release(e, false),
+    onPointerCancel: (e: React.PointerEvent) => release(e, true),
+    // Wer beim Wischen auf einem Knopf anfängt, will ihn nicht drücken
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!swiped.current || e.detail === 0) return;
+      swiped.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
 }
 
 /**
@@ -38,6 +113,11 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
     }
   }, [openTasks.length, focusIndex]);
 
+  const canBrowse = openTasks.length > 1;
+  const step = (by: 1 | -1) =>
+    setFocusIndex((prev) => (prev + by + openTasks.length) % Math.max(1, openTasks.length));
+  const swipe = useCardSwipe(canBrowse, step);
+
   if (openTasks.length === 0) {
     return null;
   }
@@ -52,7 +132,6 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
     : [];
   const nextOpenSub = sortedSubs.find((st) => !st.completed) || null;
   const isCompleting = completingTaskId === currentTask.id;
-  const canBrowse = openTasks.length > 1;
 
   const customDesc =
     typeof currentTask.customMeta?.description === 'string'
@@ -66,7 +145,9 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
 
   return (
     <div data-testid="tasks-now-stage" className="space-y-2.5">
-      {/* Aufgeräumte Fokus-Karte ohne „Jetzt im Fokus“-Label */}
+      {/* Aufgeräumte Fokus-Karte ohne „Jetzt im Fokus“-Label, seitlich zu wischen */}
+      <div className="-mx-3 px-3 overflow-x-clip">
+      <div data-testid="now-stage-swipe" {...swipe}>
       <div
         key={currentTask.id}
         className="relative rounded-2xl bg-[#1C2028] border border-white/[0.07] overflow-hidden shadow-md bandit-reveal"
@@ -151,9 +232,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
                 type="button"
                 data-testid="now-stage-prev"
                 disabled={!canBrowse}
-                onClick={() =>
-                  setFocusIndex((prev) => (prev - 1 + openTasks.length) % openTasks.length)
-                }
+                onClick={() => step(-1)}
                 className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
               >
                 <ChevronLeft className="w-4 h-4 shrink-0" />
@@ -164,7 +243,7 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
                 type="button"
                 data-testid="now-stage-next"
                 disabled={!canBrowse}
-                onClick={() => setFocusIndex((prev) => (prev + 1) % openTasks.length)}
+                onClick={() => step(1)}
                 className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#14171D] hover:bg-[#252A34] text-[#F1F5F9] border border-white/10 flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer bandit-pressable"
               >
                 <span>Weiter</span>
@@ -198,6 +277,8 @@ export const TasksNowStage: React.FC<TasksNowStageProps> = ({
             </button>
           </div>
         </div>
+      </div>
+      </div>
       </div>
 
       {/* Schlichter Klapp-Riegel direkt darunter */}

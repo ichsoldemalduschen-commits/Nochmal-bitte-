@@ -335,6 +335,59 @@ test.describe('App-Gefühl', () => {
     await expect(page.locator('[data-testid="page-header"]')).toHaveAttribute('data-compact', 'true');
     expect(await top('button[aria-label="Projekt-Menü"]')).toBeGreaterThanOrEqual(47);
   });
+
+  test('Große Aufgabe im Projekt lässt sich mit dem Finger durchblättern', async ({ page }) => {
+    await openHome(page, { nowStageEnabled: true });
+    await page.getByTestId('bar-projects').click();
+    await page.locator('[data-testid="home-project-card-proj-7"]').click();
+    const card = page.getByTestId('now-stage-swipe');
+    const counter = page.getByTestId('now-stage-counter');
+    await expect(counter).toHaveText(/^1 \/ /);
+    const total = Number((await counter.textContent())!.split('/')[1]);
+    expect(total).toBeGreaterThan(2);
+
+    const cdp = await page.context().newCDPSession(page);
+    const finger = async (from: { x: number; y: number }, dx: number, dy: number) => {
+      const at = (p: number) => [{ x: from.x + dx * p, y: from.y + dy * p }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+      for (let i = 1; i <= 4; i += 1) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 4) });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const middle = async (testId: string) => {
+      const box = (await page.getByTestId(testId).boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const resting = () => expect.poll(() => card.evaluate((el: HTMLElement) => el.style.transform)).toBe('');
+
+    await finger(await middle('now-stage-swipe'), -150, 6);
+    await expect(counter).toHaveText(`2 / ${total}`);
+    await resting();
+    await finger(await middle('now-stage-swipe'), 150, -6);
+    await expect(counter).toHaveText(`1 / ${total}`);
+    await resting();
+
+    // Zu kurz gewischt: die Karte rutscht zurück. Auf einem Knopf angefangen: er wird nicht mitgedrückt
+    await finger(await middle('now-stage-swipe'), -35, 0);
+    await resting();
+    await expect(counter).toHaveText(`1 / ${total}`);
+    await finger(await middle('now-stage-next'), -120, 0);
+    await expect(counter).toHaveText(`2 / ${total}`);
+    await resting();
+    await page.waitForTimeout(300);
+    await expect(counter).toHaveText(`2 / ${total}`);
+    await page.getByTestId('now-stage-next').tap();
+    await expect(counter).toHaveText(`3 / ${total}`);
+
+    // Rauf und runter rollt weiter die Seite
+    await page.getByTestId('now-stage-toggle-list').tap();
+    await finger(await middle('now-stage-swipe'), 4, -160);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    await expect(counter).toHaveText(`3 / ${total}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
 });
 
 test('Schriften liegen in der App und sind auch ohne Internet da', async ({ page, context }) => {
