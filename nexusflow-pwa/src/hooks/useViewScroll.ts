@@ -60,6 +60,11 @@ export function useViewScroll(key: string, depth: number): void {
 
   useLayoutEffect(() => {
     window.addEventListener('scroll', rememberPosition, { passive: true });
-    return () => window.removeEventListener('scroll', rememberPosition);
+    // Der Browser meldet das Rollen erst mit dem nächsten Bild; ein schneller Tipp kommt davor
+    window.addEventListener('click', rememberPosition, { capture: true });
+    return () => {
+      window.removeEventListener('scroll', rememberPosition);
+      window.removeEventListener('click', rememberPosition, { capture: true });
+    };
   }, []);
 }

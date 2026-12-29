@@ -575,6 +575,8 @@ export interface AppStateSnapshot {
   userApiKey: string;
   haWebhookUrl: string;
   haEmbedUrl: string;
+  /** Wandtablet in Home Assistant: geheime Adresse und was von dort schon übernommen ist */
+  wallTablet?: { url: string; seen: string[] };
   thumbHubEnabled?: boolean;
   thumbHubPosition?: 'left' | 'center' | 'right';
   ambientLightMode?: AmbientLightMode;

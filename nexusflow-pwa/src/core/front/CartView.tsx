@@ -733,11 +733,16 @@ export const CartView: React.FC<CartViewProps> = ({
 
       <div ref={listRef} className="space-y-2" data-testid="cart-now" data-list={homeListId || MERK_ID}>
         {groups.map((g) => (
-          <React.Fragment key={g.key}>
+          // Ein Rahmen je Laden oder Projekt; ohne Überschrift bleibt es eine schlichte Liste
+          <div
+            key={g.key}
+            className={g.title ? 'rounded-3xl border p-2.5 space-y-2' : 'space-y-2'}
+            style={g.title ? { borderColor: g.color ? `${g.color}80` : 'rgba(255,255,255,0.14)' } : undefined}
+          >
             {g.title && (
               <h3
                 data-testid="cart-group"
-                className="flex items-center gap-2 px-1 pt-1.5 text-[15px] font-bold text-[#F1F5F9]"
+                className="flex items-center gap-2 px-1.5 pt-0.5 text-[15px] font-bold text-[#F1F5F9]"
               >
                 {g.color && (
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: g.color }} aria-hidden="true" />
@@ -746,7 +751,7 @@ export const CartView: React.FC<CartViewProps> = ({
               </h3>
             )}
             {g.entries.map(renderRow)}
-          </React.Fragment>
+          </div>
         ))}
         {done.map(renderRow)}
         {now.length === 0 && (

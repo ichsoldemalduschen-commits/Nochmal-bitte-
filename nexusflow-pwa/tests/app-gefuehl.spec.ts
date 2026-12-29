@@ -120,13 +120,36 @@ const panelMotion = (page: Page, selector: string) =>
 test.describe('App-Gefühl', () => {
   test.use({ serviceWorkers: 'block' });
 
+  test('Auch wer direkt nach dem Rollen tippt, kommt an dieselbe Stelle zurück', async ({ page }) => {
+    await openHome(page);
+    await page.getByTestId('bar-projects').click();
+    await scrollToAndSettle(page, 60);
+    // Rollen und Tippen im selben Augenblick, bevor der Browser das Rollen gemeldet hat
+    const tappedAt = await page.evaluate(() => {
+      window.scrollTo(0, 300);
+      const y = window.scrollY;
+      document.querySelector<HTMLElement>('[data-testid="home-project-card-proj-7"]')!.click();
+      return y;
+    });
+    expect(tappedAt).toBeGreaterThan(200);
+    await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('[data-testid="projects-view"]')).toBeVisible();
+    await expect.poll(() => scrollY(page)).toBe(tappedAt);
+  });
+
   test('Ansichten beginnen oben, beim Zurückgehen steht man an der alten Stelle', async ({ page }) => {
     await openHome(page);
     // Die Projektliste ist lang genug zum Scrollen, Heute ist dafür oft zu kurz
     await page.getByTestId('bar-projects').click();
-    const listY = 60;
-    await scrollToAndSettle(page, listY);
+    await scrollToAndSettle(page, 60);
+    // Playwright rollt vor dem Klick manchmal selbst weiter: es zählt die Stelle beim Antippen
+    await page.evaluate(() => {
+      document.addEventListener('click', () => ((window as any).tappedAt = window.scrollY), { capture: true, once: true });
+    });
     await page.locator('[data-testid="home-project-card-proj-7"]').click();
+    const listY = await page.evaluate(() => (window as any).tappedAt as number);
+    expect(listY).toBeGreaterThan(0);
     await expect(page.getByText('Aufgabe p7 1', { exact: true }).first()).toBeVisible();
     expect(await scrollY(page)).toBe(0);
 
@@ -268,14 +291,16 @@ test.describe('App-Gefühl', () => {
     expect(Math.abs(removal.start - removal.before)).toBeLessThanOrEqual(1);
 
     // Nichts bleibt hängen: feste Höhen oder Beschnitt sind danach wieder weg
+    const leftovers = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[id^="item-card-"], section, section > div')].flatMap((el) => {
+          const running = el.getAnimations().filter((a) => a.playState === 'running' && !(a as any).animationName);
+          const what = [el.style.overflow && 'Beschnitt', ...running.map((a) => (a as any).transitionProperty || 'Bewegung')];
+          return what.filter(Boolean).map((w) => `${el.id || el.tagName}: ${w}`);
+        })
+      );
     await page.waitForTimeout(400);
-    const leftovers = await page.evaluate(
-      () =>
-        [...document.querySelectorAll<HTMLElement>('[id^="item-card-"], section, section > div')].filter(
-          (el) => el.style.overflow || el.getAnimations().some((a) => a.playState === 'running' && !(a as any).animationName)
-        ).length
-    );
-    expect(leftovers).toBe(0);
+    await expect.poll(leftovers, { timeout: 3000 }).toEqual([]);
   });
 
   test('Bildschirmränder: Inhalt rückt unter die Statusleiste, Ziehen lädt nicht neu', async ({ page }) => {

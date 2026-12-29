@@ -1207,7 +1207,7 @@ test.describe('Block C: Mobile-Guard 390×844 px Gesamt-Schutznetz', () => {
 
     const smartHomeToggle = page.locator('[data-testid="toggle-smart-home"]');
     const haWebhookInput = page.locator('[data-testid="input-ha-webhook-url"]');
-    const haEmbedInput = page.locator('[data-testid="input-ha-embed-url"]');
+    const haEmbedInput = page.locator('[data-testid="input-wall-tablet"]');
 
     await expect(smartHomeToggle).toBeVisible();
     await expect(smartHomeToggle).toContainText('Aus');

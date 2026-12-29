@@ -401,32 +401,31 @@ export const TodayDeck: React.FC<TodayDeckProps> = ({
                   type="button"
                   aria-label={`${item.time} ${item.title}`}
                   onClick={() => openFromBand(item)}
-                  className="absolute top-1 bottom-1 min-w-[30px] rounded-xl flex items-center justify-center overflow-hidden cursor-pointer transition"
+                  className="absolute inset-y-0 min-w-[30px] flex items-center cursor-pointer"
                   style={{
                     left: `${pos(item.startMin)}%`,
-                    width: `calc(${pos(item.endMin) - pos(item.startMin)}% - 4px)`,
-                    backgroundColor: shown ? color : `${color}66`,
-                    boxShadow: shown ? `0 0 0 2px #F1F5F9` : undefined
+                    width: `calc(${pos(item.endMin) - pos(item.startMin)}% - 4px)`
                   }}
                 >
-                  {project ? (
-                    <ProjectAvatar project={project} sizeClass="w-5 h-5" />
-                  ) : (
-                    <CalendarDays className="w-4 h-4 text-white/80" aria-hidden="true" />
-                  )}
+                  {/* Schmale Linie, aber die volle Höhe bleibt zum Antippen */}
+                  <span
+                    className={`block w-full rounded-full transition-all ${shown ? 'h-2.5' : 'h-1.5'}`}
+                    style={{ backgroundColor: shown ? color : `${color}80` }}
+                    aria-hidden="true"
+                  />
                 </button>
               );
             })}
             {nowMin >= bandFrom && nowMin <= bandFrom + bandSpan && (
               <span
                 data-testid="today-band-now"
-                className="absolute -top-0.5 -bottom-0.5 w-[3px] rounded-full pointer-events-none"
-                style={{ left: `calc(${pos(nowMin)}% - 1px)`, backgroundColor: '#E5A93C' }}
+                className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full border-2 border-[#14171D] pointer-events-none"
+                style={{ left: `calc(${pos(nowMin)}% - 7px)`, backgroundColor: '#E5A93C' }}
                 aria-hidden="true"
               />
             )}
           </div>
-          <div className="relative h-5 text-xs text-[#94A3B8]" aria-hidden="true">
+          <div className="relative h-5 -mt-2 text-xs text-[#94A3B8]" aria-hidden="true">
             {bandLabels.map((m, i) => (
               <span
                 key={m}

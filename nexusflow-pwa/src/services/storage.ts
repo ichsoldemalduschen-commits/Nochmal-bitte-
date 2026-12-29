@@ -596,7 +596,13 @@ export function migrateAppState(raw: unknown): { state: AppStateSnapshot; migrat
         }
         : undefined,
     haWebhookUrl: typeof src.haWebhookUrl === 'string' ? src.haWebhookUrl : '',
-    haEmbedUrl: typeof src.haEmbedUrl === 'string' ? src.haEmbedUrl : ''
+    haEmbedUrl: typeof src.haEmbedUrl === 'string' ? src.haEmbedUrl : '',
+    wallTablet: {
+      url: typeof src.wallTablet?.url === 'string' ? src.wallTablet.url : '',
+      seen: Array.isArray(src.wallTablet?.seen)
+        ? src.wallTablet.seen.filter((id: unknown) => typeof id === 'string')
+        : []
+    }
   };
 
   return { state, migrated };
@@ -2371,6 +2377,8 @@ export function stripSecretsFromSnapshot(snapshot: AppStateSnapshot): AppStateSn
   return {
     ...snapshot,
     userApiKey: '',
+    // Die Adresse öffnet das Wandtablet wie ein Passwort
+    wallTablet: { url: '', seen: snapshot.wallTablet?.seen || [] },
     ...(snapshot.aiVoiceSettings
       ? { aiVoiceSettings: { ...snapshot.aiVoiceSettings, azureSpeechKey: '' } }
       : {})
@@ -2638,6 +2646,7 @@ export async function importFullBackupV2(
     selfChecks: Array.isArray(migratedAppState.selfChecks) ? migratedAppState.selfChecks : currentSnapshot.selfChecks,
     eventSalesLogs: Array.isArray(migratedAppState.eventSalesLogs) ? migratedAppState.eventSalesLogs : currentSnapshot.eventSalesLogs,
     userApiKey: migratedAppState.userApiKey || currentSnapshot.userApiKey,
+    wallTablet: migratedAppState.wallTablet?.url ? migratedAppState.wallTablet : currentSnapshot.wallTablet,
     thumbHubEnabled: typeof migratedAppState.thumbHubEnabled === 'boolean' ? migratedAppState.thumbHubEnabled : currentSnapshot.thumbHubEnabled,
     thumbHubPosition: migratedAppState.thumbHubPosition || currentSnapshot.thumbHubPosition,
     ambientLightMode: migratedAppState.ambientLightMode || currentSnapshot.ambientLightMode,

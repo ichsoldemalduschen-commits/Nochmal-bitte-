@@ -146,6 +146,7 @@ import { findeZiel, leseOeffnenWunsch, leseSeite, OeffnenZiel } from './services
 import { haengeAn, LEERER_NOTIZBLOCK, leseNotizWunsch } from './services/notizblock';
 import { takeVoiceDraft } from './core/companion/voiceHelpers';
 import { useNudges } from './hooks/useNudges';
+import { useWandtablet } from './hooks/useWandtablet';
 import { isWithinQuietHours } from './services/adhsDriveEngine';
 import { NudgeBanner } from './core/front/NudgeBanner';
 import { getDueRoundNudges, resolveTaskPlan } from './services/rounds';
@@ -1801,6 +1802,8 @@ export default function App() {
     return list;
   }, [state.projects]);
 
+  useWandtablet(hydrated && prefs.smartHomeEnabled === true, state, weeklyPlanBlocks, setState, notify);
+
   const updateProject = (projectId: string, updater: (p: Project) => Project) => {
     setState((prev) => ({
       ...prev,
@@ -2663,6 +2666,7 @@ export default function App() {
         ...current,
         ...migrated,
         userApiKey: current.userApiKey,
+        wallTablet: current.wallTablet,
         aiVoiceSettings: current.aiVoiceSettings
       });
       notify('Datenstand aus der Cloud übernommen.');
@@ -6165,7 +6169,7 @@ export default function App() {
               eventSalesLogs={state.eventSalesLogs}
               userApiKey={state.userApiKey}
               haWebhookUrl={state.haWebhookUrl}
-              haEmbedUrl={state.haEmbedUrl}
+              wallTabletUrl={state.wallTablet?.url || ''}
               initialSection={zentraleSection}
               ambientLightMode={state.ambientLightMode || 'shimmer'}
               onChangeAmbientLightMode={handleChangeAmbientLightMode}
@@ -6196,7 +6200,9 @@ export default function App() {
               onApplyBlueprint={handleApplyBlueprint}
               onChangeApiKey={(key) => setState((prev) => ({ ...prev, userApiKey: key }))}
               onChangeHaWebhook={(url) => setState((prev) => ({ ...prev, haWebhookUrl: url }))}
-              onChangeHaEmbed={(url) => setState((prev) => ({ ...prev, haEmbedUrl: url }))}
+              onChangeWallTabletUrl={(url) =>
+                setState((prev) => ({ ...prev, wallTablet: { url, seen: prev.wallTablet?.seen || [] } }))
+              }
               onOpenFlip7Cover={() => toggleCoverMode(true)}
               onOpenSelfCheckModal={() => setSelfCheckModalOpen(true)}
               onCreateProject={handleCreateProject}
@@ -6210,6 +6216,7 @@ export default function App() {
                 setState((prev) => ({
                   ...INITIAL_APP_SNAPSHOT,
                   userApiKey: prev.userApiKey,
+                  wallTablet: prev.wallTablet,
                   aiVoiceSettings: prev.aiVoiceSettings,
                   aiLogs: prev.aiLogs,
                   selfChecks: prev.selfChecks,

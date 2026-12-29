@@ -53,7 +53,7 @@ interface BackofficeWorkspaceProps {
   eventSalesLogs: EventSalesLog[];
   userApiKey: string;
   haWebhookUrl: string;
-  haEmbedUrl: string;
+  wallTabletUrl: string;
   initialSection?: ZentraleSectionId | null;
   onCloseBackoffice: () => void;
   onToggleArchiveProject: (projectId: string) => void;
@@ -63,7 +63,7 @@ interface BackofficeWorkspaceProps {
   onApplyBlueprint?: (projectId: string, blueprint: BlueprintTemplate) => void;
   onChangeApiKey: (key: string) => void;
   onChangeHaWebhook: (url: string) => void;
-  onChangeHaEmbed?: (url: string) => void;
+  onChangeWallTabletUrl?: (url: string) => void;
   onOpenFlip7Cover: () => void;
   onOpenSelfCheckModal?: () => void;
   onCreateProject?: (input: { name: string; subtitle?: string; domain: DomainType }) => void;
@@ -107,7 +107,7 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   eventSalesLogs,
   userApiKey,
   haWebhookUrl,
-  haEmbedUrl,
+  wallTabletUrl,
   initialSection,
   onCloseBackoffice,
   onToggleArchiveProject,
@@ -117,7 +117,7 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
   onApplyBlueprint,
   onChangeApiKey,
   onChangeHaWebhook,
-  onChangeHaEmbed,
+  onChangeWallTabletUrl,
   onOpenFlip7Cover,
   onOpenSelfCheckModal,
   onCreateProject,
@@ -196,9 +196,9 @@ export const BackofficeWorkspace: React.FC<BackofficeWorkspaceProps> = ({
     prefs,
     onUpdatePrefs: updatePrefs,
     haWebhookUrl,
-    haEmbedUrl,
+    wallTabletUrl,
     onChangeHaWebhook,
-    onChangeHaEmbed,
+    onChangeWallTabletUrl,
     smartHomeSwitches,
     onUpdateSmartHomeSwitches,
     googleCalendarCache,
